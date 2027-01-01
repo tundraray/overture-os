@@ -4,16 +4,10 @@
     "copy": "Не удалось скопировать: <server>{text}</server>",
     "delete": "Не удалось удалить: <server>{text}</server>",
     "train": "Не удалось начать обучение: <server>{text}</server>",
-    "activate": "Не удалось включить: <server>{text}</server>",
     "test_run": "Не удалось запустить: <server>{text}</server>",
     "send": "Не удалось отправить: <server>{text}</server>",
     "restore": "Не удалось вернуть: <server>{text}</server>",
     "action": "Не удалось: <server>{text}</server>",
-    "create_task": "Не удалось создать задачу: <server>{text}</server>",
-    "create_subtask": "Не удалось создать подзадачу: <server>{text}</server>",
-    "status": "Не удалось сменить статус: <server>{text}</server>",
-    "move": "Не удалось перенести: <server>{text}</server>",
-    "delegate": "Не удалось поручить: <server>{text}</server>",
     "add_models": "Не удалось добавить модели: <server>{text}</server>"
   },
   "noConnection": {
@@ -21,26 +15,13 @@
     "copy": "Не удалось скопировать: нет связи с сервером",
     "delete": "Не удалось удалить: нет связи с сервером",
     "train": "Не удалось начать обучение: нет связи с сервером",
-    "activate": "Не удалось включить: нет связи с сервером",
     "test_run": "Не удалось запустить: нет связи с сервером",
-    "take": "Не удалось взять агента: нет связи с сервером",
     "send": "Не удалось отправить: нет связи с сервером",
     "restore": "Не удалось вернуть: нет связи с сервером",
     "action": "Не удалось: нет связи с сервером",
-    "create_task": "Не удалось создать задачу: нет связи с сервером",
-    "create_subtask": "Не удалось создать подзадачу: нет связи с сервером",
-    "status": "Не удалось сменить статус: нет связи с сервером",
-    "move": "Не удалось перенести: нет связи с сервером",
-    "delegate": "Не удалось поручить: нет связи с сервером",
     "add_models": "Не удалось добавить модели: нет связи с сервером"
   },
-  "agentUnavailable": "Агент «{name}» вам недоступен — выберите другого.",
-  "schedules": {
-    "conversationDeleted": "Беседа удалена — ответ будет приходить в новую беседу. Сохраните ещё раз."
-  },
   "library": {
-    "activeVersionChanged": "Не удалось включить: активную версию агента сменили вне этой проверки или обучения",
-    "noPastTasks": "Для обучения нужны хотя бы три законченные задачи агента.",
     "notFound": "Такого агента или глубокого агента нет: его удалили, закрыли для вас или ссылка неверна.",
     "unavailable": "{kind, select, agent {Агент} skill {Скилл} other {Глубокий агент}} недоступен: его удалили или закрыли для вас",
     "skillGone": "Скилл «{name}» вам больше недоступен. Уберите его и отправьте снова.",
@@ -97,10 +78,6 @@
       "trainingRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: сейчас идёт обучение «{name}» — продолжить можно после него.",
       "testRunRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: уже идёт проверка «<link>{title}</link>» — дождитесь итога или остановите её.",
       "agentDeleted": "Не удалось отправить: агент удалён."
-    },
-    "skillUnavailable": {
-      "unavailable": "Не удалось включить: скилл «{name}» недоступен для этого агента",
-      "name_taken": "Не удалось включить: имя скилла «{name}» уже занято"
     }
   },
   "materialClosed": "Не отправлено: документ или файл из сообщения вам больше недоступен. Уберите его и отправьте ещё раз.",
@@ -114,8 +91,9 @@
     "failed": "Не удалось ответвить чат. Попробуйте ещё раз."
   },
   "refusal": {
+    "unread_message": "Не выполнено: пришло новое сообщение",
     "no_access": "Нет доступа к инструменту",
-    "unattended": "Расписанию это не разрешено — подтвердить было некому",
+    "unattended": "Задаче это не разрешено — подтвердить было некому",
     "model_not_allowed": "Модель не разрешена",
     "model_not_connected": "Модель не подключена",
     "model_disabled": "Модель выключена",
@@ -136,11 +114,15 @@
     "record_unavailable": "Агент или глубокий агент недоступен",
     "run_limit": "Предел вызовов исчерпан",
     "read_only": "Запись нельзя изменить",
-    "repeated_call": "Повтор того же вызова",
     "looks_like_secret": "Похоже на секрет — не записано",
     "looks_like_instruction": "Похоже на внедрённую инструкцию — не записано",
     "memory_changed": "Запись уже изменили — агент получил её новый текст",
     "tool_disabled": "Инструмент выключен администратором"
+  },
+  "actionUnavailable": {
+    "desktop_required": "Доступно в Desktop",
+    "other_desktop": "Доступно на компьютере, с которого начата работа",
+    "plugin_off": "Плагин «{plugin}» выключен"
   },
   "refusalWithModel": {
     "model_not_allowed": "Модель не разрешена: {model}",
@@ -198,7 +180,20 @@
     "model_not_connected": "модель не подключена",
     "no_models_allowed": "не разрешена ни одна модель",
     "model_disabled": "модель выключена",
-    "tools_not_supported": "модель не умеет вызывать инструменты"
+    "tools_not_supported": "модель не умеет вызывать инструменты",
+    "cli_sign_in": "вход в CLI истёк",
+    "cli_limit": "лимит подписки CLI исчерпан",
+    "cli_overloaded": "провайдер CLI перегружен",
+    "cli_billing": "провайдер CLI не принял оплату",
+    "cli_outdated": "версия CLI не подходит",
+    "cli_hook_blocked": "ваш хук CLI заблокировал сообщение",
+    "cli_session_missing": "сессия CLI недоступна",
+    "cli_failed": "CLI остановился с ошибкой",
+    "program_missing": "программа не найдена на компьютере",
+    "folder_unavailable": "папка недоступна",
+    "folder_not_chosen": "папка не выбрана",
+    "desktop_offline": "связь с компьютером прервалась",
+    "desktop_outdated": "нужно обновить Desktop"
   },
   "providerReason": {
     "named": {
@@ -302,11 +297,6 @@
       "memoryIndexTokens": "Нужно целое число от {memoryIndexMin} до {memoryIndexMax}",
       "runningAgentsPerUser": "Введите целое число: 0 или больше",
       "maxFileMb": "Нужно целое число от 1 до {maxFileMbMax}",
-      "trainingCapUsd": "Нужна сумма от 0,1 до 100 $",
-      "trainingAttempts": "Нужно целое число от {attemptsMin} до {attemptsMax}",
-      "trainingPastTasks": "Нужно целое число от {pastTasksMin} до {pastTasksMax}",
-      "trainingPastTasksTooFew": "Не меньше {pastTasksMin}: на меньшем числе задач оценке нельзя верить",
-      "qualityScore": "Нужно число от {qualityMin} до {qualityMax}",
       "toolResultStoreFromChars": "Нужно целое число от {storeFromMin} до {storeFromMax}",
       "toolResultPreviewChars": "Нужно целое число от {previewMin} до {previewMax}",
       "toolResultReadMaxTokens": "Нужно целое число от {readMaxMin} до {readMaxMax}",
@@ -337,5 +327,26 @@
     "refused": "Не удалось выбрать: {reason}",
     "failed": "Не удалось сохранить выбор. Попробуйте ещё раз.",
     "firstMessage": "Сообщение не отправилось: {reason}. Выберите другую модель или уровень."
+  },
+  "cliFailure": {
+    "cli_sign_in": "Вход в {cli} истёк. Выполните в терминале <command></command> и отправьте сообщение ещё раз.",
+    "cli_limit": "Лимит подписки {cli} исчерпан.",
+    "limitReset": "Он обновится {time}.",
+    "cli_overloaded": "Провайдер {cli} перегружен. Отправьте сообщение позже.",
+    "cli_billing": "Провайдер не принял оплату. Проверьте счёт в учётной записи {cli}.",
+    "cli_outdated": "Плагин не работает с установленной версией {cli}. Какая версия нужна, написано на странице плагина {cli}.",
+    "cli_session_missing": "Сессия {cli} недоступна, продолжить её нельзя.",
+    "archived": "Возможно, она в архиве {cli}.",
+    "cli_failed": "{cli} остановился с ошибкой.",
+    "program_missing": "{cli} не найден на этом компьютере. Установите его по инструкции и проверьте ещё раз.",
+    "folder_unavailable": "Папка недоступна.",
+    "folderAt": "Папка недоступна: {path}",
+    "folderStep": "Верните её на место или начните новый чат в другой папке.",
+    "folder_not_chosen": "Выберите папку, в которой будет работать {cli}",
+    "desktop_offline": "Связь с компьютером прервалась. Отправьте сообщение ещё раз, когда Desktop будет на связи.",
+    "desktop_outdated": "Обновите Desktop и отправьте сообщение ещё раз.",
+    "guide": "Инструкция {cli}",
+    "details": "Подробнее",
+    "newChat": "Новый чат"
   }
 }

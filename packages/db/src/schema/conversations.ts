@@ -1,11 +1,5 @@
-import {
-  NotificationLevelSchema,
-  ReasoningLevelSchema,
-  type ToolPair,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -13,9 +7,18 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import {
+  NotificationLevelSchema,
+  ReasoningLevelSchema,
+  type CliChoice,
+  type ToolPair,
+} from '@overture-os/contracts';
+
 import { agentVersions } from './agent-versions';
+import { app } from './app';
 import { conversationSections } from './conversation-sections';
 import {
   createdAt,
@@ -28,6 +31,29 @@ import { identityUsers } from './identity-users';
 import { projects } from './projects';
 import { runtimeTasks } from './runtime-tasks';
 
+/** What a conversation with a CLI keeps: the computer and the folder it works in, the user's choice and its turn. */
+export type ConversationCli = CliChoice & {
+  /** The installation of the desktop app that runs the CLI. */
+  readonly installationId: string;
+  readonly placeId: string;
+  /** The turn that runs; `null` — none runs. */
+  readonly turn: CliTurnMark | null;
+  /**
+   * The seq of the last history entry before the last turn with messages began: what follows is of that turn. `null` —
+   * no such turn has begun, and the CLI has got no message.
+   */
+  readonly lastTurnAfterSeq: number | null;
+};
+
+/** The running turn of a CLI as the server knows it. */
+export interface CliTurnMark {
+  readonly id: string;
+  /** The number of its last accepted event; `0` — none yet. */
+  readonly accepted: number;
+  /** The seq of the history entry with its first message: the messages from there on are the turn's. */
+  readonly fromSeq: number;
+}
+
 export const conversations = app.table(
   'conversations',
   {
@@ -35,8 +61,8 @@ export const conversations = app.table(
       .primaryKey()
       .references(() => runtimeTasks.taskId, { onDelete: 'cascade' }),
     /**
-     * The conversation of the agent that started this one; null on a root — the only mark of a root
-     * (data-model design-schema.md KD-1). An unchanging copy of the task's parent, kept here for the
+     * The conversation of the agent that started this one; null on a root — the only mark of a root. An unchanging
+     * copy of the task's parent, kept here for the
      * partial index of the owner's list.
      */
     parentId: uuid('parent_id').references(
@@ -66,7 +92,7 @@ export const conversations = app.table(
     titleSetByHand: boolean('title_set_by_hand').notNull().default(false),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
     /**
-     * The version the conversation started on (data-model design-agents.md, KD-6): the one copy of its
+     * The version the conversation started on: the one copy of its
      * definition. Never changes; the version is never deleted while a conversation points at it.
      */
     agentVersionId: uuid('agent_version_id')
@@ -75,25 +101,29 @@ export const conversations = app.table(
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
     name: externalText('name').notNull(),
     description: externalText('description').notNull(),
-    /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
-    model: text('model').notNull(),
     /**
-     * The reasoning level the turn runs on (turn-context KD-2): the root's start writes the chosen one, every other
+     * The model the turn runs on: the start's choice, then each choice a turn's first step adopted; the
+     * executor's name in a conversation with a CLI.
+     */
+    model: text('model').notNull(),
+    /** Set only in a conversation with a CLI; null — with a model. */
+    cli: externalJsonb('cli').$type<ConversationCli>(),
+    /**
+     * The reasoning level the turn runs on: the root's start writes the chosen one, every other
      * start `off`.
      */
     reasoning: text('reasoning')
       .notNull()
       .default(ReasoningLevelSchema.enum.off),
     /**
-     * Set only on a root: the user's choice for the next turn, empty while there is none (turn-context KD-2). The
-     * choice route writes both; the root's step that starts a turn moves them into `model` and `reasoning` and clears them.
+     * Set only on a root: the user's choice for the next turn, empty while there is none. The
+     * choice route writes both; the root's step that starts a turn moves them into `model` and `reasoning` and clears
+     * them.
      */
     nextModel: text('next_model'),
     nextReasoning: text('next_reasoning'),
     /** The team member of a deep agent's version a subagent run is; null otherwise. */
     subagent: text('subagent'),
-    /** The owner had no earlier conversation on a version of the same agent. */
-    firstRun: boolean('first_run').notNull().default(false),
     /**
      * Entries up to this one are inherited: a subagent reads them from its parent, a forked root holds a copy
      * of its source's.
@@ -117,12 +147,12 @@ export const conversations = app.table(
      */
     requestStart: externalJsonb('request_start'),
     /**
-     * The last provider overflow has not ended in a model answer yet (runtime-fixes design-steps.md, KD-5):
+     * The last provider overflow has not ended in a model answer yet:
      * the compaction shows tool results by their start, and another overflow fails the agent.
      */
     overflowed: boolean('overflowed').notNull().default(false),
     /**
-     * The last number given to a task of the session's list (deep-agents design-task-list.md, KD-1); never
+     * The last number given to a task of the session's list; never
      * goes back, so a deleted task's number is not given again.
      */
     lastTaskNumber: integer('last_task_number').notNull().default(0),
@@ -134,12 +164,12 @@ export const conversations = app.table(
     /** Set on a root: the seq of the last entry of its history the owner has seen. */
     seenThroughSeq: integer('seen_through_seq').notNull().default(0),
     /**
-     * Written only on a root: the conversation's own notification level; null — the owner's default
-     * (live-feed design-server.md, KD-7). A fork starts without one.
+     * Written only on a root: the conversation's own notification level; null — the owner's default. A fork starts
+     * without one.
      */
     notificationLevel: text('notification_level'),
     /**
-     * Set only on a root (history-organisation design-server.md, KD-1): the conversation's place in the owner's list —
+     * Set only on a root: the conversation's place in the owner's list —
      * pinned (the time, last pinned first) or in the owner's section; neither — in the dates groups. A deleted section
      * sets its conversations' reference to null.
      */
@@ -151,14 +181,18 @@ export const conversations = app.table(
     projectId: uuid('project_id').references(() => projects.id, {
       onDelete: 'restrict',
     }),
+    /** Has a meaning only on a root: it tells the owner's assistant how its work ends and when it waits for the owner. */
+    followedByAssistant: boolean('followed_by_assistant')
+      .notNull()
+      .default(false),
     /** Set only on a root: when the owner archived it; the place stays, so a return puts it back. */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
-    /** The owner's runs of an agent through its versions: the first-run mark and the chat listing's counts. */
+    /** The owner's runs of an agent through its versions: the counts of the chat listing. */
     index('conversations_owner_version_idx').on(t.ownerId, t.agentVersionId),
-    /** The past tasks of an agent across every owner (self-learning design-training.md, KD-2). */
+    /** The past tasks of an agent across every owner. */
     index('conversations_agent_version_idx').on(t.agentVersionId),
     /** The cascade from a parent conversation. */
     index('conversations_parent_idx').on(t.parentId),
@@ -172,7 +206,7 @@ export const conversations = app.table(
     index('conversations_owner_page_idx')
       .on(t.ownerId, t.updatedAt.desc(), t.id.desc())
       .where(sql`${t.parentId} IS NULL`),
-    /** The titles a search finds (conversation-search KD-3); the condition is the repository's `isRoot`. */
+    /** The titles a search finds; the condition is the repository's `isRoot`. */
     index('conversations_title_search_idx')
       .using('gin', searchVector(t.title))
       .where(sql`${t.parentId} IS NULL`),
@@ -184,7 +218,7 @@ export const conversations = app.table(
       'conversations_root_check',
       sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null) and (${t.parentId} is null or (${t.pinnedAt} is null and ${t.sectionId} is null and ${t.archivedAt} is null and ${t.projectId} is null))`,
     ),
-    /** One place at a time: a pinned conversation is in no section (KD-1, Invariant 1). */
+    /** One place at a time: a pinned conversation is in no section (Invariant 1). */
     check(
       'conversations_place_check',
       sql`${t.pinnedAt} is null or ${t.sectionId} is null`,

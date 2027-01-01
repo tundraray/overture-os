@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  NotepadDocuments,
+  signalChange,
   type UserAccept,
   type UserRead,
   type UserReject,
   type UserRevert,
-  NotepadDocuments,
-  signalConversation,
 } from '@overture-os/agents';
 import type {
   AcceptProposalBody,
@@ -20,11 +21,13 @@ import {
   Db,
   DocumentsRepository,
   RuntimeTasksRepository,
+  TrainingsRepository,
 } from '@overture-os/db';
-import { apiError, httpError } from '../../common/api-error';
-import { documentNumber } from '../../common/document-number';
-import { ItemAccess, liveThreadId } from '../../space/item-access';
-import { TrainingService } from '../../training/training.service';
+
+import { apiError, documentNumber, httpError } from '../../common';
+import { ItemAccess, liveThreadId } from '../../space';
+import { TrainingService } from '../../training';
+
 import { toDocument, toDocumentVersionSummary } from './document-view';
 
 /**
@@ -40,11 +43,12 @@ export class DocumentsService {
     private readonly documentRows: DocumentsRepository,
     /** The rule of changing a document. */
     @Inject(NotepadDocuments) private readonly notepad: NotepadDocuments,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
     /** The rule of a trainer's conversation: whether it takes a message, so whether its documents are read-only. */
     private readonly training: TrainingService,
+    private readonly trainings: TrainingsRepository,
   ) {}
 
   async document(viewerId: string, documentId: string): Promise<Document> {
@@ -117,17 +121,20 @@ export class DocumentsService {
   ): Promise<DocumentVersion> {
     const { item } = await this.access.document(viewerId, documentId, 'edit');
     const number = documentNumber(version);
+
     const found =
       number === undefined
         ? undefined
         : await this.documentRows.version(item.id, number);
+
     if (found === undefined) throw httpError('DOCUMENT_NOT_FOUND');
+
     return { ...toDocumentVersionSummary(found), text: found.text };
   }
 
   /** The document's conversation takes no changes: a trainer's conversation while it takes no message. */
   async readOnly(rootId: string): Promise<boolean> {
-    const training = await this.training.ofConversation(rootId);
+    const training = await this.trainings.find(rootId);
     return (
       training !== undefined &&
       (await this.training.closedReason(training)) !== null
@@ -149,27 +156,38 @@ export class DocumentsService {
       documentId,
       'edit',
     );
+
     if (await this.readOnly(item.rootId)) throw httpError('DOCUMENT_READ_ONLY');
+
     return this.db.transaction(async () => {
       const outcome = await write({ ...item, userId: viewerId });
       if (outcome.kind === 'no_proposal') throw httpError('PROPOSAL_NOT_FOUND');
-      if (outcome.kind === 'proposal_changed')
+      if (outcome.kind === 'proposal_changed') {
         throw httpError('PROPOSAL_CHANGED');
-      if (outcome.kind === 'changed')
+      }
+      if (outcome.kind === 'changed') {
         throw httpError('DOCUMENT_VERSION_CONFLICT');
-      if (outcome.kind === 'invalid_source')
+      }
+      if (outcome.kind === 'invalid_source') {
         throw apiError(400, 'VALIDATION_FAILED', [
           'version: the current version or a version the document never had',
         ]);
+      }
+
       const threadId = liveThreadId(item);
-      if (threadId !== null)
-        await signalConversation(this.signals, {
+      if (threadId !== null) {
+        await signalChange(this.signals, {
           ownerId: item.ownerId,
-          event: { type: 'change', data: { threadId, kind: 'documents' } },
+          threadId,
+          kind: 'documents',
         });
+      }
+
       const written = await this.documentRows.find(item.id);
-      if (written === undefined)
+      if (written === undefined) {
         throw new Error(`Document ${item.id} is gone while written`);
+      }
+
       return toDocument({ access, item: written }, false);
     });
   }

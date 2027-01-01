@@ -1,36 +1,37 @@
 'use client';
 
-import { AppLink, useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
-import { PageContainer } from '../../page-container';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { sharedWithViewer, shownInLibrary } from './record-rules';
-import { useInChat } from './use-in-chat';
-import { PageHeader } from '../../page-header';
-import { CardGrid } from './record-card';
-import { LoadingGroups, RecordGroup } from './record-group';
-import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ChevronDownIcon, PlusIcon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import { useStore } from 'zustand';
+
+import { newRecordPath, recordPath } from '@overture-os/client';
 import {
   LanguageSchema,
   type Language,
   type RecordSummary,
 } from '@overture-os/contracts';
+
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  PageContainer,
+  ReadError,
+} from '../../elements';
+import { AppLink, builtinName, cn, useAppPlatform } from '../../lib';
+import { useFocusPageTitle, useShellServices } from '../../lib/shell';
+import { PageHeader } from '../../shared';
+
 import { LibraryCard } from './library-card';
+import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
+import { CardGrid } from './record-card';
+import { LoadingGroups, RecordGroup } from './record-group';
+import { sharedWithViewer, shownInLibrary } from './record-rules';
+import { useInChat } from './use-in-chat';
 import { useLibraryListRead } from './use-library-list-read';
-import { newRecordPath, recordPath } from '@overture-os/client';
 
 /** A group of one turned-on plugin: the plugin and its records of the active release. */
 type PluginGroup = { plugin: RecordSummary; records: RecordSummary[] };
@@ -57,6 +58,7 @@ function groupsOf(
     .sort((a, b) =>
       builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
     );
+
   const plugins = shown.filter((record) => record.kind === 'plugin');
   return {
     mine: shown.filter(
@@ -87,7 +89,6 @@ function groupsOf(
 export function LibraryScreen() {
   const { libraryIndex } = useShellServices();
   const { status, records } = useStore(libraryIndex);
-  const logger = useLogger();
   const inChat = useInChat();
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
@@ -98,10 +99,31 @@ export function LibraryScreen() {
 
   useLibraryListRead();
 
-  // After the move to the page, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [logger]);
+  useFocusPageTitle();
+
+  const groupList = () => {
+    if (records !== null) {
+      return (
+        <LibraryGroups
+          groups={groupsOf(records, locale)}
+          onCreateInChat={createInChat}
+          onNewPlugin={newPlugin}
+        />
+      );
+    }
+
+    return status === 'error' ? (
+      <ReadError
+        text={t('screen.failed')}
+        onRetry={() => void libraryIndex.refresh()}
+      />
+    ) : (
+      <LoadingGroups
+        label={t('screen.loading')}
+        titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
+      />
+    );
+  };
 
   return (
     <PageContainer variant="wide">
@@ -111,24 +133,7 @@ export function LibraryScreen() {
       {mayLead && (
         <NewPluginDialog open={creating} onOpenChange={setCreating} />
       )}
-      {records === null && status === 'error' ? (
-        <ListLoadError
-          text={t('screen.failed')}
-          retry={t('retry')}
-          onRetry={() => void libraryIndex.refresh()}
-        />
-      ) : records === null ? (
-        <LoadingGroups
-          label={t('screen.loading')}
-          titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
-        />
-      ) : (
-        <LibraryGroups
-          groups={groupsOf(records, locale)}
-          onCreateInChat={createInChat}
-          onNewPlugin={newPlugin}
-        />
-      )}
+      {groupList()}
     </PageContainer>
   );
 }
@@ -235,27 +240,6 @@ function Cards({
         <LibraryCard key={record.id} record={record} showSource={showSource} />
       ))}
     </CardGrid>
-  );
-}
-
-/** A list that could not be read: the reason and "Retry" in the middle of the area. */
-function ListLoadError({
-  text,
-  retry,
-  onRetry,
-}: {
-  text: string;
-  retry: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
-      <p role="alert">{text}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        <RotateCwIcon aria-hidden />
-        {retry}
-      </Button>
-    </div>
   );
 }
 

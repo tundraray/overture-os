@@ -1,12 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SCREEN_EDIT, useShellServices } from '@overture-os/ui';
+
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+import { SCREEN_EDIT, useShellServices } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 /** A row's level and its marks; the marks count only while the level is `pick`. */
 export type LevelValue<L extends string, M> = { level: L; marks: M };
+
+/** The marks a save sends: those of a level left behind stay in the draft's memory, only `pick` sends them. */
+export const sentMarks = <Mark>({
+  level,
+  marks,
+}: LevelValue<string, readonly Mark[]>): Mark[] =>
+  level === 'pick' ? [...marks] : [];
 
 /** One row of a level tab: a server of a role or a user, or a role of a server. */
 export type DraftRow<L extends string, M> = {
@@ -24,7 +33,7 @@ type LevelDraftOptions<R, L extends string, M> = {
   /** The value of a row the answer does not hold: a role of a server without access. */
   blank: LevelValue<L, M>;
   sameMarks: (a: M, b: M) => boolean;
-  /** The marks "Selected" starts with when the row comes from `from` (UXRD KD-10), by the response shown. */
+  /** The marks "Selected" starts with when the row comes from `from`, by the response shown. */
   startPick: (key: string, from: LevelValue<L, M>, shown: R | undefined) => M;
   /** Sends the changed rows; answers the route's response after the save. */
   save: (changed: readonly DraftRow<L, M>[]) => Promise<R>;
@@ -35,7 +44,7 @@ export type LevelDraft<L extends string, M> = {
   /** The row as the screen shows it: the draft, otherwise the saved value. */
   value: (key: string) => LevelValue<L, M>;
   isChanged: (key: string) => boolean;
-  /** Changed rows, not marks: a row with a new level and new marks is one (access-level-editor, States). */
+  /** Changed rows, not marks: a row with a new level and new marks is one. */
   changedCount: number;
   setLevel: (key: string, level: L) => void;
   setMarks: (key: string, marks: M) => void;
@@ -57,9 +66,9 @@ export type LevelDraftState<R, L extends string, M> = {
 };
 
 /**
- * The draft of a level tab (access-levels KD-7, UXRD KD-10, KD-11): it lives on the page, so switching tabs keeps
- * it, and while it has changes the shell's `leaveGuard` asks MC-37 before leaving. "Save" sends only the
- * changed rows and takes the answer as the saved rows until the next read; a refusal leaves every change on screen.
+ * The draft of a level tab: it lives on the page, so switching tabs keeps it, and while it has changes the shell's
+ * `leaveGuard` asks before leaving. "Save" sends only the changed rows and takes the answer as the saved rows until the
+ * next read; a refusal leaves every change on screen.
  */
 export function useLevelDraft<R, L extends string, M>({
   read,
@@ -74,15 +83,19 @@ export function useLevelDraft<R, L extends string, M>({
   // The answer of the last save replaces the read it was made on: the route is not read again after a save,
   // and a new read (a retry, another record) supersedes the answer.
   const [answered, setAnswered] = useState<{ read: R; value: R } | null>(null);
+
   const shown =
     answered !== null && answered.read === read ? answered.value : read;
+
   const [draft, setDraft] = useState<ReadonlyMap<string, LevelValue<L, M>>>(
     new Map(),
   );
+
   // The marks a row had when it left "Selected", shown again when it comes back before a save.
   const [pickMemory, setPickMemory] = useState<ReadonlyMap<string, M>>(
     new Map(),
   );
+
   const [status, setStatus] = useState<DraftStatus>('idle');
   const [error, setError] = useState<unknown>(null);
   const [expanded, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
@@ -97,10 +110,12 @@ export function useLevelDraft<R, L extends string, M>({
       ),
     [shown, rowsOf],
   );
+
   const savedValue = useCallback(
     (key: string): LevelValue<L, M> => savedByKey.get(key) ?? blank,
     [savedByKey, blank],
   );
+
   const same = useCallback(
     (a: LevelValue<L, M>, b: LevelValue<L, M>): boolean =>
       a.level === b.level &&
@@ -115,10 +130,12 @@ export function useLevelDraft<R, L extends string, M>({
   const put = (key: string, next: LevelValue<L, M>): void => {
     setError(null);
     if (status === 'saved' || status === 'failed') setStatus('idle');
+
     setDraft((current) => {
       const updated = new Map(current);
       if (same(next, savedValue(key))) updated.delete(key);
       else updated.set(key, next);
+
       return updated;
     });
   };
@@ -126,16 +143,20 @@ export function useLevelDraft<R, L extends string, M>({
   const setLevel = (key: string, level: L): void => {
     const current = value(key);
     if (current.level === level) return;
-    if (current.level === 'pick')
+    if (current.level === 'pick') {
       setPickMemory((memory) => new Map(memory).set(key, current.marks));
+    }
     if (level !== 'pick') {
       put(key, { level, marks: current.marks });
       return;
     }
+
     const stored = savedValue(key);
+
     const marks =
       pickMemory.get(key) ??
       (stored.level === 'pick' ? stored.marks : startPick(key, current, shown));
+
     put(key, { level, marks });
   };
 
@@ -151,42 +172,54 @@ export function useLevelDraft<R, L extends string, M>({
 
   const submit = async (): Promise<void> => {
     if (draft.size === 0 || status === 'saving') return;
+
     const changed = [...draft].map(([key, next]) => ({ key, value: next }));
     setError(null);
     setStatus('saving');
+
     try {
       const after = await save(changed);
       if (read !== undefined) setAnswered({ read, value: after });
+
       setDraft(new Map());
       setPickMemory(new Map());
       setStatus('saved');
     } catch (refusal) {
-      if (isApiRequestError(refusal))
+      if (isApiRequestError(refusal)) {
         logger.warn(`${logEvent}: refused`, {
           changed: changed.length,
           ...describeApiError(refusal),
         });
-      else logger.error(`${logEvent}: failed`, { error: refusal });
+      } else {
+        logger.error(`${logEvent}: failed`, { error: refusal });
+      }
+
       setError(refusal);
       setStatus('failed');
     }
   };
 
   const changedCount = draft.size;
+
   useEffect(() => {
-    if (changedCount > 0)
+    if (changedCount > 0) {
       leaveGuard.hold(SCREEN_EDIT, { kind: 'access', changes: changedCount });
-    else leaveGuard.release(SCREEN_EDIT);
+    } else {
+      leaveGuard.release(SCREEN_EDIT);
+    }
   }, [changedCount, leaveGuard]);
+
   useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
 
   const setExpanded = useCallback(
     (key: string, open: boolean): void =>
       setExpandedRows((current) => {
         if (current.has(key) === open) return current;
+
         const next = new Set(current);
         if (open) next.add(key);
         else next.delete(key);
+
         return next;
       }),
     [],

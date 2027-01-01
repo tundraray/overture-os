@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ProviderTypeSchema,
@@ -8,11 +9,13 @@ import {
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
-import { IdentityProvidersRepository, Db } from '@overture-os/db';
-import { AuditLog } from '../../audit/audit-log';
-import { isUuid } from '../../common/is-uuid';
+import { Db, IdentityProvidersRepository } from '@overture-os/db';
+
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
+
 import {
   isComplete,
   parseProviderType,
@@ -22,11 +25,10 @@ import {
   type Provider,
   type ProviderOptionsInput,
 } from './provider-options';
-import { httpError } from '../../common/api-error';
 
 /**
  * The provider fields an audit entry keeps. The secret appears only when the admin sent a new one,
- * under its own name, so `AuditLog` writes `secret_changed` (AC-11.2).
+ * under its own name, so `AuditLog` writes `secret_changed`.
  */
 function auditState(
   provider: Omit<Provider, 'id'>,
@@ -54,7 +56,7 @@ function stateFields(provider: Omit<Provider, 'id'>) {
 }
 
 /**
- * Sign-in providers under an administrator (KD-1, DC-6, AC-03.1, AC-03.5). A provider is created
+ * Sign-in providers under an administrator. A provider is created
  * disabled; the settings of its type are checked before anything is stored; the secret never leaves
  * the server in an answer, the log or the audit.
  */
@@ -78,12 +80,8 @@ export class ProvidersService {
   }
 
   /** The enabled providers in creation order: the buttons of the sign-in page. */
-  async buttons(): Promise<ProviderButtonList> {
-    const rows = await this.providers.listEnabled();
-    return rows.map((row) => ({
-      ...row,
-      type: ProviderTypeSchema.parse(row.type),
-    }));
+  buttons(): Promise<ProviderButtonList> {
+    return this.providers.listEnabled();
   }
 
   /** One provider with the data for its registration at the provider. 404 PROVIDER_NOT_FOUND. */
@@ -99,25 +97,30 @@ export class ProvidersService {
   ): Promise<ProviderView> {
     const startedAt = Date.now();
     const type = parseProviderType(body.type);
+
     const options = await resolveProviderOptions({
       type,
       stored: {},
       input: body.options,
-      fetch: globalThis.fetch,
     });
+
     const publicUrl = await this.settings.publicUrlFor();
+
     const provider = await this.db.transaction(async () => {
       const created = toProvider(
         await this.providers.insert({ type, name: body.name, options }),
       );
+
       await this.recordChange(
         actorId,
         created.id,
         null,
         auditState(created, body.options),
       );
+
       return created;
     });
+
     this.logger.info('provider created', {
       actorId,
       objectType: 'provider',
@@ -127,6 +130,7 @@ export class ProvidersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.toView(provider, publicUrl);
   }
 
@@ -142,6 +146,7 @@ export class ProvidersService {
   ): Promise<ProviderView> {
     const startedAt = Date.now();
     const before = await this.findOr404(providerId);
+
     const after: Provider = {
       ...before,
       name: body.name ?? before.name,
@@ -150,9 +155,9 @@ export class ProvidersService {
         type: before.type,
         stored: before.options,
         input: body.options,
-        fetch: globalThis.fetch,
       }),
     };
+
     if (after.enabled && !isComplete(after.type, after.options)) {
       this.logger.info('provider enable refused', {
         actorId,
@@ -161,11 +166,15 @@ export class ProvidersService {
         outcome: 'rejected',
         reason: 'incomplete',
       });
+
       throw httpError('PROVIDER_INCOMPLETE');
     }
+
     const publicUrl = await this.settings.publicUrlFor();
+
     await this.db.transaction(async () => {
       await this.providers.update(providerId, after);
+
       await this.recordChange(
         actorId,
         providerId,
@@ -173,6 +182,7 @@ export class ProvidersService {
         auditState(after, body.options),
       );
     });
+
     this.logger.info('provider updated', {
       actorId,
       objectType: 'provider',
@@ -183,6 +193,7 @@ export class ProvidersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.toView(after, publicUrl);
   }
 
@@ -192,7 +203,6 @@ export class ProvidersService {
       type: provider.type,
       name: provider.name,
       enabled: provider.enabled,
-      complete: isComplete(provider.type, provider.options),
       options: toOptionsView(provider.type, provider.options),
       providerData: {
         redirectUri: redirectUriOf(publicUrl, provider.id),
@@ -221,8 +231,10 @@ export class ProvidersService {
   /** A provider id that is not a UUID answers 404 like a missing one. */
   private async findOr404(providerId: string): Promise<Provider> {
     if (!isUuid(providerId)) throw httpError('PROVIDER_NOT_FOUND');
+
     const row = await this.providers.find(providerId);
     if (row === undefined) throw httpError('PROVIDER_NOT_FOUND');
+
     return toProvider(row);
   }
 }

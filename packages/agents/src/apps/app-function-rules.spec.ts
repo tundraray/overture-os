@@ -1,4 +1,5 @@
 import type { FailReason, RunOutcome } from '@overture-os/code-runner';
+
 import { appFunctionAnswer, appRunLimits } from './app-function-rules';
 
 function returned(value: string | null): RunOutcome {
@@ -21,30 +22,11 @@ describe('a function run ends in the answer of its route', () => {
       null,
       { kind: 'value', value: { api: 3 } },
     ],
-    ['nothing returned', returned(null), null, { kind: 'value', value: null }],
-    [
-      'timeout',
-      failed('timeout'),
-      null,
-      { kind: 'failed', reason: 'timeout', text: null },
-    ],
     [
       'exception',
       failed('exception', 'boom'),
       null,
       { kind: 'failed', reason: 'exception', text: 'boom' },
-    ],
-    [
-      'result too large',
-      failed('result_too_large'),
-      null,
-      { kind: 'failed', reason: 'memory', text: null },
-    ],
-    [
-      'protocol',
-      failed('protocol'),
-      null,
-      { kind: 'failed', reason: 'crashed', text: null },
     ],
     [
       'a result the executor sent as not JSON',

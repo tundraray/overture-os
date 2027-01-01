@@ -1,12 +1,14 @@
 import { mergeStatements } from '@openuidev/lang-core';
-import type {
-  AppContent,
-  AppFunction,
-  RecordBody,
-  ToolRefusalReason,
+
+import {
+  AppBodyContentSchema,
+  type AppBodyContent,
+  type AppFunction,
+  type RecordBody,
+  type ToolRefusalReason,
 } from '@overture-os/contracts';
-import type { Refused } from '../library/library.types';
-import { isPersonalOf } from '../library/records/plugin-rules';
+
+import { isPersonalOf, type Refused } from '../library';
 
 /**
  * The decisions of the app build tools of the main chat: which app an `edit_app` call may change, the version its
@@ -27,6 +29,7 @@ export interface BuildRefusal {
 
 const APP_UNAVAILABLE_TEXT =
   'appId: there is no app with this id that you can see; find it with list_records';
+
 const NOT_OWNER_TEXT = 'appId: the app is not yours; only its owner changes it';
 
 /**
@@ -42,19 +45,26 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
   | {
       readonly kind: 'allowed';
       readonly record: Candidate;
-      readonly content: AppContent;
+      readonly content: AppBodyContent;
     } {
-  if (record === undefined || record.body.kind !== 'app')
+  if (record?.body.kind !== 'app') {
     return {
       kind: 'refused',
       refusal: { reason: 'record_unavailable', text: APP_UNAVAILABLE_TEXT },
     };
-  if (!isPersonalOf(record, viewerId))
+  }
+  if (!isPersonalOf(record, viewerId)) {
     return {
       kind: 'refused',
       refusal: { reason: 'read_only', text: NOT_OWNER_TEXT },
     };
-  return { kind: 'allowed', record, content: record.body.content };
+  }
+
+  return {
+    kind: 'allowed',
+    record,
+    content: AppBodyContentSchema.parse(record.body.content),
+  };
 }
 
 /**
@@ -62,7 +72,7 @@ export function appEditTarget<Candidate extends AppRecordCandidate>(
  * colleague's app, an app gone or changed meanwhile. A refusal about an agent's content is a defect here: an app has none.
  */
 export function buildRefusalOf(refused: Refused, name: string): BuildRefusal {
-  if (refused.refusal === 'program_invalid')
+  if (refused.refusal === 'program_invalid') {
     return {
       reason: 'invalid_arguments',
       text: [
@@ -73,6 +83,8 @@ export function buildRefusalOf(refused: Refused, name: string): BuildRefusal {
         ),
       ].join('\n'),
     };
+  }
+
   switch (refused.refusal) {
     case 'name_taken':
       return {
@@ -116,18 +128,21 @@ export function mergeAppEdit({
   current,
   edit,
 }: {
-  readonly current: AppContent;
+  readonly current: AppBodyContent;
   readonly edit: AppEdit;
-}): AppContent {
+}): AppBodyContent {
   const replacing = new Map(edit.functions.map((fn) => [fn.name, fn]));
   const removed = new Set(edit.removeFunctions);
+
   const kept = current.functions
     .filter((fn) => !removed.has(fn.name))
     .map((fn) => replacing.get(fn.name) ?? fn);
+
   const keptNames = new Set(current.functions.map((fn) => fn.name));
   const added = edit.functions.filter((fn) => !keptNames.has(fn.name));
   return {
     program: mergeStatements(current.program, edit.patch, ROOT_STATEMENT),
     functions: [...kept, ...added],
+    actions: [],
   };
 }

@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  Renderer,
+  type OpenUIError,
+  type ParseResult,
+} from '@openuidev/react-lang';
+import { InfoIcon } from 'lucide-react';
+import {
   useEffect,
   useEffectEvent,
   useMemo,
@@ -10,29 +16,26 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { InfoIcon } from 'lucide-react';
-import {
-  Renderer,
-  type OpenUIError,
-  type ParseResult,
-} from '@openuidev/react-lang';
-import { useLogger } from '../../app-platform';
+
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
+import { appCallClient } from './app-call-client';
 import { consentGate, openedGate } from './app-consent';
 import { AppConsentScreen } from './app-consent-screen';
+import { FixNotDrawnButton } from './app-fix';
 import { appComponentLibrary } from './app-library';
 import type { AppRecord } from './app-read';
-import { AppSendCard } from './app-send-card';
-import { FixNotDrawnButton } from './app-fix';
-import { appCallClient } from './app-call-client';
 import {
   AppScreenContext,
   type ChatMessage,
   type ToChat,
   type ToField,
 } from './app-screen-context';
+import { AppSendCard } from './app-send-card';
 import { createCallLog } from './call-log';
+import { pluginCalls, type OpenPlugin } from './plugin-calls';
 import { createSendGate } from './send-gate';
-import { useShellServices } from '../../lib/shell/shell-services';
 
 /**
  * The statements the renderer dropped while parsing or drawing, by name: a statement's name, or the component that
@@ -46,6 +49,7 @@ function droppedStatements(errors: readonly OpenUIError[]): string[] {
         error.severity !== 'warning',
     )
     .map((error) => error.statementId ?? error.component ?? error.code);
+
   return [...new Set(names)];
 }
 
@@ -56,11 +60,14 @@ function droppedStatements(errors: readonly OpenUIError[]): string[] {
  */
 export function AppView({
   record,
+  plugin,
   onUnavailable,
   toChat,
   toField,
 }: {
   record: AppRecord;
+  /** The shipped plugin the app belongs to; null — a personal app. */
+  plugin: OpenPlugin | null;
   onUnavailable: () => void;
   /** Sends a text to the host's conversation; null — none to send to. The screen asks first for a colleague's app. */
   toChat: ToChat | null;
@@ -74,6 +81,7 @@ export function AppView({
     dispatch('given');
     // The focus goes to the app's region, which the host draws around the screen.
     rootRef.current?.closest<HTMLElement>('section[aria-label]')?.focus();
+
     announcer
       .getState()
       .announce('apps.consent.running', { name: record.name });
@@ -84,6 +92,7 @@ export function AppView({
       {gate.running ? (
         <AppBody
           record={record}
+          plugin={plugin}
           onUnavailable={onUnavailable}
           onConsentRequired={() => dispatch('required')}
           toChat={toChat}
@@ -106,12 +115,14 @@ export function AppView({
  */
 function AppBody({
   record,
+  plugin,
   onUnavailable,
   onConsentRequired,
   toChat,
   toField,
 }: {
   record: AppRecord;
+  plugin: OpenPlugin | null;
   onUnavailable: () => void;
   onConsentRequired: () => void;
   toChat: ToChat | null;
@@ -122,10 +133,18 @@ function AppBody({
   const [log] = useState(createCallLog);
   const [sendGate] = useState(() => createSendGate({ mine }));
   const logger = useLogger();
+
   const client = useMemo(
-    () => appCallClient({ appId, log, logger }),
-    [appId, log, logger],
+    () =>
+      appCallClient({
+        appId,
+        plugin: plugin === null ? null : pluginCalls(plugin),
+        log,
+        logger,
+      }),
+    [appId, plugin, log, logger],
   );
+
   const [program, setProgram] = useState<ParseResult | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
   const unavailable = useStore(log, (state) => state.unavailable);
@@ -133,13 +152,17 @@ function AppBody({
   const pending = useStore(sendGate, (state) => state.pending);
 
   const goneForViewer = useEffectEvent(onUnavailable);
+
   useEffect(() => {
     if (unavailable) goneForViewer();
   }, [unavailable]);
+
   const askConsent = useEffectEvent(onConsentRequired);
+
   useEffect(() => {
     if (consentRequired) askConsent();
   }, [consentRequired]);
+
   // A waiting message leaves with the screen: its button stops waiting, and nothing is sent.
   useEffect(() => () => sendGate.getState().decline(), [sendGate]);
 
@@ -147,6 +170,7 @@ function AppBody({
     () => ({
       client,
       log,
+      plugin,
       program,
       send:
         toChat === null
@@ -155,8 +179,20 @@ function AppBody({
       fix: mine ? { appName: name, toField } : null,
       cardWaiting: pending !== null,
     }),
-    [client, log, program, toChat, sendGate, mine, name, toField, pending],
+    [
+      client,
+      log,
+      plugin,
+      program,
+      toChat,
+      sendGate,
+      mine,
+      name,
+      toField,
+      pending,
+    ],
   );
+
   return (
     <AppScreenContext.Provider value={screen}>
       <Renderer.Root
@@ -168,12 +204,15 @@ function AppBody({
           const names = droppedStatements(errors);
           // The renderer reports on every parse; only a new set of dropped statements is logged.
           if (names.join() === dropped.join()) return;
+
           setDropped(names);
-          if (names.length > 0)
+
+          if (names.length > 0) {
             logger.warn('apps: statements not drawn', {
               appId,
               statements: names,
             });
+          }
         }}
       >
         <AppContentSlot />

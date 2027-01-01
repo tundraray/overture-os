@@ -1,10 +1,6 @@
 'use client';
 
-import { useCopyToClipboard } from '../use-copy-to-clipboard';
-import { Button } from '../button';
-import { cn } from '../utils';
-import { TooltipIconButton } from '../tooltip-icon-button';
-import { isSaveShortcut } from '../keyboard-shortcuts';
+import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -16,43 +12,46 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useLogger } from '../app-platform';
-import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import {
   DOCUMENT_MAX_CHARS,
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
+
 import {
+  Button,
   CAPTION,
+  Counter,
   FormChoice,
   FormError,
-  Counter,
   textOverflow,
-} from './form-parts';
-import { diffTextLines } from './line-diff';
-import { TextDiff } from './text-diff';
+  TooltipIconButton,
+  useCopyToClipboard,
+} from '../elements';
+import { cn, isNotFound, isSaveShortcut, useLogger } from '../lib';
+import { useShellServices, type EditDraft } from '../lib/shell';
 
-import type { BlockEditor } from './block-editor/block-editor';
-import { BlockEditorView } from './block-editor/block-editor-view';
-import { scrollerOf } from './block-editor/text-place';
-import { TouchToolbar } from './block-editor/touch-toolbar';
+import { scrollerOf, TouchToolbar, type BlockEditor } from './block-editor';
+import { BlockEditorView } from './block-editor-view';
 import { isReadOnly } from './document-access';
-import { useVersionAuthor } from './document-versions';
 import {
   DocumentCommentedText,
-  type DocumentTextComments,
   DocumentText,
-  describeDocumentError as describeApiError,
-  isDocumentRequestError as isApiRequestError,
-  useDocumentPlatform,
-} from './document-platform';
-import type { EditableDocument } from '@overture-os/client';
+  type DocumentTextComments,
+} from './document-parts';
+import { useVersionAuthor } from './document-versions';
+import { diffTextLines } from './line-diff';
+import { TextDiff } from './text-diff';
 import { useSavedShown } from './use-saved-shown';
-import type { EditDraft } from './edit-drafts';
 
 const SAVE_EVENT = '[web-feed] document save';
 
@@ -66,7 +65,7 @@ const errorKind = (cause: unknown) => ({
 export type LostAccess = 'forbidden' | 'gone';
 
 /** The row counts the characters left once fewer than this many are. */
-const LEFT_SHOWN_BELOW = 5_000;
+const LEFT_SHOWN_BELOW = 5000;
 /** The estimate is not exact, so the text is measured from further off. */
 const LEFT_MEASURED_BELOW = 10_000;
 const MEASURE_PAUSE_MS = 500;
@@ -115,11 +114,7 @@ export function DocumentEditor({
   const tEditor = useTranslations('agents.documents.editor');
   const format = useFormatter();
   const authorOf = useVersionAuthor();
-  const {
-    apiClient,
-    editDrafts,
-    readErrors: { isNotFound },
-  } = useDocumentPlatform();
+  const { apiClient, editDrafts } = useShellServices();
   const logger = useLogger();
   const { editor, saving, baseVersion } = draft;
   const changed = useStore(editor.state, (state) => state.changed);
@@ -141,6 +136,7 @@ export function DocumentEditor({
   // The save's outcome is read from the draft: a tab body that is gone can have started it.
   if (saving !== wasSaving) {
     setWasSaving(saving);
+
     if (!saving && !changed) {
       setCompared(null);
       setJustSaved(true);
@@ -157,7 +153,9 @@ export function DocumentEditor({
           at: format.dateTime(new Date(document.updatedAt), 'dayTime'),
         }
       : null;
+
   const choosing = choosingFrom === baseVersion;
+
   const comparison = useMemo(
     () =>
       compared === null ? undefined : diffTextLines(document.text, compared),
@@ -168,6 +166,7 @@ export function DocumentEditor({
   useEffect(() => {
     if (!changed) editDrafts.refresh(draftKey, document);
   }, [changed, editDrafts, draftKey, document]);
+
   useCaretAboveRows(editor, rowsRef);
 
   /** The edit as Markdown; null when it could not be written. */
@@ -179,6 +178,7 @@ export function DocumentEditor({
         documentId: document.id,
         ...errorKind(cause),
       });
+
       return null;
     }
   }
@@ -187,6 +187,7 @@ export function DocumentEditor({
   function assemble(): string | null {
     const text = readMarkdown();
     if (text === null) setError(t('saveFailed'));
+
     return text;
   }
 
@@ -194,53 +195,61 @@ export function DocumentEditor({
   function textToSave(): string | null {
     const text = assemble();
     if (text === null) return null;
+
     const over = textOverflow(text, DOCUMENT_MAX_CHARS);
     if (over === 0) return text;
+
     // The text is on the page and the error has taken its focus before the caret goes back.
     flushSync(() => {
       setCompared(null);
       setError(tEditor('cut', { count: over, limit: DOCUMENT_MAX_CHARS }));
     });
+
     editor.view.focus();
     return null;
   }
 
   async function put(expectedVersion: number): Promise<void> {
-    if (saving) return;
     setError(null);
     const text = textToSave();
     if (text === null) return;
+
     const fields = {
       documentId: document.id,
       expectedVersion,
       // The log names the save and the length, never the text.
       length: text.length,
     };
+
     editDrafts.setSaving(draftKey, true);
+
     try {
       const answer = await apiClient.saveDocument(document.id, {
         text,
         expectedVersion,
       });
+
       logger.info(SAVE_EVENT, { ...fields, version: answer.version });
       editDrafts.saved(draftKey, { text, version: answer.version });
       const { activeElement, body } = window.document;
+
       onSaved(
         answer,
         activeElement === body ||
           rootRef.current?.contains(activeElement) === true,
       );
     } catch (cause) {
-      if (isApiRequestError(cause))
+      if (isApiRequestError(cause)) {
         logger.warn(`${SAVE_EVENT}: refused`, {
           ...fields,
           ...describeApiError(cause),
         });
-      else
+      } else {
         logger.error(`${SAVE_EVENT}: failed`, {
           ...fields,
           ...errorKind(cause),
         });
+      }
       if (
         isApiRequestError(cause) &&
         cause.code === ThreadsErrorCodeSchema.enum.DOCUMENT_VERSION_CONFLICT
@@ -256,7 +265,9 @@ export function DocumentEditor({
       } else if (isNotFound(cause)) {
         setLostOnSave('gone');
         onRefused();
-      } else setError(t('saveFailed'));
+      } else {
+        setError(t('saveFailed'));
+      }
     } finally {
       editDrafts.setSaving(draftKey, false);
     }
@@ -265,8 +276,11 @@ export function DocumentEditor({
   const save = (): void => {
     if (saving || !changed || lost !== null) return;
     // Changed under the edit: the choice first, no request.
-    if (changedUnder !== null) setChoosingFrom(baseVersion);
-    else void put(baseVersion);
+    if (changedUnder === null) {
+      void put(baseVersion);
+    } else {
+      setChoosingFrom(baseVersion);
+    }
   };
 
   const takeCurrent = async (): Promise<void> => {
@@ -274,19 +288,36 @@ export function DocumentEditor({
       setError(t('loadError'));
       return;
     }
+
     setCompared(null);
     setError(null);
   };
 
   const onTextKeyDown = (event: KeyboardEvent): void => {
     if (!isSaveShortcut(event)) return;
+
     event.preventDefault();
     save();
   };
 
   // Nothing typed is lost when the document turns read-only under an edit.
-  if (isReadOnly(document) && !changed)
+  if (isReadOnly(document) && !changed) {
     return <DocumentText text={document.text} />;
+  }
+
+  const saveState = () =>
+    changed ? (
+      <SaveRow
+        editor={editor}
+        readMarkdown={readMarkdown}
+        saving={saving}
+        textShown={compared === null}
+        onSave={save}
+        onCancel={onCancel}
+      />
+    ) : (
+      savedShown && <SavedRow />
+    );
 
   return (
     <DocumentCommentedText
@@ -358,23 +389,14 @@ export function DocumentEditor({
               />
             )}
             {error !== null && <FormError>{error}</FormError>}
-            {lost !== null ? (
+            {lost === null ? (
+              saveState()
+            ) : (
               <AccessLost
                 reason={lost}
                 assemble={assemble}
                 onGiveUp={onGiveUp}
               />
-            ) : changed ? (
-              <SaveRow
-                editor={editor}
-                readMarkdown={readMarkdown}
-                saving={saving}
-                textShown={compared === null}
-                onSave={save}
-                onCancel={onCancel}
-              />
-            ) : (
-              savedShown && <SavedRow />
             )}
           </div>
         </div>
@@ -391,26 +413,34 @@ function useCaretAboveRows(
   useLayoutEffect(() => {
     const { current } = rows;
     if (current === null) return;
+
     const scroller = scrollerOf(current);
     let seen = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     const observer = new ResizeObserver(() => {
       const before = seen;
       const { offsetHeight } = current;
       seen = scroller.clientHeight - offsetHeight;
+
       const room = {
         ...CARET_ROOM,
         bottom: CARET_ROOM.bottom + offsetHeight,
       };
+
       view.setProps({ scrollThreshold: room, scrollMargin: room });
       if (seen >= before) return;
+
       clearTimeout(timer);
+
       timer = setTimeout(() => {
         if (view.hasFocus()) view.dispatch(view.state.tr.scrollIntoView());
       }, CARET_SETTLES_MS);
     });
+
     observer.observe(current);
     observer.observe(scroller);
+
     return () => {
       observer.disconnect();
       clearTimeout(timer);
@@ -485,9 +515,11 @@ function AccessLost({
 }) {
   const t = useTranslations('agents.documents.lost');
   const { isCopied, copyToClipboard } = useCopyToClipboard();
+
   useEffect(() => {
     if (isCopied) toast(t('copied'));
   }, [isCopied, t]);
+
   return (
     <FormChoice question={t(reason)}>
       <Button
@@ -534,26 +566,34 @@ function useCharactersLeft(
   readMarkdown: () => string | null,
 ): number | null {
   const [left, setLeft] = useState<number | null>(null);
+
   const measure = useEffectEvent((): void => {
     const text = readMarkdown();
     setLeft(text === null ? null : DOCUMENT_MAX_CHARS - text.length);
   });
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     const plan = (): void => {
       clearTimeout(timer);
       const { estimatedLength } = editor.state.getState();
-      if (DOCUMENT_MAX_CHARS - estimatedLength < LEFT_MEASURED_BELOW)
+      if (DOCUMENT_MAX_CHARS - estimatedLength < LEFT_MEASURED_BELOW) {
         timer = setTimeout(() => measure(), MEASURE_PAUSE_MS);
-      else setLeft(null);
+      } else {
+        setLeft(null);
+      }
     };
+
     plan();
     const stop = editor.state.subscribe(plan);
+
     return () => {
       stop();
       clearTimeout(timer);
     };
   }, [editor]);
+
   return left !== null && left < LEFT_SHOWN_BELOW ? left : null;
 }
 
@@ -606,10 +646,12 @@ function SaveRow({
   const canUndo = useStore(editor.state, (state) => state.canUndo);
   const canRedo = useStore(editor.state, (state) => state.canRedo);
   const steps = textShown && !saving;
+
   const step = (go: () => void): void => {
     go();
     editor.view.focus();
   };
+
   return (
     <div className="@container">
       <div className={cn(ROW, 'flex-wrap')}>

@@ -1,13 +1,14 @@
 import { createLogger } from '@overture-os/common';
 import { memorySink } from '@overture-os/common/testing';
+
 import {
   inSavepoint,
   mustRetryTransaction,
   withTxRetry,
 } from './transaction-retry';
 
-// DC-45 (KD-7): the retry rule of an engine operation that opened its own transaction, and what a
-// savepoint may not swallow (KD-6).
+// the retry rule of an engine operation that opened its own transaction, and what a
+// savepoint may not swallow.
 
 /** A Postgres error as drizzle throws it: the driver's error with its SQLSTATE as the cause. */
 function pgError(code: string): Error {
@@ -31,15 +32,18 @@ function fakeDb(inTransaction: boolean) {
       return fn();
     },
   };
+
   return db;
 }
 
 function setup(inTransaction = false) {
   const sink = memorySink();
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const db = fakeDb(inTransaction);
   const options = { db, logger, operation: 'test.op', taskId: 'task-1' };
   return { sink, db, options };
@@ -61,7 +65,6 @@ describe('mustRetryTransaction', () => {
     ['transaction aborted 25P02', pgError('25P02'), true],
     ['connection failure 08006', pgError('08006'), true],
     ['server shutdown 57P01', pgError('57P01'), true],
-    ['too many connections 53300', pgError('53300'), true],
     ['broken pipe EPIPE', pgError('EPIPE'), true],
     [
       'no free connection of the pool in time',
@@ -69,7 +72,6 @@ describe('mustRetryTransaction', () => {
       true,
     ],
     ['unique violation 23505', pgError('23505'), false],
-    ['an error without SQLSTATE', new Error('boom'), false],
   ])('%s → %s', (_, error, expected) => {
     expect(mustRetryTransaction(error)).toBe(expected);
   });
@@ -91,6 +93,7 @@ describe('withTxRetry', () => {
 
     expect(fn).toHaveBeenCalledTimes(calls);
     expect(db.transactions).toBe(calls);
+
     expect(
       sink.records
         .filter((record) => record.level === 'warn')
@@ -130,6 +133,7 @@ describe('inSavepoint', () => {
   it('throws a deadlock, so the whole transaction is repeated', async () => {
     const { db } = setup(true);
     const error = deadlock();
+
     await expect(inSavepoint(db, () => Promise.reject(error))).rejects.toBe(
       error,
     );

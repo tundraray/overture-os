@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { mcpServers } from '../schema';
 
@@ -26,8 +27,8 @@ export interface McpServerChange {
 }
 
 /**
- * Drizzle queries of `mcp_servers` (ADR-0014): the registry is read
- * from the database on every use (KD-2). No method opens a transaction or calls out of the process.
+ * Drizzle queries of `mcp_servers`: the registry is read
+ * from the database on every use. No method opens a transaction or calls out of the process.
  */
 export class McpServersRepository {
   constructor(private readonly db: Db) {}
@@ -37,12 +38,14 @@ export class McpServersRepository {
       .select()
       .from(mcpServers)
       .where(eq(mcpServers.name, name));
+
     return row;
   }
 
   /** The registered servers among the names, in one query. */
   async findMany(names: readonly string[]): Promise<McpServerRow[]> {
     if (names.length === 0) return [];
+
     return this.db.client
       .select()
       .from(mcpServers)
@@ -65,6 +68,7 @@ export class McpServersRepository {
     names: readonly string[] | '*',
   ): Promise<McpServerRow[]> {
     if (names !== '*' && names.length === 0) return [];
+
     const enabled = eq(mcpServers.enabled, true);
     return this.db.client
       .select()
@@ -84,6 +88,7 @@ export class McpServersRepository {
       .values(server)
       .onConflictDoNothing()
       .returning();
+
     return row;
   }
 
@@ -96,23 +101,29 @@ export class McpServersRepository {
       .select()
       .from(mcpServers)
       .where(eq(mcpServers.name, name));
+
     if (before === undefined) return undefined;
+
     const [after] = await this.db.client
       .update(mcpServers)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(mcpServers.name, name))
       .returning();
-    if (after === undefined)
+
+    if (after === undefined) {
       throw new Error(`MCP server ${name} vanished during its update`);
+    }
+
     return { before, after };
   }
 
-  /** Removes the server, and with it every account on it (cascade, AC-13.6); returns the removed row. */
+  /** Removes the server, and with it every account on it (cascade); returns the removed row. */
   async delete(name: string): Promise<McpServerRow | undefined> {
     const [row] = await this.db.client
       .delete(mcpServers)
       .where(eq(mcpServers.name, name))
       .returning();
+
     return row;
   }
 }

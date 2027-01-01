@@ -2,10 +2,11 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { Script, TypedField } from '@overture-os/contracts';
-import { cn } from '../../utils';
-import { StateBadge } from '../../state-badge';
-import { CAPTION } from '../../documents/form-parts';
+
+import { CAPTION, StateBadge } from '../../elements';
+import { cn } from '../../lib';
 
 /** A schema as its field and its block show it: the list of fields in JSON. */
 export const schemaText = (fields: readonly TypedField[]): string =>
@@ -27,7 +28,22 @@ export function scriptParts(script: Script) {
 const fieldNames = (fields: readonly TypedField[]): string =>
   fields.map(({ name }) => name).join(', ');
 
-/** The script's name, class, description, "Called by", input and result lines (agent-script.md). */
+type ScriptsTranslator = ReturnType<typeof useTranslations<'library.scripts'>>;
+
+const callerText = (t: ScriptsTranslator, owner: string | null): string =>
+  owner === null ? t('callerSelf') : t('callerSubagent', { name: owner });
+
+function changeMark(
+  t: ScriptsTranslator,
+  before: Script | null,
+  after: Script | null,
+): string {
+  if (before === null) return t('change.new');
+
+  return after === null ? t('change.removed') : t('change.changed');
+}
+
+/** The script's name, class, description, "Called by", input and result lines. */
 export function ScriptHead({
   script,
   mark,
@@ -35,18 +51,17 @@ export function ScriptHead({
 }: {
   script: Script;
   mark?: string;
-  /** The in-a-skill variant (agent-script.md): a skill's script has no owner, so it has no "Called by" part. */
+  /** The in-a-skill variant: a skill's script has no owner, so it has no "Called by" part. */
   inSkill?: boolean;
 }) {
   const t = useTranslations('library.scripts');
+
   const mono = (chunks: ReactNode) => (
     <span className="font-mono">{chunks}</span>
   );
-  const caller = inSkill
-    ? null
-    : script.owner === null
-      ? t('callerSelf')
-      : t('callerSubagent', { name: script.owner });
+
+  const caller = inSkill ? null : callerText(t, script.owner);
+
   return (
     <>
       <div className="flex min-w-0 items-center gap-2">
@@ -78,30 +93,25 @@ export function ScriptHead({
 }
 
 /**
- * The change variant (agent-script.md): a script in a training result, marked new, changed or removed; its code and
+ * The change variant: a script in a training result, marked new, changed or removed; its code and
  * each changed schema in blocks "Before" and "After", one under the other; an unchanged part is not shown.
  */
 export function AgentScriptChange({
-  heading: Heading,
   before,
   after,
 }: {
-  /** The level of the part headings, one below the heading the caller places the change under. */
-  heading: 'h3' | 'h5';
   before: Script | null;
   after: Script | null;
 }) {
   const t = useTranslations('library.scripts');
   const shown = after ?? before;
   if (shown === null) return null;
-  const mark =
-    before === null
-      ? t('change.new')
-      : after === null
-        ? t('change.removed')
-        : t('change.changed');
+
+  const mark = changeMark(t, before, after);
+
   const beforeParts = before === null ? null : scriptParts(before);
   const afterParts = after === null ? null : scriptParts(after);
+
   const block = (label: string, text: string | null) =>
     text !== null && (
       <div className="flex min-w-0 flex-col gap-1">
@@ -111,6 +121,7 @@ export function AgentScriptChange({
         </pre>
       </div>
     );
+
   return (
     <article aria-label={shown.name} className="flex flex-col gap-1 py-3">
       <ScriptHead script={shown} mark={mark} />
@@ -118,15 +129,16 @@ export function AgentScriptChange({
         const was = beforeParts?.[index].text ?? null;
         const now = afterParts?.[index].text ?? null;
         if (was === now) return null;
+
         return (
           <section
             key={part}
             aria-label={t(`fields.${part}`)}
             className="flex flex-col gap-2"
           >
-            <Heading className="text-foreground text-ui font-medium">
+            <h3 className="text-foreground text-ui font-medium">
               {t(`fields.${part}`)}
-            </Heading>
+            </h3>
             {block(t('change.before'), was)}
             {block(t('change.after'), now)}
           </section>

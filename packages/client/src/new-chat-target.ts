@@ -5,7 +5,7 @@ import type { ShellRoute } from './shell-route';
 const PROJECT_TARGET_PREFIX = 'project:';
 
 /** The new chat of a project's page: its field, choices and panel are kept apart from every other new chat. */
-export const projectTarget = (projectId: string): SeedTarget =>
+const projectTarget = (projectId: string): SeedTarget =>
   `${PROJECT_TARGET_PREFIX}${projectId}`;
 
 /** The project of a new chat; `null` outside projects. */
@@ -27,6 +27,7 @@ export function newChatPath(target: SeedTarget): string {
 /** The new chat a page starts; `undefined` for a conversation and for a page without a message field. */
 export function newChatTargetOf(route: ShellRoute): SeedTarget | undefined {
   if (route.kind === 'project') return projectTarget(route.projectId);
+
   return route.kind === 'chat' && route.threadId === undefined
     ? NEW_THREAD_TARGET
     : undefined;

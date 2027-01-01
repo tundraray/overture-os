@@ -1,0 +1,139 @@
+import {
+  pluginServer,
+  ToolRefusalReasonSchema,
+  type ToolRefusalReason,
+} from '@overture-os/contracts';
+
+import type { RecordHeader } from '../start';
+import {
+  isAction,
+  parseArgs,
+  planRefusal,
+  pluginActionPair,
+  READ_ONLY_REFUSAL,
+  refused,
+  type ActionTool,
+  type SessionTool,
+  type ToolRunResult,
+} from '../tools';
+
+const { plugin_off: pluginOff, no_access: noAccess } =
+  ToolRefusalReasonSchema.enum;
+
+export interface ActionRefusal {
+  readonly kind: 'refuse';
+  readonly reason: ToolRefusalReason;
+  readonly text: string;
+}
+
+/** The end of a call that was refused before its action started. */
+export function refusedRun({
+  reason,
+  text,
+}: ActionRefusal): Extract<ToolRunResult, { kind: 'refused' }> {
+  return refused(text, reason);
+}
+
+/** The refusal of an action whose plugin the user turned off, or that is no longer shipped. */
+export const PLUGIN_OFF_REFUSAL: ActionRefusal = {
+  kind: 'refuse',
+  reason: pluginOff,
+  text: 'The action did not run: its plugin is turned off. Go on without it, or tell the user that the task needs the plugin turned on.',
+};
+
+const PROJECT_CLOSED_REFUSAL: ActionRefusal = {
+  kind: 'refuse',
+  reason: noAccess,
+  text: 'The action did not run: the user has no access to the project of this conversation. Go on without it, or tell the user that the project is closed to them.',
+};
+
+/** The plugin's action a call names. */
+export interface NamedAction {
+  /** `null` — its plugin is off for the user or no longer shipped. */
+  readonly tool: ActionTool | null;
+}
+
+/**
+ * The action the called name spells, by the step's tools and the owner's list; `undefined` — it spells none, and a name
+ * an enabled plugin does not declare is an unknown tool as any other.
+ */
+export function namedAction(
+  name: string,
+  tools: readonly SessionTool[],
+  listed: readonly Pick<RecordHeader, 'pluginActions'>[],
+): NamedAction | undefined {
+  const pair = pluginActionPair(name);
+  if (pair === null) return undefined;
+
+  const tool = tools.filter(isAction).find((action) => action.name === name);
+  if (tool !== undefined) return { tool };
+
+  const enabled = listed.some(
+    ({ pluginActions }) =>
+      pluginActions !== undefined &&
+      pluginServer(pluginActions.key) === pair.server,
+  );
+
+  return enabled ? undefined : { tool: null };
+}
+
+/** What a call of an action is decided on, read by its caller before it. */
+export interface ActionCheckFacts {
+  readonly tool: NamedAction['tool'];
+  /** The user sees the project of the conversation. */
+  readonly projectOpen: boolean;
+  readonly args: unknown;
+  /**
+   * Who calls. The model's call has a rule of its own: whether its steps wait for approval. A CLI plans by its own rules.
+   * `readOnlyRun` — a task that may only read started the turn; it does not bind the user, who presses a button
+   * himself.
+   */
+  readonly source:
+    | {
+        readonly kind: 'model';
+        readonly readOnlyRun: boolean;
+        readonly planMode: boolean;
+      }
+    | { readonly kind: 'cli'; readonly readOnlyRun: boolean }
+    | { readonly kind: 'button' };
+}
+
+export type ActionVerdict =
+  | { readonly kind: 'run'; readonly tool: ActionTool; readonly args: unknown }
+  | ActionRefusal;
+
+/** The one check of a plugin's action, whoever calls it: run it or refuse with a reason. */
+export function checkAction({
+  tool,
+  projectOpen,
+  args,
+  source,
+}: ActionCheckFacts): ActionVerdict {
+  if (tool === null) return PLUGIN_OFF_REFUSAL;
+  if (!projectOpen) return PROJECT_CLOSED_REFUSAL;
+
+  const parsed = parseArgs(tool.inputSchema, args);
+  if (parsed.kind === 'refused') {
+    return { kind: 'refuse', reason: parsed.reason, text: parsed.text };
+  }
+
+  const { declared } = tool.action;
+
+  const planRefused =
+    source.kind === 'model'
+      ? planRefusal({
+          planMode: source.planMode,
+          readOnly: !declared.changes,
+          needsCard: declared.changes,
+          cardByArgs: false,
+          proposesSteps: false,
+        })
+      : null;
+
+  if (planRefused !== null) return { kind: 'refuse', ...planRefused };
+  if (source.kind !== 'button' && source.readOnlyRun && declared.changes) {
+    return READ_ONLY_REFUSAL;
+  }
+
+  return { kind: 'run', tool, args: parsed.args };
+}

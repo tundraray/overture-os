@@ -1,23 +1,21 @@
 'use client';
 
-import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import type { FC } from 'react';
+import { z } from 'zod';
+
+import { isConversationShown, type MessageMention } from '@overture-os/client';
 import {
   mentionedRootOf,
   ShownMentionRefSchema,
-  type MentionRef,
-} from '@overture-os/contracts';
-import { z } from 'zod';
-import type { MessageMention } from '@overture-os/client';
-import {
-  isConversationShown,
   threadPath,
   trackerTaskPath,
-} from '@overture-os/client';
-import { MessagePillsView } from '../../../mention-pill';
-import { ShellLink } from '../../../shell-link';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices, useAccess } from '../../../lib/shell/shell-services';
+  type MentionRef,
+} from '@overture-os/contracts';
+
+import { MessagePillsView } from '../../../elements';
+import { useAccess, useBesideTab, useShellServices } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 
 const MessageMentionsSchema = z.array(
   z.object({
@@ -26,6 +24,7 @@ const MessageMentionsSchema = z.array(
     unavailable: z.boolean(),
   }) satisfies z.ZodType<MessageMention>,
 );
+
 const NO_MENTIONS: readonly MessageMention[] = [];
 
 /** The raw `FeedMessageMeta.mentions` of the message: the selector returns the stored value, so it stays stable. */
@@ -37,10 +36,11 @@ export function useMessageMentions(): readonly MessageMention[] {
   const mentions = MessageMentionsSchema.safeParse(
     useAuiState(messageMentionsOf),
   );
+
   return mentions.success ? mentions.data : NO_MENTIONS;
 }
 
-/** Where a pill leads (UXRD MN-03): a conversation, a document's conversation, a task's page in the tracker. */
+/** Where a pill leads: a conversation, a document's conversation, a task's page in the tracker. */
 const hrefOf = (ref: MentionRef): string =>
   ref.kind === 'task'
     ? trackerTaskPath(ref.id)
@@ -52,6 +52,7 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
   const { panel } = useShellServices();
   const beside = useBesideTab();
   const access = useAccess();
+
   // A conversation found closed since the message was read is not named any more.
   const shown = mentions.map((mention) => {
     const threadId = mentionedRootOf(mention.ref);
@@ -59,6 +60,7 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
       ? mention
       : { ...mention, title: null, unavailable: true };
   });
+
   return (
     <MessagePillsView
       mentions={shown}
@@ -71,6 +73,7 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
             // Inside the beside conversation's tab the document opens beside it, in the panel it stands in, and the
             // tab stays on its conversation.
             if (beside !== null) event.preventDefault();
+
             panel.open(
               beside === null ? ref.threadId : panel.getState().threadId,
               {

@@ -1,10 +1,9 @@
 'use client';
 
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { ClockIcon, PlugIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ClockIcon, PlugIcon } from 'lucide-react';
-import { useAui, useAuiState } from '@assistant-ui/react';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 
 import {
@@ -12,41 +11,55 @@ import {
   TEST_RUN_ACTION,
   type SeedTarget,
 } from '@overture-os/client';
-import type { TourStepName } from '../../../lib/shell/tour-step';
-import { ComposerAddMenu, ComposerActionRow } from '../../../composer-add-menu';
-import { MyPromptsAction, insertPrompt, MyPromptsDialog } from '../my-prompts';
+import { ACCOUNT_PATH } from '@overture-os/contracts';
+
+import { ComposerActionRow, ComposerAddMenu } from '../../../elements';
+import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
+import {
+  useComposerFocusTarget,
+  useIsAssistant,
+  useShellServices,
+  type TourStepName,
+} from '../../../lib/shell';
 import {
   RecordChoices,
+  ShellLink,
+  useCliUnavailable,
   useComposerRecords,
   useRecordCommands,
-} from '../../../composer-records';
-import { focusShellTarget, shellTargetElement } from '../../../focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { ShellLink } from '../../../shell-link';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+  type ChatRecordRow,
+} from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
-import { useAttachFiles } from './composer-file-row';
+import { insertPrompt, MyPromptsAction, MyPromptsDialog } from '../my-prompts';
 import { SendLaterDialog } from '../send-later-dialog';
-import { useLogger } from '../../../app-platform';
+
+import { useAttachFiles } from './composer-file-row';
 
 /**
- * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
- * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees (plugins CM-01)
+ * «+» of a conversation's composer: «Attach files» first opens the system file picker, and
+ * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees
  * becomes one more chip of the composer, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
- * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
+ * like "Use in chat" without the move. «My prompts» opens its dialog, which puts a sent text
  * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
- * conversation only «Attach files» stands.
+ * conversation only «Attach files» stands, for a CLI «My prompts» too.
  */
-export function ComposerActions({ target }: { target: SeedTarget }) {
+export function ComposerActions({
+  target,
+  cli,
+}: {
+  target: SeedTarget;
+  /** The message goes to a CLI, which takes files and text only. */
+  cli: boolean;
+}) {
   const t = useTranslations('chat.composer');
   const { composerSeed } = useShellServices();
-  const { agents, skills } = useChatRecords();
+  const { agents, skills } = useChatRecords(target);
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
-  // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
+  // The field focus returns to: the beside conversation's own inside its tab.
   const field = useComposerFocusTarget();
-  // MC-1: the hint names the limit once the user is read.
+  // The hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const attach = useAttachFiles(target);
   const logger = useLogger();
@@ -54,13 +67,16 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const insertPrompt = useInsertAtSelection();
-  // «This conversation» needs a conversation with messages (PH-01).
+
+  // «This conversation» needs a conversation with messages.
   const withMessages = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
     false,
   );
+
   const later = useSendLaterState(target, withMessages);
-  // A trainer's message — a training's or a test run's (trainer-continue TN-01) — takes files and text only.
+
+  // A trainer's message — a training's or a test run's — takes files and text only.
   const trainerDialog = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,
@@ -80,8 +96,10 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         tour={'composer-add' satisfies TourStepName}
       >
         {!trainerDialog && (
+          <MyPromptsAction onClick={() => setPromptsOpen(true)} />
+        )}
+        {!trainerDialog && !cli && (
           <>
-            <MyPromptsAction onClick={() => setPromptsOpen(true)} />
             <ComposerActionRow
               icon={ClockIcon}
               name={t('later.name')}
@@ -93,7 +111,9 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
               agents={agents}
               skills={skills}
               commands={commands}
-              chooseRecord={(record) => composerSeed.put(target, { record })}
+              chooseRecord={(row) =>
+                composerSeed.put(target, seedOfRow(row, target))
+              }
             />
             <ComposerActionRow
               icon={PlugIcon}
@@ -122,8 +142,8 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
 }
 
 /**
- * «Send later» of «+» (composer-context PM-01, AC-11.5): its hint, or the MC-2 reason it is unavailable — a conversation
- * without messages, a failed or uploading tile, a field without text or tiles.
+ * «Send later» of «+»: its hint, or the reason it is unavailable — a conversation without messages, a failed or
+ * uploading tile, a field without text or tiles.
  */
 function useSendLaterState(
   target: SeedTarget,
@@ -134,20 +154,23 @@ function useSendLaterState(
   const empty = useAuiState((s) => s.composer.text.trim() === '');
   if (isNewChatTarget(target) || !withMessages) return 'noMessages';
   if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
-  if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
+  if (tiles?.some((tile) => tile.status !== 'uploaded') === true) {
     return 'uploading';
+  }
   if (empty && (tiles?.length ?? 0) === 0) return 'noText';
+
   return 'hint';
 }
 
 /**
- * Puts `text` in place of the message field's selection (composer-context DC-8): the field lost focus to a dialog, and
- * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text (MC-7).
+ * Puts `text` in place of the message field's selection: the field lost focus to a dialog, and
+ * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text.
  */
 function useInsertAtSelection(): (text: string) => void {
   const aui = useAui();
   const { announcer } = useShellServices();
   const target = useComposerFocusTarget();
+
   return (text) => {
     const field = shellTargetElement(target);
     const current = aui.composer.getState().text;
@@ -156,7 +179,7 @@ function useInsertAtSelection(): (text: string) => void {
   };
 }
 
-/** A command of the composer: a row of «+» and of the `/` list (chat-scheduling KD-6). */
+/** A command of the composer: a row of «+» and of the `/` list. */
 export function useAgentCommands(target: SeedTarget) {
   const { composerSeed, currentUser } = useShellServices();
   const user = useStore(currentUser, (state) => state.user);
@@ -167,12 +190,27 @@ export function useAgentCommands(target: SeedTarget) {
   );
 }
 
-export function useChatRecords() {
+function useLibraryRecords() {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
-  return useComposerRecords(records?.values() ?? []);
+  return useComposerRecords(records?.values() ?? [], useCliUnavailable());
 }
 
-export function useChatAgents() {
-  return useChatRecords().agents;
+/** The records the target's composer offers; the assistant works without skills, so there `skills` is `null`, and in no project, so a CLI cannot start. */
+export function useChatRecords(target: SeedTarget) {
+  const { agents, skills } = useLibraryRecords();
+  return useIsAssistant(target)
+    ? { agents: agents.filter((agent) => agent.cli === null), skills: null }
+    : { agents, skills };
 }
+
+/** The agents a task may be given to: a CLI works only in a conversation. */
+export function useChatAgents() {
+  return useLibraryRecords().agents.filter((agent) => agent.cli === null);
+}
+
+/** What a chosen row puts in the field: in a new chat a CLI becomes its agent, elsewhere it is a record like any other. */
+export const seedOfRow = ({ chip, cli }: ChatRecordRow, target: SeedTarget) =>
+  cli !== null && isNewChatTarget(target)
+    ? { cli: { cli: cli.executor, id: chip.id, name: chip.name } }
+    : { record: chip };

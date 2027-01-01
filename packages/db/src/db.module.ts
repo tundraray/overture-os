@@ -1,24 +1,27 @@
 import 'reflect-metadata';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type DynamicModule,
-  type FactoryProvider,
   Global,
   Inject,
   Module,
+  type DynamicModule,
+  type FactoryProvider,
   type ModuleMetadata,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { Db } from './db';
-import { DATABASE, DATABASE_CONNECTION } from './db.tokens';
-import { REPOSITORIES } from './repositories';
+
+import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
   createDatabase,
+  logClientErrors,
   type Database,
   type DatabaseConnection,
   type DatabaseOptions,
-  logClientErrors,
 } from './database';
+import { Db } from './db';
+import { DATABASE, DATABASE_CONNECTION } from './db.tokens';
+import { REPOSITORIES } from './repositories';
 
 const DATABASE_OPTIONS = Symbol('DATABASE_OPTIONS');
 

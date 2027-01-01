@@ -1,5 +1,6 @@
-import { type FileKind, MEGABYTE } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import { MEGABYTE, type FileKind } from '@overture-os/contracts';
 
 /** The limit of `file_settings.maxFileMb` in bytes: the upload route cuts the body at it. */
 export const fileLimitBytes = (maxFileMb: number): number =>
@@ -14,6 +15,7 @@ export function exceedsFileLimit(
     typeof content === 'string'
       ? Buffer.byteLength(content, 'utf8')
       : content.byteLength;
+
   return size > fileLimitBytes(maxFileMb);
 }
 
@@ -85,6 +87,7 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true });
 /** Bytes that read as UTF-8 and hold no zero byte. */
 function isText(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
+
   try {
     UTF8.decode(bytes);
     return true;
@@ -94,7 +97,7 @@ function isText(bytes: Uint8Array): boolean {
 }
 
 /**
- * The kind and media type of an uploaded file (KD-4, «Сводка файла»): an image or PDF by the signature of its bytes;
+ * The kind and media type of an uploaded file: an image or PDF by the signature of its bytes;
  * otherwise `text` or `other`, with the type the browser declared, or `application/octet-stream` without one.
  */
 export function uploadedFileType(
@@ -102,8 +105,10 @@ export function uploadedFileType(
   declaredType: string | undefined,
 ): { kind: FileKind; mediaType: string } {
   const signed = SIGNATURES.find((signature) => signature.matches(bytes));
-  if (signed !== undefined)
+  if (signed !== undefined) {
     return { kind: signed.kind, mediaType: signed.mediaType };
+  }
+
   return {
     kind: isText(bytes) ? 'text' : 'other',
     mediaType: declaredType || 'application/octet-stream',
@@ -111,7 +116,7 @@ export function uploadedFileType(
 }
 
 /**
- * The name the server gives a file it saves from bytes (chat-elements KD-3): `base` with the extension of the type its
+ * The name the server gives a file it saves from bytes: `base` with the extension of the type its
  * signature names, as is without one.
  */
 export function signedFileName(base: string, bytes: Uint8Array): string {
@@ -125,7 +130,7 @@ const SAVED_MEDIA_TYPES: ReadonlyMap<string, string> = new Map([
   ['json', 'application/json'],
 ]);
 
-/** The media type of a text file an agent saves, by the extension of its name (KD-4). */
+/** The media type of a text file an agent saves, by the extension of its name. */
 export function savedFileMediaType(name: string): string {
   const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
   return (
@@ -135,7 +140,8 @@ export function savedFileMediaType(name: string): string {
 }
 
 /**
- * The type a download is served with (design-server.md, the download route): the type of an image or PDF, decided by its signature; plain UTF-8
+ * The type a download is served with (the download route): the type of an image or PDF, decided by its signature;
+ * plain UTF-8
  * text for a text file and `application/octet-stream` for any other, never a type the browser declared.
  */
 export function downloadMediaType({

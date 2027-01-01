@@ -1,6 +1,8 @@
-import type { BuiltinRoleKind } from '@overture-os/contracts';
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import type { BuiltinRoleKind } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 
@@ -45,16 +47,19 @@ export const isHeldBy = (userId: string | AnyPgColumn): SQL =>
 export class IdentityRolesRepository {
   constructor(private readonly db: Db) {}
 
-  /** Id of the built-in role of this kind the migration creates (access-levels KD-5). */
+  /** Id of the built-in role of this kind the migration creates. */
   async builtinId(kind: BuiltinRoleKind): Promise<string> {
     const [row] = await this.db.client
       .select({ id: identityRoles.id })
       .from(identityRoles)
       .where(eq(identityRoles.builtinKind, kind));
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error(
         `the built-in role ${kind} is missing from identity_roles`,
       );
+    }
+
     return row.id;
   }
 
@@ -104,6 +109,7 @@ export class IdentityRolesRepository {
   /** Id and name of the roles named, by name. */
   async names(roleIds: string[]): Promise<{ id: string; name: string }[]> {
     if (roleIds.length === 0) return [];
+
     return this.db.client
       .select({ id: identityRoles.id, name: identityRoles.name })
       .from(identityRoles)
@@ -112,15 +118,9 @@ export class IdentityRolesRepository {
   }
 
   /** The users of the role by name, then id. */
-  async members(
-    roleId: string,
-  ): Promise<{ id: string; name: string; email: string }[]> {
+  async members(roleId: string): Promise<{ id: string; name: string }[]> {
     return this.db.client
-      .select({
-        id: identityUsers.id,
-        name: identityUsers.name,
-        email: identityUsers.email,
-      })
+      .select({ id: identityUsers.id, name: identityUsers.name })
       .from(identityRoleMembers)
       .innerJoin(
         identityUsers,
@@ -147,6 +147,7 @@ export class IdentityRolesRepository {
   /** The roles of the users, by role name. */
   async ofUsers(userIds: string[]): Promise<MemberRoleRow[]> {
     if (userIds.length === 0) return [];
+
     return this.db.client
       .select({
         userId: identityRoleMembers.userId,
@@ -169,8 +170,11 @@ export class IdentityRolesRepository {
       .insert(identityRoles)
       .values({ name })
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_roles insert returned no row');
+    }
+
     return row;
   }
 

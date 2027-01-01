@@ -1,23 +1,27 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle, MoreHorizontalIcon, Unlink } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { CommentReply, DocumentComment } from '@overture-os/contracts';
 
-import { threadPath } from '@overture-os/client';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
 import {
+  threadPath,
+  type CommentReply,
+  type DocumentComment,
+} from '@overture-os/contracts';
+
+import {
+  Button,
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../../dropdown-menu';
-import { formatListTime } from '../../../formats';
-import { ShellLink } from '../../../shell-link';
-import { ConfirmDialog } from '../../../confirm-dialog';
-import { FormError } from '../../../form-feedback';
+  FormError,
+} from '../../../elements';
+import { cn, formatListTime } from '../../../lib';
+import { ShellLink } from '../../../shared';
+
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';
 
@@ -63,9 +67,11 @@ export function CommentCard({
   const [replying, setReplying] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [pending, setPending] = useState<'resolve' | 'hand' | null>(null);
+
   const [failed, setFailed] = useState<'actionFailed' | 'handFailed' | null>(
     null,
   );
+
   const replyRef = useRef<HTMLButtonElement>(null);
   const { id, quote, author, text, resolvedAt, handedAt } = comment;
   const selected = comments.selectedId === id;
@@ -84,16 +90,20 @@ export function CommentCard({
     run: () => Promise<void>,
   ): Promise<void> {
     if (pending !== null) return;
+
     setPending(kind);
     setFailed(null);
+
     try {
       await run();
     } catch {
       // The refusal is logged where it is sent.
       setFailed(kind === 'hand' ? 'handFailed' : 'actionFailed');
     }
+
     setPending(null);
   }
+
   const closeReply = (): void => {
     setReplying(false);
     setReplyText('');
@@ -136,6 +146,7 @@ export function CommentCard({
               className="w-full rounded-sm text-start"
               onClick={(event: MouseEvent) => {
                 if (open) comments.select(id);
+
                 onQuote(event.detail === 0);
               }}
             >
@@ -178,6 +189,7 @@ export function CommentCard({
                 setReplying(false);
                 setReplyText('');
               }
+
               return refusal;
             }}
             onCancel={closeReply}

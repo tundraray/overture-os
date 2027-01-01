@@ -10,87 +10,79 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+
 import {
-  TrackerCommentBodySchema,
-  TrackerDelegationBodySchema,
-  type TrackerDelegationBody,
-  type TrackerDelegationResponse,
+  TrackerRunsQuerySchema,
   TrackerTaskCreateBodySchema,
   TrackerTaskListQuerySchema,
   TrackerTaskPatchBodySchema,
-  type TrackerCommentBody,
+  TrackerWhenSchema,
+  type TrackerNextRunResponse,
+  type TrackerRunsPage,
+  type TrackerRunsQuery,
   type TrackerTaskCreateBody,
   type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskView,
+  type TrackerWhen,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { TrackerService } from './tracker.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
-} from '../common/route-logging.interceptor';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
 
-/**
- * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label (NFR-03,
- * tracker-extras NFR-03).
- */
+import { TrackerService } from './tracker.service';
+
+/** What a route logs of a task: ids, its state and its time, never the title, the instruction or an answer. */
 const taskOutcome = (view: TrackerTaskView) => ({
   taskId: view.id,
-  parentId: view.parent?.id ?? null,
-  status: view.status,
-  conversations: view.conversations.length,
+  state: view.state,
+  paused: view.paused,
+  nextRunAt: view.nextRunAt,
+  agentId: view.agent?.id ?? null,
+  conversationId: view.conversation?.id ?? null,
+  access: view.access,
 });
 
 /**
- * The tracker routes (task-tracker design-server.md, Contract Definitions), under `SessionGuard`: the
- * owner is the session's, another user's task answers 404 `TRACKER_TASK_NOT_FOUND` as a missing one. Every
- * route is logged once with its ids, the lengths of its texts, its outcome and duration.
+ * The routes of a user's tasks: the owner is the session's, another user's task answers 404 `TRACKER_TASK_NOT_FOUND`
+ * as a missing one.
  */
 @Controller('tracker/tasks')
 export class TrackerController {
   constructor(private readonly tracker: TrackerService) {}
 
   @RouteRequest((_body, query) =>
-    validFields(
-      TrackerTaskListQuerySchema,
-      query,
-      ({ status, sort, label }) => ({
-        status,
-        sort,
-        byLabel: label !== undefined,
-      }),
-    ),
+    validFields(TrackerTaskListQuerySchema, query, ({ state, q }) => ({
+      state,
+      queryLength: q?.length,
+    })),
   )
-  @RouteOutcome((list: TrackerTaskListResponse) => ({
-    count: list.tasks.length,
-  }))
+  @RouteOutcome((tasks: TrackerTaskListResponse) => ({ count: tasks.length }))
   @Get()
   list(
     @Query(new ZodValidationPipe(TrackerTaskListQuerySchema))
     query: TrackerTaskListQuery,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskListResponse> {
-    const ownerId = req.user.id;
-    return this.tracker.list(ownerId, query);
+    return this.tracker.list(req.user.id, query);
   }
 
   @RouteRequest((body) =>
-    validFields(
-      TrackerTaskCreateBodySchema,
-      body,
-      ({ title, description }) => ({
-        titleLength: title.length,
-        descriptionLength: description.length,
-      }),
-    ),
+    validFields(TrackerTaskCreateBodySchema, body, (task) => ({
+      agentId: task.agentId,
+      instructionLength: task.instruction.length,
+      rule: task.when?.rule.kind ?? null,
+    })),
   )
-  // The record's `parentId` is the view's.
   @RouteOutcome(taskOutcome)
+  @PackageErrors()
   @Post()
   @HttpCode(201)
   create(
@@ -98,8 +90,15 @@ export class TrackerController {
     body: TrackerTaskCreateBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
-    const ownerId = req.user.id;
-    return this.tracker.create(ownerId, body);
+    return this.tracker.create(req.user.id, body, req.user.installationId);
+  }
+
+  @Post('next-run')
+  @HttpCode(200)
+  nextRun(
+    @Body(new ZodValidationPipe(TrackerWhenSchema)) when: TrackerWhen,
+  ): TrackerNextRunResponse {
+    return this.tracker.nextRun(when);
   }
 
   @RouteOutcome(taskOutcome)
@@ -108,17 +107,12 @@ export class TrackerController {
     @Param('taskId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
-    const ownerId = req.user.id;
-    return this.tracker.get(id, ownerId);
+    return this.tracker.get(id, req.user.id);
   }
 
   @RouteRequest((body) =>
     validFields(TrackerTaskPatchBodySchema, body, (patch) => ({
       changed: Object.keys(patch),
-      titleLength: patch.title?.length,
-      descriptionLength: patch.description?.length,
-      labelCount: patch.labels?.length,
-      newStatus: patch.status,
     })),
   )
   @RouteOutcome(taskOutcome)
@@ -129,70 +123,26 @@ export class TrackerController {
     body: TrackerTaskPatchBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
-    const ownerId = req.user.id;
-    return this.tracker.update(id, ownerId, body);
+    return this.tracker.update(id, req.user.id, body, 'form');
   }
 
-  /** Answers 204 without a body; the number of deleted subtasks goes only to the record. */
-  @RouteOutcome((subtasks: number) => ({ subtasks }))
   @Delete(':taskId')
   @HttpCode(204)
   delete(
     @Param('taskId') id: string,
     @Req() req: AuthedRequest,
-  ): Promise<number> {
-    const ownerId = req.user.id;
-    return this.tracker.delete(id, ownerId);
+  ): Promise<void> {
+    return this.tracker.delete(id, req.user.id);
   }
 
-  @RouteRequest((body) =>
-    validFields(TrackerCommentBodySchema, body, ({ text, forward }) => ({
-      textLength: text.length,
-      forward,
-    })),
-  )
-  @RouteOutcome((view: TrackerTaskView) => ({
-    ...taskOutcome(view),
-    forwardTo: view.forwardTo?.conversationId ?? null,
-  }))
-  @PackageErrors()
-  @Post(':taskId/comments')
-  @HttpCode(201)
-  comment(
+  @RouteOutcome((page: TrackerRunsPage) => ({ count: page.runs.length }))
+  @Get(':taskId/runs')
+  runs(
     @Param('taskId') id: string,
-    @Body(new ZodValidationPipe(TrackerCommentBodySchema))
-    body: TrackerCommentBody,
+    @Query(new ZodValidationPipe(TrackerRunsQuerySchema))
+    { cursor }: TrackerRunsQuery,
     @Req() req: AuthedRequest,
-  ): Promise<TrackerTaskView> {
-    const ownerId = req.user.id;
-    return this.tracker.comment(id, ownerId, body);
-  }
-
-  @RouteRequest((body) =>
-    validFields(
-      TrackerDelegationBodySchema,
-      body,
-      ({ agentId, note, language }) => ({
-        agentId,
-        noteLength: note?.length,
-        language,
-      }),
-    ),
-  )
-  @RouteOutcome((delegation: TrackerDelegationResponse) => ({
-    ...taskOutcome(delegation.task),
-    conversationId: delegation.conversationId,
-  }))
-  @PackageErrors()
-  @Post(':taskId/delegations')
-  @HttpCode(201)
-  delegate(
-    @Param('taskId') id: string,
-    @Body(new ZodValidationPipe(TrackerDelegationBodySchema))
-    body: TrackerDelegationBody,
-    @Req() req: AuthedRequest,
-  ): Promise<TrackerDelegationResponse> {
-    const ownerId = req.user.id;
-    return this.tracker.delegate(id, ownerId, body);
+  ): Promise<TrackerRunsPage> {
+    return this.tracker.runs(id, req.user.id, cursor);
   }
 }

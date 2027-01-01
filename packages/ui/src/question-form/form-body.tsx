@@ -1,19 +1,33 @@
 'use client';
 
-import { cn } from '../utils';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { Form, FormAnswers } from '@overture-os/contracts';
-import { QuestionFlow, type FlowStep } from '../question-flow';
-import { ErrorLine } from '../card-parts';
-import { useHeightFollow } from '../use-height-follow';
+
+import { ErrorLine, QuestionFlow, type FlowStep } from '../elements';
+import { cn, useHeightFollow } from '../lib';
+
 import { isStepAnswered, type FieldDraft, type FormDraft } from './form-draft';
 import { FieldsStepBody } from './form-fields';
 import { ChoiceStepBody, ReviewStepBody, StepHeading } from './form-steps';
 import type { FormSteps } from './use-form-steps';
 
-/** An agent's question, or a server's request in the middle of its tool's call (question-card.md, Variants & Sizes). */
+/** An agent's question, or a server's request in the middle of its tool's call. */
 export type FormKind = 'question' | 'elicitation';
+
+const yesOrNo = (value: boolean) => (value ? 'yes' : 'no');
+
+function stepState(
+  index: number,
+  { current, reached }: FormSteps,
+  answered: boolean,
+): FlowStep['state'] {
+  if (index === current) return 'current';
+  if (index > reached) return 'future';
+
+  return answered ? 'answered' : 'unanswered';
+}
 
 /** The step chips over the steps: each step's label, its state and its spoken name. */
 function useFlowSteps(
@@ -38,18 +52,9 @@ function useFlowSteps(
       answered:
         index === reviewIndex || index === current || index > reached
           ? 'other'
-          : answered
-            ? 'yes'
-            : 'no',
+          : yesOrNo(answered),
     }),
-    state:
-      index === current
-        ? 'current'
-        : index > reached
-          ? 'future'
-          : answered
-            ? 'answered'
-            : 'unanswered',
+    state: stepState(index, steps, answered),
   }));
 }
 
@@ -86,7 +91,7 @@ export function FormBody({
   busy: boolean;
   /** The last send failed. */
   failed: boolean;
-  /** The line that stays as the body scrolls (part 4): the server's address. */
+  /** The line that stays as the body scrolls: the server's address. */
   pinned: ReactNode;
   intro: ReactNode;
   outro: ReactNode;

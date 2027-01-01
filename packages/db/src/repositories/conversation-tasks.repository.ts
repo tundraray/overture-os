@@ -1,12 +1,14 @@
-import {
-  type SessionTaskStatus,
-  SessionTaskStatusSchema,
-} from '@overture-os/contracts';
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+
+import {
+  SessionTaskStatusSchema,
+  type SessionTaskStatus,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, conversationTasks } from '../schema';
 
-/** A task of a session's list (deep-agents design-task-list.md, Data Model). */
+/** A task of a session's list. */
 export interface SessionTask {
   /** Its number in the session, from 1; never given again. */
   readonly number: number;
@@ -24,7 +26,8 @@ export interface SessionTasksWrite {
 }
 
 /**
- * Drizzle queries of `conversation_tasks` and `conversations.last_task_number` (KD-1, KD-3). Only the steps of the session write them, one at
+ * Drizzle queries of `conversation_tasks` and `conversations.last_task_number`. Only the steps of the session write
+ * them, one at
  * a time and in the step's commit, so the list changes together with the `tool_result` of the call that
  * changed it. No method opens a transaction.
  */
@@ -44,6 +47,31 @@ export class ConversationTasksRepository {
       .from(conversationTasks)
       .where(eq(conversationTasks.conversationId, sessionId))
       .orderBy(asc(conversationTasks.number));
+
+    return rows.map((row) => ({
+      ...row,
+      status: SessionTaskStatusSchema.parse(row.status),
+    }));
+  }
+
+  /** The tasks of these sessions in the order of each list: what is done and what is left. */
+  async listOf(
+    sessionIds: readonly string[],
+  ): Promise<Pick<SessionTask, 'subject' | 'status'>[]> {
+    if (sessionIds.length === 0) return [];
+
+    const rows = await this.db.client
+      .select({
+        subject: conversationTasks.subject,
+        status: conversationTasks.status,
+      })
+      .from(conversationTasks)
+      .where(inArray(conversationTasks.conversationId, [...sessionIds]))
+      .orderBy(
+        asc(conversationTasks.conversationId),
+        asc(conversationTasks.number),
+      );
+
     return rows.map((row) => ({
       ...row,
       status: SessionTaskStatusSchema.parse(row.status),
@@ -58,8 +86,11 @@ export class ConversationTasksRepository {
       .select({ lastNumber: conversations.lastTaskNumber })
       .from(conversations)
       .where(eq(conversations.id, sessionId));
-    if (session === undefined)
+
+    if (session === undefined) {
       throw new Error(`Session ${sessionId} has no row`);
+    }
+
     return {
       tasks: await this.list(sessionId),
       lastNumber: session.lastNumber,
@@ -77,12 +108,14 @@ export class ConversationTasksRepository {
         .from(conversationTasks)
         .where(eq(conversationTasks.conversationId, fromId)),
     );
+
     await this.db.client
       .update(conversations)
       .set({
         lastTaskNumber: sql`(select source.last_task_number from ${conversations} source where source.id = ${fromId})`,
       })
       .where(eq(conversations.id, toId));
+
     return copied.rowCount ?? 0;
   }
 
@@ -98,6 +131,7 @@ export class ConversationTasksRepository {
           ),
         );
     }
+
     for (const task of change.written) {
       const row = {
         subject: task.subject,
@@ -105,6 +139,7 @@ export class ConversationTasksRepository {
         progressLabel: task.progressLabel,
         status: task.status,
       };
+
       await this.db.client
         .insert(conversationTasks)
         .values({ conversationId: sessionId, number: task.number, ...row })
@@ -113,6 +148,7 @@ export class ConversationTasksRepository {
           set: { ...row, updatedAt: sql`now()` },
         });
     }
+
     await this.db.client
       .update(conversations)
       .set({ lastTaskNumber: change.lastNumber })

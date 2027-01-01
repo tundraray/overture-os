@@ -1,8 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, expect, it } from 'vitest';
-import { currentUser } from '@overture-os/contracts/testing';
+
 import type { DesktopMcpReturn, McpConnectReturn } from '@overture-os/client';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
+
 import {
   desktopConnectAddress,
   desktopReturnAddress,
@@ -13,6 +16,7 @@ import {
 const ANNA = '00000000-0000-4000-8000-000000000001';
 const BORIS = '00000000-0000-4000-8000-000000000002';
 const LISTENER = { port: 4098, state: 'A'.repeat(43) };
+
 const CARD: DesktopMcpReturn = {
   from: 'card',
   threadId: 'thread',
@@ -21,12 +25,14 @@ const CARD: DesktopMcpReturn = {
   userId: ANNA,
   ...LISTENER,
 };
+
 const ACCOUNT: DesktopMcpReturn = {
   from: 'account',
   server: 'backoffice',
   userId: ANNA,
   ...LISTENER,
 };
+
 const desktopAnswer = (outcome: 'connected' | 'failed') =>
   `http://127.0.0.1:4098/mcp-connected?state=${LISTENER.state}&outcome=${outcome}`;
 
@@ -79,6 +85,7 @@ it.each([
     rememberDesktopConnect(request);
 
     const taken = takeDesktopConnect(path, outcome);
+
     const address =
       taken === null ? null : await desktopReturnAddress(taken, outcome.kind);
 

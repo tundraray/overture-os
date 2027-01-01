@@ -2,31 +2,33 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
+import request, { type Test } from 'supertest';
+import type { App } from 'supertest/types.js';
+
 import {
   AdminUserSummarySchema,
   CurrentUserSchema,
 } from '@overture-os/contracts';
 import {
-  type DatabaseConnection,
   Db,
   IdentityRolesRepository,
   IdentitySessionsRepository,
   IdentityUsersRepository,
+  type DatabaseConnection,
 } from '@overture-os/db';
-import request, { type Test } from 'supertest';
-import type { App } from 'supertest/types.js';
+
 import { AuditLog } from '../../src/audit/audit-log';
-import { hashPassword } from '../../src/identity/sign-in/password';
 import {
-  SESSION_COOKIE,
   frontendOrigin,
+  SESSION_COOKIE,
 } from '../../src/identity/session/session-cookie';
+import { hashPassword } from '../../src/identity/sign-in/password';
 import { seedSuperAdmin as seedSuperAdminRow } from '../../src/identity/users/super-admin';
 
 /**
- * Sign-in for the e2e suites (design-identity.md, Contract "Sign-in in the tests"): a user signs in through
+ * Sign-in for the e2e suites (Contract "Sign-in in the tests"): a user signs in through
  * `POST /api/auth/password` and the test carries the session cookie; the user id comes from
- * `GET /api/auth/me`. Every request of the helpers sends the web's `Origin` (DC-3).
+ * `GET /api/auth/me`. Every request of the helpers sends the web's `Origin`.
  */
 
 /** A signed-in user: the server's id and the `Cookie` header value (`aos_session=<token>`). */
@@ -53,12 +55,13 @@ export function portOf(app: INestApplication<App>): number {
       'The app does not listen on a TCP port: boot it with createTestApp',
     );
   }
+
   return (address as AddressInfo).port;
 }
 
 /**
- * `http://localhost:<port>` of the app: the address a browser uses, so the API derives its public URL
- * (AC-03.4) and the provider redirect URI from `localhost`, not from `127.0.0.1`.
+ * `http://localhost:<port>` of the app: the address a browser uses, so the API derives its public URL and the
+ * provider redirect URI from `localhost`, not from `127.0.0.1`.
  */
 export function apiOrigin(app: INestApplication<App>): string {
   return `http://localhost:${portOf(app)}`;
@@ -75,7 +78,9 @@ export function apiRequest(
   const test = request(apiOrigin(app))
     [method](`/api${path}`)
     .set('origin', frontendOrigin());
+
   if (session !== null) test.set('cookie', session.cookie);
+
   return body === undefined ? test : test.send(body);
 }
 
@@ -85,11 +90,15 @@ export function sessionCookieOf(
 ): string {
   const headers =
     typeof setCookie === 'string' ? [setCookie] : (setCookie ?? []);
+
   const found = headers.find((header) =>
     header.startsWith(`${SESSION_COOKIE}=`),
   );
-  if (found === undefined)
+
+  if (found === undefined) {
     throw new Error(`The sign-in set no ${SESSION_COOKIE} cookie`);
+  }
+
   return found.split(';')[0] ?? found;
 }
 
@@ -103,17 +112,21 @@ export async function signInWithPassword(
     login,
     password,
   });
+
   if (signedIn.status !== 204) {
     throw new Error(
       `Sign-in of ${login} answered ${signedIn.status}: ${JSON.stringify(signedIn.body)}`,
     );
   }
+
   const cookie = sessionCookieOf(signedIn.headers['set-cookie']);
   const me = await apiRequest(app, { cookie }, 'get', '/auth/me');
-  if (me.status !== 200)
+  if (me.status !== 200) {
     throw new Error(
       `GET /auth/me answered ${me.status}: ${JSON.stringify(me.body)}`,
     );
+  }
+
   return { id: CurrentUserSchema.parse(me.body).id, cookie };
 }
 
@@ -136,6 +149,7 @@ export async function seedSuperAdmin(
     app.get(AuditLog),
     { login, name: login, email: `${login}@example.test`, password },
   );
+
   return signInWithPassword(app, login, password);
 }
 
@@ -155,6 +169,7 @@ export async function ageSession(
   age: SessionAge,
 ): Promise<void> {
   const token = cookie.slice(`${SESSION_COOKIE}=`.length);
+
   const moved = await pool.query(
     `UPDATE app.identity_sessions
         SET created_at = now() - make_interval(mins => $2),
@@ -166,10 +181,12 @@ export async function ageSession(
       age.lastSeenMinutesAgo,
     ],
   );
-  if (moved.rowCount !== 1)
+
+  if (moved.rowCount !== 1) {
     throw new Error(
       `No session row for the cookie (${moved.rowCount} rows moved)`,
     );
+  }
 }
 
 /**
@@ -182,6 +199,7 @@ export async function insertUser(
   user: { login: string; name?: string; email?: string; password: string },
 ): Promise<string> {
   const login = user.login.toLowerCase();
+
   const inserted = await pool.query<{ id: string }>(
     `INSERT INTO app.identity_users (email, name, login, password_hash)
      VALUES ($1, $2, $3, $4) RETURNING id`,
@@ -192,8 +210,10 @@ export async function insertUser(
       await hashPassword(user.password),
     ],
   );
+
   const id = inserted.rows[0]?.id;
   if (id === undefined) throw new Error(`No identity_users row for ${login}`);
+
   return id;
 }
 
@@ -215,17 +235,20 @@ export async function createUser(
 ): Promise<Session> {
   const login = user.login ?? `e2e-${randomUUID()}`;
   const password = user.password ?? DEFAULT_PASSWORD;
+
   const created = await apiRequest(app, admin, 'post', '/admin/users', {
     login,
     name: user.name ?? login,
     email: user.email ?? `${login}@example.test`,
     password,
   });
+
   if (created.status !== 201) {
     throw new Error(
       `POST /admin/users answered ${created.status}: ${JSON.stringify(created.body)}`,
     );
   }
+
   AdminUserSummarySchema.parse(created.body);
   return signInWithPassword(app, login, password);
 }

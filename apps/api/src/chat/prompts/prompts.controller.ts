@@ -1,21 +1,24 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
+
 import {
   PromptHistoryQuerySchema,
   type PromptHistoryQuery,
   type PromptHistoryResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { PromptsService } from './prompts.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
-} from '../../common/route-logging.interceptor';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+
+import { PromptsService } from './prompts.service';
 
 /**
- * GET /api/prompts (composer-context design-server.md, Contract Definitions): the sent texts of the user of the
+ * GET /api/prompts (Contract Definitions): the sent texts of the user of the
  * session. The log record carries the owner, the conversation filter and the number of rows, never the query's text
  * (§Security Considerations).
  */

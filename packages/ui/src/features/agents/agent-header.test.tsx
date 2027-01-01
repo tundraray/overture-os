@@ -1,17 +1,19 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ThreadsApiClient } from '@overture-os/client';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import { agentPageView, fixtureId } from '@overture-os/contracts/testing';
-import { createFeedStore } from '@overture-os/client';
+
+import { createAnnouncerStore } from '../../lib/announcer-store';
 import {
   render,
   screen,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../test-support';
-import { AgentTabHeader } from './agent-header';
-import { createAnnouncerStore } from '../../announcer-store';
 import { FeedProvider } from '../chat/feed/feed-context';
+
+import { AgentTabHeader } from './agent-header';
 
 const AGENT_ID = fixtureId(1);
 
@@ -19,6 +21,7 @@ const AGENT_ID = fixtureId(1);
 async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
   let status: 'working' | 'stopped' = 'working';
   const stopped: string[] = [];
+
   const api = {
     getAgentPage: () =>
       Promise.resolve(
@@ -27,10 +30,10 @@ async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
           training: {
             agentId: null,
             trainingId: training.isRoot ? AGENT_ID : fixtureId(2),
-            run: null,
+            status: 'running',
+            checks: [],
             closedReason: null,
             agentName: null,
-            round: null,
             ...training,
           },
         }),
@@ -41,6 +44,7 @@ async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
       return Promise.resolve({ stopped: true });
     },
   };
+
   const feed = createFeedStore({
     source: { kind: 'agent', agentId: AGENT_ID },
     // The header's only calls: the read of the view and the stop.
@@ -48,7 +52,9 @@ async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
+
   render(
     <ShellServicesProvider>
       <FeedProvider feed={feed}>
@@ -56,6 +62,7 @@ async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
       </FeedProvider>
     </ShellServicesProvider>,
   );
+
   return stopped;
 }
 
@@ -65,9 +72,11 @@ describe('AgentTabHeader: the control inside a training tree', () => {
     const stopped = await renderHeader({ testRun: true, isRoot: true });
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(stopped).toEqual([AGENT_ID]);
+
     await waitFor(() =>
       expect(screen.queryByRole('button')).not.toBeInTheDocument(),
     );
+
     expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
   });
 

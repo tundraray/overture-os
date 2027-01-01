@@ -1,21 +1,26 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
-  type OrganisationInstructions,
   UpdateOrganisationInstructionsBodySchema,
+  type OrganisationInstructions,
   type UpdateOrganisationInstructionsBody,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-import { SettingsService, settingsResponse } from './settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
+
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+
+import { settingsResponse, SettingsService } from './settings.service';
 
 const ORGANISATION_INSTRUCTIONS = 'organisation_instructions';
 
 /**
- * The organisation's instruction for an administrator (agent-guidance design-server.md, KD-4, Flow 4), the key
+ * The organisation's instruction for an administrator, the key
  * `organisation_instructions` of `settings`. The body is checked by the contract schema (400 VALIDATION_FAILED,
- * nothing changes); `SettingsService` writes the key with its `admin_change`. The text is not secret (PRD): it
+ * nothing changes); `SettingsService` writes the key with its `admin_change`. The text is not secret: it
  * goes to the audit and the log whole.
  */
 @Controller('admin/instructions')
@@ -42,11 +47,13 @@ export class AdminInstructionsController {
     @Req() req: AuthedRequest,
   ): Promise<OrganisationInstructions> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       ORGANISATION_INSTRUCTIONS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

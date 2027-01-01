@@ -1,12 +1,14 @@
 'use client';
 
 import { createContext, useContext, useMemo } from 'react';
+
+import type { FocusTarget } from '../index';
+
 import { useShellServices } from './shell-services';
-import type { FocusTarget } from '../../focus';
 
 /**
- * What works differently inside a chat of the panel — the beside conversation's tab or a sub-agent's (feed-widgets
- * design-beside.md, KD-5, «Контекст вкладки беседы рядом»). Only the tab's body provides it; in the main area
+ * What works differently inside a chat of the panel — the beside conversation's tab or a sub-agent's. Only the tab's
+ * body provides it; in the main area
  * there is none, and the code that reads it behaves as without the tab.
  */
 export type BesideTab = {
@@ -30,6 +32,7 @@ export function useBesideOpener(): BesideTab {
         const { threadId: onScreen } = panel.getState();
         // The conversation on screen is already there (Invariant 2).
         if (threadId === onScreen) return;
+
         // As a move to another conversation in the main area, focus goes to its field.
         panel.open(
           onScreen,

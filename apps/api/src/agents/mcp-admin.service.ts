@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   McpAccounts,
   McpRegistry,
@@ -14,12 +15,13 @@ import type {
   UpdateMcpServerBody,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
-import { AuditLog } from '../audit/audit-log';
-import { frontendOrigin } from '../identity/session/session-cookie';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
+
+import { AuditLog } from '../audit';
+import { frontendOrigin, IdentitySettings } from '../identity';
+
 import { mcpAnswer } from './mcp.errors';
 
-/** The audit object of a registry server (design-mcp-connect.md). */
+/** The audit object of a registry server. */
 const MCP_SERVER_OBJECT_TYPE = 'mcp_server';
 
 /** The audit object of one tool's settings: id `<server>/<tool>`. */
@@ -49,9 +51,9 @@ export function adminServerPage(
 }
 
 /**
- * The MCP server registry for an administrator (design-mcp-connect.md, Contract Definitions) and the audit of an
+ * The MCP server registry for an administrator (Contract Definitions) and the audit of an
  * OAuth return. Every write goes through `McpRegistry` and is audited after it as `admin_change` on `mcp_server`; no
- * answer carries a token value (AC-13.5). The server's OAuth return address is built from
+ * answer carries a token value. The server's OAuth return address is built from
  * `IdentitySettings.publicUrlFor`.
  */
 @Injectable()
@@ -65,7 +67,7 @@ export class McpAdminService {
 
   /**
    * 409 MCP_SERVER_NAME_TAKEN, 422 MCP_SERVER_CHECK_FAILED with `reason`. A `token` server is checked with the
-   * admin's own token, which becomes his account on it (personal-token KD-6).
+   * admin's own token, which becomes his account on it.
    */
   async register(
     actor: string,
@@ -79,7 +81,7 @@ export class McpAdminService {
     return write.view;
   }
 
-  /** The OAuth return address of a server of that name, registered or not yet (AC-35.1). */
+  /** The OAuth return address of a server of that name, registered or not yet. */
   async callbackUrl(name: string): Promise<string> {
     return mcpCallbackUrl(await this.settings.publicUrlFor(), name);
   }
@@ -94,6 +96,7 @@ export class McpAdminService {
         redirectUrl: await this.callbackUrl(name),
       }),
     );
+
     return started.kind === 'redirect'
       ? started.authorizationUrl.href
       : adminServerPage(name, { error: 'connect_failed' });
@@ -117,11 +120,7 @@ export class McpAdminService {
   ): Promise<RefreshMcpToolsResponse> {
     const refresh = await mcpAnswer(this.registry.refreshTools(name, actor));
     await this.recordServerChange(actor, name, refresh);
-    return {
-      server: refresh.view,
-      added: [...refresh.added],
-      removed: [...refresh.removed],
-    };
+    return { added: [...refresh.added], removed: [...refresh.removed] };
   }
 
   /**
@@ -132,6 +131,7 @@ export class McpAdminService {
   async markToolsReviewed(actor: string, name: string): Promise<McpServerView> {
     const review = await mcpAnswer(this.registry.markToolsReviewed(name));
     if (review.changed) await this.recordServerChange(actor, name, review);
+
     return review.view;
   }
 
@@ -158,6 +158,7 @@ export class McpAdminService {
         outcome: 'ok',
       });
     }
+
     return write.view;
   }
 
@@ -168,7 +169,7 @@ export class McpAdminService {
   }
 
   /**
-   * The audit of an OAuth return (DC-13): an admin's return without the admin right as `access_denied`, an admin's
+   * The audit of an OAuth return: an admin's return without the admin right as `access_denied`, an admin's
    * list read with his account as `admin_change`.
    */
   async auditConnectReturn(
@@ -186,8 +187,9 @@ export class McpAdminService {
         reason: 'admin_required',
       });
     }
-    if (result.change !== undefined)
+    if (result.change !== undefined) {
       await this.recordServerChange(actor, result.server, result.change);
+    }
   }
 
   /** A registry write as `admin_change` on `mcp_server`, after the operation; `AuditLog` masks `sharedToken`. */

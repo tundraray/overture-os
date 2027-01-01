@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { argsHash, canonicalJson } from './canonical-json';
 import { DatasetVersionSchema } from './versions';
 
@@ -12,6 +13,7 @@ const CursorPayloadSchema = z.strictObject({
   queryHash: z.string().regex(/^[0-9a-f]{64}$/),
   offset: z.int().min(0),
 });
+
 export type CursorPayload = z.infer<typeof CursorPayloadSchema>;
 
 /** Text of the `isError` result for a cursor that is not a continuation of the query. */
@@ -32,6 +34,7 @@ function decodeCursor(
   const payload = CursorPayloadSchema.safeParse(
     parseJson(Buffer.from(cursor, 'base64url').toString('utf8')),
   );
+
   return payload.success && payload.data.queryHash === queryHash
     ? payload.data
     : undefined;
@@ -62,8 +65,10 @@ export function pageOf<Item>(
     if (position === undefined) {
       return INVALID_CURSOR;
     }
+
     offset = position.offset;
   }
+
   const end = offset + args.pageSize;
   return {
     items: matched.slice(offset, end),

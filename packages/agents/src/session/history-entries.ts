@@ -1,36 +1,24 @@
-import {
-  AgentStatusSchema,
-  AppRefSchema,
-  HistoryEventSchema,
-  ToolOutcomeSchema,
-  DocumentRefSchema,
-  type FileSummary,
-  FileSummarySchema,
-  type Mention,
-  MentionSchema,
-  type MessageContext,
-  MessageContextSchema,
-  MessageToolSchema,
-  RunInterruptionSchema,
-  ScheduleMarkSchema,
-  ToolRefusalReasonSchema,
-  ToolSourceSchema,
-  TrainingRoundSchema,
-  type HistoryEntryKind,
-} from '@overture-os/contracts';
 import { z } from 'zod';
 
-/** How a child agent ended, as its parent learns it from `child_finished`. */
-const ChildEndSchema = AgentStatusSchema.extract([
-  'completed',
-  'failed',
-  'stopped',
-]);
+import {
+  CalledActionSchema,
+  ChildEndSchema,
+  CliFailureDetailShape,
+  ConversationNewsSchema,
+  DocumentRefSchema,
+  HistoryEventSchema,
+  MessageContextSchema,
+  sentMessageFields,
+  toolResultFields,
+  type FileSummary,
+  type HistoryEntryKind,
+  type Mention,
+  type MessageContext,
+} from '@overture-os/contracts';
 
 /**
- * One reasoning part of a model answer as stored (turn-context KD-3, Data Model `messages.content`): its text, the
- * provider metadata it goes back with (Anthropic's signature) or `null`, and the catalogue id of the model that
- * wrote it — the part goes back only to that model.
+ * One reasoning part of a model answer as stored: its text, the provider metadata it goes back with (Anthropic's
+ * signature) or `null`, and the catalogue id of the model that wrote it — the part goes back only to that model.
  */
 const ReasoningPartSchema = z.object({
   text: z.string(),
@@ -52,34 +40,47 @@ const AnswerPartSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('tool_call') }),
 ]);
+
 export type AnswerPart = z.infer<typeof AnswerPartSchema>;
 
 /**
- * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
- * Data Model): a schedule's, with its id, or the conversation's.
+ * The permission a call went by without a card, or with the third answer of one: a tracker task's, with its id, or the
+ * conversation's.
  */
 export const ToolGrantSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('schedule'), scheduleId: z.string().min(1) }),
+  z.object({ kind: z.literal('tracker_task'), taskId: z.string().min(1) }),
   z.object({ kind: z.literal('conversation') }),
 ]);
 export type ToolGrant = z.infer<typeof ToolGrantSchema>;
 
-/** The skill and the version a successful `read_skill` call read (plugins design-skills.md, «`read_skill`»). */
+/** The skill and the version a successful `read_skill` call read. */
 export const SkillReadSchema = z.object({
   skillId: z.string().min(1),
   versionId: z.string().min(1),
 });
 export type SkillRead = z.infer<typeof SkillReadSchema>;
 
-/** One tool call of a model answer: its place in `toolCalls` is its position in the answer. */
+/** One tool call: of a model answer, where its place in `toolCalls` is its position, of a procedure or of a CLI. */
 const AnswerCallSchema = z.object({
   callId: z.string(),
   tool: z.string(),
   /** MCP server id; null for built-in and registered tools. */
   server: z.string().nullable(),
   args: z.unknown(),
+  /** The plugin and the title of the called action; absent for every other call. */
+  action: CalledActionSchema.optional(),
+  /**
+   * The user's computer an action that runs there goes to, chosen when the call is made and never changed; absent
+   * without one and on every other call.
+   */
+  installationId: z.uuid().optional(),
 });
+
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
+
+/** A call of a plugin's action by a CLI: it always names its plugin and title. */
+export const ActionCallSchema = AnswerCallSchema.required({ action: true });
+export type ActionCall = z.infer<typeof ActionCallSchema>;
 
 /** A checked operation's projection, persisted with its ordinary tool result. */
 const ProcedureValueSchema = z.discriminatedUnion('kind', [
@@ -89,6 +90,7 @@ const ProcedureValueSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('invalid'), reason: z.string().min(1) }),
 ]);
+
 export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;
 
 /** One part of the state the model is told, under its constant key: a task list, an instruction, a skill. */
@@ -96,6 +98,7 @@ const StateSectionSchema = z.object({
   key: z.string().min(1),
   text: z.string().min(1),
 });
+
 export type StateSection = z.infer<typeof StateSectionSchema>;
 
 /**
@@ -108,6 +111,7 @@ const AgentToolDefinitionSchema = z.object({
   description: z.string(),
   schema: z.string().min(1),
 });
+
 export type AgentToolDefinition = Readonly<
   z.infer<typeof AgentToolDefinitionSchema>
 >;
@@ -117,6 +121,7 @@ const RequestToolSchema = AgentToolDefinitionSchema.extend({
   /** A tool result of the history opened it; `false` — the list holds it for the agent itself. */
   loaded: z.boolean(),
 });
+
 export type RequestTool = Readonly<z.infer<typeof RequestToolSchema>>;
 
 /**
@@ -140,8 +145,10 @@ export function filesWithoutOpenDocument(message: {
   readonly context: MessageContext | null;
 }): FileSummary[] {
   const { files, context } = message;
+
   const snapshotId =
     context?.screen.kind === 'document' ? context.screen.fileId : null;
+
   return files.filter((file) => file.id !== snapshotId);
 }
 
@@ -158,59 +165,49 @@ export function attachedFiles(message: {
 }
 
 /**
- * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
- * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
- * later call records with its `callId` (`CALL_RECORD_KINDS`), and its state is which of them exist
- * (`foldCalls`). Nothing is updated in place.
+ * The content of a history entry by its kind: the `content` of an `messages` row. A tool call is an item of its
+ * `model_answer`; what happened to it are the later call records with its `callId` (`CALL_RECORD_KINDS`), and its state
+ * is which of them exist (`foldCalls`). Nothing is updated in place.
  */
 export const HistoryContentSchemas = {
   /**
    * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the
-   * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
-   * subagent's `sentAt` is `null` (turn-context KD-1).
+   * tracker task that started it at its time and when it was sent: the start operation's time; a subagent's `sentAt` is `null`.
    */
   task: z.object({
-    text: z.string(),
-    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
-    tools: z.array(MessageToolSchema),
-    schedule: ScheduleMarkSchema.nullable(),
-    sentAt: z.iso.datetime().nullable(),
-    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
-    files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
-    mentions: z.array(MentionSchema),
+    ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /**
+     * The computer the assignment came from: an installation of the desktop app, `null` — the web or a task at its time. Absent
+     * from an assignment an agent wrote.
+     */
+    installationId: z.uuid().nullable().optional(),
   }),
   /**
-   * A message of the user, with what he chose for it and the mark
-   * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
-   * when the agent took it (turn-context KD-1).
+   * A message of the user, with what he chose for it and the tracker task that sent it at its time, absent on one
+   * typed by hand. `sentAt` — when its queue row was inserted, not when the agent took it.
    */
   user_message: z.object({
-    text: z.string(),
-    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
-    tools: z.array(MessageToolSchema),
-    schedule: ScheduleMarkSchema.nullable(),
-    sentAt: z.iso.datetime().nullable(),
-    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
-    files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
-    mentions: z.array(MentionSchema),
+    ...sentMessageFields,
     /** What the user had open when he sent the message; `null` — it was sent without a context. */
     context: MessageContextSchema.nullable(),
+    /** The computer the message was written on: an installation of the desktop app, `null` — the web or a task at its time. */
+    installationId: z.uuid().nullable(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),
   /** A child's report: written when the runtime delivers `child_finished`. */
   child_report: z.object({
     agentId: z.string(),
+    /** The call that started the child: the reports of one `task` with items have the same. */
+    callId: z.string(),
     description: z.string(),
     status: ChildEndSchema,
     reason: z.string().nullable(),
-    /** The failure's text, cut to 1 000 characters (KD-6); `null` unless the child failed. */
+    /** The failure's text, cut to 1 000 characters; `null` unless the child failed. */
     message: z.string().nullable(),
-    /** The report text; none when the child ended without one. */
+    /** The report text, one of a list cut to its part of the table; none when the child ended without one. */
     text: z.string().nullable(),
     /** The report document of a completed deep agent; `null` for any other child. */
     document: DocumentRefSchema.nullable(),
@@ -219,7 +216,7 @@ export const HistoryContentSchemas = {
   }),
   /**
    * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
-   * had none (turn-context KD-3). `parts` is there only when the model did not write them in the usual order:
+   * had none. `parts` is there only when the model did not write them in the usual order:
    * reasoning, text, calls.
    */
   model_answer: z.object({
@@ -229,8 +226,10 @@ export const HistoryContentSchemas = {
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
     parts: z.array(AnswerPartSchema).optional(),
-    /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
+    /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded. */
     firstTokenAt: z.iso.datetime().nullable(),
+    /** The `cli_agent` call whose sub-agent answered: not an answer of the conversation; absent for every other answer. */
+    parentCallId: z.string().min(1).optional(),
   }),
   /** A call opened by the procedure's code, rather than a model answer. */
   procedure_operation: z.object({
@@ -238,20 +237,32 @@ export const HistoryContentSchemas = {
     operationId: z.string().min(1),
     call: AnswerCallSchema,
   }),
+  /** A call of a plugin's action by the CLI of the conversation. */
+  action_call: z.object({ call: ActionCallSchema }),
   /**
-   * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
-   * and ends the step with `wait`; `questionId` — the question's task.
+   * The call was put before the user: written in the commit that asks the question and ends the step; `questionId` —
+   * the question's task.
    */
-  tool_confirmation: z.object({ callId: z.string(), questionId: z.string() }),
+  tool_confirmation: z.object({
+    callId: z.string(),
+    questionId: z.string(),
+    /**
+     * The card parks only its own call and the conversation goes on; absent for a card that holds the agent. The model's
+     * messages are built by it, also in a fork, whose own cards may hold.
+     */
+    parked: z.literal(true).optional(),
+  }),
   /**
    * The user's decision, written by the step that consumed it; `args` — the edited arguments, if any; `grant` —
-   * whose permission sent the call (improvements design-server.md KD-3), absent when the user decided alone.
+   * whose permission sent the call, absent when the user decided alone.
    */
   tool_decision: z.object({
     callId: z.string(),
     approved: z.boolean(),
     args: z.unknown().optional(),
     grant: ToolGrantSchema.optional(),
+    /** The CLI's request was allowed until its reply ends. */
+    forSession: z.literal(true).optional(),
   }),
   /**
    * The intent of a call sent once — a confirmed one or a code run — committed before it goes out: a call with
@@ -262,33 +273,16 @@ export const HistoryContentSchemas = {
     callId: z.string(),
     startedAt: z.iso.datetime(),
     args: z.unknown().optional(),
-    /** The subagent tasks of an accepted `task` call, in its order: awaited children of its step. */
+    /** The subagent tasks of an accepted `task` call, in its order: one group of children of its step. */
     taskIds: z.array(z.string()).optional(),
   }),
   /** The result of one tool call: the record that closes it. */
   tool_result: z.object({
-    callId: z.string(),
-    tool: z.string(),
-    /** MCP server id; null for built-in and registered tools. */
-    server: z.string().nullable(),
-    args: z.unknown(),
-    outcome: ToolOutcomeSchema,
-    refusalReason: ToolRefusalReasonSchema.nullable(),
-    /** The refused model of a refusal by model, otherwise `null`. */
-    refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
-    text: z.string().nullable(),
+    ...toolResultFields,
     procedureValue: ProcedureValueSchema.optional(),
-    /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-    output: z.string().nullable().optional(),
-    /** Why a started code run ended `interrupted`; absent for every other call. */
-    interruption: RunInterruptionSchema.optional(),
-    /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-    recorded: z.array(z.string()).optional(),
-    startedAt: z.iso.datetime().nullable(),
-    finishedAt: z.iso.datetime().nullable(),
     /**
      * The agent a `start_agent` call started, or the subagent of a single `task` call — the final subagent's
-     * answer is read through it (deep-agents/design-task.md KD-6); absent for other calls.
+     * answer is read through it; absent for other calls.
      */
     childTaskId: z.string().optional(),
     /**
@@ -301,40 +295,35 @@ export const HistoryContentSchemas = {
      * opened none. The tools the start of the request holds for the agent itself are not among them. Not shown to the web.
      */
     tools: z.array(AgentToolDefinitionSchema).min(1).optional(),
-    /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
-    file: FileSummarySchema.nullable(),
-    /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
-    resourceUri: z.string().optional(),
-    /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-    app: AppRefSchema.optional(),
-    /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
-    sources: z.array(ToolSourceSchema),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({
     text: z.string(),
-    /** The final subagent whose completed report the notice asks for, when its absence is the reason (deep-agents AC-05.1). */
+    /** The final subagent whose completed report the notice asks for, when its absence is the reason. */
     missingReport: z.string().min(1).optional(),
-    /** The outcome of a training round (trainer-continue design-server.md, KD-7); `null` — nothing to improve. */
-    trainingRound: TrainingRoundSchema.nullable().optional(),
     /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
     goesOn: z.literal(true).optional(),
-    /** The notice asks a deep agent for its report document; absent for other notices. Not shown to the web. */
-    asksReport: z.literal(true).optional(),
+    /** What a conversation the assistant follows told it; absent for other notices. */
+    news: ConversationNewsSchema.optional(),
+    /** The background script whose end the notice tells; absent for other notices. Not shown to the web. */
+    scriptId: z.string().min(1).optional(),
   }),
-  /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8); a runtime failure and the others — `model: null`. */
+  /** A lifecycle event; `failed` carries its reason and the model of the failed call; a runtime failure and the others — `model: null`. */
   event: z.object({
     event: HistoryEventSchema,
+    /** The failure's reason, or a `CliInterruption` of `interrupted`. */
     reason: z.string().nullable(),
+    /** Only on the `failed` of a CLI's turn. */
+    ...CliFailureDetailShape,
     model: z.string().nullable(),
-    /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
+    /** `true` on the `compaction_failed` of a manual compaction; absent on every other event. */
     manual: z.literal(true).optional(),
   }),
-  /** A summary that replaces for the model every entry through `throughSeq` (KD-7). */
+  /** A summary that replaces for the model every entry through `throughSeq`. */
   compaction: z.object({
     summary: z.string(),
     throughSeq: z.number().int().nonnegative(),
-    /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
+    /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim. */
     tailPreviewChars: z.number().int().min(1).nullable(),
   }),
   /**
@@ -359,7 +348,7 @@ export type HistoryContent<K extends HistoryEntryKind> = z.infer<
   (typeof HistoryContentSchemas)[K]
 >;
 
-/** One entry of an agent's history: append-only, `seq` grows within the session (Invariant 5). */
+/** One entry of an agent's history: append-only, `seq` grows within the session. */
 export type HistoryEntry = {
   readonly [K in HistoryEntryKind]: {
     readonly seq: number;
@@ -369,10 +358,40 @@ export type HistoryEntry = {
   };
 }[HistoryEntryKind];
 
-/** The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. */
-export function callIdOf(
-  content: HistoryContent<HistoryEntryKind>,
-): string | null {
-  if ('procedureCallId' in content) return content.call.callId;
+/**
+ * The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. A report names
+ * the call that started its agent, but it is not a record of that call.
+ */
+export function callIdOf({
+  kind,
+  content,
+}: {
+  readonly kind: HistoryEntryKind;
+  readonly content: HistoryContent<HistoryEntryKind>;
+}): string | null {
+  if (kind === 'child_report') return null;
+  if ('call' in content) return content.call.callId;
+
   return 'callId' in content ? content.callId : null;
+}
+
+/**
+ * The entries without the calls the model did not make, an operation of a procedure or an action a CLI called: neither
+ * the opening nor any record after it.
+ */
+export function withoutInnerCalls<
+  T extends Pick<HistoryEntry, 'kind' | 'content'>,
+>(entries: readonly T[]): T[] {
+  const inner = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === 'procedure_operation' || entry.kind === 'action_call'
+        ? [callIdOf(entry)]
+        : [],
+    ),
+  );
+
+  return entries.filter((entry) => {
+    const id = callIdOf(entry);
+    return id === null || !inner.has(id);
+  });
 }

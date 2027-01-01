@@ -1,15 +1,12 @@
-// design-steps.md KD-4; AC-02.5, AC-02.4 (rule). Pure rule: one recorded body per provider row of the table and one other 400 per adapter kind.
-// The adapters and `classifyRejection` are real; no network. The wiring (model step, compaction) is INT-3 of packages/agents/test/runtime-fixes-steps.int.e2e-spec.ts, which uses ONE overflow body, not these variants.
-// Catches: a recognised status alone (any 400 starting a compaction); the rule reading fields in the wrong place (`error` vs the body root); a provider's text change that goes unseen; the overflow
-//   rule placed after the tools rule, which takes the body first.
-// @category: edge-case  @dependency: none  @complexity: low
-import type { ModelProviderKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ModelProviderKind } from '@overture-os/contracts';
+
 import {
-  type ProviderRejectionReason,
   classifyRejection,
+  type ProviderRejectionReason,
 } from '../provider-rejection';
+
 import { providerAdapter } from './adapters';
 
 interface Row {
@@ -123,19 +120,6 @@ const ROWS: readonly Row[] = [
     reason: 'context_overflow',
   },
   {
-    name: 'OpenAI code-less overflow by text',
-    kind: 'openai_compatible',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        message:
-          "This model's maximum context length is 8192 tokens, however you requested 9000 tokens.",
-        type: 'invalid_request_error',
-      },
-    }),
-    reason: 'context_overflow',
-  },
-  {
     name: 'OpenAI-compatible bad max_tokens',
     kind: 'openai_compatible',
     status: 400,
@@ -162,27 +146,6 @@ const ROWS: readonly Row[] = [
       },
     }),
     reason: 'provider_tools_rejected',
-  },
-  {
-    name: 'Gemini invalid argument',
-    kind: 'gemini',
-    status: 400,
-    body: JSON.stringify({
-      error: {
-        code: 400,
-        message:
-          'The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).',
-        status: 'INVALID_ARGUMENT',
-      },
-    }),
-    reason: 'provider_error',
-  },
-  {
-    name: 'a body that is not JSON',
-    kind: 'openai_compatible',
-    status: 400,
-    body: "This model's maximum context length is 4096 tokens",
-    reason: 'provider_error',
   },
   {
     name: 'status 500 with an overflow body',

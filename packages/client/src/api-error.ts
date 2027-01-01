@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
   AnswersInvalidErrorSchema,
   ApiErrorSchema,
@@ -9,6 +10,7 @@ import {
 } from '@overture-os/contracts';
 
 const ErrorModelSchema = z.object({ model: z.string().nullable() });
+
 const SizeRefusalSchema = z.union([
   FileTooLargeErrorSchema,
   ExportTooLargeErrorSchema,
@@ -19,6 +21,7 @@ const SizeRefusalSchema = z.union([
 export function apiErrorFields(data: unknown) {
   const parsed = ApiErrorSchema.safeParse(data);
   if (!parsed.success) return undefined;
+
   const { errorCode: code, reason, message } = parsed.data;
   const model = ErrorModelSchema.safeParse(data);
   const size = SizeRefusalSchema.safeParse(data);
@@ -37,26 +40,4 @@ export function apiErrorFields(data: unknown) {
     }),
     ...(invalid.success && { violations: invalid.data.violations }),
   };
-}
-
-/** The fields that explain a refusal. */
-const ThreadRefusalSchema = z.object({
-  code: ApiErrorSchema.shape.errorCode.unwrap(),
-  reason: ApiErrorSchema.shape.reason,
-  model: ErrorModelSchema.shape.model.optional(),
-  limitMb: FileTooLargeErrorSchema.shape.limitMb.optional(),
-  fileName: ImportFileTooLargeErrorSchema.shape.fileName.optional(),
-  violations: AnswersInvalidErrorSchema.shape.violations.optional(),
-  testRun: z
-    .object({
-      id: TestRunRunningErrorSchema.shape.threadId,
-      title: TestRunRunningErrorSchema.shape.threadTitle,
-    })
-    .optional(),
-});
-
-export type ThreadRefusal = z.infer<typeof ThreadRefusalSchema>;
-
-export function threadRefusal(error: unknown): ThreadRefusal | undefined {
-  return ThreadRefusalSchema.safeParse(error).data;
 }

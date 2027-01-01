@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { UpdateModelDefaultsBodySchema } from './access/access';
 import {
   ThemeIdSchema,
@@ -19,19 +20,16 @@ import {
  */
 
 /** An MCP result longer than this many characters reaches the model as a wrapper with a preview. */
-export const TOOL_RESULT_STORE_FROM_CHARS_MIN = 1_000;
+export const TOOL_RESULT_STORE_FROM_CHARS_MIN = 1000;
 export const TOOL_RESULT_STORE_FROM_CHARS_MAX = 1_000_000;
-export const TOOL_RESULT_STORE_FROM_CHARS_DEFAULT = 50_000;
 
 /** Characters of the preview in the wrapper. */
 export const TOOL_RESULT_PREVIEW_CHARS_MIN = 200;
 export const TOOL_RESULT_PREVIEW_CHARS_MAX = 20_000;
-export const TOOL_RESULT_PREVIEW_CHARS_DEFAULT = 2_000;
 
 /** Tokens of one page or one search answer; the minimum holds one line of 2 000 characters. */
-export const TOOL_RESULT_READ_MAX_TOKENS_MIN = 2_000;
+export const TOOL_RESULT_READ_MAX_TOKENS_MIN = 2000;
 export const TOOL_RESULT_READ_MAX_TOKENS_MAX = 100_000;
-export const TOOL_RESULT_READ_MAX_TOKENS_DEFAULT = 25_000;
 
 const toolResultSettingsFields = {
   storeFromChars: z
@@ -70,7 +68,7 @@ export const ToolResultSettingsSchema = z.object({
 export type ToolResultSettings = z.infer<typeof ToolResultSettingsSchema>;
 
 /**
- * The keys of the `settings` table (data-model design-schema.md KD-3): one group of settings an administrator
+ * The keys of the `settings` table: one group of settings an administrator
  * changes with one form. A key is also the `objectType` of the group's `admin_change` audit record.
  */
 export const SettingsKeySchema = z.enum([
@@ -90,8 +88,8 @@ export const SettingsKeySchema = z.enum([
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
 /**
- * Body of PUT /api/admin/instructions and the value of `organisation_instructions` (agent-guidance
- * design-server.md): an empty text clears the instruction.
+ * Body of PUT /api/admin/instructions and the value of `organisation_instructions`: an empty text clears the
+ * instruction.
  */
 export const UpdateOrganisationInstructionsBodySchema = z.object({
   text: z.string().max(INSTRUCTIONS_MAX_LENGTH),
@@ -110,8 +108,7 @@ export type OrganisationInstructions = z.infer<
 >;
 
 /**
- * Body of PUT /api/admin/appearance/settings and the value of `appearance_settings`: the organisation's theme
- * (theming design-preference.md, KD-2).
+ * Body of PUT /api/admin/appearance/settings and the value of `appearance_settings`: the organisation's theme.
  */
 export const UpdateAppearanceSettingsBodySchema = z.object({
   theme: ThemeIdSchema,
@@ -128,7 +125,7 @@ export const AppearanceSettingsSchema =
 export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 
 /**
- * Body of PUT /api/admin/settings/running-agents and the value of `running_agents_settings` (turn-context KD-7): how
+ * Body of PUT /api/admin/settings/running-agents and the value of `running_agents_settings`: how
  * many agents of one user run at once; `0` — no limit. The claim of a step reads it.
  */
 export const UpdateRunningAgentsSettingsBodySchema = z.strictObject({
@@ -152,7 +149,7 @@ export const MEGABYTE = 1_048_576;
 export const MAX_FILE_MB_MAX = 25;
 
 /**
- * Body of PUT /api/admin/files and the value of `file_settings` (conversation-files KD-3): the largest conversation
+ * Body of PUT /api/admin/files and the value of `file_settings`: the largest conversation
  * file in megabytes; the upload route and `save_file` read it on every write.
  */
 export const UpdateFileSettingsBodySchema = z.strictObject({
@@ -169,7 +166,7 @@ export const FileSettingsSchema = UpdateFileSettingsBodySchema.extend({
 export type FileSettings = z.infer<typeof FileSettingsSchema>;
 
 /**
- * The value of `web_push_keys` (attention-push KD-4): the platform's VAPID pair, URL-safe base64. The default row
+ * The value of `web_push_keys`: the platform's VAPID pair, URL-safe base64. The default row
  * holds both empty; the first one who needs the pair creates it. `privateKey` is a secret field name of the logger;
  * the key has no route.
  */
@@ -181,7 +178,7 @@ export const WebPushKeysSchema = z
 export type WebPushKeys = z.infer<typeof WebPushKeysSchema>;
 
 /**
- * The value of `nightly_review_state` (daily-learning KD-1): the start of the last nightly review, ISO 8601, `null`
+ * The value of `nightly_review_state`: the start of the last nightly review, ISO 8601, `null`
  * before the first. Only the review's claim writes it, through `replaceIf`; the key has no route.
  */
 export const NightlyReviewStateSchema = z.strictObject({
@@ -216,9 +213,11 @@ export function parseSettingsValue<K extends SettingsKey>(
   value: unknown,
 ): SettingsValue<K> {
   const parsed = SETTINGS_VALUE_SCHEMAS[key].safeParse(value);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error(
       `settings value of ${key} fails its schema: ${parsed.error.message}`,
     );
+  }
+
   return parsed.data as SettingsValue<K>;
 }

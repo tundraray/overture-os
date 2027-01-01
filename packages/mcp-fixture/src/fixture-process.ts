@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
 import type { FixtureSource } from './fixture-server';
 import type { AccountStats, RevokeWhich } from './http/authorization-server';
 import type { FixtureFiles } from './test-support';
@@ -8,6 +9,7 @@ import type { FixtureFiles } from './test-support';
 const fixtureMainPath: string = fileURLToPath(
   new URL('./main.ts', import.meta.url),
 );
+
 const LISTENING_LINE = /^fixture listening (\d+)$/m;
 const START_TIMEOUT_MS = 10_000;
 
@@ -16,10 +18,6 @@ export interface FixtureControl {
   /** Lifetime of access tokens issued from now on. */
   tokenLifetime(seconds: number): Promise<void>;
   revoke(input: { account: string; which: RevokeWhich }): Promise<void>;
-  /** The shared token of `source` stops working (401). */
-  revokeShared(source: FixtureSource): Promise<void>;
-  /** A reading tool without arguments appears in the source's `tools/list`. */
-  addTool(input: { source: FixtureSource; name: string }): Promise<void>;
   /** Refreshes, code exchanges and `authorize` requests of `account` so far. */
   stats(account: string): Promise<AccountStats>;
   /** Every refresh of `account` waits until the file at `path` exists; without `path` the hold is lifted. */
@@ -64,6 +62,7 @@ export async function startFixtureProcess(
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
+
   const port = await listeningPort(child);
   const baseUrl = `http://127.0.0.1:${port}`;
   return {
@@ -80,22 +79,27 @@ function listeningPort(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
+
     const fail = (reason: string) => {
       clearTimeout(timer);
       child.kill();
+
       reject(
         new Error(
           `MCP fixture process did not start: ${reason}${stderr ? `\n${stderr}` : ''}`,
         ),
       );
     };
+
     const timer = setTimeout(
       () => fail(`no listening line within ${START_TIMEOUT_MS} ms`),
       START_TIMEOUT_MS,
     );
+
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf8');
     });
+
     child.stdout?.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
       const match = LISTENING_LINE.exec(stdout);
@@ -104,6 +108,7 @@ function listeningPort(child: ChildProcess): Promise<number> {
         resolve(Number(match[1]));
       }
     });
+
     child.once('error', (error) => fail(error.message));
     child.once('exit', (code) => fail(`exited with code ${code}`));
   });
@@ -113,6 +118,7 @@ function stopProcess(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) {
     return Promise.resolve();
   }
+
   return new Promise((resolve) => {
     child.once('exit', () => resolve());
     child.kill();
@@ -126,21 +132,23 @@ function fixtureControl(baseUrl: string): FixtureControl {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+
     if (!response.ok) {
       throw new Error(
         `fixture control ${name} failed: ${response.status} ${await response.text()}`,
       );
     }
+
     return response;
   };
+
   const send = async (name: string, body: unknown): Promise<void> => {
     await post(name, body);
   };
+
   return {
     tokenLifetime: (seconds) => send('token-lifetime', { seconds }),
     revoke: (input) => send('revoke', input),
-    revokeShared: (source) => send('revoke-shared', { source }),
-    addTool: (input) => send('add-tool', input),
     holdRefresh: (input) => send('hold-refresh', input),
     personalToken: async (account) => {
       const response = await post('personal-token', { account });
@@ -152,11 +160,13 @@ function fixtureControl(baseUrl: string): FixtureControl {
       const response = await fetch(
         `${baseUrl}/_control/stats?account=${encodeURIComponent(account)}`,
       );
+
       if (!response.ok) {
         throw new Error(
           `fixture control stats failed: ${response.status} ${await response.text()}`,
         );
       }
+
       return (await response.json()) as AccountStats;
     },
   };

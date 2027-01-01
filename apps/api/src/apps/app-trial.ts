@@ -1,13 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type ASTNode, evaluate, walkAST } from '@openuidev/lang-core';
+import { evaluate, walkAST, type ASTNode } from '@openuidev/lang-core';
+
 import {
+  isJsonObject,
+  mcpToolNameParts,
   type AppFunctionTrialAnswer,
   type AppToolFailure,
-  mcpToolNameParts,
 } from '@overture-os/agents';
-import type { AppContent, AppFunction } from '@overture-os/contracts';
-import { appProgramParser } from '../library/records/app-library';
-import { literalName } from '../library/records/app-program';
+import type { AppBodyContent, AppFunction } from '@overture-os/contracts';
+
+import { appProgramParser, literalName } from '../library';
 
 /** What a tried call runs: a function of the version or a tool of an MCP server. */
 type TrialTarget =
@@ -41,15 +43,18 @@ interface EmptyArgument {
  * over the initial values of the `$variables`. A Mutation is not tried: it writes. A Query of the store is not tried:
  * it runs no code of the app and no tool.
  */
-export function trialCalls(content: AppContent): TrialCall[] {
+export function trialCalls(content: AppBodyContent): TrialCall[] {
   const { queryStatements, stateDeclarations } = appProgramParser.parse(
     content.program,
   );
+
   const calls: TrialCall[] = [];
+
   for (const query of queryStatements) {
     const name = literalName(query.toolAST);
     const target = name === null ? null : targetOf(name, content.functions);
     if (name === null || target === null) continue;
+
     const input =
       query.argsAST === null
         ? {}
@@ -57,6 +62,7 @@ export function trialCalls(content: AppContent): TrialCall[] {
             getState: (variable) => stateDeclarations[variable] ?? null,
             resolveRef: () => null,
           });
+
     const call: TrialCall = {
       statement: query.statementId,
       name,
@@ -67,8 +73,10 @@ export function trialCalls(content: AppContent): TrialCall[] {
           : { kind: 'ready', input },
       emptyArguments: emptyArgumentsOf(query.argsAST, input),
     };
+
     if (!calls.some((other) => sameCall(other, call))) calls.push(call);
   }
+
   return calls;
 }
 
@@ -77,23 +85,29 @@ function emptyArgumentsOf(
   ast: ASTNode | null,
   input: unknown,
 ): EmptyArgument[] {
-  if (ast?.k !== 'Obj' || !isPlainObject(input)) return [];
+  if (ast?.k !== 'Obj' || !isJsonObject(input)) return [];
+
   return ast.entries.flatMap(([argument, node]) => {
     const value = input[argument] ?? null;
+
     const empty =
       value === null ||
       value === '' ||
       (Array.isArray(value) && value.length === 0);
+
     if (!empty || !readsVariable(node)) return [];
+
     return [{ argument, variable: node.k === 'StateRef' ? node.n : null }];
   });
 }
 
 function readsVariable(ast: ASTNode): boolean {
   let reads = false;
+
   walkAST(ast, (node) => {
     reads ||= node.k === 'StateRef';
   });
+
   return reads;
 }
 
@@ -103,6 +117,7 @@ function targetOf(
 ): TrialTarget | null {
   const fn = functions.find((candidate) => candidate.name === name);
   if (fn !== undefined) return { kind: 'function', fn };
+
   const parts = mcpToolNameParts(name);
   return parts === null ? null : { kind: 'mcp_tool', ...parts };
 }
@@ -129,12 +144,6 @@ export function changedTrialCalls(
   );
 }
 
-export function isPlainObject(
-  value: unknown,
-): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** The longest description of one call's result, or of its failures together, the model reads. */
 const RESULT_MAX_CHARS = 600;
 
@@ -144,19 +153,24 @@ const RESULT_MAX_CHARS = 600;
  * deep; deeper is `…`.
  */
 function shapeOf(value: unknown, depth = 0): string {
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return value.length === 0
       ? '[] (empty)'
       : `[${shapeOf(value[0], depth + 1)}] × ${value.length}`;
-  if (isPlainObject(value)) {
+  }
+  if (isJsonObject(value)) {
     if (depth >= 2) return '{…}';
+
     const fields = Object.entries(value).map(
       ([key, field]) => `${key}: ${shapeOf(field, depth + 1)}`,
     );
+
     return `{${fields.join(', ')}}`;
   }
-  if (typeof value === 'string')
+  if (typeof value === 'string') {
     return value.length <= 40 ? JSON.stringify(value) : 'string';
+  }
+
   return String(value);
 }
 
@@ -206,6 +220,7 @@ export function toolsFailed(failures: readonly AppToolFailure[]): TrialOutcome {
   const byApp = failures.some(
     ({ reason }) => reason === 'tool_error' || reason === 'not_read_only',
   );
+
   return { kind: 'failed', cause: byApp ? 'app' : 'external', failures };
 }
 
@@ -221,16 +236,19 @@ export function functionOutcome({
   writeRejected,
 }: AppFunctionTrialAnswer): TrialOutcome {
   if (toolFailures.length > 0) return toolsFailed(toolFailures);
+
   switch (answer.kind) {
     case 'value':
       return { kind: 'value', value: answer.value };
     case 'failed': {
       const { reason, text } = answer;
       const waited = reason === 'timeout' && unansweredTool !== null;
+
       const unclear =
         waited ||
         (reason === 'exception' && writeRejected) ||
         reason === 'crashed';
+
       return {
         kind: 'failed',
         cause: unclear ? 'unclear' : 'app',
@@ -270,9 +288,11 @@ function failureText({ tool, reason, text }: TrialFailure): string {
 /** Why an error of the app may come from empty arguments, and what to do; nothing when none was empty. */
 function emptyArgumentsText(empty: readonly EmptyArgument[]): string {
   if (empty.length === 0) return '';
+
   const names = empty.map(({ argument, variable }) =>
     variable === null ? argument : `${argument} (${variable})`,
   );
+
   return `. The initial values of the variables left these arguments empty: ${names.join(', ')}. Give each variable an initial value the call works with, or make the call accept an empty one`;
 }
 
@@ -283,6 +303,7 @@ function resultLine({
   outcome,
 }: TrialResult): string {
   const call = `- ${statement} (${name})`;
+
   switch (outcome.kind) {
     case 'value':
       return `${call} returned ${shapeOf(outcome.value).slice(0, RESULT_MAX_CHARS)}`;
@@ -311,13 +332,17 @@ export function trialReport(
   appErrorAdvice: string,
 ): string {
   if (trial.length === 0) return '';
+
   const failed = trial.flatMap(({ outcome }) =>
     outcome.kind === 'failed' ? [outcome] : [],
   );
+
   const causes = new Set(failed.map(({ cause }) => cause));
+
   const noAccess = failed.some(({ failures }) =>
     failures.some(({ reason }) => reason === 'no_access'),
   );
+
   return [
     'Trial run of the new and changed calls, with the initial values of the variables (store writes are not run):',
     ...trial.map(resultLine),

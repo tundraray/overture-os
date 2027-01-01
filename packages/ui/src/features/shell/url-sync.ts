@@ -4,10 +4,11 @@ import {
   newChatTargetOf,
   parseShellRoute,
   pathOf,
-  threadPath,
   type ShellStatusStore,
 } from '@overture-os/client';
-import type { AppPlatform } from '../../app-platform';
+import { threadPath } from '@overture-os/contracts';
+
+import type { AppPlatform } from '../../lib';
 
 export type UrlSyncInput = {
   /** Settled remote id of the active thread; undefined for a new, not yet created thread. */
@@ -35,14 +36,19 @@ export function syncUrlWithThread({
   const openThreadId = route.kind === 'chat' ? route.threadId : undefined;
   if (remoteId !== undefined) {
     const newChat = newChatTargetOf(route);
+
     const startedHere =
       newChat !== undefined && startedFrom[remoteId] === newChat;
+
     const path = threadPath(remoteId);
-    if ((openThreadId !== undefined || startedHere) && current !== path)
+    if ((openThreadId !== undefined || startedHere) && current !== path) {
       platform.replaceAddress(path);
+    }
+
     return;
   }
   if (openThreadId === undefined) return;
+
   platform.navigate(
     newChatPath(
       failure?.threadId === openThreadId ? failure.target : NEW_THREAD_TARGET,

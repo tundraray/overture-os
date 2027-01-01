@@ -1,60 +1,44 @@
 'use client';
 
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
+
 import {
-  settingsHeading,
-  parseDecimal,
-  runningAgentsSettingsRules,
   AdminForm,
   AdminTextField,
-  DataTable,
-  resourceTableState,
+  parseDecimal,
+  runningAgentsSettingsRules,
 } from '@overture-os/ui';
 
-/** Called after `runningAgentsSettingsRules` passed, so the text reads as a whole number. */
-async function save({ perUser }: { perUser: string }): Promise<void> {
-  const limit = parseDecimal(perUser);
-  if (limit === null)
-    throw new Error('Running agents settings: the limit was sent unchecked');
-  await adminApi.runningAgents.saveSettings({ perUser: limit });
-}
+import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 
-/** turn-context TC-07 under the system settings: how many agents of one user work at once; `0` — no limit. */
+/** Under the system settings: how many agents of one user work at once; `0` — no limit. */
 export function RunningAgentsSettingsForm() {
   const t = useTranslations('admin.library.runningAgents');
-  const headingId = useId();
+
   const settings = useResource(
-    adminApi.runningAgents.settings,
+    adminApi.runningAgents.get,
     'running-agents:settings',
   );
-  const data = settings.data;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2
-        id={headingId}
-        {...settingsHeading('running-agents')}
-        className="text-heading font-semibold outline-none"
-      >
-        {t('title')}
-      </h2>
-      {data === undefined ? (
-        <DataTable
-          caption={t('title')}
-          columns={[]}
-          state={resourceTableState(settings, t('loadFailed'))}
-        />
-      ) : (
-        // Every save moves `updatedAt`: the new read starts the form from the value the server now holds.
+    <SettingsSection
+      anchor="running-agents"
+      title={t('title')}
+      loadFailed={t('loadFailed')}
+      settings={settings}
+    >
+      {(data) => (
         <AdminForm
-          key={data.updatedAt ?? 'defaults'}
           variant="page"
           initialValues={{ perUser: String(data.perUser) }}
           validate={runningAgentsSettingsRules}
-          onSubmit={save}
+          onSubmit={async ({ perUser }) => {
+            await adminApi.runningAgents.save({
+              perUser: parseDecimal(perUser),
+            });
+          }}
           submitLabel={t('save')}
           savedText={t('saved')}
           onSaved={settings.reload}
@@ -73,6 +57,6 @@ export function RunningAgentsSettingsForm() {
           )}
         </AdminForm>
       )}
-    </section>
+    </SettingsSection>
   );
 }

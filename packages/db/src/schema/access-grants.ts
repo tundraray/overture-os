@@ -1,15 +1,17 @@
+import { sql } from 'drizzle-orm';
+import { check, index, numeric, text, unique, uuid } from 'drizzle-orm/pg-core';
+
 import {
   GrantEffectSchema,
   GrantTargetKindSchema,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { check, index, numeric, text, unique, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { createdAt, isOneOf, literal } from './helpers';
-import { mcpServers } from './mcp-servers';
-import { models } from './models';
 import { identityRoles } from './identity-roles';
 import { identityUsers } from './identity-users';
+import { mcpServers } from './mcp-servers';
+import { models } from './models';
 
 /** A grant of a role or a user on a server, its read tools, a tool or a model; one per holder, effect, target. */
 export const accessGrants = app.table(

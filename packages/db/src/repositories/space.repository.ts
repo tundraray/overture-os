@@ -1,15 +1,18 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import {
-  CHAT_TASK_TYPE,
-  type ItemAccessLevel,
+  CLI_AGENT_TASK_TYPE,
+  CONVERSATION_TASK_TYPES,
   ItemLevelSchema,
+  TRAINER_TASK_TYPE,
+  type ItemAccessLevel,
   type SharedItemKind,
   type SpaceFilter,
   type SpaceGroup,
   type SpaceItem,
-  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
-import { type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import type { Db } from '../db';
 import {
   agents,
@@ -21,7 +24,8 @@ import {
   identityUsers,
   runtimeTasks,
 } from '../schema';
-import { literal } from '../schema/helpers';
+import { isOneOf, literal } from '../schema/helpers';
+
 import { seesTree } from './project-visibility';
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 
@@ -72,8 +76,11 @@ const milliseconds = (time: AnyPgColumn): SQL =>
 const openRoot = (ownerId: AnyPgColumn): SQL =>
   sql`case when ${runtimeTasks.deletedAt} is null and ${seesTree(runtimeTasks.rootId, ownerId)} then ${runtimeTasks.rootId} end`;
 
-/** The joined task belongs to a chat's tree and neither it nor a task above it is a trainer. */
-const inChat = sql`exists (select 1 from ${runtimeTasks} root_task where root_task.task_id = ${runtimeTasks.rootId} and root_task.type = ${CHAT_TASK_TYPE})
+/** The root of the joined task's tree. */
+const rootTask = alias(runtimeTasks, 'root_task');
+
+/** The joined task belongs to the tree of a user's conversation, with a CLI too, and neither it nor a task above it is a trainer. */
+const inConversation = sql`exists (select 1 from ${runtimeTasks} ${rootTask} where ${rootTask.taskId} = ${runtimeTasks.rootId} and ${isOneOf(rootTask.type, [...CONVERSATION_TASK_TYPES, CLI_AGENT_TASK_TYPE])})
   and ${runtimeTasks.taskId} not in (select task_id from under_trainer)`;
 
 /** The joined task belongs to a conversation of the project. */
@@ -100,12 +107,14 @@ export class SpaceRepository {
       after === undefined
         ? sql`true`
         : sql`(items."updatedMs", items.kind, items.id) < (${after.at}::float8, ${after.kind}::text, ${after.id}::text)`;
+
     const result = await this.db.client.execute<SpaceRow>(sql`
       ${this.items(query)}
       ${this.namedItems()}
         where ${start}
         order by items."updatedMs" desc, items.kind desc, items.id desc
         limit ${limit}`);
+
     return result.rows;
   }
 
@@ -114,6 +123,7 @@ export class SpaceRepository {
     const result = await this.db.client.execute<{ total: number }>(
       sql`${this.items(query)} select count(*)::int as total from items`,
     );
+
     return result.rows[0]!.total;
   }
 
@@ -125,10 +135,12 @@ export class SpaceRepository {
     const lists = [this.ownLists(viewer.id), this.sharedLists(viewer)].map(
       ({ documents: list }) => sql`${list} and ${inProject(projectId)}`,
     );
+
     const result = await this.db.client.execute<SpaceRow>(sql`
       ${this.withItems(viewer.id, lists)}
       ${this.namedItems()}
         order by items."updatedMs" desc, items.id desc`);
+
     return result.rows;
   }
 
@@ -138,9 +150,11 @@ export class SpaceRepository {
     item: { readonly kind: SharedItemKind; readonly id: string },
   ): Promise<boolean> {
     const filter = item.kind === 'document' ? 'documents' : 'files';
+
     const result = await this.db.client.execute(
       sql`${this.items({ viewer, group: 'mine', filter })} select 1 from items where items.id = ${item.id}`,
     );
+
     return result.rows.length > 0;
   }
 
@@ -154,6 +168,7 @@ export class SpaceRepository {
   private items({ viewer, group, filter }: SpaceListQuery): SQL {
     const lists =
       group === 'mine' ? this.ownLists(viewer.id) : this.sharedLists(viewer);
+
     const chosen = filter === 'all' ? Object.values(lists) : [lists[filter]];
     return this.withItems(viewer.id, chosen);
   }
@@ -174,9 +189,9 @@ export class SpaceRepository {
     const access = sql`'owner'`;
     return {
       documents: sql`${this.documentItems(access)}
-        where ${conversations.ownerId} = ${ownerId} and ${inChat}`,
+        where ${conversations.ownerId} = ${ownerId} and ${inConversation}`,
       files: sql`${this.fileItems(access)}
-        where ${files.ownerId} = ${ownerId} and ${inChat}`,
+        where ${files.ownerId} = ${ownerId} and ${inConversation}`,
       apps: sql`${this.appItems(access)}
         where ${agents.ownerId} = ${ownerId} and ${personalApp}`,
     };
@@ -187,6 +202,7 @@ export class SpaceRepository {
     viewer: LibraryViewer,
   ): Record<Exclude<SpaceFilter, 'all'>, SQL> {
     const access = sql`(${LEVELS})[held.rank]`;
+
     const held = (subject: AnyPgColumn) =>
       sql`join (
           select ${subject} as subject_id, max(array_position(${LEVELS}, ${agentShares.level})) as rank
@@ -194,6 +210,7 @@ export class SpaceRepository {
             where ${subject} is not null and ${holdsViewer(this.db, viewer)}
             group by ${subject}
         ) held on held.subject_id`;
+
     return {
       documents: sql`${this.documentItems(access)}
         ${held(agentShares.documentId)} = ${documents.id}

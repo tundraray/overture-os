@@ -2,22 +2,27 @@
 
 import { useRef, useState, type FC } from 'react';
 import { useTranslations } from 'use-intl';
-import type { FileSummary } from '@overture-os/contracts';
+
 import { fileContentUrl } from '@overture-os/client';
-import { FileName, MessageAttachments } from '../../conversation-file';
-import { FileOpenTarget } from './conversation-file';
-import { useThreadFiles } from './files-tab';
-import { useFileDownload } from './open-file';
-import { formatFileSize } from '../../formats';
-import { cn } from '../../utils';
+import type { FileSummary } from '@overture-os/contracts';
+
 import {
+  EnlargedImage,
+  FileName,
+  ImageFilename,
+  ImagePreview,
+  ImageRoot,
+  MessageAttachments,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../tooltip';
-import { ImageRoot, ImagePreview, ImageFilename } from '../../image';
-import { EnlargedImage } from '../../enlarged-image';
+} from '../../elements';
+import { cn, formatFileSize } from '../../lib';
+
+import { FileOpenTarget } from './conversation-file';
+import { isFileGone, useThreadFiles } from './files-tab';
+import { useFileDownload } from './open-file';
 
 const SIZE_CLASS = {
   large: 'max-w-[min(100%,384px)]',
@@ -42,13 +47,15 @@ export function FeedImage({
   const download = useFileDownload();
   const [failed, setFailed] = useState(false);
   const files = useThreadFiles(failed ? threadId : null);
-  const deleted =
-    failed && files.data?.files.every((one) => one.id !== file.id);
+
+  const deleted = failed && isFileGone(files.data, file.id);
+
   const src = fileContentUrl(file.id);
   const t = useTranslations('chat.files');
   const tFormats = useTranslations('formats');
   const [enlarged, setEnlarged] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+
   const name = (
     <ImageFilename aria-hidden className="w-full">
       <FileName
@@ -57,7 +64,8 @@ export function FeedImage({
       />
     </ImageFilename>
   );
-  if (deleted)
+
+  if (deleted) {
     return (
       <div
         role="group"
@@ -70,6 +78,8 @@ export function FeedImage({
         {name}
       </div>
     );
+  }
+
   return (
     <>
       <TooltipProvider>
@@ -94,7 +104,6 @@ export function FeedImage({
                 src={src}
                 onError={() => setFailed(true)}
                 errorLabel={t('tab.imageFailed')}
-                containerClassName="w-full"
                 className={IMAGE_CLASS[size]}
               />
             </ImageRoot>
@@ -120,7 +129,7 @@ export function FeedImage({
   );
 }
 
-/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble (CF-06): pictures «Малая». */
+/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble: pictures «Малая». */
 export const MessageFiles: FC<{
   files: readonly FileSummary[];
   threadId: string;

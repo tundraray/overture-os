@@ -240,7 +240,7 @@ sequenceDiagram
 |---|---|---|---|
 | `id`, `title`, `description`, `report`, `text`, `chars`, `updatedAt`, `writing`, `owner` (`id`, `name`) | да | да | да |
 | `version`, `writer`, `person`, `proposal`, `proposalText` | — | да | да |
-| `agentId`, `threadId`, `readOnly` | — | — | да |
+| `threadId`, `readOnly` | — | — | да |
 
 - `updatedAt` — время текущей версии. `writing` — прогон, который пишет документ, ещё работает. Для `view` и `comment` нужно ещё, чтобы не ждало предложение и текущую версию не сохранил и не вернул человек.
 - `threadId` — корень беседы для перехода «В беседу»; `null` — беседа удалена или её проект закрыт для владельца.
@@ -324,7 +324,7 @@ sequenceDiagram
 ## Risks and Mitigation
 
 - **Маршрут без проверки уровня** — малая вероятность, тяжёлые последствия. Закрывают KD-3 и матрица доступа по каждому маршруту.
-- **Список медленнее 300 мс на 1 000 элементов** — маловероятно: запрос читает строки одного владельца без текстов. Измеряет скрипт рядом со скриптом списка бесед (NFR-03).
+- **Список медленнее 300 мс на 1 000 элементов** — маловероятно: запрос читает строки одного владельца без текстов.
 - **Поле беседы попадёт в ответ получателю** — схема контракта у каждого доступа своя, а матрица сверяет ответы с номером и названием беседы.
 
 ## Testing
@@ -337,7 +337,7 @@ sequenceDiagram
 - `apps/api/test/document-coediting-server.int.e2e-spec.ts` — адреса, тела решений, форма `Document`.
 - `apps/api/test/self-learning-notepad.int.e2e-spec.ts` — адрес документа и ответ постороннему.
 - `apps/api/test/history-organisation-server.int.e2e-spec.ts` — адрес байтов файла.
-- `apps/web/src/features/chat/threads-api-client.test.ts`, `apps/web/src/test/int/document-coediting-web.int.test.tsx`, `apps/web/src/test/int/feed-widgets-web.int.test.tsx` — адреса, форма `Document`, «Принять выбранное» одним запросом.
+- `packages/client/src/threads-api-client.test.ts`, `apps/web/src/test/int/document-coediting-web.int.test.tsx`, `apps/web/src/test/int/feed-widgets-web.int.test.tsx` — адреса, форма `Document`, «Принять выбранное» одним запросом.
 
 **Новые, пишутся в конце**
 
@@ -345,7 +345,6 @@ sequenceDiagram
 - E2E, состав Space: беседа чата с тестовым прогоном, обучение, вложение, удалённая беседа, страницы без пропусков и повторов.
 - Строки в `audience-rules.spec.ts`: не администратор меняет уровень роли и уровень сотрудника.
 - Строка в `notepad-documents.spec.ts`: решение и сохранение с прежним временем предложения ничего не пишут.
-- Скрипт `apps/api/test/verify/space-listing.verify.ts` — p95 первой порции (NFR-03).
 
 ## Update History
 
@@ -355,3 +354,4 @@ sequenceDiagram
 | 1.1 | 2026-12-26 | Сверено с кодом: тип доступа `ItemAccessLevel`, служба `Audiences`, чтение документа `DocumentsRepository.find` |
 | 1.2 | 2026-12-26 | По коду: удаление файла живой беседы тоже даёт сигнал `documents`; `writing` у читателя и комментатора; держатель без имени показан по почте |
 | 1.3 | 2026-12-29 | По коду: `threadId` равен `null` и у беседы закрытого проекта (Contract Definitions) |
+| 1.4 | 2026-12-31 | По коду: поля `Document` у владельца, перечень тестов |

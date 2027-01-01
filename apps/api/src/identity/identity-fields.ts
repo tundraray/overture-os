@@ -8,6 +8,7 @@ export function normalizeIdentifier(value: string): string {
 
 /** SQLSTATE unique_violation. */
 const UNIQUE_VIOLATION = '23505';
+
 const TAKEN_BY_INDEX: Record<string, 'login' | 'email' | 'roleName'> = {
   identity_users_login_idx: 'login',
   identity_users_email_idx: 'email',
@@ -23,8 +24,11 @@ export function takenField(
       code?: unknown;
       constraint?: unknown;
     };
-    if (code === UNIQUE_VIOLATION && typeof constraint === 'string')
+
+    if (code === UNIQUE_VIOLATION && typeof constraint === 'string') {
       return TAKEN_BY_INDEX[constraint];
+    }
   }
+
   return undefined;
 }

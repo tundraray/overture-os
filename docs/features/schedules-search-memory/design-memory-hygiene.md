@@ -91,8 +91,8 @@ Follows the [code system](../../code-system/README.md).
 | `memoryOf`, маска секретов | [pure-decision.md](../../code-system/patterns/pure-decision.md), [logging.md](../../code-system/patterns/logging.md) | reused | — |
 | Сервис и маршруты памяти `apps/api` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | история, возврат, стирание; права — `LibraryService.memoryTarget` без изменений |
 | Таблица памяти, страница памяти агента, раздел «Моя память», `libraryApi`, `accessApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md), [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | пункт «История», удалённые строки, новый текст удаления |
-| Диалог истории | [version-history.md](../../design-system/components/version-history.md) | new | компонента в коде нет |
-| Строка отказа в блоке вызова | [tool-call.md](../../design-system/components/tool-call.md) | reused | только тексты трёх причин в `errors.json` обоих языков |
+| Диалог истории | [version-history.stories.tsx](../../../apps/storybook/src/documents/version-history.stories.tsx) | new | компонента в коде нет |
+| Строка отказа в блоке вызова | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | reused | только тексты трёх причин в `errors.json` обоих языков |
 
 ## Acceptance Criteria
 
@@ -343,7 +343,7 @@ flowchart TB
 ```
 
 - **Таблица памяти** (`MemoryTable`) одна на оба экрана, поэтому история и удалённые строки появляются на экране агента и в «Моей памяти» сразу. Экраны передают ей свои функции истории, возврата и удаления.
-- **Диалог истории** построен по компоненту [история записи](../../design-system/components/version-history.md). После возврата он показывает пришедшую историю и перечитывает таблицу. На 409 он перечитывает историю и ставит предупреждение конфликта (UXRD MH-03). Подпись автора: на экране агента — имя из ответа, в «Моей памяти» — «вы».
+- **Диалог истории** построен по компоненту [история записи](../../../apps/storybook/src/documents/version-history.stories.tsx). После возврата он показывает пришедшую историю и перечитывает таблицу. На 409 он перечитывает историю и ставит предупреждение конфликта (UXRD MH-03). Подпись автора: на экране агента — имя из ответа, в «Моей памяти» — «вы».
 - **Блок вызова** в беседе показывает строку отказа MC-19 по коду причины (KD-5).
 
 ### Runtime Flows

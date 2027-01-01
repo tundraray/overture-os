@@ -10,6 +10,7 @@ export function attentionDot(): NativeImage {
   const color = nativeTheme.shouldUseDarkColors ? DARK : LIGHT;
   const radius = SIZE / 2;
   const pixels = Buffer.alloc(SIZE * SIZE * 4);
+
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) {
       const distance = Math.hypot(x + 0.5 - radius, y + 0.5 - radius);
@@ -19,6 +20,7 @@ export function attentionDot(): NativeImage {
       pixels.set(pixel, (y * SIZE + x) * 4);
     }
   }
+
   return nativeImage.createFromBitmap(pixels, {
     width: SIZE,
     height: SIZE,

@@ -3,6 +3,7 @@ import {
   type LevelTool,
   type RoleLevel,
 } from '@overture-os/contracts';
+
 import type { LevelValue } from './use-level-draft';
 
 /** A role's level on one server with its picked tools — the value of a row of the role's servers and of the server's roles. */
@@ -17,16 +18,7 @@ export const ROLE_LEVELS: readonly RoleLevel[] = [
 
 export const NO_ROLE_LEVEL: RoleLevelValue = { level: 'none', marks: [] };
 
-/** Picks compare as sets: the order the admin checked them in is not a change. */
-export function samePicked(
-  a: readonly string[],
-  b: readonly string[],
-): boolean {
-  const names = new Set(a);
-  return names.size === new Set(b).size && b.every((name) => names.has(name));
-}
-
-/** A tool of a level tab as the coverage rule takes it (access-levels KD-3). */
+/** A tool of a level tab as the coverage rule takes it. */
 export const coverageTool = (tool: LevelTool) => ({
   tool: tool.name,
   readOnly: tool.readOnly,
@@ -34,7 +26,7 @@ export const coverageTool = (tool: LevelTool) => ({
 });
 
 /**
- * How many of the server's tools the level gives now, by the coverage rule (access-levels KD-3): a tool switched
+ * How many of the server's tools the level gives now, by the coverage rule: a tool switched
  * off for everyone never counts. `null` — the level gives nothing, or the server has not given its list: «—».
  */
 export function roleGives(
@@ -42,6 +34,7 @@ export function roleGives(
   { level, marks }: RoleLevelValue,
 ): { n: number; total: number } | null {
   if (tools === null) return null;
+
   const n = tools.filter(
     (tool) =>
       toolCoverage({
@@ -51,11 +44,12 @@ export function roleGives(
         personal: { level: 'none', marks: [] },
       }).state === 'available',
   ).length;
+
   return n === 0 ? null : { n, total: tools.length };
 }
 
 /**
- * The marks "Selected" starts with (UXRD KD-10): what the previous level gave — after "All" every tool, after
+ * The marks "Selected" starts with: what the previous level gave — after "All" every tool, after
  * "Read only" the read ones, after "None" none. Switched-off tools are marked too: the mark acts once they are on.
  */
 export function rolePickStart(
@@ -64,7 +58,9 @@ export function rolePickStart(
 ): readonly string[] {
   const listed = tools ?? [];
   if (from === 'all') return listed.map((tool) => tool.name);
-  if (from === 'read')
+  if (from === 'read') {
     return listed.filter((tool) => tool.readOnly).map((tool) => tool.name);
+  }
+
   return [];
 }

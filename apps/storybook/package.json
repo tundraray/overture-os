@@ -1,0 +1,47 @@
+{
+  "name": "@overture-os/storybook",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "storybook": "storybook dev --port 4400",
+    "build-storybook": "storybook build",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
+    "lint": "oxlint --type-aware --deny-warnings"
+  },
+  "imports": {
+    "#*": [
+      "./*",
+      "./*.ts",
+      "./*.tsx"
+    ]
+  },
+  "devDependencies": {
+    "@assistant-ui/react": "0.15.40",
+    "@overture-os/client": "workspace:*",
+    "@overture-os/contracts": "workspace:*",
+    "@overture-os/ui": "workspace:*",
+    "@storybook/addon-docs": "11.1.2",
+    "@storybook/nextjs-vite": "11.1.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^1.77.0",
+    "msw": "^2.15.0",
+    "msw-storybook-addon": "3.0.4",
+    "next": "16.5.3",
+    "next-themes": "^0.4.6",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2007",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "11.1.2",
+    "typescript": "^6.0.3",
+    "use-intl": "4.15.1",
+    "vite": "^8.3.8",
+    "web": "workspace:*",
+    "zustand": "^5.1.0"
+  }
+}

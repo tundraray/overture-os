@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale, useMessages, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   LanguageSchema,
   type ChipRecord,
@@ -12,14 +13,18 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { cn } from '../../utils';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { Chip } from '../../chip';
-import { StateBadge } from '../../state-badge';
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { AppLink } from '../../app-platform';
-import type { LibraryTranslator } from '../../translators';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { Chip, StateBadge } from '../../elements';
+import {
+  AppLink,
+  builtinName,
+  builtinRoleName,
+  cn,
+  pluginName,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
+
 import { sharedWithViewer } from './record-rules';
 
 /**
@@ -67,33 +72,35 @@ type LabelData = {
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
-  /** A colleague's record opened to the viewer (DA-15), with the viewer's role it is opened to; `null` — not one. */
+  /** A colleague's record opened to the viewer, with the viewer's role it is opened to; `null` — not one. */
   shared: { role: string | null } | null;
 };
 
-/** The source of MC-14: a word after « · », or the "built-in" or "system" badge. */
+/** The source of a record: a word after « · », or the "built-in" or "system" badge. */
 type Source = { text: string; badge: boolean };
 
 /**
- * The record label (design-system record-label.md, UXRD MC-17): name and source in plain words, and
- * "unavailable" on a record the list no longer holds. Text written by other users is rendered as
- * text only. A built-in record's name shows in the page's language.
+ * The record label: name and source in plain words, and "unavailable" on a record the list no longer holds. Text
+ * written by other users is rendered as text only. A built-in record's name shows in the page's language.
  */
 export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
   const data = useLabelData(props);
-  if (props.variant === 'chip')
+  if (props.variant === 'chip') {
     return <RecordChip data={data} onRemove={props.onRemove} />;
+  }
 
   const showSource = props.showSource ?? true;
   const source = showSource ? sourceOf(t, data) : null;
   const showVersion = props.showVersion === true;
+
   const spoken = (
     <span className="sr-only">{spokenRest(t, data, showVersion)}</span>
   );
+
   const href = data.unavailable ? undefined : props.href;
 
-  if (props.variant === 'card')
+  if (props.variant === 'card') {
     return (
       <span className="flex min-w-0 flex-col gap-0.5">
         <LabelName
@@ -122,8 +129,10 @@ export function RecordLabel(props: RecordLabelProps) {
         )}
       </span>
     );
+  }
 
   const under = props.variant === 'under';
+
   const nameClass = under
     ? 'text-muted-foreground'
     : 'text-foreground text-ui font-medium';
@@ -182,12 +191,14 @@ function LabelName({
   href: string | undefined;
   className: string;
 }) {
-  if (href === undefined)
+  if (href === undefined) {
     return (
       <span title={name} className={cn(className, 'min-w-0 truncate')}>
         {name}
       </span>
     );
+  }
+
   return (
     <AppLink
       href={href}
@@ -233,6 +244,7 @@ export function RecordSource({ summary }: { summary: RecordSummary }) {
   const t = useTranslations('library');
   const source = sourceOf(t, useLabelData({ summary }));
   if (source === null) return null;
+
   return (
     <span className="text-muted-foreground text-caption font-medium break-words">
       {source.text}
@@ -261,22 +273,25 @@ function RecordChip({
 }
 
 /**
- * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
- * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
+ * A plugin names who leads it, one shipped with the platform has the "built-in" badge, a plugin's record its plugin,
+ * one's own record "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
  * came with the platform the "built-in" badge, another record without an owner the "system" one; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   const word = (text: string): Source => ({ text, badge: false });
   if (data.kind === 'plugin') {
+    if (data.builtin) return { text: t('label.builtin'), badge: true };
     if (data.mine && data.canEdit) return word(t('label.leadYou'));
+
     return data.author == null
       ? null
       : word(t('label.lead', { name: data.author }));
   }
-  if (data.plugin !== null)
+  if (data.plugin !== null) {
     return word(t('label.plugin', { name: data.plugin }));
+  }
   if (data.mine) return word(t('label.mine', { kind: data.kind }));
-  if (data.shared !== null && data.author != null)
+  if (data.shared !== null && data.author != null) {
     return word(
       data.shared.role === null
         ? t('label.shared', { kind: data.kind, name: data.author })
@@ -286,14 +301,16 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
             name: data.author,
           }),
     );
+  }
   if (data.author !== null) return null;
+
   return {
     text: t(data.builtin ? 'label.builtin' : 'label.system'),
     badge: true,
   };
 }
 
-/** What a screen reader hears after the name, as one phrase (record-label.md, Accessibility). */
+/** What a screen reader hears after the name, as one phrase. */
 function spokenRest(
   t: LibraryTranslator,
   data: LabelData,
@@ -301,10 +318,11 @@ function spokenRest(
 ): string {
   const parts: string[] = [];
   const source = sourceOf(t, data);
-  if (data.unavailable) parts.push(t('label.unavailable', { kind: data.kind }));
-  else if (data.mine && data.kind !== 'plugin' && data.plugin === null)
+  if (data.unavailable) {
+    parts.push(t('label.unavailable', { kind: data.kind }));
+  } else if (data.mine && data.kind !== 'plugin' && data.plugin === null) {
     parts.push(t('label.spoken.mine', { kind: data.kind }));
-  else if (data.shared !== null && data.author != null)
+  } else if (data.shared !== null && data.author != null) {
     parts.push(
       data.shared.role === null
         ? t('label.spoken.shared', { kind: data.kind, name: data.author })
@@ -314,9 +332,13 @@ function spokenRest(
             name: data.author,
           }),
     );
-  else if (source !== null) parts.push(source.text);
-  if (withVersion)
+  } else if (source !== null) {
+    parts.push(source.text);
+  }
+  if (withVersion) {
     parts.push(t('label.spoken.version', { version: data.version }));
+  }
+
   return parts.length === 0 ? '' : `, ${parts.join(', ')}`;
 }
 
@@ -329,30 +351,39 @@ export function useLiveRecord(
   recordId: string | null,
 ): RecordSummary | null | undefined {
   const { libraryIndex } = useShellServices();
+
   const live = useStore(
     libraryIndex,
     (state): RecordSummary | null | undefined | 'missing' => {
       if (state.records === null) return undefined;
       if (recordId === null) return null;
+
       const row = state.records.get(recordId);
       if (row !== undefined) return row;
+
       return state.missingChecked.has(recordId) ? null : 'missing';
     },
   );
+
   const missingId = live === 'missing' ? recordId : null;
+
   useEffect(() => {
     if (missingId !== null) libraryIndex.refreshMissing(missingId);
   }, [missingId, libraryIndex]);
+
   return live === 'missing' ? undefined : live;
 }
 
 function useLabelData(props: RecordLabelSource): LabelData {
   const { currentUser } = useShellServices();
+  const { common } = useMessages();
   const locale = LanguageSchema.parse(useLocale());
+
   // A summary is the live row itself; an origin or a chip looks its record up in the library list.
   const looked = useLiveRecord(
     props.origin?.recordId ?? props.chip?.id ?? null,
   );
+
   const live = props.summary ?? looked;
   const viewerId = useStore(currentUser, (state) => state.user?.id ?? null);
 
@@ -367,23 +398,21 @@ function useLabelData(props: RecordLabelSource): LabelData {
       kind: props.chip.kind,
       version: live?.version ?? 0,
       unavailable: live === null,
-      mine: live != null && live.mine,
+      mine: live?.mine === true,
       canEdit: live?.canEdit === true,
       builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
-      plugin: plugin?.name ?? null,
+      plugin: plugin && pluginName(common.builtinNames, plugin),
       shared: sharedOf(live, locale),
     };
   }
-  const header =
-    props.summary !== undefined
-      ? { ...props.summary, recordId: props.summary.id }
-      : { ...props.origin, recordId: props.origin.recordId };
 
-  const mine =
-    live != null
-      ? live.mine
-      : header.author !== null && header.author.id === viewerId;
+  const header =
+    props.summary === undefined
+      ? { ...props.origin, recordId: props.origin.recordId }
+      : { ...props.summary, recordId: props.summary.id };
+
+  const mine = live == null ? header.author?.id === viewerId : live.mine;
   // A run's origin has no plugin of its own: the live row names it.
   const plugin = props.summary?.plugin ?? live?.plugin ?? null;
   return {
@@ -395,18 +424,19 @@ function useLabelData(props: RecordLabelSource): LabelData {
     canEdit: live?.canEdit === true,
     builtin: header.builtinKey !== null,
     author: header.author?.name ?? null,
-    plugin: plugin?.name ?? null,
+    plugin: plugin && pluginName(common.builtinNames, plugin),
     shared: sharedOf(live, locale),
   };
 }
 
-/** DA-15 from the live row: only a record the viewer's library holds is opened to them. */
+/** From the live row: only a record the viewer's library holds is opened to them. */
 function sharedOf(
   live: RecordSummary | null | undefined,
   locale: Language,
 ): LabelData['shared'] {
   const shared = live == null ? null : sharedWithViewer(live);
   if (shared === null) return null;
+
   return {
     role: shared.role === null ? null : builtinRoleName(shared.role, locale),
   };

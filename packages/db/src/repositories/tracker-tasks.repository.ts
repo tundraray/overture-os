@@ -1,121 +1,104 @@
 import {
-  TrackerTaskPrioritySchema,
-  type TrackerTaskSort,
-  type TrackerTaskStatus,
-  TrackerTaskStatusSchema,
-} from '@overture-os/contracts';
-import {
   and,
-  arrayContains,
   asc,
   desc,
   eq,
-  getTableColumns,
   ilike,
   inArray,
-  notInArray,
-  type SQL,
+  isNotNull,
+  isNull,
+  lte,
+  or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { union } from 'drizzle-orm/pg-core';
+
 import type { Db } from '../db';
 import {
+  agents,
   conversations,
   runtimeTasks,
-  trackerTaskConversations,
-  trackerTaskEvents,
+  trackerTaskRuns,
   trackerTasks,
 } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import { seesRootProject } from './project-visibility';
 
 export type TrackerTaskRow = typeof trackerTasks.$inferSelect;
-export type TrackerTaskLinkRow = typeof trackerTaskConversations.$inferSelect;
-export type TrackerTaskEventRow = typeof trackerTaskEvents.$inferSelect;
 
-export type NewTrackerTaskRow = Pick<
+export type NewTrackerTaskRow = Omit<
   typeof trackerTasks.$inferInsert,
-  'ownerId' | 'title' | 'description' | 'status' | 'parentId'
+  'id' | 'ledBy' | 'createdAt' | 'updatedAt'
 >;
-export type NewTrackerTaskLinkRow = Omit<
-  typeof trackerTaskConversations.$inferInsert,
-  'delegatedAt'
->;
-export type NewTrackerTaskEventRow = Omit<
-  typeof trackerTaskEvents.$inferInsert,
-  'id' | 'createdAt'
->;
-
 /** The fields a change of a task writes; every change raises `updated_at`. */
 export type TrackerTaskChange = Partial<
   Pick<
     TrackerTaskRow,
-    'title' | 'description' | 'status' | 'priority' | 'dueDate' | 'labels'
+    | 'title'
+    | 'instruction'
+    | 'agentId'
+    | 'rule'
+    | 'timeZone'
+    | 'ruleSetAt'
+    | 'endsOn'
+    | 'nextRunAt'
+    | 'paused'
+    | 'conversationId'
+    | 'newChatPerRun'
+    | 'access'
   >
 >;
 
-/** A link with its conversation's title now and the deletion mark of its root. */
-export type TrackerTaskLinkListRow = {
-  readonly link: TrackerTaskLinkRow;
-  /** Empty while the conversation has no title. */
-  readonly conversationTitle: string;
-  readonly conversationDeletedAt: Date | null;
-};
-
-/** The link of a conversation with the task it belongs to. */
-export type TrackerConversationTaskRow = {
-  readonly link: TrackerTaskLinkRow;
-  readonly task: TrackerTaskRow;
-};
-
-/** A row of the list: the task with its parent's title and the counts of all its subtasks (tracker-extras KD-3). */
+/** A task with its agent and the conversation its runs write to. */
 export type TrackerTaskListRow = {
   readonly task: TrackerTaskRow;
-  /** `null` for a top-level task. */
-  readonly parentTitle: string | null;
-  /** Subtasks in `done`. */
-  readonly subtasksDone: number;
-  /** Subtasks not in `cancelled`. */
-  readonly subtasksTotal: number;
+  /** Null for the chat agent, as `agentKind` is. */
+  readonly agentName: string | null;
+  readonly agentKind: string | null;
+  /** Null without a conversation and for one of a project the owner does not see. */
+  readonly conversationTitle: string | null;
+  /** The conversation is not deleted and its project does not hide it from the owner. */
+  readonly conversationOpen: boolean;
+  /** A run of the task opened the conversation. */
+  readonly conversationOwn: boolean;
 };
 
-/** What the list reads: `statuses` absent — every status; `label` — already normalized by the label schema. */
-export type TrackerTaskListFilter = {
-  readonly ownerId: string;
-  readonly statuses?: readonly TrackerTaskStatus[];
-  readonly label?: string;
-  readonly sort: TrackerTaskSort;
-};
+/** A task or an activity whose run is ahead: who takes its message. */
+export type AheadTaskRow = Pick<
+  TrackerTaskRow,
+  'id' | 'title' | 'ledBy' | 'agentId'
+>;
+
+/** A task or an activity that wrote or writes into a conversation; `opened` — a run of it opened the conversation. */
+export type ConversationTrackerTaskRow = Pick<
+  TrackerTaskRow,
+  'id' | 'title' | 'ledBy'
+> & { readonly opened: boolean };
+
+/** The user's own tasks; an activity of the assistant is as absent here as a missing row. */
+const isUserTask = eq(trackerTasks.ledBy, 'user');
+
+const ownedBy = (ownerId: string) =>
+  and(eq(trackerTasks.ownerId, ownerId), isUserTask);
 
 const ownedTask = (id: string, ownerId: string) =>
-  and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId));
+  and(eq(trackerTasks.id, id), ownedBy(ownerId));
 
-/** The joined conversation while the task's owner sees its project. */
-const seenConversation = seesRootProject(
-  conversations.projectId,
-  trackerTasks.ownerId,
-);
-
-const parentTask = alias(trackerTasks, 'parent_task');
-const subtask = alias(trackerTasks, 'subtask');
-
-/** Highest priority first: the contract lists the priorities lowest first. */
-const priorityRank = sql`array_position(array[${sql.join(
-  TrackerTaskPrioritySchema.options.map((priority) => sql`${priority}`),
-  sql`, `,
-)}]::text[], ${trackerTasks.priority})`;
-
-/** The order of each sort; ties go recently changed first (AC-03.3). */
-const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
-  updated: [],
-  due_date: [sql`${trackerTasks.dueDate} asc nulls last`],
-  priority: [sql`${priorityRank} desc`],
+/** The text is in the title or the instruction, case aside. */
+const mentions = (text: string) => {
+  const pattern = containsPattern(text);
+  return or(
+    ilike(trackerTasks.title, pattern),
+    ilike(trackerTasks.instruction, pattern),
+  );
 };
 
 /**
- * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events` (task-tracker
- * design-server.md, Data Model). Every read and write of a task is under its owner; a feed row is only inserted
- * (rule 3).
+ * Drizzle queries of `tracker_tasks`. Every read and write of a task is under its owner. The activities of the
+ * assistant in the same table belong to `AssistantActivitiesRepository`; only `findWork`, `listAhead`, `listDue`,
+ * `hold`, `change` and `ofConversation` take both.
  */
 export class TrackerTasksRepository {
   constructor(private readonly db: Db) {}
@@ -125,8 +108,11 @@ export class TrackerTasksRepository {
       .insert(trackerTasks)
       .values(row)
       .returning();
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('tracker_tasks insert returned no row');
+    }
+
     return inserted;
   }
 
@@ -139,68 +125,75 @@ export class TrackerTasksRepository {
       .select()
       .from(trackerTasks)
       .where(ownedTask(id, ownerId));
+
     return row;
   }
 
-  /**
-   * The owner's tasks and subtasks of the list in one read (tracker-extras KD-3): the status and label filters and
-   * the order are in the query; the parent's title and the subtask counts ignore the filters.
-   */
-  listOwned(query: TrackerTaskListFilter): Promise<TrackerTaskListRow[]> {
+  /** The owner's task or activity; another owner's is as absent as a missing one. */
+  async findWork(
+    id: string,
+    ownerId: string,
+  ): Promise<TrackerTaskRow | undefined> {
+    const [row] = await this.db.client
+      .select()
+      .from(trackerTasks)
+      .where(and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId)));
+
+    return row;
+  }
+
+  /** The owner's tasks and activities with a run ahead, the nearest first. */
+  listAhead(ownerId: string): Promise<AheadTaskRow[]> {
+    return this.db.client
+      .select({
+        id: trackerTasks.id,
+        title: trackerTasks.title,
+        ledBy: trackerTasks.ledBy,
+        agentId: trackerTasks.agentId,
+      })
+      .from(trackerTasks)
+      .where(
+        and(
+          eq(trackerTasks.ownerId, ownerId),
+          isNotNull(trackerTasks.nextRunAt),
+        ),
+      )
+      .orderBy(asc(trackerTasks.nextRunAt), asc(trackerTasks.id));
+  }
+
+  /** The owner's tasks, recently changed first; with `text`, only those that have it in the title or the instruction. */
+  list(ownerId: string, text?: string): Promise<TrackerTaskListRow[]> {
     return this.listRows(
-      query.ownerId,
-      and(
-        query.statuses === undefined
-          ? undefined
-          : inArray(trackerTasks.status, [...query.statuses]),
-        query.label === undefined
-          ? undefined
-          : arrayContains(trackerTasks.labels, [query.label]),
-      ),
-    ).orderBy(
-      ...SORT_ORDER[query.sort],
-      desc(trackerTasks.updatedAt),
-      desc(trackerTasks.id),
-    );
+      and(ownedBy(ownerId), text === undefined ? undefined : mentions(text)),
+    ).orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id));
   }
 
   /** The owner's task as a list row; another owner's is as absent as a missing one. */
-  async findOwnedListed(
+  async findListed(
     id: string,
     ownerId: string,
   ): Promise<TrackerTaskListRow | undefined> {
-    const [row] = await this.listRows(ownerId, eq(trackerTasks.id, id));
+    const [row] = await this.listRows(ownedTask(id, ownerId));
     return row;
   }
 
-  /** The subtasks of the owner's task, every status, oldest first. */
-  subtasks(parentId: string, ownerId: string): Promise<TrackerTaskListRow[]> {
-    return this.listRows(ownerId, eq(trackerTasks.parentId, parentId)).orderBy(
-      asc(trackerTasks.createdAt),
-      asc(trackerTasks.id),
-    );
-  }
-
   /**
-   * The owner's tasks of any status, recently changed first, at most `limit`; with `titleFragment`, only those whose
+   * The owner's tasks, recently changed first, at most `limit`; with `titleFragment`, only those whose
    * title contains it, case aside.
    */
   listByTitle(query: {
     readonly ownerId: string;
     readonly titleFragment?: string;
     readonly limit: number;
-  }): Promise<TrackerTaskRow[]> {
-    return this.db.client
-      .select()
-      .from(trackerTasks)
-      .where(
-        and(
-          eq(trackerTasks.ownerId, query.ownerId),
-          query.titleFragment === undefined
-            ? undefined
-            : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
-        ),
-      )
+  }): Promise<TrackerTaskListRow[]> {
+    return this.listRows(
+      and(
+        ownedBy(query.ownerId),
+        query.titleFragment === undefined
+          ? undefined
+          : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
+      ),
+    )
       .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id))
       .limit(query.limit);
   }
@@ -216,161 +209,175 @@ export class TrackerTasksRepository {
       .set({ ...change, updatedAt: sql`now()` })
       .where(ownedTask(id, ownerId))
       .returning();
+
     return row;
   }
 
   /**
-   * Sets the status of the task unless it is in one of `unless`, and raises `updated_at`; `undefined` — the status
-   * was left, or the task is gone. The check and the change are one write.
+   * Replaces the title `initial` of the owner's task and raises `updated_at`; `undefined` when the task has another
+   * title by now or is gone.
    */
-  async updateStatusUnless(
+  async retitle(
     id: string,
-    status: TrackerTaskStatus,
-    unless: readonly TrackerTaskStatus[],
+    ownerId: string,
+    initial: string,
+    title: string,
   ): Promise<TrackerTaskRow | undefined> {
     const [row] = await this.db.client
       .update(trackerTasks)
-      .set({ status, updatedAt: sql`now()` })
-      .where(
-        and(
-          eq(trackerTasks.id, id),
-          notInArray(trackerTasks.status, [...unless]),
-        ),
-      )
+      .set({ title, updatedAt: sql`now()` })
+      .where(and(ownedTask(id, ownerId), eq(trackerTasks.title, initial)))
       .returning();
+
     return row;
   }
 
-  /** Deletes the owner's task with its links and feed; false for another owner's or a missing one. */
+  /**
+   * Writes the row of a task or an activity without changing it and returns it fresh: the first write of a claim of a
+   * due term and of an edit, so those of one row go one after the other.
+   */
+  async hold(id: string): Promise<TrackerTaskRow | undefined> {
+    const [row] = await this.db.client
+      .update(trackerTasks)
+      .set({ id: sql`${trackerTasks.id}` })
+      .where(eq(trackerTasks.id, id))
+      .returning();
+
+    return row;
+  }
+
+  /** Changes a task or an activity the caller has read as its owner's or holds, and raises `updated_at`. */
+  async change(
+    id: string,
+    change: TrackerTaskChange & Partial<Pick<TrackerTaskRow, 'status'>>,
+  ): Promise<void> {
+    await this.db.client
+      .update(trackerTasks)
+      .set({ ...change, updatedAt: sql`now()` })
+      .where(eq(trackerTasks.id, id));
+  }
+
+  /** Tasks and activities of every owner whose term has come, earliest first. */
+  listDue(now: Date, limit: number): Promise<TrackerTaskRow[]> {
+    return this.db.client
+      .select()
+      .from(trackerTasks)
+      .where(lte(trackerTasks.nextRunAt, now))
+      .orderBy(asc(trackerTasks.nextRunAt), asc(trackerTasks.id))
+      .limit(limit);
+  }
+
+  /** Deletes the owner's task with its runs; false for another owner's or a missing one. */
   async delete(id: string, ownerId: string): Promise<boolean> {
     const deleted = await this.db.client
       .delete(trackerTasks)
       .where(ownedTask(id, ownerId))
       .returning({ id: trackerTasks.id });
+
     return deleted.length > 0;
   }
 
-  /** The ids of these tasks' conversations, deleted ones too. */
+  /** The conversations these tasks wrote or write to, deleted ones too. */
   async conversationIds(taskIds: readonly string[]): Promise<string[]> {
     if (taskIds.length === 0) return [];
-    const rows = await this.db.client
-      .select({ id: trackerTaskConversations.conversationId })
-      .from(trackerTaskConversations)
-      .where(inArray(trackerTaskConversations.taskId, [...taskIds]));
-    return rows.map((row) => row.id);
+
+    const rows = await union(
+      this.db.client
+        .select({ id: trackerTasks.conversationId })
+        .from(trackerTasks)
+        .where(inArray(trackerTasks.id, [...taskIds])),
+      this.db.client
+        .select({ id: trackerTaskRuns.conversationId })
+        .from(trackerTaskRuns)
+        .where(inArray(trackerTaskRuns.taskId, [...taskIds])),
+    );
+
+    return rows.flatMap(({ id }) => (id === null ? [] : [id]));
   }
 
-  /**
-   * The links of these tasks with their conversations, the latest delegation first; without those of projects the
-   * task's owner does not see.
-   */
-  links(taskIds: readonly string[]): Promise<TrackerTaskLinkListRow[]> {
-    if (taskIds.length === 0) return Promise.resolve([]);
+  /** The tasks and activities that wrote or write into the conversation, oldest first. */
+  ofConversation(
+    conversationId: string,
+  ): Promise<ConversationTrackerTaskRow[]> {
     return this.db.client
       .select({
-        link: trackerTaskConversations,
-        conversationTitle: sql<string>`coalesce(${conversations.title}, '')`,
-        conversationDeletedAt: runtimeTasks.deletedAt,
+        id: trackerTasks.id,
+        title: trackerTasks.title,
+        ledBy: trackerTasks.ledBy,
+        opened: sql<boolean>`coalesce(bool_or(${trackerTaskRuns.opened}), false)`,
       })
-      .from(trackerTaskConversations)
-      .innerJoin(
-        conversations,
-        eq(conversations.id, trackerTaskConversations.conversationId),
-      )
-      .innerJoin(
-        runtimeTasks,
-        eq(runtimeTasks.taskId, trackerTaskConversations.conversationId),
-      )
-      .innerJoin(
-        trackerTasks,
-        eq(trackerTasks.id, trackerTaskConversations.taskId),
+      .from(trackerTasks)
+      .leftJoin(
+        trackerTaskRuns,
+        and(
+          eq(trackerTaskRuns.taskId, trackerTasks.id),
+          eq(trackerTaskRuns.conversationId, conversationId),
+        ),
       )
       .where(
-        and(
-          inArray(trackerTaskConversations.taskId, [...taskIds]),
-          seenConversation,
+        or(
+          eq(trackerTasks.conversationId, conversationId),
+          isNotNull(trackerTaskRuns.id),
         ),
       )
-      .orderBy(
-        desc(trackerTaskConversations.delegatedAt),
-        desc(trackerTaskConversations.conversationId),
+      .groupBy(trackerTasks.id)
+      .orderBy(asc(trackerTasks.createdAt), asc(trackerTasks.id));
+  }
+
+  /** Those of the conversations that runs of the owner's tasks opened, each with its task. */
+  async openedBy(
+    conversationIds: readonly string[],
+    ownerId: string,
+  ): Promise<{ conversationId: string; taskId: string }[]> {
+    if (conversationIds.length === 0) return [];
+
+    const rows = await this.db.client
+      .select({
+        conversationId: trackerTaskRuns.conversationId,
+        taskId: trackerTaskRuns.taskId,
+      })
+      .from(trackerTaskRuns)
+      .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskRuns.taskId))
+      .where(
+        and(
+          inArray(trackerTaskRuns.conversationId, [...conversationIds]),
+          eq(trackerTaskRuns.opened, true),
+          ownedBy(ownerId),
+        ),
       );
+
+    return rows.flatMap(({ conversationId, taskId }) =>
+      conversationId === null ? [] : [{ conversationId, taskId }],
+    );
   }
 
-  /** The link of a conversation with its task; `undefined` — the conversation belongs to no task. */
-  async findByConversation(
-    conversationId: string,
-  ): Promise<TrackerConversationTaskRow | undefined> {
-    const [row] = await this.db.client
-      .select({ link: trackerTaskConversations, task: trackerTasks })
-      .from(trackerTaskConversations)
-      .innerJoin(
-        trackerTasks,
-        eq(trackerTasks.id, trackerTaskConversations.taskId),
-      )
-      .where(eq(trackerTaskConversations.conversationId, conversationId));
-    return row;
-  }
-
-  async insertLink(row: NewTrackerTaskLinkRow): Promise<void> {
-    await this.db.client.insert(trackerTaskConversations).values(row);
-  }
-
-  /** The task's feed rows, oldest first; a row of a conversation whose project the task's owner does not see names none. */
-  events(taskId: string): Promise<TrackerTaskEventRow[]> {
-    return this.db.client
-      .select({
-        ...getTableColumns(trackerTaskEvents),
-        conversationId: conversations.id,
-      })
-      .from(trackerTaskEvents)
-      .innerJoin(trackerTasks, eq(trackerTasks.id, trackerTaskEvents.taskId))
-      .leftJoin(
-        conversations,
-        and(
-          eq(conversations.id, trackerTaskEvents.conversationId),
-          seenConversation,
-        ),
-      )
-      .where(eq(trackerTaskEvents.taskId, taskId))
-      .orderBy(asc(trackerTaskEvents.createdAt));
-  }
-
-  async insertEvent(row: NewTrackerTaskEventRow): Promise<void> {
-    await this.db.client.insert(trackerTaskEvents).values(row);
-  }
-
-  /**
-   * The owner's tasks matching `where` as list rows: the parent's title by a join, the counts by a grouped read of
-   * the owner's subtasks (a subtask has its parent's owner).
-   */
-  private listRows(ownerId: string, where: SQL | undefined) {
-    const counts = this.db.client
-      .select({
-        parentId: subtask.parentId,
-        done: sql<number>`(count(*) filter (where ${subtask.status} = ${TrackerTaskStatusSchema.enum.done}))::int`.as(
-          'done',
-        ),
-        total:
-          sql<number>`(count(*) filter (where ${subtask.status} <> ${TrackerTaskStatusSchema.enum.cancelled}))::int`.as(
-            'total',
-          ),
-      })
-      .from(subtask)
-      .where(eq(subtask.ownerId, ownerId))
-      .groupBy(subtask.parentId)
-      .as('subtask_counts');
+  private listRows(where: SQL | undefined) {
     return this.db.client
       .select({
         task: trackerTasks,
-        parentTitle: parentTask.title,
-        subtasksDone: sql<number>`coalesce(${counts.done}, 0)`,
-        subtasksTotal: sql<number>`coalesce(${counts.total}, 0)`,
+        agentName: agents.name,
+        agentKind: agents.kind,
+        conversationTitle: conversations.title,
+        conversationOpen: sql<boolean>`${runtimeTasks.taskId} is not null`,
+        conversationOwn: sql<boolean>`exists (select 1 from ${trackerTaskRuns} opening where opening.task_id = ${trackerTasks.id} and opening.conversation_id = ${trackerTasks.conversationId} and opening.opened)`,
       })
       .from(trackerTasks)
-      .leftJoin(parentTask, eq(parentTask.id, trackerTasks.parentId))
-      .leftJoin(counts, eq(counts.parentId, trackerTasks.id))
-      .where(and(eq(trackerTasks.ownerId, ownerId), where))
+      .leftJoin(agents, eq(agents.id, trackerTasks.agentId))
+      .leftJoin(
+        conversations,
+        and(
+          eq(conversations.id, trackerTasks.conversationId),
+          seesRootProject(conversations.projectId, trackerTasks.ownerId),
+        ),
+      )
+      .leftJoin(
+        runtimeTasks,
+        and(
+          eq(runtimeTasks.taskId, conversations.id),
+          isNull(runtimeTasks.deletedAt),
+        ),
+      )
+      .where(where)
       .$dynamic();
   }
 }

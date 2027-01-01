@@ -1,6 +1,7 @@
-import { SpaceFilterSchema, type SpaceFilter } from '@overture-os/contracts';
 import { SPACE_FILTER_PARAM } from '@overture-os/client';
-import { useAppPlatform } from '../../app-platform';
+import { SpaceFilterSchema, type SpaceFilter } from '@overture-os/contracts';
+
+import { useAppPlatform } from '../index';
 
 /** The kinds of items chosen in "Space", from the address of the list or of an item opened from it. */
 export function useSpaceFilter(): SpaceFilter {

@@ -1,19 +1,21 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '../../confirm-dialog';
+import { useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   saveBlob,
   spaceApi,
   type ItemRef,
 } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { FormError } from '../../form-feedback';
+
+import { ConfirmDialog, FormError } from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
 import { ItemShareDialog } from './item-share-dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
 
 /** The viewer's own document, file or picture; `noun` words the texts about it. */
 export type OwnItem = ItemRef & {
@@ -63,6 +65,7 @@ export function useOwnerActions(
               id,
               ...describeApiError(cause),
             });
+
             return <FormError>{t('failed')}</FormError>;
           }}
         />
@@ -83,6 +86,7 @@ export function useDocumentDownload(): (
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const t = useTranslations('chat.files');
+
   return async (id, title) => {
     try {
       const { text } = await apiClient.getDocument(id);
@@ -92,6 +96,7 @@ export function useDocumentDownload(): (
         id,
         ...describeApiError(error),
       });
+
       toast.error(t('downloadFailed', { name: title }));
     }
   };

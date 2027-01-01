@@ -1,30 +1,31 @@
 'use client';
 
 import {
+  AssistantRuntimeProvider,
+  type AssistantRuntime,
+} from '@assistant-ui/react';
+import {
   createContext,
   useContext,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  AssistantRuntimeProvider,
-  type AssistantRuntime,
-} from '@assistant-ui/react';
 import { useStore } from 'zustand';
-import type { PanelTab, PanelTabKind } from '@overture-os/client';
+
 import {
+  feedThreadIdOf,
   isChatRoute,
   parseShellRoute,
   type FeedState,
   type FeedStore,
-  feedThreadIdOf,
+  type PanelTab,
+  type PanelTabKind,
 } from '@overture-os/client';
-import { useAppPath } from '../../../app-platform';
-import { noSubscription } from '../../../no-subscription';
-import type { OpenAgent } from '../../../subagent-row';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+
+import { noSubscription, useAppPath } from '../../../lib';
+import { useBesideTab, useShellServices } from '../../../lib/shell';
+import type { OpenAgent } from '../../../shared';
 
 const FeedContext = createContext<FeedStore | null>(null);
 
@@ -43,8 +44,9 @@ export function FeedProvider({
 }
 
 /**
- * A feed's own assistant-ui runtime inside the shell's (a conversation beside, a sub-agent's chat). It takes no scope of the runtime around it, so it takes the shell's config itself: without it a tool call
- * with its own view would be the general call row there (feed-widgets KD-1).
+ * A feed's own assistant-ui runtime inside the shell's (a conversation beside, a sub-agent's chat). It takes no scope
+ * of the runtime around it, so it takes the shell's config itself: without it a tool call
+ * with its own view would be the general call row there.
  */
 export function FeedRuntimeProvider({
   runtime,
@@ -77,7 +79,9 @@ export function useFeedRetry(): { retrying: boolean; retry: () => void } {
     retrying: feed !== null && retried === feed,
     retry: () => {
       if (feed === null) return;
+
       setRetried(feed);
+
       void feed
         .load()
         .finally(() =>
@@ -120,7 +124,7 @@ export function useFeedStoreSelector<T>(
 const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set(['run']);
 
 /**
- * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09) in the panel of the conversation on screen;
+ * Opening a tab of `kind` from the feed in the panel of the conversation on screen;
  * only a conversation and a new chat have the panel. Null — the feed has nowhere to open it, or `kind` is
  * null: the caller has no tab.
  */
@@ -133,6 +137,7 @@ export function useOpenTab(
   const route = parseShellRoute(useAppPath());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (kind === null || !isChatRoute(route)) return null;
+
   return beside !== null &&
     threadId !== onScreen &&
     PANEL_CONVERSATION_TABS.has(kind)

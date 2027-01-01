@@ -5,4 +5,4 @@ import { storableText } from '../schema/helpers';
  * wildcards.
  */
 export const containsPattern = (fragment: string): string =>
-  `%${storableText(fragment).replace(/[\\%_]/g, '\\$&')}%`;
+  `%${storableText(fragment).replaceAll(/[\\%_]/g, '\\$&')}%`;

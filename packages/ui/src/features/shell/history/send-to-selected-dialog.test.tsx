@@ -1,18 +1,21 @@
 import userEvent from '@testing-library/user-event';
 import { Activity } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import {
-  type MessageRecipient,
-  threadsApiClient,
   ApiRequestError,
+  threadsApiClient,
+  type MessageRecipient,
 } from '@overture-os/client';
+
 import {
   act,
   render,
   screen,
-  waitFor,
   ShellServicesProvider,
+  waitFor,
 } from '../../../test-support';
+
 import { SendToSelectedDialog } from './send-to-selected-dialog';
 
 const recipient = (id: string): MessageRecipient => ({
@@ -22,6 +25,7 @@ const recipient = (id: string): MessageRecipient => ({
   activityAt: 0,
   forkable: true,
   origin: null,
+  executor: null,
   state: null,
   answered: false,
   titleSetByHand: false,
@@ -39,14 +43,18 @@ it('sends again only to the conversation that refused, with the same text and ke
   const user = userEvent.setup();
   const pending = Promise.withResolvers<never>();
   let refused = false;
+
   const send = vi
     .spyOn(threadsApiClient, 'sendThreadMessage')
     .mockImplementation((threadId) => {
-      if (threadId !== 'b' || refused)
+      if (threadId !== 'b' || refused) {
         return Promise.resolve({ messageId: 'm-1' });
+      }
+
       refused = true;
       return pending.promise;
     });
+
   const dialog = (
     <SendToSelectedDialog
       selected={{
@@ -58,6 +66,7 @@ it('sends again only to the conversation that refused, with the same text and ke
       finalFocus={() => null}
     />
   );
+
   const { rerender } = render(<Activity mode="visible">{dialog}</Activity>, {
     wrapper: ShellServicesProvider,
   });
@@ -71,6 +80,7 @@ it('sends again only to the conversation that refused, with the same text and ke
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   await user.keyboard('{Tab}{Control>}{Enter}{/Control}');
   expect(send).toHaveBeenCalledTimes(3);
+
   await act(async () => {
     pending.reject(
       new ApiRequestError({
@@ -79,23 +89,28 @@ it('sends again only to the conversation that refused, with the same text and ke
         path: '/api/threads/b/messages',
       }),
     );
+
     await pending.promise.catch(() => {});
   });
+
   rerender(<Activity mode="visible">{dialog}</Activity>);
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     "The message didn't reach 1 of 3 conversations.",
   );
+
   const restored = screen.getByRole('textbox', { name: 'Message' });
   expect(restored).toHaveValue('Status update, please');
   await user.type(restored, ' now');
   await user.click(screen.getByRole('button', { name: 'Try again' }));
+
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );
 
   const sentTo = (threadId: string) =>
     send.mock.calls.filter(([id]) => id === threadId);
+
   expect(sentTo('a')).toHaveLength(1);
   expect(sentTo('c')).toHaveLength(1);
   const [first, repeat] = sentTo('b');

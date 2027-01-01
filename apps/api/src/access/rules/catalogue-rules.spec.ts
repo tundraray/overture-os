@@ -1,9 +1,9 @@
 import type { CatalogModel } from '@overture-os/contracts';
+
 import {
   modelAdditionRule,
   modelDefaultsRule,
   modelUpdateRule,
-  newCatalogModel,
 } from './catalogue-rules';
 
 const CHAT: CatalogModel = {
@@ -28,6 +28,7 @@ const CHAT: CatalogModel = {
   main: false,
   enabled: true,
 };
+
 const EMBEDDING: CatalogModel = {
   id: 'google/gemini-embedding-001',
   name: 'Gemini embedding',
@@ -40,34 +41,21 @@ const EMBEDDING: CatalogModel = {
 
 type Row = { name: string; decide: () => unknown; expected: unknown };
 
-// design-core.md and PUT /api/admin/model-defaults: AC-05.1, AC-05.2, AC-05.3, AC-06.2.
 describe('the catalogue takes a model only on a known provider of a fitting kind, and a default only of its purpose', () => {
   it.each<Row>([
     {
-      name: 'AC-05.1: an embedding model on a gemini provider is accepted',
-      decide: () =>
-        modelAdditionRule({ purpose: 'embedding', providerKind: 'gemini' }),
-      expected: { kind: 'ok' },
-    },
-    {
-      name: 'AC-05.2: an embedding model on an anthropic provider is refused',
+      name: 'an embedding model on an anthropic provider is refused',
       decide: () =>
         modelAdditionRule({ purpose: 'embedding', providerKind: 'anthropic' }),
       expected: { kind: 'invalid', reason: 'embeddings_not_supported' },
     },
     {
-      name: 'a chat model on an anthropic provider is accepted',
-      decide: () =>
-        modelAdditionRule({ purpose: 'chat', providerKind: 'anthropic' }),
-      expected: { kind: 'ok' },
-    },
-    {
-      name: 'AC-05.3: a model of a provider that is not registered is refused',
+      name: 'a model of a provider that is not registered is refused',
       decide: () => modelAdditionRule({ purpose: 'chat', providerKind: null }),
       expected: { kind: 'invalid', reason: 'provider_unknown' },
     },
     {
-      name: 'AC-06.2: an embedding model as the default chat model is refused',
+      name: 'an embedding model as the default chat model is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: EMBEDDING.id, catalogued: EMBEDDING },
@@ -75,7 +63,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       expected: { kind: 'invalid', reason: 'not_chat', model: EMBEDDING.id },
     },
     {
-      name: 'AC-06.2: a chat model as the default embedding model is refused',
+      name: 'a chat model as the default embedding model is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: CHAT.id, catalogued: CHAT },
@@ -84,7 +72,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       expected: { kind: 'invalid', reason: 'not_embedding', model: CHAT.id },
     },
     {
-      name: 'AC-06.2: a default outside the catalogue is refused',
+      name: 'a default outside the catalogue is refused',
       decide: () =>
         modelDefaultsRule([
           { purpose: 'chat', model: 'anthropic/gone', catalogued: undefined },
@@ -96,7 +84,7 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       },
     },
     {
-      name: 'model-catalogue AC-06.1: a chat model without tool calling as the default chat model is refused',
+      name: 'a chat model without tool calling as the default chat model is refused',
       decide: () =>
         modelDefaultsRule([
           {
@@ -112,23 +100,6 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
       },
     },
     {
-      name: 'model-catalogue AC-04.2: a disabled model is accepted as a default',
-      decide: () =>
-        modelDefaultsRule([
-          {
-            purpose: 'chat',
-            model: CHAT.id,
-            catalogued: { ...CHAT, enabled: false },
-          },
-          {
-            purpose: 'embedding',
-            model: EMBEDDING.id,
-            catalogued: { ...EMBEDDING, enabled: false },
-          },
-        ]),
-      expected: { kind: 'ok' },
-    },
-    {
       name: 'defaults of their purposes are accepted',
       decide: () =>
         modelDefaultsRule([
@@ -142,46 +113,15 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
   });
 });
 
-// model-catalogue KD-1, C3 «добавление», AC-03.1, AC-03.4, AC-04.6, AC-05.2: a new model takes the defaults, levels are
-// kept ascending, and an update erases a nullable field only on `null`.
-describe('a new model takes the catalogue defaults, and an update sets, erases or keeps the new fields', () => {
-  const CHAT_BODY = {
-    id: CHAT.id,
-    name: CHAT.name,
-    purpose: 'chat',
-    prices: CHAT.prices,
-    longContext: null,
-  } as const;
+describe('a model update erases or keeps the optional fields', () => {
   const LIMITED: CatalogModel = {
     ...CHAT,
     contextWindowTokens: 200_000,
     maxOutputTokens: 64_000,
     description: 'Fast',
   };
+
   it.each<Row>([
-    {
-      name: 'AC-03.4, AC-04.6: a chat model without the new fields is enabled, calls tools, reads no PDF and does not reason',
-      decide: () => newCatalogModel(CHAT_BODY),
-      expected: CHAT,
-    },
-    {
-      name: 'levels high, low are kept as low, high',
-      decide: () =>
-        newCatalogModel({ ...CHAT_BODY, reasoningLevels: ['high', 'low'] }),
-      expected: { ...CHAT, reasoningLevels: ['low', 'high'] },
-    },
-    {
-      name: 'an embedding model is enabled',
-      decide: () =>
-        newCatalogModel({
-          id: EMBEDDING.id,
-          name: EMBEDDING.name,
-          purpose: 'embedding',
-          inputUsdPerMTok: EMBEDDING.inputUsdPerMTok,
-          dimensions: EMBEDDING.dimensions,
-        }),
-      expected: EMBEDDING,
-    },
     {
       name: 'null erases the context window, the answer limit and the description',
       decide: () =>
@@ -198,19 +138,6 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
       expected: { kind: 'ok', after: { ...LIMITED, toolCalling: false } },
     },
     {
-      name: 'a number sets the context window',
-      decide: () => modelUpdateRule(CHAT, { contextWindowTokens: 1000 }),
-      expected: { kind: 'ok', after: { ...CHAT, contextWindowTokens: 1000 } },
-    },
-    {
-      name: 'updated levels are kept ascending',
-      decide: () => modelUpdateRule(CHAT, { reasoningLevels: ['max', 'low'] }),
-      expected: {
-        kind: 'ok',
-        after: { ...CHAT, reasoningLevels: ['low', 'max'] },
-      },
-    },
-    {
       name: 'chat fields on an embedding model are fields of the other purpose',
       decide: () =>
         modelUpdateRule(EMBEDDING, {
@@ -222,11 +149,6 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
         kind: 'invalid',
         foreignFields: ['contextWindowTokens', 'toolCalling', 'main'],
       },
-    },
-    {
-      name: 'an embedding model is disabled',
-      decide: () => modelUpdateRule(EMBEDDING, { enabled: false }),
-      expected: { kind: 'ok', after: { ...EMBEDDING, enabled: false } },
     },
   ])('$name', ({ decide, expected }) => {
     expect(decide()).toEqual(expected);

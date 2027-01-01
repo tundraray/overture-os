@@ -1,8 +1,6 @@
-import {
-  AGENT_TURN_CLIENT,
-  EMBEDDING_CLIENT,
-  parseAgentsConfig,
-} from '@overture-os/agents';
+import { Test } from '@nestjs/testing';
+
+import { parseAgentsConfig } from '@overture-os/agents';
 import {
   createAccessGateDouble,
   createLibraryDouble,
@@ -11,23 +9,24 @@ import {
   type ScriptedModel,
 } from '@overture-os/agents/testing';
 import { consoleSink, createLogger } from '@overture-os/common';
-import { DATABASE, type Database } from '@overture-os/db';
-import { type ModelPrice, RUN_CODE_TOOL } from '@overture-os/contracts';
+import { RUN_CODE_TOOL, type ModelPrice } from '@overture-os/contracts';
+import { DATABASE, type Database } from '@overture-os/db/testing';
 import { parseRuntimeConfig } from '@overture-os/runtime';
 import { runtimeModules, serveHarness } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
+
+import { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from '../../src/shared/tokens';
+
 import {
   CHILD_MODEL,
   CHILD_SCENARIO_ENV,
-  type ChildScenario,
-  readRun,
-  type ScenarioServers,
   writeRun,
+  type ChildScenario,
+  type ScenarioServers,
 } from './codeRunChild';
 import { agentsModule } from './runtimeContext';
 
 /**
- * Entry of the code-execution E2E-1 child process, run from source through `tsx`. It plays the API process: a Nest context of `DbModule`,
+ * Entry of the child process of the code run kill test, run from source through `tsx`. It plays the API process: a Nest context of `DbModule`,
  * `RuntimeModule` and `AgentsModule` with the REAL code executor (`createCodeRunner`, the default of the package), the
  * scripted model and the MCP fixture servers the test registered in the database at its own fixture
  * process. It reads its environment — `DATABASE_URL`, the Runtime
@@ -54,36 +53,41 @@ const CHILD_MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
 function readScenario(): ChildScenario {
   const raw = process.env[CHILD_SCENARIO_ENV];
   if (!raw) throw new Error(`${CHILD_SCENARIO_ENV} is not set`);
+
   return JSON.parse(raw) as ChildScenario;
 }
 
 /**
- * The model of every run of the scenario, computed from the input so a fresh process continues where
+ * The model of the scenario's run, computed from the input so a fresh process continues where
  * the killed one stopped: no tool result yet → the `run_code` call; a tool result → the report.
  */
 function scenarioModel(servers: ScenarioServers): ScriptedModel {
   const model = createScriptedModel();
-  for (const run of [readRun(servers), writeRun(servers)]) {
-    model.script({ task: run.task }, [], {
-      thereafter: (messages) =>
-        messages.some((message) => message.role === 'tool')
-          ? { text: run.report }
-          : { calls: [{ tool: RUN_CODE_TOOL, args: run.args }] },
-    });
-  }
+  const run = writeRun(servers);
+
+  model.script({ task: run.task }, [], {
+    thereafter: (messages) =>
+      messages.some((message) => message.role === 'tool')
+        ? { text: run.report }
+        : { calls: [{ tool: RUN_CODE_TOOL, args: run.args }] },
+  });
+
   return model;
 }
 
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is not set');
+
   const logger = createLogger({
     sinks: [consoleSink()],
     minLevel: 'info',
   });
+
   const scenario = readScenario();
   // Steps read the version their task input names; the child's double holds none and reads it from the database.
   const library = createLibraryDouble();
+
   const app = await Test.createTestingModule({
     imports: [
       ...runtimeModules(
@@ -91,17 +95,24 @@ async function main(): Promise<void> {
         connectionString,
         parseRuntimeConfig(process.env),
       ),
-      agentsModule(parseAgentsConfig(scenario.variables), {
-        // Every owner of these tests is active; the audit hook is not asserted in the child.
-        access: createAccessGateDouble({
-          servers: scenario.access,
-          prices: CHILD_MODEL_PRICES,
-          defaultChatModel: CHILD_MODEL,
-        }),
-        audit: async () => {},
-        // Only the test process starts runs.
-        library,
-      }),
+      agentsModule(
+        {
+          ...parseAgentsConfig(scenario.variables),
+          assistantNames: { en: 'Assistant', ru: 'Assistant' },
+        },
+        {
+          // Every owner of these tests is active; the audit hook is not asserted in the child.
+          access: createAccessGateDouble({
+            servers: scenario.access,
+            prices: CHILD_MODEL_PRICES,
+            defaultChatModel: CHILD_MODEL,
+          }),
+          audit: async () => {},
+          // Only the test process starts runs.
+          library,
+          onTextDelta: () => {},
+        },
+      ),
     ],
   })
     .overrideProvider(AGENT_TURN_CLIENT)
@@ -110,6 +121,7 @@ async function main(): Promise<void> {
     .overrideProvider(EMBEDDING_CLIENT)
     .useValue(createScriptedEmbeddings().client)
     .compile();
+
   library.useDatabase(app.get<Database>(DATABASE));
   // The registrations of `onModuleInit`, then the workers start.
   await app.init();
@@ -124,5 +136,6 @@ main().catch((error: unknown) => {
   }).error('code-run child failed', {
     error,
   });
+
   process.exit(1);
 });

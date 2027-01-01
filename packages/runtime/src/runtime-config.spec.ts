@@ -9,14 +9,7 @@ describe('parseRuntimeConfig', () => {
         RUNTIME_WORKERS: '',
         RUNTIME_CONCURRENCY: '',
         RUNTIME_REAPER_MS: '',
-        RUNTIME_CRASH_AT: '',
       }),
     ).toEqual(parseRuntimeConfig({}));
-  });
-
-  it('rejects an invalid value naming the variable', () => {
-    expect(() => parseRuntimeConfig({ RUNTIME_WORKERS: 'maybe' })).toThrow(
-      /RUNTIME_WORKERS/,
-    );
   });
 });

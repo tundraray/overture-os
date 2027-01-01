@@ -11,30 +11,35 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
 import { AppStore, type AppStoreScope } from '@overture-os/agents';
 import {
   AppCallBodySchema,
   AppCollectionQuerySchema,
   AppConsentBodySchema,
+  AppFunctionCallBodySchema,
   AppStoreBodySchema,
   type AppCallBody,
   type AppCollectionQuery,
   type AppConsentBody,
   type AppConsentState,
+  type AppFunctionCallBody,
   type AppStoreBody,
   type AppStoreRecord,
   type McpAppToolResult,
 } from '@overture-os/contracts';
-import type { Response } from 'express';
-import { httpError } from '../common/api-error';
+
 import {
+  httpError,
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { refuseCrossSite } from '../identity/session/session.guard';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+import { refuseCrossSite } from '../identity';
+
 import { AppsService } from './apps.service';
 
 /**
@@ -77,22 +82,29 @@ export class AppsController {
   async callFunction(
     @Param('appId') appId: string,
     @Param('functionName') functionName: string,
-    @Body(new ZodValidationPipe(AppCallBodySchema)) body: AppCallBody,
+    @Body(new ZodValidationPipe(AppFunctionCallBodySchema))
+    body: AppFunctionCallBody,
     @Req() req: AuthedRequest,
     @Res() res: Response,
   ): Promise<void> {
     refuseCrossSite(req);
     const gone = new AbortController();
+
     res.on('close', () => {
       if (!res.writableFinished) gone.abort();
     });
+
     const result = await this.apps.callFunction({
       viewerId: req.user.id,
       appId,
       functionName,
       args: body.args,
+      threadId: body.threadId,
+      projectId: body.projectId,
+      installationId: req.user.installationId,
       signal: gone.signal,
     });
+
     if (result !== null) res.json(result);
   }
 
@@ -154,13 +166,17 @@ export class AppsController {
     @Req() req: AuthedRequest,
   ): Promise<AppStoreRecord> {
     const scope = await this.scopeOf(req, appId);
+
     const answer = await this.store.update(scope, {
       collection,
       id,
       data: body.data,
     });
-    if (answer.kind === 'record_not_found')
+
+    if (answer.kind === 'record_not_found') {
       throw httpError('APP_RECORD_NOT_FOUND');
+    }
+
     return answer.result;
   }
 
@@ -174,8 +190,9 @@ export class AppsController {
   ): Promise<void> {
     const scope = await this.scopeOf(req, appId);
     const answer = await this.store.delete(scope, { collection, id });
-    if (answer.kind === 'record_not_found')
+    if (answer.kind === 'record_not_found') {
       throw httpError('APP_RECORD_NOT_FOUND');
+    }
   }
 
   /** The store scope of a collection route: a cross-site request refused, then the app the viewer sees. */
@@ -184,7 +201,7 @@ export class AppsController {
     appId: string,
   ): Promise<AppStoreScope> {
     refuseCrossSite(req);
-    const app = await this.apps.visibleApp(req.user.id, appId);
+    const app = await this.apps.personalApp(req.user.id, appId);
     return { appId: app.id, viewerId: req.user.id };
   }
 }

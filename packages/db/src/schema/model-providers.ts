@@ -1,5 +1,7 @@
-import { ModelProviderKindSchema } from '@overture-os/contracts';
 import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
+
+import { ModelProviderKindSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, isOneOf } from './helpers';
 

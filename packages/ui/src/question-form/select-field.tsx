@@ -1,34 +1,34 @@
 'use client';
 
-import { cn } from '../utils';
+import { CheckIcon, XIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { FormField } from '@overture-os/contracts';
+
 import {
   Combobox,
   ComboboxSearchEmpty,
   ComboboxSearchItem,
   ComboboxSearchPopup,
   ComboboxTrigger,
-} from '../combobox';
-import {
+  Segments,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../select';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
-import { CheckIcon, XIcon } from 'lucide-react';
-import type { FormField } from '@overture-os/contracts';
-import { Segments } from '../segments';
+} from '../elements';
+import { cn } from '../lib';
 
-import { FIELD_SURFACE, type FieldInputProps } from './form-fields';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 
 type SelectFormField = Extract<FormField, { kind: 'select' }>;
 type SelectProps = FieldInputProps<readonly string[]> & {
   field: SelectFormField;
 };
 
-/** Up to four short options read at a glance as segments (question-card.md, «Виды полей»). */
+/** Up to four short options read at a glance as segments. */
 const SEGMENTS_MAX = 4;
 const SEGMENT_LABEL_MAX = 16;
 /** Past twelve options the list opens with a search. */
@@ -62,23 +62,26 @@ function SegmentsSelect({
 }
 
 /**
- * Segments while they fit one row, else the list (question-card.md, «Виды полей»): an inert copy of the row, out of
+ * Segments while they fit one row, else the list: an inert copy of the row, out of
  * the flow, gives the width the segments need, measured against the field's column as it resizes.
  */
 function FittingSegments(props: SelectProps) {
   const column = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(true);
+
   useLayoutEffect(() => {
     const box = column.current;
     const row = copy.current?.firstElementChild;
     if (box === null || !(row instanceof HTMLElement)) return;
+
     const measure = () => setFits(row.offsetWidth <= box.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
+
   return (
     <div ref={column} className="relative min-w-0">
       <div
@@ -155,6 +158,7 @@ function ChipsSelect({
 }: SelectProps) {
   const full =
     field.maxSelected !== undefined && value.length >= field.maxSelected;
+
   return (
     <div
       id={id}
@@ -216,11 +220,14 @@ function SearchSelect({
   onBlur,
 }: SelectProps) {
   const t = useTranslations('agents.question');
+
   const full =
     field.multi &&
     field.maxSelected !== undefined &&
     value.length >= field.maxSelected;
+
   const shown = field.multi ? null : (value[0] ?? null);
+
   const list = (
     <ComboboxSearchPopup
       searchLabel={t('search')}
@@ -238,6 +245,7 @@ function SearchSelect({
       )}
     </ComboboxSearchPopup>
   );
+
   const trigger = (
     <ComboboxTrigger
       id={id}
@@ -256,10 +264,12 @@ function SearchSelect({
       </span>
     </ComboboxTrigger>
   );
+
   const onOpenChange = (open: boolean) => {
     if (!open) onBlur();
   };
-  if (field.multi)
+
+  if (field.multi) {
     return (
       <div className="flex flex-col gap-1.5">
         <Combobox
@@ -298,6 +308,8 @@ function SearchSelect({
         )}
       </div>
     );
+  }
+
   return (
     <Combobox
       items={field.options}
@@ -315,7 +327,7 @@ function SearchSelect({
 }
 
 /**
- * A list field by its size (question-card.md, «Виды полей»): segments for up to four short options of one answer, a
+ * A list field by its size: segments for up to four short options of one answer, a
  * list of the component set for up to twelve and for segments that do not fit one row, checkbox chips for up to twelve with several answers, and a list with a
  * search past twelve.
  */
@@ -326,7 +338,9 @@ export function SelectField(props: SelectProps) {
   if (
     field.options.length <= SEGMENTS_MAX &&
     field.options.every((option) => option.length <= SEGMENT_LABEL_MAX)
-  )
+  ) {
     return <FittingSegments {...props} />;
+  }
+
   return <ListSelect {...props} />;
 }

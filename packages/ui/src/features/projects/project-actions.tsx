@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, type RefObject } from 'react';
 import { MoreHorizontalIcon, ShareIcon } from 'lucide-react';
+import { useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { projectSidebarOf, projectsApi } from '@overture-os/client';
-import { Button } from '../../button';
+
+import { projectsApi, projectSidebarOf } from '@overture-os/client';
+
 import {
+  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -15,9 +17,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { FormNote } from '../../form-feedback';
-import { useSidebar } from '../../sidebar';
+  FormNote,
+  useSidebar,
+} from '../../elements';
 import { ItemAudienceDialog } from '../library/item-audience-dialog';
 
 /** The project's actions in its header: only the owner opens it to colleagues and renames it; the marks are anyone's. */

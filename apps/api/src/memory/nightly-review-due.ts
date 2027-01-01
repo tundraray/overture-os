@@ -1,4 +1,4 @@
-/** What the due rule of the nightly review reads (daily-learning design-core.md, KD-2). */
+/** What the due rule of the nightly review reads. */
 export interface NightlyReviewDueInput {
   /** The switch `nightlyReview` of `self_learning_settings`. */
   readonly enabled: boolean;
@@ -21,8 +21,11 @@ export function nightlyReviewDue({
   now,
 }: NightlyReviewDueInput): boolean {
   if (!enabled) return false;
+
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
   const after = (moment: Date | null) =>
     moment === null || midnight.getTime() > moment.getTime();
+
   return after(lastStartedAt) && after(settingsSavedAt);
 }

@@ -1,21 +1,25 @@
 'use client';
 
-import { Button } from '../button';
-import { Input } from '../input';
-import { cn } from '../utils';
-import { Popover, PopoverContent } from '../popover';
-import { SELECT_TRIGGER } from '../select';
-import { useState, type KeyboardEvent } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { CalendarDaysIcon } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
 import { ru } from 'react-day-picker/locale';
-import type { FormField } from '@overture-os/contracts';
-import { Calendar } from '../calendar';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
-import { localDate } from '../formats';
+import type { FormField } from '@overture-os/contracts';
+
+import {
+  Button,
+  Calendar,
+  Input,
+  Popover,
+  PopoverContent,
+  SELECT_TRIGGER,
+} from '../elements';
+import { cn, localDate } from '../lib';
+
 import { formatFormDate } from './answer-text';
-import { FIELD_SURFACE, type FieldInputProps } from './form-fields';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 
 type DateFormField = Extract<FormField, { kind: 'date' }>;
 
@@ -25,12 +29,14 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function dayOf(value: string | undefined): Date | undefined {
   const match =
     value === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+
   if (match === null) return undefined;
+
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 /**
- * A date field (question-card.md, «Виды полей», «Дата»): a button 200 px wide (240 px with time) with the date by the
+ * A date field: a button 200 px wide (240 px with time) with the date by the
  * language's rules and the calendar icon; click, Enter, Space or Alt+↓ open the month's calendar in a popover. Days
  * outside the field's bounds are unavailable. With time, an «hh:mm» field stands under the calendar and picking a day
  * keeps the popover open; an optional field has «Clear» at the bottom.
@@ -54,14 +60,17 @@ export function DateField({
   const max = dayOf(field.max);
   const time = field.withTime ? value.slice(11, 16) : '';
   const [timeText, setTimeText] = useState(time);
+
   const shown =
     value === '' ? null : formatFormDate(format, value, field.withTime);
 
   const change = (nextDay: Date | undefined, nextTime: string): void => {
     if (nextDay === undefined) return onChange('');
+
     const date = localDate(nextDay);
     onChange(field.withTime ? `${date}T${nextTime || '00:00'}` : date);
   };
+
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();

@@ -1,4 +1,3 @@
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
 import {
   boolean,
   check,
@@ -7,6 +6,9 @@ import {
   primaryKey,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
+
 import { app } from './app';
 import { isWithin } from './helpers';
 import { identityUsers } from './identity-users';

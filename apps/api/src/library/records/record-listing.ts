@@ -1,22 +1,23 @@
-import type { RecordHeader } from '@overture-os/agents';
+import { descriptionLine, type RecordHeader } from '@overture-os/agents';
 import {
   isStartable,
   type RecordBody,
   type StartableBody,
 } from '@overture-os/contracts';
+
 import type { LibraryRecord } from '../library.types';
-import { recordHeader } from './record-view';
+
+import { recordHeader, shownBody } from './record-view';
 
 /**
- * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
- * DC-7; pure-decision.md): pure functions over what `LibraryChatService` and
+ * The texts the main chat reads from `list_records` and `read_record`: pure functions over what `LibraryChatService`
+ * and
  * `McpAccounts` read for the user. Nothing here decides who sees what: the records are the ones the
  * library let through, the servers the ones the user may use with the tools he has a right to.
  */
 
 /**
- * Whose a record is to the user: his own, a record of a plugin he turned on, a colleague's he holds
- * (design-library KD-10), or a system one (plugins KD-3).
+ * Whose a record is to the user: his own, a record of a plugin he turned on, a colleague's he holds, or a system one.
  */
 export type RecordOwnership = 'own' | 'plugin' | 'shared_with_you' | 'system';
 
@@ -58,8 +59,9 @@ export function chatRecordOf(
   record: LibraryRecord,
   viewerId: string,
 ): ChatRecord | null {
-  const { body } = record;
+  const body = shownBody(record);
   if (!isStartable(body) && body.kind !== 'app') return null;
+
   return {
     ...recordHeader(record, viewerId),
     kind: body.kind,
@@ -68,19 +70,15 @@ export function chatRecordOf(
   };
 }
 
-/** The list holds built-in, own, held and plugin records (KD-3, design-library KD-10). */
+/** The list holds built-in, own, held and plugin records. */
 function ownershipOf(
   record: Pick<LibraryRecord, 'ownerId' | 'plugin'>,
   viewerId: string,
 ): RecordOwnership {
-  if (record.ownerId === null) return 'system';
   if (record.plugin !== null) return 'plugin';
-  return record.ownerId === viewerId ? 'own' : 'shared_with_you';
-}
+  if (record.ownerId === null) return 'system';
 
-/** A description may hold line breaks; in a list it stays on its record's line. */
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return record.ownerId === viewerId ? 'own' : 'shared_with_you';
 }
 
 function sharingLabel(shared: boolean): string {
@@ -88,15 +86,14 @@ function sharingLabel(shared: boolean): string {
 }
 
 /**
- * The answer of `list_records` and of the test run's `library_overview` (create-and-test design-trainer-dialog.md,
- * KD-4): one line per record (id, kind, name, whose, shared or not, description),
+ * The answer of `list_records` and of the test run's `library_overview`: one line per record (id, kind,
+ * name, whose, shared or not, description),
  * then the servers the user may use with the tools he has a right to call — a server without such a
- * tool is not named. Past `maxChars` the lines stop and a note says how many were left out.
+ * tool is not named. Past `RECORD_LIST_MAX_CHARS` the lines stop and a note says how many were left out.
  */
 export function recordListText(
   records: readonly ChatRecord[],
   servers: readonly UsableServer[],
-  maxChars: number = RECORD_LIST_MAX_CHARS,
 ): string {
   const lines = [
     records.length === 0
@@ -104,12 +101,13 @@ export function recordListText(
       : 'Library records you see (id | kind | name | whose | sharing | description):',
     ...records.map(
       (record) =>
-        `- ${record.id} | ${record.kind} | ${record.name} | ${OWNERSHIP_LABELS[record.ownership]} | ${sharingLabel(record.shared)} | ${oneLine(record.description)}`,
+        `- ${record.id} | ${record.kind} | ${record.name} | ${OWNERSHIP_LABELS[record.ownership]} | ${sharingLabel(record.shared)} | ${descriptionLine(record.description)}`,
     ),
     '',
     ...serverLines(servers),
   ];
-  return cutLines(lines, maxChars);
+
+  return cutLines(lines);
 }
 
 /** The servers the user may use with the tools he has a right to call; a server without such a tool is not named. */
@@ -123,19 +121,23 @@ function serverLines(servers: readonly UsableServer[]): string[] {
   ];
 }
 
-/** The lines that fit into `maxChars` with the note of the cut, or all of them. */
-function cutLines(lines: readonly string[], maxChars: number): string {
+/** The lines that fit into `RECORD_LIST_MAX_CHARS` with the note of the cut, or all of them. */
+function cutLines(lines: readonly string[]): string {
   const whole = lines.join('\n');
-  if (whole.length <= maxChars) return whole;
+  if (whole.length <= RECORD_LIST_MAX_CHARS) return whole;
+
   const kept: string[] = [];
   let length = 0;
+
   for (const line of lines) {
-    if (length + line.length + 1 > maxChars) break;
+    if (length + line.length + 1 > RECORD_LIST_MAX_CHARS) break;
+
     kept.push(line);
     length += line.length + 1;
   }
+
   const left = lines.length - kept.length;
-  return `${kept.join('\n')}\n[cut: ${left} more lines are not shown, the answer is limited to ${maxChars} characters]`;
+  return `${kept.join('\n')}\n[cut: ${left} more lines are not shown, the answer is limited to ${RECORD_LIST_MAX_CHARS} characters]`;
 }
 
 /**
@@ -171,6 +173,7 @@ function splitFlag(body: ChatBody): {
     const { skills: _skills, ...content } = body.content;
     return { selfLearning: null, content };
   }
+
   const { selfLearning, skills: _skills, ...content } = body.content;
   return { selfLearning, content };
 }

@@ -1,17 +1,18 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { setUnauthorizedHandler } from './api-request';
-import { createTestLiveSource, silentAnnouncer } from './testing';
-import { server } from './test-setup';
 import { createLiveStore } from './live-store';
+import { server } from './test-setup';
+import { createTestLiveSource, silentAnnouncer } from './testing';
 
 afterEach(() => {
   setUnauthorizedHandler(null);
   vi.useRealTimers();
 });
 
-// DC-13: a stream shows no status code, so a stream that closed for good asks the session before reopening.
-describe('LiveStore — closed stream probes the session (DC-13)', () => {
+// a stream shows no status code, so a stream that closed for good asks the session before reopening.
+describe('LiveStore — closed stream probes the session', () => {
   it.each([
     { status: 401, handlerCalls: [['AUTH_REQUIRED']], sourcesOpened: 1 },
     { status: 200, handlerCalls: [], sourcesOpened: 2 },
@@ -20,6 +21,7 @@ describe('LiveStore — closed stream probes the session (DC-13)', () => {
     async ({ status, handlerCalls, sourcesOpened }) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const probe = vi.fn();
+
       server.use(
         http.get('/api/auth/me', () => {
           probe();
@@ -35,11 +37,16 @@ describe('LiveStore — closed stream probes the session (DC-13)', () => {
             : HttpResponse.json({});
         }),
       );
+
       const unauthorized = vi.fn();
       setUnauthorizedHandler(unauthorized);
       const source = createTestLiveSource();
+
+      vi.stubGlobal('EventSource', function (url: string) {
+        return source.open(url);
+      });
+
       const live = createLiveStore({
-        openEventSource: source.open,
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });
@@ -48,14 +55,17 @@ describe('LiveStore — closed stream probes the session (DC-13)', () => {
       source.fail({ closed: true });
 
       await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+
       await vi.waitFor(() =>
         expect(unauthorized.mock.calls).toEqual(handlerCalls),
       );
+
       // The reopen is scheduled only once the probe settles: keep moving the clock until it shows.
       await vi.waitFor(async () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(source.opened).toHaveLength(sourcesOpened);
       });
+
       live.dispose();
     },
   );

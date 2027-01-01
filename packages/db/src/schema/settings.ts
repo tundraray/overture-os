@@ -1,11 +1,13 @@
-import { SettingsKeySchema } from '@overture-os/contracts';
 import { check, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import { SettingsKeySchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { externalJsonb, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * One row per group of settings (data-model design-schema.md KD-3): the value is checked by its key's schema in
+ * One row per group of settings: the value is checked by its key's schema in
  * `@overture-os/contracts`, the migration of built-in rows creates every key's row with its defaults.
  */
 export const settings = app.table(

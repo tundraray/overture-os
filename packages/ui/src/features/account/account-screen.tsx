@@ -3,10 +3,17 @@
 import { useEffect, useEffectEvent, useId } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { useAppPlatform } from '../../app-platform';
-import { focusShellTarget, focusTargetOf, settingsHeading } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { PageContainer } from '../../page-container';
+
+import { PageContainer } from '../../elements';
+import {
+  focusShellTarget,
+  focusTargetOf,
+  settingsHeading,
+  useAppPlatform,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
+import { AssistantSection } from './assistant-section';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';
 import { ModelsSection } from './models-section';
@@ -30,6 +37,7 @@ export function AccountScreen() {
   const focusOnOpen = useEffectEvent(() =>
     focusShellTarget(focusTargetOf(address()), logger),
   );
+
   useEffect(() => focusOnOpen(), []);
 
   return (
@@ -38,9 +46,10 @@ export function AccountScreen() {
       <ModelsSection />
       <MemorySection />
       <PasswordSection hasPassword={user?.hasPassword === true} />
-      <ThemeSection currentUser={currentUser} />
-      <LanguageSection currentUser={currentUser} />
-      <NotificationsSection currentUser={currentUser} />
+      <AssistantSection />
+      <ThemeSection />
+      <LanguageSection />
+      <NotificationsSection />
     </PageContainer>
   );
 }

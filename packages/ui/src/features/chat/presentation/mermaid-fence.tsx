@@ -1,13 +1,14 @@
 'use client';
 
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
-import { useTranslations } from 'use-intl';
 import type { FC } from 'react';
+import { useTranslations } from 'use-intl';
 
-import { FenceCaption } from '../../../fence-caption';
+import { FenceCaption } from '../../../elements';
+import { fenceTitle } from '../../../lib';
 import { PlainCodeBlock } from '../content/markdown-text';
-import { fenceTitle } from '../../../visualization-fence';
 import { useFenceInText } from '../content/use-fence-in-text';
+
 import { DiagramDrawing, useDiagramDrawing } from './presentation-diagram';
 
 /** A closed, non-empty `mermaid` fragment drawn: the picture across the column, the caption row with "Show code". */
@@ -16,6 +17,7 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
   const svg = useDiagramDrawing(props.code);
   // Until Mermaid has drawn it, and when it refused the source, the fragment stays the ordinary code block.
   if (typeof svg !== 'string') return <PlainCodeBlock {...props} />;
+
   const title = fenceTitle(props.node);
   const label = title ?? t('untitled');
   return (
@@ -32,8 +34,8 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
 }
 
 /**
- * The `mermaid` fragment of a reply, an agent report or a notepad document (foundations, code, formulas and diagrams
- * in an answer): drawn once its closing fence has arrived; still written, cut off or empty — the ordinary code block.
+ * The `mermaid` fragment of a reply, an agent report or a notepad document: drawn once its closing fence has arrived;
+ * still written, cut off or empty — the ordinary code block.
  */
 export const MermaidFence: FC<SyntaxHighlighterProps> = (props) => {
   const { closed } = useFenceInText(props.node);

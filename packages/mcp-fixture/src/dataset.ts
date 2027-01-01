@@ -82,11 +82,11 @@ export interface LogDataset {
 
 const MESSAGE_MAX_LENGTH = 200;
 /** Latest offset a payment trace can reach inside its block; every block must be longer. */
-const MAX_TRACE_SPAN_MS = 9_500;
+const MAX_TRACE_SPAN_MS = 9500;
 const MAX_TRACE_START_MS = 500;
 const PROVIDER_LATENCY_MIN_MS = 200;
 const PROVIDER_LATENCY_MEAN_EXCESS_MS = 600;
-const PROVIDER_LATENCY_MAX_MS = 8_000;
+const PROVIDER_LATENCY_MAX_MS = 8000;
 
 interface BlockLayout {
   firstBlock: number;
@@ -114,13 +114,17 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
   const params = DATASET_PARAMS[version];
   const releaseMs = Date.parse(params.releaseAt);
   const { beforeRelease, afterRelease } = params.providerTimeoutMs;
+
   const timeoutAt: TimeoutAt = (requestMs) =>
     requestMs >= releaseMs ? afterRelease : beforeRelease;
+
   const layouts = blockLayouts(params);
+
   const blockCount = layouts.reduce(
     (sum, layout) => sum + layout.blockCount,
     0,
   );
+
   const recordCount = blockCount * params.recordsPerBlock;
   let cached: ({ blockIndex: number } & GeneratedBlock) | undefined;
   let traceIndex: Map<string, number> | undefined;
@@ -137,6 +141,7 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
         ),
       };
     }
+
     return cached;
   }
 
@@ -150,6 +155,7 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
         `order index ${index} is outside [0, ${blockCount})`,
       );
     }
+
     return generated(index).order;
   }
 
@@ -159,6 +165,7 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
         `record index ${index} is outside [0, ${recordCount})`,
       );
     }
+
     return block(Math.floor(index / params.recordsPerBlock))[
       index % params.recordsPerBlock
     ];
@@ -167,6 +174,7 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
   function firstIndexAtOrAfter(timeMs: number): number {
     let low = 0;
     let high = recordCount;
+
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
       if (Date.parse(recordAt(middle).ts) < timeMs) {
@@ -175,6 +183,7 @@ export function createLogDataset(version: DatasetVersion): LogDataset {
         high = middle;
       }
     }
+
     return low;
   }
 
@@ -212,6 +221,7 @@ function blockLayouts(params: DatasetParams): BlockLayout[] {
         `segment ${segment.start}: ${segment.records} records do not fill whole blocks`,
       );
     }
+
     const startMs = Date.parse(segment.start);
     const blockCount = segment.records / params.recordsPerBlock;
     const blockSpanMs = (Date.parse(segment.end) - startMs) / blockCount;
@@ -220,6 +230,7 @@ function blockLayouts(params: DatasetParams): BlockLayout[] {
         `segment ${segment.start}: block span ${blockSpanMs} ms cannot hold a trace`,
       );
     }
+
     const layout = { firstBlock, blockCount, startMs, blockSpanMs };
     firstBlock += blockCount;
     return layout;
@@ -232,9 +243,11 @@ function layoutOf(layouts: BlockLayout[], blockIndex: number): BlockLayout {
       blockIndex >= candidate.firstBlock &&
       blockIndex < candidate.firstBlock + candidate.blockCount,
   );
+
   if (layout === undefined) {
     throw new RangeError(`block ${blockIndex} is outside the dataset`);
   }
+
   return layout;
 }
 
@@ -243,11 +256,13 @@ function buildTraceIndex(
   block: (blockIndex: number) => LogRecord[],
 ): Map<string, number> {
   const index = new Map<string, number>();
+
   for (let blockIndex = 0; blockIndex < blockCount; blockIndex += 1) {
     for (const record of block(blockIndex)) {
       index.set(record.traceId, blockIndex);
     }
   }
+
   return index;
 }
 
@@ -270,12 +285,16 @@ function generateBlock(
     spanMs: Math.floor(layout.blockSpanMs),
     timeoutAt,
   };
+
   const { drafts, order } = paymentTrace(context);
+
   const at = (offsetMs: number): string =>
     new Date(context.startMs + offsetMs).toISOString();
+
   while (drafts.length < params.recordsPerBlock) {
     drafts.push(backgroundRecord(context));
   }
+
   const records = drafts
     .sort((left, right) => left.offsetMs - right.offsetMs)
     .map(({ offsetMs, ...record }) => ({
@@ -283,6 +302,7 @@ function generateBlock(
       ts: at(offsetMs),
       message: record.message.slice(0, MESSAGE_MAX_LENGTH),
     }));
+
   const { submitAt, requestAt, resultAt, ...drawn } = order;
   return {
     records,
@@ -326,6 +346,7 @@ function paymentTrace(context: BlockContext): {
     traceId,
     spanSeq: seq,
   });
+
   const drafts: RecordDraft[] = [
     span(0, {
       offsetMs: submitAt,
@@ -355,6 +376,7 @@ function paymentTrace(context: BlockContext): {
       message: `request sent to payment provider, local timeout ${timeoutMs} ms`,
     }),
   ];
+
   if (timedOut) {
     drafts.push(
       span(3, {
@@ -389,6 +411,7 @@ function paymentTrace(context: BlockContext): {
       }),
     );
   }
+
   drafts.push(
     span(drafts.length, {
       offsetMs: resultAt,
@@ -402,6 +425,7 @@ function paymentTrace(context: BlockContext): {
         : `payment authorized for order ${orderId}`,
     }),
   );
+
   return {
     drafts,
     order: { orderId, traceId, amount, submitAt, requestAt, resultAt, outcome },
@@ -423,6 +447,7 @@ function providerLatency(random: Random): number {
   const excess = Math.floor(
     -Math.log(1 - random()) * PROVIDER_LATENCY_MEAN_EXCESS_MS,
   );
+
   return Math.min(PROVIDER_LATENCY_MAX_MS, PROVIDER_LATENCY_MIN_MS + excess);
 }
 
@@ -461,6 +486,7 @@ function backgroundRecord(context: BlockContext): RecordDraft {
         : `ledger entry written for batch b-${randomHex(random, 3)}`,
     };
   }
+
   return {
     offsetMs,
     traceId,

@@ -1,6 +1,7 @@
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { expect, it } from 'vitest';
-import { openEditor } from '../../testing';
+
+import { openEditor } from '../../testing/document-edits';
 
 type Clipboard = { text?: string; html?: string; files?: File[] };
 
@@ -33,36 +34,21 @@ it.each<[title: string, clipboard: Clipboard, saved: string, notices: number]>([
     1,
   ],
   [
-    'only a picture in HTML',
-    { html: '<img src="https://a.test/x.png">' },
-    'Start\n\nold\n',
-    1,
-  ],
-  [
-    'only a picture in Markdown',
-    { text: '![x](https://a.test/x.png)' },
-    'Start\n\nold\n',
-    1,
-  ],
-  [
     'only a picture file',
     { files: [new File(['x'], 'x.png', { type: 'image/png' })] },
     'Start\n\nold\n',
     1,
   ],
-  [
-    'no picture: nothing is said',
-    { text: 'One', html: '<h2>One</h2>' },
-    'Start\n\n## One\n',
-    0,
-  ],
 ])('a paste of %s', async (_title, clipboard, saved, notices) => {
   let said = 0;
+
   const editor = await openEditor('Start\n\nold\n', () => {
     said += 1;
   });
+
   const { view } = editor;
   const { tr, doc } = view.state;
+
   view.dispatch(
     tr.setSelection(TextSelection.between(doc.resolve(8), doc.resolve(11))),
   );

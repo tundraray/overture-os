@@ -1,10 +1,11 @@
+import { Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import type { CallKey } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { Injectable } from '@nestjs/common';
 
+import type { AbortedExecution } from '../calls/tool-execution';
 import type { ToolRunResult } from '../tool';
-import type { AbortedExecution } from '../tool-execution';
 
 type Guard = StepContext['guard'];
 
@@ -50,19 +51,24 @@ export function createRunHold(
 ): RunHold {
   const controller = new AbortController();
   const cutOff = (): void => controller.abort();
+
   const follow = (signal: AbortSignal): void => {
     if (signal.aborted) cutOff();
     else signal.addEventListener('abort', cutOff, { once: true });
   };
+
   let released = false;
   let settleNext: (guard: Guard | null) => void = () => undefined;
+
   /** The adopting task's `guard`; `null` — the run was cut off before anyone adopted it. */
   const next = new Promise<Guard | null>((resolve) => {
     settleNext = resolve;
   });
+
   controller.signal.addEventListener('abort', () => settleNext(null), {
     once: true,
   });
+
   follow(step.signal);
 
   return {
@@ -73,6 +79,7 @@ export function createRunHold(
         // The step that let the run go meanwhile has ended: its `fenced` means «wait for the task», not «cut off».
         if (written.outcome === 'committed' || !released) return written;
       }
+
       const guard = await next;
       return guard === null ? { outcome: 'fenced' } : guard(work);
     },
@@ -120,10 +127,12 @@ export class BackgroundRuns {
     const entry: BackgroundRun = { run, live: true, dropped: false };
     run.hold.release();
     this.runs.set(id, entry);
+
     const ended = (): void => {
       entry.live = false;
       if (entry.dropped) this.runs.delete(id);
     };
+
     // Heard before the adoption too, so a run that failed meanwhile is not an unhandled rejection.
     run.ended.then(ended, ended);
   }
@@ -135,6 +144,7 @@ export class BackgroundRuns {
   async adopt(key: CallKey, task: RunHolder): Promise<ScriptEnd | undefined> {
     const entry = this.runs.get(idOf(key));
     if (entry === undefined) return undefined;
+
     entry.run.hold.adopt(task);
     return entry.run.ended;
   }
@@ -152,6 +162,7 @@ export class BackgroundRuns {
       return false;
     }
     if (!entry.dropped) entry.run.hold.kill();
+
     entry.dropped = true;
     return true;
   }

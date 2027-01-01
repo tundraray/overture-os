@@ -1,18 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
+
 import type {
   PushOutcome,
   PushPayload,
   WebPushKeys,
 } from '@overture-os/contracts';
 import type { PushSubscriptionRow } from '@overture-os/db';
-import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
 
-/** A push service that has not answered in this time is `unreachable` (KD-7, NFR-01). */
-const PUSH_TIMEOUT_MS = 5_000;
+/** A push service that has not answered in this time is `unreachable`. */
+const PUSH_TIMEOUT_MS = 5000;
 
 /**
  * The VAPID contact (RFC 8292): constant, on a domain reserved for examples, because the platform's public
- * address is `http://localhost` in development and the library refuses it (KD-7).
+ * address is `http://localhost` in development and the library refuses it.
  */
 const VAPID_SUBJECT = 'mailto:push@overture-os.invalid';
 
@@ -32,17 +33,17 @@ export interface SentPush {
  * The push service's answer or the library's error as an outcome: 404 and 410 — there is no such subscription any
  * more (RFC 8030); any other refusal, a network error or the socket timeout keep the subscription.
  */
-export function settledOutcome(
-  settled: PromiseSettledResult<PushResponse>,
-): SentPush {
-  if (settled.status === 'fulfilled')
+function settledOutcome(settled: PromiseSettledResult<PushResponse>): SentPush {
+  if (settled.status === 'fulfilled') {
     return {
       outcome: 'sent',
       statusCode: settled.value.statusCode,
       errorCode: null,
     };
+  }
+
   const error: unknown = settled.reason;
-  if (error instanceof WebPushError)
+  if (error instanceof WebPushError) {
     return {
       outcome:
         error.statusCode === 404 || error.statusCode === 410
@@ -51,17 +52,20 @@ export function settledOutcome(
       statusCode: error.statusCode,
       errorCode: null,
     };
+  }
+
   const code =
     error instanceof Error && 'code' in error && typeof error.code === 'string'
       ? error.code
       : null;
+
   return { outcome: 'unreachable', statusCode: null, errorCode: code };
 }
 
 /**
- * The one place that calls `web-push` (attention-push KD-7, outbound-call.md): it creates the VAPID pair and sends
+ * The one place that calls `web-push`: it creates the VAPID pair and sends
  * one push with a 5-second timeout. It never throws and never logs the request — the endpoint and the keys are in
- * it; the caller logs the outcome. Tests replace this provider.
+ * it; the caller logs the outcome.
  */
 @Injectable()
 export class PushSender {
@@ -95,6 +99,7 @@ export class PushSender {
         },
       ),
     ]);
+
     return settledOutcome(settled);
   }
 }

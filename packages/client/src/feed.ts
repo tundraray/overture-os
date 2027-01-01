@@ -4,8 +4,8 @@ import {
   sameMentionRef,
   type AgentNode,
   type AgentStatus,
-  type ChatStatus,
   type BackgroundScript,
+  type ChatStatus,
   type ConversationView,
   type FileSummary,
   type HistoryEntry,
@@ -63,6 +63,7 @@ export function createThreadFeed(
     switch (event.type) {
       case 'ready':
         if (feed.hasHistory()) feed.load();
+
         return;
       case 'change': {
         const { threadId: target, kind, agentId } = event.data;
@@ -70,6 +71,7 @@ export function createThreadFeed(
         if (kind === 'entries' && agentId !== threadId) return;
         if (kind === 'deleted') feed.deleted();
         else feed.load();
+
         return;
       }
       case 'delta':
@@ -115,17 +117,20 @@ export function turnTimes(
   let start: number | undefined;
   let firstToken: string | null | undefined;
   let last: number | undefined;
+
   for (const [index, entry] of entries.entries()) {
     if (
       entry.kind === 'task' ||
       entry.kind === 'user_message' ||
-      entry.kind === 'agent_message'
+      entry.kind === 'agent_message' ||
+      (entry.kind === 'notice' && entry.content.news !== undefined)
     ) {
       start = Date.parse(
-        entry.kind === 'agent_message'
-          ? entry.createdAt
-          : (entry.content.sentAt ?? entry.createdAt),
+        entry.kind === 'task' || entry.kind === 'user_message'
+          ? (entry.content.sentAt ?? entry.createdAt)
+          : entry.createdAt,
       );
+
       firstToken = undefined;
       last = undefined;
       continue;
@@ -136,9 +141,12 @@ export function turnTimes(
     if (firstToken === undefined) firstToken = entry.content.firstTokenAt;
     if (!endsTurn(entry)) continue;
     if (last !== undefined) times.delete(last);
+
     const next = entries[index + 1];
     if (next?.kind === 'event' && STOP_EVENTS.has(next.content.event)) continue;
+
     last = entry.seq;
+
     times.set(entry.seq, {
       streamStartTime: start,
       ...(firstToken === null
@@ -147,6 +155,7 @@ export function turnTimes(
       totalStreamTime: Date.parse(entry.createdAt) - start,
     });
   }
+
   return times;
 }
 
@@ -175,36 +184,34 @@ export function canForkThread(
   );
 }
 
-/** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
+/** A user's own message sent from the composer: a task or a message of theirs that no task sent at its time. */
 export function isComposerMessage(
   custom: Record<string, unknown> | undefined,
 ): boolean {
   const kind = custom?.['kind'];
-  return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
+  return (
+    (kind === 'task' || kind === 'user') && custom?.['trackerTaskId'] == null
+  );
 }
 
-/**
- * A message the arrow up and the star take — the user's own from the composer, with visible
- * text, and not the start message (`task`) of a conversation linked to a tracker task.
- */
-export function isOwnTextMessage(
-  message: { text: string; custom: Record<string, unknown> | undefined },
-  trackerTask: boolean,
-): boolean {
-  const { text, custom } = message;
-  return (
-    isComposerMessage(custom) &&
-    text.trim() !== '' &&
-    !(trackerTask && custom?.['kind'] === 'task')
-  );
+/** A message the arrow up and the star take: the user's own from the composer, with visible text. */
+export function isOwnTextMessage({
+  text,
+  custom,
+}: {
+  text: string;
+  custom: Record<string, unknown> | undefined;
+}): boolean {
+  return isComposerMessage(custom) && text.trim() !== '';
 }
 
 export const FEED_PART = {
   document: 'document',
   event: 'event',
   answerRefused: 'answer-refused',
+  news: 'news',
+  checkCard: 'check-card',
   testRunCard: 'test-run-card',
-  trainingCard: 'training-card',
-  trainingRound: 'training-round',
   queued: 'queued',
+  cliOffline: 'cli-offline',
 } as const;

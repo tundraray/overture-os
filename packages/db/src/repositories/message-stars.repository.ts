@@ -1,20 +1,22 @@
 import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
 import type { Db } from '../db';
 import {
   conversations,
-  USER_MESSAGE_KINDS,
-  messageStars,
   messages,
+  messageStars,
   messageText,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import { isOneOf } from '../schema/helpers';
+
 import { isStarredText } from './starred-text';
 
 const entry = alias(messages, 'entry');
 const place = alias(conversations, 'place');
 
-/** Queries of `message_stars` (composer-context design-server.md, KD-4). */
+/** Queries of `message_stars`. */
 export class MessageStarsRepository {
   constructor(private readonly db: Db) {}
 
@@ -35,6 +37,7 @@ export class MessageStarsRepository {
         from ${messages} ${entry}
         join ${conversations} ${place} on ${place.id} = ${entry.conversationId}
         where ${place.ownerId} = ${ownerId} and ${messageText(entry.content)} = ${text})`);
+
     return result.rowCount ?? 0;
   }
 
@@ -45,6 +48,7 @@ export class MessageStarsRepository {
     seqs: readonly number[],
   ): Promise<number[]> {
     if (seqs.length === 0) return [];
+
     const result = await this.db.client.execute<{ seq: number }>(sql`
       select ${entry.seq} as seq from ${messages} ${entry}
       where ${entry.conversationId} = ${conversationId}
@@ -55,6 +59,7 @@ export class MessageStarsRepository {
         and ${isOneOf(entry.kind, USER_MESSAGE_KINDS)}
         and ${isStarredText(ownerId, messageText(entry.content))}
       order by ${entry.seq}`);
+
     return result.rows.map((row) => row.seq);
   }
 }

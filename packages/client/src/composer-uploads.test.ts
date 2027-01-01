@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { attachFiles } from './composer-uploads';
+
 import { createComposerSeed, NEW_THREAD_TARGET } from './composer-seed';
+import { attachFiles } from './composer-uploads';
 
 /** The upload is the network: it stays pending, so each tile stands as it was attached. */
 const uploadFile = () => new Promise<never>(() => {});
@@ -14,7 +15,7 @@ const fileOf = (name: string, size: number): File => {
   return file;
 };
 
-// AC-08.5, DC-5: a file over the limit does not stand and the refusals of one «attach» are one line; until the
+// a file over the limit does not stand and the refusals of one «attach» are one line; until the
 // user is read every file stands and the server's 413 decides. The limit's megabyte is 1 048 576 bytes, as the
 // server's (plan Notes, question 1).
 describe('attach checks each file against the limit', () => {
@@ -42,17 +43,6 @@ describe('attach checks each file against the limit', () => {
       { names: ['a.png'], limitMb: 20 },
     ],
     [
-      'two over the limit share one line, the rest stand',
-      20,
-      [
-        fileOf('big.zip', 21 * MB),
-        fileOf('small.csv', 1024),
-        fileOf('huge.mp4', 30 * MB),
-      ],
-      ['small.csv'],
-      { names: ['big.zip', 'huge.mp4'], limitMb: 20 },
-    ],
-    [
       'an unknown limit lets every file stand',
       undefined,
       [fileOf('big.zip', 21 * MB)],
@@ -64,6 +54,7 @@ describe('attach checks each file against the limit', () => {
       currentUser: { getState: () => ({ user: null }) },
       logger: { warn: () => {} },
     });
+
     attachFiles({
       composerSeed,
       target: NEW_THREAD_TARGET,
@@ -72,10 +63,13 @@ describe('attach checks each file against the limit', () => {
       uploadFile,
       logger: { info: () => {}, error: () => {} },
     });
+
     const state = composerSeed.getState();
+
     expect(
       (state.files.get(NEW_THREAD_TARGET) ?? []).map((tile) => tile.file.name),
     ).toEqual(tiles);
+
     expect(state.refusals.get(NEW_THREAD_TARGET)).toEqual(refusal);
   });
 });

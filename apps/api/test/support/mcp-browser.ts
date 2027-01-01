@@ -1,10 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Response } from 'supertest';
 import type { App } from 'supertest/types.js';
+
 import { apiRequest, type Session } from './session';
 
 /**
- * The browser's half of an MCP connection over HTTP (design-mcp-connect.md, Contract "User
+ * The browser's half of an MCP connection over HTTP (Contract "User
  * connections"): redirects are read, never followed, so the session cookie goes only to the API.
  */
 
@@ -26,6 +27,7 @@ function locationOf(response: Response): string {
       `Expected a 302 redirect, got ${response.status}: ${response.text}`,
     );
   }
+
   return location;
 }
 
@@ -50,8 +52,10 @@ export async function authorize(
   options: { readonly account?: string } = {},
 ): Promise<OAuthReturn> {
   const target = new URL(url);
-  if (options.account !== undefined)
+  if (options.account !== undefined) {
     target.searchParams.set('fixture_account', options.account);
+  }
+
   const answer = await fetch(target, { redirect: 'manual' });
   const location = answer.headers.get('location');
   if (answer.status !== 302 || location === null) {
@@ -59,6 +63,7 @@ export async function authorize(
       `The authorization address answered ${answer.status}: ${await answer.text()}`,
     );
   }
+
   const returned = new URL(location);
   const back = returned.searchParams;
   const param = (name: keyof OAuthReturn) => back.get(name) ?? undefined;
@@ -71,10 +76,10 @@ export async function authorize(
   };
 }
 
-/** `GET /api/mcp/oauth/callback/<server>` with the other `params`, as `session` or without a cookie (`null`). */
+/** `GET /api/mcp/oauth/callback/<server>` with the other `params`, as `session`. */
 export function returnTo(
   app: INestApplication<App>,
-  session: Session | null,
+  session: Session,
   { server, ...params }: OAuthReturn,
 ): Promise<Response> {
   const query = new URLSearchParams(
@@ -82,6 +87,7 @@ export function returnTo(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
+
   return apiRequest(
     app,
     session,

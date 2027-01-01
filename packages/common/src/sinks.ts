@@ -32,8 +32,9 @@ export interface SentrySdk {
 }
 
 /**
- * `dataCollection` of every `Sentry.init` (personal-token KD-7): no HTTP body in any direction and no request header,
- * so a token in a body or an `Authorization` header never rides an event. The wrapper's own records carry what is needed.
+ * `dataCollection` of every `Sentry.init`: no HTTP body in any direction and no request header,
+ * so a token in a body or an `Authorization` header never rides an event. The wrapper's own records carry what is
+ * needed.
  */
 export const SENTRY_DATA_COLLECTION: {
   httpBodies: [];
@@ -45,6 +46,7 @@ export function sentrySink(sdk: SentrySdk): LogSink {
   return {
     write(record) {
       sdk.logger[record.level](record.message, record.fields);
+
       if ('error' in record.fields) {
         sdk.captureException(toError(record.fields.error), {
           extra: record.fields,
@@ -57,10 +59,13 @@ export function sentrySink(sdk: SentrySdk): LogSink {
 /** Rebuilds an `Error` from the already redacted expansion, never from the original value. */
 function toError(expanded: unknown): Error {
   const fields = (expanded ?? {}) as LogFields;
+
   const error = new Error(
     typeof fields.message === 'string' ? fields.message : '',
   );
+
   if (typeof fields.name === 'string') error.name = fields.name;
+
   error.stack = typeof fields.stack === 'string' ? fields.stack : undefined;
   return error;
 }

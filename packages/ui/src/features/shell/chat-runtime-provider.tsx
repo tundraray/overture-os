@@ -1,7 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -10,22 +8,33 @@ import {
   useAuiState,
   useRemoteThreadListRuntime,
 } from '@assistant-ui/react';
-import type { LiveStore, LiveTarget } from '@overture-os/client';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   NEW_THREAD_TARGET,
   newChatTargetOf,
   parseShellRoute,
+  type LiveStore,
+  type LiveTarget,
 } from '@overture-os/client';
-import { useAppPath, useAppPlatform } from '../../app-platform';
-import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+
+import { useAppPath, useAppPlatform } from '../../lib';
 import {
+  mainItemOf,
+  selectMainItem,
   useShellServices,
   type ShellServices,
-} from '../../lib/shell/shell-services';
-import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
-import { syncUrlWithThread } from './url-sync';
-import { welcomeSuggestions } from './welcome-suggestions';
+} from '../../lib/shell';
+import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+
 import { ShellActionsProvider } from './shell-actions-provider';
+import { syncUrlWithThread } from './url-sync';
+import {
+  assistantSuggestions,
+  welcomeSuggestions,
+} from './welcome-suggestions';
 
 type ChatRuntimeProviderProps = {
   services: ShellServices;
@@ -38,26 +47,34 @@ export function ChatRuntimeProvider({
   children,
 }: ChatRuntimeProviderProps) {
   const platform = useAppPlatform();
-  const { logger } = platform;
+  const { logger, cliOnComputer } = platform;
   const route = parseShellRoute(useAppPath());
   const threadId = route.kind === 'chat' ? route.threadId : undefined;
   const t = useTranslations('chat');
-  // TH-03 starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
+
+  const onAssistant = useStore(
+    services.currentUser,
+    ({ user }) => user !== null && user.assistant.threadId === threadId,
+  );
+
+  // Starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
   const config = useMemo(
     () =>
       AuiConfig({
         ...services.auiConfig,
-        suggestions: Suggestions(welcomeSuggestions(t)),
+        suggestions: Suggestions(
+          onAssistant ? assistantSuggestions(t) : welcomeSuggestions(t),
+        ),
       }),
-    [services, t],
+    [services, t, onAssistant],
   );
 
   // Runs inside assistant-ui tap resources, once per hosted thread.
   const runtimeHook = useCallback(
     function useShellThreadRuntime() {
-      return useThreadFeedRuntime(services, logger);
+      return useThreadFeedRuntime(services, logger, cliOnComputer);
     },
-    [services, logger],
+    [services, logger, cliOnComputer],
   );
 
   const runtime = useRemoteThreadListRuntime({
@@ -80,20 +97,22 @@ export function ChatRuntimeProvider({
 }
 
 /**
- * The stream follows the screen (design-web.md, KD-2): `thread:<id>` once `/chat/<id>` has its item
- * open, no target on any other screen. While the URL thread
- * is still opening the current stream stays, except on the first mount, which opens the stream at once.
- * `watch` closes the previous source before opening the next one (Invariant 1).
+ * The stream follows the screen: `thread:<id>` once `/chat/<id>` has its item open, no target on any other screen.
+ * While the URL thread is still opening the current stream stays, except on the first mount, which opens the stream at
+ * once. `watch` closes the previous source before opening the next one.
  */
 function useLiveWatch(live: LiveStore): void {
   const route = parseShellRoute(useAppPath());
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
+
   const target = ((): LiveTarget | null | undefined => {
     if (route.kind !== 'chat' || route.threadId === undefined) return null;
+
     return mainRemoteId === route.threadId
       ? `thread:${route.threadId}`
       : undefined;
   })();
+
   const started = useRef(false);
 
   // Declared before the watch effect: a remount (StrictMode) closes the stream, then opens it again.
@@ -107,6 +126,7 @@ function useLiveWatch(live: LiveStore): void {
 
   useEffect(() => {
     if (target === undefined && started.current) return;
+
     started.current = true;
     void live.watch(target ?? null);
   }, [live, target]);
@@ -130,18 +150,23 @@ function NewChatWatch() {
   const { listAdapter, status } = useShellServices();
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
   const leftThreadId = useRef(threadId);
+
   useEffect(() => {
     listAdapter.setNewChat(target ?? NEW_THREAD_TARGET);
   }, [listAdapter, target]);
+
   useEffect(() => {
     const fromThread = leftThreadId.current !== undefined;
     leftThreadId.current = threadId;
     if (fromThread || target === undefined) return;
+
     const main = mainItemOf(aui.threads.getState());
     // The switch cannot be taken back, so it waits for the conversation: the user may return to the page it opens on.
     if (main === undefined || mainRemoteId === undefined) return;
-    if (status.getState().creatingFrom[main.id] !== target)
+    if (status.getState().creatingFrom[main.id] !== target) {
       aui.threads.switchToNewThread();
+    }
   }, [aui, status, target, threadId, mainRemoteId]);
+
   return null;
 }

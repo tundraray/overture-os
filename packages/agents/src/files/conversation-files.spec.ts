@@ -1,23 +1,17 @@
 import type { FileSummary } from '@overture-os/contracts';
+import { fileSummary } from '@overture-os/contracts/testing';
 import type { FilesRepository, SettingsRepository } from '@overture-os/db';
 
 import type { History, NewHistoryEntry } from '../session/history';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Sessions } from '../session/sessions';
+
 import { ConversationFiles } from './conversation-files';
 
-const file = (id: string, name: string): FileSummary => ({
-  id,
-  name,
-  mediaType: 'text/csv',
-  kind: 'text',
-  size: 10,
-});
-
-const WRITTEN = file('file-1', 'written.csv');
-const ATTACHED = file('file-2', 'attached.csv');
+const WRITTEN = fileSummary('file-1', 'written.csv');
+const ATTACHED = fileSummary('file-2', 'attached.csv');
 /** In the tree, but only a subagent's history refers to it. */
-const OTHERS = file('file-3', 'others.csv');
+const OTHERS = fileSummary('file-3', 'others.csv');
 
 function message(files: FileSummary[]): NewHistoryEntry {
   return {
@@ -25,11 +19,11 @@ function message(files: FileSummary[]): NewHistoryEntry {
     content: {
       text: 'look',
       tools: [],
-      schedule: null,
       sentAt: null,
       files,
       mentions: [],
       context: null,
+      installationId: null,
     },
   };
 }
@@ -56,7 +50,7 @@ function filesOf(history: readonly HistoryEntry[]): ConversationFiles {
         ),
     } as unknown as FilesRepository,
     {} as SettingsRepository,
-    { after: async () => history } as unknown as History,
+    { all: async () => history } as unknown as History,
     {
       get: async () => ({ parentId: null, forkedThroughSeq: null }),
     } as unknown as Sessions,

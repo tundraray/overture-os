@@ -1,40 +1,40 @@
 'use client';
 
-import {
-  cn,
-  StateBadge,
-  isNotFound,
-  providerRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useId, useState, type ReactNode } from 'react';
+
+import { adminPath, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   PROVIDER_NAME_MAX_LENGTH,
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  cn,
+  PageHeader,
+  providerRules,
+  StateBadge,
+  useAdminTitles,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError, adminPath } from '@overture-os/client';
 import { CopyValue } from '@/components/copy-value';
 import { SecretField } from '@/components/secret-field';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { RecordPage } from '../record-page';
+
 import {
   GoogleWarning,
   PROVIDER_TYPE_LABEL,
   ProviderEnabledSwitch,
 } from './providers-table';
 
-/** UXRD MC-27: the standard OAuth/OIDC field names, the same in every language (i18n uxrd.md KD-7). */
+/** The standard OAuth/OIDC field names, the same in every language. */
 const STANDARD_LABEL = {
   issuer: 'Issuer',
   clientId: 'Client ID',
@@ -47,7 +47,7 @@ type ProviderValues = {
   /** Only an `oidc` provider shows the field. */
   issuer: string;
   clientId: string;
-  /** The replacement of the client secret; `undefined` while there is none (Invariant 3). */
+  /** The replacement of the client secret; `undefined` while there is none. */
   clientSecret: string | undefined;
 };
 
@@ -60,7 +60,7 @@ const valuesOf = ({ name, options }: ProviderView): ProviderValues => ({
 
 /**
  * The `PATCH` body: empty fields and a secret without a replacement stay out of it, so a save never clears a
- * stored value and the stored secret is never sent back (design-admin.md, Contract `SecretField`).
+ * stored value and the stored secret is never sent back.
  */
 function updateBodyOf(
   type: ProviderView['type'],
@@ -69,8 +69,10 @@ function updateBodyOf(
   const options: NonNullable<UpdateProviderBody['options']> = {};
   if (type === 'oidc' && issuer.trim() !== '') options.issuer = issuer.trim();
   if (clientId.trim() !== '') options.clientId = clientId.trim();
-  if (clientSecret !== undefined && clientSecret !== '')
+  if (clientSecret !== undefined && clientSecret !== '') {
     options.clientSecret = clientSecret;
+  }
+
   return Object.keys(options).length === 0
     ? { name: name.trim() }
     : { name: name.trim(), options };
@@ -81,152 +83,150 @@ const isPublicUrlRequired = (error: unknown): boolean =>
   error.code === IdentityErrorCode.PUBLIC_URL_REQUIRED;
 
 /**
- * UXRD "Provider": the switch, the button's name, the settings of the provider's type (AC-26.4) with the
- * client secret as a `SecretField`, and the values to copy into the app at the provider (AC-26.1).
+ * A provider's page: the switch, the button's name, the settings of the provider's type with the client secret as a
+ * `SecretField`, and the values to copy into the app at the provider.
  */
 export function ProviderPage({ id }: { id: string }) {
   const titles = useAdminTitles();
   const t = useTranslations('admin.signIn');
   const tErrors = useTranslations('errors.admin.code');
   const router = useRouter();
+
   const provider = useResource(
     () => adminApi.providers.get(id),
     `provider:${id}`,
   );
+
   /** Counts the saved settings: each one gives the switch a fresh start, without the refusal of an older enable. */
   const [saves, setSaves] = useState(0);
 
-  if (isNotFound(provider.error))
-    return <ThreadNotice variant="record-not-found" section="sign-in" />;
-
-  const data = provider.data;
-  if (data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="sign-in"
-        resource={provider}
-        // MC-27: the provider's data are built from the public address, which cannot be derived here.
-        loadFailed={
-          isPublicUrlRequired(provider.error)
-            ? tErrors('PUBLIC_URL_REQUIRED')
-            : t('provider.loadFailed')
-        }
-      />
-    );
-  }
-
-  const isOidc = data.type === 'oidc';
-
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        title={data.name}
-        parents={[titles.parent('sign-in')]}
-        badge={
-          <StateBadge state={data.enabled ? 'ok' : 'off'}>
-            {data.enabled ? t('enabled') : t('disabled')}
-          </StateBadge>
-        }
-      />
-      <div className="flex flex-col gap-6 text-ui">
-        <ProviderEnabledSwitch
-          key={saves}
-          provider={data}
-          inTable={false}
-          onChanged={provider.reload}
-        />
-        {data.type === 'google' && <GoogleWarning />}
+    <RecordPage
+      section="sign-in"
+      record={provider}
+      // the provider's data are built from the public address, which cannot be derived here.
+      loadFailed={
+        isPublicUrlRequired(provider.error)
+          ? tErrors('PUBLIC_URL_REQUIRED')
+          : t('provider.loadFailed')
+      }
+    >
+      {(data) => {
+        const isOidc = data.type === 'oidc';
 
-        <AdminForm
-          variant="page"
-          initialValues={valuesOf(data)}
-          validate={({ name, issuer }) =>
-            providerRules({
-              name,
-              issuer: isOidc && issuer.trim() !== '' ? issuer : undefined,
-            })
-          }
-          onSubmit={async (values) => {
-            await adminApi.providers.update(
-              id,
-              updateBodyOf(data.type, values),
-            );
-          }}
-          submitLabel={t('provider.save')}
-          onSaved={() => {
-            setSaves((count) => count + 1);
-            provider.reload();
-          }}
-          onCancel={() => router.push(adminPath('sign-in'))}
-          secretFields={['clientSecret']}
-          logEvent="admin: provider save"
-        >
-          {(form) => (
-            <>
-              <ReadOnlyValue label={t('type')}>
-                {PROVIDER_TYPE_LABEL[data.type]}
-              </ReadOnlyValue>
-              <AdminTextField
-                {...form.field('name')}
-                label={t('name')}
-                hint={t('nameHint', { name: form.values.name.trim() })}
-                maxLength={PROVIDER_NAME_MAX_LENGTH}
-                value={form.values.name}
-                onChange={(value) => form.set('name', value)}
+        return (
+          <>
+            <PageHeader
+              area={titles.panel}
+              title={data.name}
+              parents={[titles.parent('sign-in')]}
+              badge={
+                <StateBadge state={data.enabled ? 'ok' : 'off'}>
+                  {data.enabled ? t('enabled') : t('disabled')}
+                </StateBadge>
+              }
+            />
+            <div className="flex flex-col gap-6 text-ui">
+              <ProviderEnabledSwitch
+                key={saves}
+                provider={data}
+                inTable={false}
+                onChanged={provider.reload}
               />
-              <Group title={t('provider.settings')}>
+              {data.type === 'google' && <GoogleWarning />}
+
+              <AdminForm
+                variant="page"
+                initialValues={valuesOf(data)}
+                validate={({ name, issuer }) =>
+                  providerRules({
+                    name,
+                    issuer: isOidc && issuer.trim() !== '' ? issuer : undefined,
+                  })
+                }
+                onSubmit={async (values) => {
+                  await adminApi.providers.update(
+                    id,
+                    updateBodyOf(data.type, values),
+                  );
+                }}
+                submitLabel={t('provider.save')}
+                onSaved={() => {
+                  setSaves((count) => count + 1);
+                  provider.reload();
+                }}
+                onCancel={() => router.push(adminPath('sign-in'))}
+                secretFields={['clientSecret']}
+                logEvent="admin: provider save"
+              >
+                {(form) => (
+                  <>
+                    <ReadOnlyValue label={t('type')}>
+                      {PROVIDER_TYPE_LABEL[data.type]}
+                    </ReadOnlyValue>
+                    <AdminTextField
+                      {...form.field('name')}
+                      label={t('name')}
+                      hint={t('nameHint', { name: form.values.name.trim() })}
+                      maxLength={PROVIDER_NAME_MAX_LENGTH}
+                      value={form.values.name}
+                      onChange={(value) => form.set('name', value)}
+                    />
+                    <Group title={t('provider.settings')}>
+                      {isOidc && (
+                        <AdminTextField
+                          {...form.field('issuer')}
+                          label={STANDARD_LABEL.issuer}
+                          mono
+                          type="url"
+                          inputMode="url"
+                          value={form.values.issuer}
+                          onChange={(value) => form.set('issuer', value)}
+                        />
+                      )}
+                      <AdminTextField
+                        {...form.field('clientId')}
+                        label={STANDARD_LABEL.clientId}
+                        mono
+                        value={form.values.clientId}
+                        onChange={(value) => form.set('clientId', value)}
+                      />
+                      <SecretField
+                        {...form.field('clientSecret')}
+                        label={STANDARD_LABEL.clientSecret}
+                        isSet={data.options.clientSecretSet}
+                        value={form.values.clientSecret}
+                        onChange={(value) => form.set('clientSecret', value)}
+                      />
+                    </Group>
+                  </>
+                )}
+              </AdminForm>
+
+              <Group
+                title={t('provider.providerData')}
+                hint={t('provider.providerDataHint')}
+              >
+                <CopyValue
+                  label={t('provider.redirectUri')}
+                  value={data.providerData.redirectUri}
+                />
                 {isOidc && (
-                  <AdminTextField
-                    {...form.field('issuer')}
-                    label={STANDARD_LABEL.issuer}
-                    mono
-                    type="url"
-                    inputMode="url"
-                    value={form.values.issuer}
-                    onChange={(value) => form.set('issuer', value)}
+                  <CopyValue
+                    label={STANDARD_LABEL.scopes}
+                    value={data.providerData.scopes}
                   />
                 )}
-                <AdminTextField
-                  {...form.field('clientId')}
-                  label={STANDARD_LABEL.clientId}
-                  mono
-                  value={form.values.clientId}
-                  onChange={(value) => form.set('clientId', value)}
-                />
-                <SecretField
-                  {...form.field('clientSecret')}
-                  label={STANDARD_LABEL.clientSecret}
-                  isSet={data.options.clientSecretSet}
-                  value={form.values.clientSecret}
-                  onChange={(value) => form.set('clientSecret', value)}
-                />
               </Group>
-            </>
-          )}
-        </AdminForm>
-
-        <Group
-          title={t('provider.providerData')}
-          hint={t('provider.providerDataHint')}
-        >
-          <CopyValue
-            label={t('provider.redirectUri')}
-            value={data.providerData.redirectUri}
-          />
-          {isOidc && (
-            <CopyValue
-              label={STANDARD_LABEL.scopes}
-              value={data.providerData.scopes}
-            />
-          )}
-        </Group>
-      </div>
-    </>
+            </div>
+          </>
+        );
+      }}
+    </RecordPage>
   );
 }
 
-/** settings-form, a group: a Heading over its fields. */
+/** A Heading over its fields. */
 function Group({
   title,
   hint,

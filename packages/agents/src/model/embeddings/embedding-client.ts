@@ -1,10 +1,10 @@
 import {
-  type EmbeddingInputType,
   providerAdapter,
+  type EmbeddingInputType,
 } from '../providers/adapters';
 import type { ProviderConnection } from '../providers/provider-registry';
 
-/** One provider request takes at most this long (design-core.md, Contract `Agents.embeddings.embed`). */
+/** One provider request takes at most this long. */
 const EMBEDDING_REQUEST_TIMEOUT_MS = 30_000;
 
 /** One batch of texts for the provider; the connection carries the key — never log it. */
@@ -27,9 +27,8 @@ export interface EmbeddingBatch {
 }
 
 /**
- * The seam of the embeddings (design-core.md KD-6): the real one calls the provider through the adapter of
- * its kind, a test passes `createScriptedEmbeddings()`. A provider rejection rejects as the AI SDK gives it
- * (`AI_APICallError`); the request's own timeout rejects with `EmbeddingTimeoutError`.
+ * The seam of the embeddings: calls the provider through the adapter of its kind. A provider rejection rejects as
+ * the AI SDK gives it (`AI_APICallError`); the request's own timeout rejects with `EmbeddingTimeoutError`.
  */
 export interface EmbeddingClient {
   embed(request: EmbeddingRequest): Promise<EmbeddingBatch>;
@@ -61,26 +60,32 @@ export function createEmbeddingClient(): EmbeddingClient {
       signal,
     }) {
       const embeddings = providerAdapter(connection.kind).embeddings;
-      if (embeddings === null)
+      if (embeddings === null) {
         throw new Error(
           `Provider kind ${connection.kind} serves no embedding models`,
         );
+      }
+
       const timeout = AbortSignal.timeout(EMBEDDING_REQUEST_TIMEOUT_MS);
       const providerOptions = embeddings.providerOptions(inputType, dimensions);
+
       try {
         const result = await embeddings.model(connection, modelName).doEmbed({
           values: [...texts],
           abortSignal: AbortSignal.any([signal, timeout]),
           ...(providerOptions === undefined ? {} : { providerOptions }),
         });
+
         const tokens = result.usage?.tokens;
         return {
           vectors: result.embeddings,
           inputTokens: tokens !== undefined && tokens > 0 ? tokens : null,
         };
       } catch (error) {
-        if (timeout.aborted && !signal.aborted)
+        if (timeout.aborted && !signal.aborted) {
           throw new EmbeddingTimeoutError();
+        }
+
         throw error;
       }
     },

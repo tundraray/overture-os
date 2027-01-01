@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import { LOG_LEVELS, LOG_SERVICES, LOG_STATUSES } from '../dataset';
+
 import { defineTool } from './fixture-tool';
 
 const GetTraceArgsSchema = z.strictObject({
@@ -44,6 +46,7 @@ export const getTraceTool = defineTool({
           Date.parse(left.ts) - Date.parse(right.ts) ||
           left.spanSeq - right.spanSeq,
       );
+
     return {
       snapshot: dataset.snapshot,
       records,

@@ -1,36 +1,37 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { useAppOwnerActions } from './app-owner-actions';
 import { spacePath } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { Resource } from '../../use-resource';
 import { LanguageSchema } from '@overture-os/contracts';
-import { Button } from '../../button';
+
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { Skeleton } from '../../skeleton';
-import { PageContainer } from '../../page-container';
-import { isNotFound } from '../../admin-errors';
-import { focusShellTarget } from '../../focus';
+  PageContainer,
+  Skeleton,
+} from '../../elements';
+import { isNotFound, type Resource } from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellActions,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
+import { MenuTrigger } from '../library/record-card';
 import { RecordLabelRest } from '../library/record-label';
+import { RollbackRecordDialog } from '../library/rollback-record-dialog';
+import { audienceButtonText, AudienceTrigger } from '../library/share-dialog';
 import { useAppendInNewChat } from '../library/use-in-chat';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
+
+import { useAppOwnerActions } from './app-owner-actions';
 import { AppRead, type AppRecord } from './app-read';
 import { AppView } from './app-view';
-import { MenuTrigger } from '../library/record-card';
-import { RollbackRecordDialog } from '../library/rollback-record-dialog';
-import { AudienceTrigger, audienceButtonText } from '../library/share-dialog';
 
 /**
  * An app's page: its header and the app's screen in the wide column, always in the current version (`AppRead`).
@@ -45,11 +46,19 @@ function ReadApp({ read }: { read: Resource<AppRecord | null> }) {
   useReloadOnReconnect(read);
   useReloadOnReconnect({ reload: libraryIndex.refresh });
   const record = read.data;
-  if (isNotFound(read.error) || record === null)
+  // A plugin's app has no page of its own: it opens in the panel of a conversation.
+  if (
+    isNotFound(read.error) ||
+    record === null ||
+    (record !== undefined && record.plugin !== null)
+  ) {
     return <ThreadNotice variant="app-not-found" />;
-  if (read.status === 'error')
+  }
+  if (read.status === 'error') {
     return <ThreadNotice variant="app-load-error" onRetry={read.reload} />;
+  }
   if (record === undefined) return <PageLoading />;
+
   // A call answered that the app is gone reads it again, and the read gives the "not found" screen.
   return (
     <AppPageView
@@ -72,9 +81,9 @@ function AppPageView({
   const tShell = useTranslations('shell');
   const recordId = record.id;
   const filter = useSpaceFilter();
-  const logger = useLogger();
   const { newChatWith } = useShellActions();
   const toField = useAppendInNewChat();
+
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
   const toChat = useMemo(
     () => (text: string) =>
@@ -82,9 +91,7 @@ function AppPageView({
     [newChatWith, recordId, record.name],
   );
 
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [recordId, logger]);
+  useFocusPageTitle(recordId);
 
   return (
     <PageContainer variant="wide">
@@ -100,6 +107,7 @@ function AppPageView({
         <AppView
           key={record.version}
           record={record}
+          plugin={null}
           onUnavailable={onUnavailable}
           toChat={toChat}
           toField={toField}
@@ -131,6 +139,7 @@ function OwnerActions({
   const previous = record.version > 1 ? record.version - 1 : null;
   // The dialog leaves with the last version to return to and does not come back with the next edit.
   if (previous === null && rollingBack) setRollingBack(false);
+
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="hidden min-w-0 items-center gap-2 md:flex">

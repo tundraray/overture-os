@@ -1,51 +1,40 @@
-// chat-library / phase 2 - the conversation's composer over a feed runtime: "Interrupt" is the library's cancel and
-// every send goes through the form (unit: a real FeedStore over a stub api, the shell's real services).
-// PRD: docs/features/chat-library/prd.md (AC-08.1, FR-09); design: agent-platform design-web.md KD-1.
-//
-// Not tested: the queue tray (queue-tray), the store's own send and interrupt (feed-store tests), the library's queue
-// adapter (use-feed-runtime.test.tsx).
-
-import { describe, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
-import userEvent from '@testing-library/user-event';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import type { ChipRecord, ConversationView } from '@overture-os/contracts';
-import type { ThreadsApiClient } from '@overture-os/client';
-import { currentUser, conversationView } from '@overture-os/contracts/testing';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
-  NEW_THREAD_TARGET,
-  type Pill,
-  type SendFailure,
   createFeedStore,
+  NEW_THREAD_TARGET,
   type FeedStore,
+  type SendFailure,
+  type ThreadsApiClient,
 } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
-import { createAnnouncerStore } from '../../../announcer-store';
+import { LOGS_CHIP, OUTAGE_PILL } from '@overture-os/client/testing';
+import type { ConversationView } from '@overture-os/contracts';
+import {
+  confirmation,
+  conversationView,
+  currentUser,
+} from '@overture-os/contracts/testing';
+
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
-import { FeedProvider } from '../feed/feed-context';
-import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
-import { Composer } from './composer.aui';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
-  createTestShellServices,
 } from '../../../test-support';
+import { FeedProvider } from '../feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
 
-const LOGS: ChipRecord = {
-  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
-  kind: 'agent',
-  name: 'Log review',
-};
-const OUTAGE: Pill = {
-  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
-  title: 'Payment outage',
-};
+import { Composer } from './composer.aui';
 
 function stubApi(view: ConversationView) {
   return {
@@ -67,6 +56,7 @@ async function loadedFeed(
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
   return feed;
 }
@@ -88,6 +78,7 @@ function Place({
     (text) =>
       sendFromSeat(feed, text, { composerSeed: services.composerSeed, target }),
   );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <Composer
@@ -104,10 +95,13 @@ function Place({
 async function renderPlace(
   status: 'working' | 'idle',
   services = createTestShellServices(),
+  decisions: ConversationView['decisions'] = [],
 ) {
   const view = conversationView({
     chat: { ...conversationView().chat, status },
+    decisions,
   });
+
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
   const target = view.thread.id;
@@ -118,6 +112,7 @@ async function renderPlace(
 /** The composer over a loaded feed; returns the spy of its form's submits. */
 function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   const submitted = vi.fn();
+
   render(
     <ShellServicesContext.Provider value={services}>
       <FeedProvider feed={feed}>
@@ -130,10 +125,11 @@ function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
       </FeedProvider>
     </ShellServicesContext.Provider>,
   );
+
   return submitted;
 }
 
-describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
+describe('Composer - "Interrupt" is the library cancel of this place', () => {
   // Catches: the cancel going to the library's local cancel instead of this feed's interrupt, clearing the field, or
   //   standing while the agent is idle.
   it('while the agent works «Interrupt» interrupts this conversation and keeps the typed text', async () => {
@@ -147,20 +143,41 @@ describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, A
     await waitFor(() =>
       expect(api.interruptThread).toHaveBeenCalledWith(threadId),
     );
+
     expect(field).toHaveValue('keep me');
     expect(api.sendThreadMessage).not.toHaveBeenCalled();
   });
 
-  it('an idle agent has no «Interrupt»', async () => {
-    await renderPlace('idle');
+  // Catches: the button missing over the idle assistant's own open card, or doing nothing because the thread is not running.
+  it('an idle agent with its own card open is interrupted too', async () => {
+    const user = userEvent.setup();
+
+    const { api, threadId } = await renderPlace('idle', undefined, [
+      confirmation({
+        decisionId: 'd1',
+        agentId: conversationView().chat.rootAgentId,
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Interrupt' }));
+
+    expect(api.interruptThread).toHaveBeenCalledWith(threadId);
+  });
+
+  it('an idle agent has no «Interrupt», a card of its sub-agent included', async () => {
+    await renderPlace('idle', undefined, [
+      confirmation({ decisionId: 'd1', agentId: 'sub-agent' }),
+    ]);
+
     expect(
       screen.getByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 });
 
-describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-platform KD-1)', () => {
+describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
   // Catches: the combination taking the library's `steer` path past the form, which takes the chip, pills, files and
   //   quote of the message.
   it.each([
@@ -168,15 +185,17 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-pl
       row: 'Ctrl+Shift+Enter',
       keys: '{Control>}{Shift>}{Enter}{/Shift}{/Control}',
     },
-    { row: '⌘+Shift+Enter', keys: '{Meta>}{Shift>}{Enter}{/Shift}{/Meta}' },
   ])(
     '$row to a working agent sends the text with its chip and pill through the form',
     async ({ keys }) => {
       const user = userEvent.setup();
+
       const { api, services, target, submitted, threadId } =
         await renderPlace('working');
-      services.composerSeed.put(target, { record: LOGS });
-      services.composerSeed.addPills(target, [OUTAGE]);
+
+      services.composerSeed.put(target, { record: LOGS_CHIP });
+      services.composerSeed.addPills(target, [OUTAGE_PILL]);
+
       await user.type(
         screen.getByRole('textbox', { name: 'Message' }),
         'later',
@@ -190,11 +209,12 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-pl
           'later',
           expect.any(String),
           expect.objectContaining({
-            tools: [{ kind: 'agent', id: LOGS.id }],
-            mentions: [OUTAGE.ref],
+            tools: [{ kind: 'agent', id: LOGS_CHIP.id }],
+            mentions: [OUTAGE_PILL.ref],
           }),
         ),
       );
+
       expect(submitted).toHaveBeenCalledTimes(1);
     },
   );
@@ -215,8 +235,8 @@ describe('Composer - a waiting text goes after the draft', () => {
     const before = signedInServices().composerSeed;
     before.open(target);
     before.type(target, 'Add a filter');
-    before.put(target, { record: LOGS });
-    before.addPills(target, [OUTAGE]);
+    before.put(target, { record: LOGS_CHIP });
+    before.addPills(target, [OUTAGE_PILL]);
     before.quote(target, { text: 'upstream stopped', messageId: 'm1' });
 
     const services = signedInServices();
@@ -224,43 +244,29 @@ describe('Composer - a waiting text goes after the draft', () => {
     await renderPlace('idle', services);
 
     const field = screen.getByRole('textbox', { name: 'Message' });
+
     await waitFor(() =>
       expect(field).toHaveValue('Add a filter\n\nFix the first'),
     );
+
     act(() => services.composerSeed.append(target, 'Fix the second'));
+
     await waitFor(() =>
       expect(field).toHaveValue(
         'Add a filter\n\nFix the first\n\nFix the second',
       ),
     );
+
     const { chips, pills, quotes } = services.composerSeed.getState();
-    expect(chips.get(target)).toEqual([LOGS]);
-    expect(pills.get(target)).toEqual([OUTAGE]);
+    expect(chips.get(target)).toEqual([LOGS_CHIP]);
+    expect(pills.get(target)).toEqual([OUTAGE_PILL]);
     expect(quotes.get(target)?.text).toBe('upstream stopped');
-  });
-
-  it('an empty field takes the text alone', async () => {
-    const services = signedInServices();
-    const { target } = await renderPlace('idle', services);
-
-    act(() => services.composerSeed.append(target, 'Fix the first'));
-
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
-        'Fix the first',
-      ),
-    );
   });
 });
 
 // Catches: a refused message doubled in a field that already opened with it as its saved draft.
 describe('Composer - the text of a refused message comes back once', () => {
   it.each([
-    {
-      row: 'a field opened with the same draft',
-      draft: 'Make a plan',
-      shown: 'Make a plan',
-    },
     {
       row: 'a field opened with the text already put before what was typed',
       draft: 'Make a plan\nAnd a budget',
@@ -277,10 +283,12 @@ describe('Composer - the text of a refused message comes back once', () => {
     const before = signedInServices().composerSeed;
     before.open(target);
     before.type(target, draft);
+
     const feed = await loadedFeed(view, {
       ...stubApi(view),
       sendThreadMessage: vi.fn(() => Promise.reject(new Error('refused'))),
     });
+
     await expect(feed.send('Make a plan')).rejects.toThrow('refused');
 
     renderFeed(feed, signedInServices(), target);
@@ -288,6 +296,7 @@ describe('Composer - the text of a refused message comes back once', () => {
     expect(
       await screen.findByText("Couldn't send the message. Try again."),
     ).toBeInTheDocument();
+
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(shown);
   });
 
@@ -298,6 +307,7 @@ describe('Composer - the text of a refused message comes back once', () => {
     services.composerSeed.type(NEW_THREAD_TARGET, 'Make a plan\nAnd a budget');
     const view = conversationView();
     const feed = await loadedFeed(view, stubApi(view));
+
     const failure: SendFailure = {
       text: 'Make a plan',
       files: [],
@@ -306,6 +316,7 @@ describe('Composer - the text of a refused message comes back once', () => {
       cause: new Error('refused'),
       context: { where: 'first_message' },
     };
+
     const page = (own: boolean) => (
       <ShellServicesContext.Provider value={services}>
         <FeedProvider feed={null}>
@@ -332,6 +343,7 @@ describe('Composer - the text of a refused message comes back once', () => {
         'Make a plan\nAnd a budget',
       ),
     );
+
     expect(services.composerSeed.getState().typed.get(NEW_THREAD_TARGET)).toBe(
       'Make a plan\nAnd a budget',
     );

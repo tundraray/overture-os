@@ -1,143 +1,123 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
-import type {
-  NamedStartRequest,
-  NamedStartResolution,
-} from '../../start/resolve-start';
-import type { RunStart } from '../../start/run-definition';
-import type { SessionStart } from '../../session/sessions';
-import type { InCommitToolInput } from '../tool';
+import {
+  createAccessGateDouble,
+  createLibraryDouble,
+  createProviderRegistryDouble,
+} from '../../testing';
+
 import {
   createStartDeepAgentTool,
-  type PreparedDeepAgentStart,
   type StartDeepAgentArgs,
 } from './start-deep-agent';
 
-const DEEP_AGENT_NAME = 'Payments research';
-const EDITED_DEEP_AGENT_NAME = 'Demo research';
-const EDITED_DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
-const MODEL = 'anthropic/claude-sonnet-5-5';
+const OWNER = 'owner-1';
+const DEEP_AGENT_NAME = 'Demo research';
+const DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
-const run: RunStart = {
-  name: 'Demo research',
-  subagent: null,
-  model: MODEL,
-  version: {
-    id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
-    agentId: EDITED_DEEP_AGENT_ID,
-    number: 4,
-    personalOwnerId: null,
+const BRIEF = {
+  question: 'Why did checkout errors rise on Monday?',
+  boundaries: 'Last 3 days',
+  result: 'A short list of causes with numbers',
+};
+
+/** The user sees a deep agent without a model of its own. */
+function createLibrary() {
+  const library = createLibraryDouble();
+
+  library.add({
+    id: DEEP_AGENT_ID,
     kind: 'deep_agent',
+    name: DEEP_AGENT_NAME,
+    ownerId: null,
+    everyone: true,
     content: {
       prompt: 'Research.',
       servers: [],
-      model: MODEL,
+      model: null,
       maxTurns: 20,
-      subagents: [
-        {
-          name: 'answer',
-          description: 'Writes the answer.',
-          prompt: 'Answer.',
-          servers: [],
-          model: MODEL,
-          maxTurns: 5,
-          maxRuns: 1,
-        },
-      ],
-      finalSubagent: 'answer',
+      subagents: [],
+      finalSubagent: null,
       listDelegation: true,
       selfLearning: false,
       scripts: [],
       procedures: [],
       skills: [],
     },
-  },
-};
+  });
 
-const requested: StartDeepAgentArgs = {
-  deepAgent: DEEP_AGENT_NAME,
-  question: 'Why did checkout errors rise on Monday?',
-  boundaries: 'Last 7 days, production only',
-  result: 'A short list of causes with numbers',
-};
-/** The user's edit on the brief card: another deep agent's name and a narrower boundary. */
-const confirmed: StartDeepAgentArgs = {
-  ...requested,
-  deepAgent: EDITED_DEEP_AGENT_NAME,
-  boundaries: 'Last 3 days',
-};
+  return library;
+}
 
-function toolOver(resolution: NamedStartResolution) {
-  const asked: NamedStartRequest[] = [];
+/** `prepare` and `execute` as the runner calls them after the decision, with the confirmed arguments. */
+async function runConfirmed(deepAgent: string) {
+  const library = createLibrary();
   /** The sessions the tool wrote in the commit. */
-  const started: SessionStart[] = [];
+  const started: unknown[] = [];
+
   const tool = createStartDeepAgentTool({
-    resolveNamedStart: async (request) => {
-      asked.push(request);
-      return resolution;
-    },
+    library,
+    access: createAccessGateDouble({
+      prices: { [CHAT_MODEL]: FIXTURE_PRICE },
+    }),
+    providers: createProviderRegistryDouble({ anthropic: 'ready' }),
+    audit: async () => undefined,
     history: { answeredRecords: async () => [] },
-    auditStartRefusal: async () => undefined,
     sessions: {
-      ensureSession: async (_task, start) => {
-        started.push(start);
+      ensureSession: async (_task, { run, ...start }) => {
+        started.push({
+          ...start,
+          agentId: run.version.agentId,
+          model: run.model,
+        });
       },
     },
     files: { givenBy: async () => [] },
     maxDepth: 3,
-    logger: SILENT,
+    logger: silentLogger,
   });
-  return { tool, asked, started };
-}
 
-/** The chat that calls the tool: its model is the second link of the deep agent's model chain (KD-3). */
-const caller = {
-  agentId: 'chat-1',
-  ownerId: 'owner-1',
-  rootId: 'chat-1',
-  root: true,
-  depth: 0,
-  run: { model: CHAT_MODEL },
-};
+  const args: StartDeepAgentArgs = { deepAgent, ...BRIEF };
 
-/** `prepare` and `execute` as the runner calls them after the decision, with the confirmed arguments. */
-async function runConfirmed(resolution: NamedStartResolution) {
-  const { tool, asked, started } = toolOver(resolution);
-  const prepared = await tool.prepare?.({
+  const call = {
     callId: 'call-1',
-    args: confirmed,
-    caller,
-  } as never);
+    args,
+    caller: {
+      agentId: 'chat-1',
+      ownerId: OWNER,
+      rootId: 'chat-1',
+      root: true,
+      depth: 0,
+      attendance: { kind: 'user' },
+      trackerTaskIds: [],
+      run: { model: CHAT_MODEL },
+      listed: await library.listVisible(OWNER),
+    },
+  };
+
   const result = await tool.execute({
-    callId: 'call-1',
-    args: confirmed,
-    caller,
+    ...call,
     effects: { spawn: async () => 'run-42' },
-    prepared,
-  } as unknown as InCommitToolInput<
-    StartDeepAgentArgs,
-    PreparedDeepAgentStart
-  >);
-  return { asked, started, result };
+    prepared: await tool.prepare?.(call as never),
+  } as unknown as Parameters<typeof tool.execute>[0]);
+
+  return { started, result };
 }
 
-// AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the user, and the
-// deep agent starts on it with the confirmed brief as JSON in the order question, boundaries, result; a
-// refused resolution starts nothing. DC-27 (rule): the name of an agent the user sees is `not_allowed`.
+// The deep agent of the confirmed name starts on its version and the chat's model with the confirmed brief as JSON.
 describe('start_deep_agent on the confirmed brief', () => {
-  const confirmedBrief =
-    '{"question":"Why did checkout errors rise on Monday?","boundaries":"Last 3 days","result":"A short list of causes with numbers"}';
-
-  it.each<[string, NamedStartResolution, SessionStart[], unknown]>([
+  it.each<[string, string, unknown[], object]>([
     [
-      'a resolved deep agent starts on its version',
-      { kind: 'started', run },
+      'a deep agent starts on its version',
+      DEEP_AGENT_NAME,
       [
         {
-          run,
-          prompt: confirmedBrief,
+          agentId: DEEP_AGENT_ID,
+          model: CHAT_MODEL,
+          prompt:
+            '{"question":"Why did checkout errors rise on Monday?","boundaries":"Last 3 days","result":"A short list of causes with numbers"}',
           description: 'Why did checkout errors rise on Monday?',
           files: [],
           startCallId: 'call-1',
@@ -145,45 +125,10 @@ describe('start_deep_agent on the confirmed brief', () => {
       ],
       { kind: 'done', outcome: 'success', childAgentId: 'run-42' },
     ],
-    [
-      'the name of an agent starts nothing and names the tool that starts it',
-      { kind: 'other_kind', found: 'agent' },
-      [],
-      {
-        kind: 'refused',
-        reason: 'not_allowed',
-        refusalDetail: null,
-        text: 'This name is an agent, not a deep agent: start it with start_agent.',
-      },
-    ],
-    [
-      'a model not allowed starts nothing and names the model',
-      {
-        kind: 'refused',
-        reason: 'model_not_allowed',
-        model: MODEL,
-        denied: null,
-      },
-      [],
-      {
-        kind: 'refused',
-        reason: 'model_not_allowed',
-        refusalDetail: { model: MODEL },
-      },
-    ],
-  ])('%s', async (_case, resolution, expectedStarts, expectedResult) => {
-    const { asked, started, result } = await runConfirmed(resolution);
+  ])('%s', async (_case, name, expectedStarts, expected) => {
+    const { started, result } = await runConfirmed(name);
 
-    expect(asked).toEqual([
-      {
-        ownerId: 'owner-1',
-        name: EDITED_DEEP_AGENT_NAME,
-        kind: 'deep_agent',
-        callerModel: CHAT_MODEL,
-        chosen: [],
-      },
-    ]);
     expect(started).toEqual(expectedStarts);
-    expect(result).toMatchObject(expectedResult as object);
+    expect(result).toMatchObject(expected);
   });
 });

@@ -1,13 +1,15 @@
-import { Suspense, type ReactNode } from 'react';
 import { cookies } from 'next/headers';
+import { Suspense, type ReactNode } from 'react';
+
 import { parseSidebarOpen, parseSidebarWidth } from '@overture-os/ui';
+
+import { WebChatShell } from '@/features/shell/web-chat-shell';
 import {
   parseSidebarProject,
   SIDEBAR_PROJECT_COOKIE,
   SIDEBAR_STATE_COOKIE,
   SIDEBAR_WIDTH_COOKIE,
 } from '@/lib/shell/sidebar-settings';
-import { WebChatShell } from '@/features/shell/web-chat-shell';
 
 type ChatLayoutProps = { children: ReactNode };
 

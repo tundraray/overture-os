@@ -2,22 +2,22 @@
 
 import { useCallback, type FC } from 'react';
 import { useStore } from 'zustand';
+
 import {
   attachFiles,
   type ComposerFile,
   type SeedTarget,
 } from '@overture-os/client';
-import { AttachmentRow, AttachmentLines } from '../../../attachment-row';
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 
-/** «Attach» for the files of one choice, paste or drop; the composer then announces them once (MC-3). */
+import { AttachmentLines, AttachmentRow } from '../../../elements';
+import { focusShellTarget, useAppPlatform, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
+
+/** «Attach» for the files of one choice, paste or drop; the composer then announces them once. */
 export type AttachAction = (files: readonly File[]) => void;
 
 /**
- * «Attach» of the composer of `target` (conversation-files KD-2, Invariant 4): only a composer with a target takes
+ * «Attach» of the composer of `target` (Invariant 4): only a composer with a target takes
  * files; without one it is `null`, and the paste and the drop add nothing.
  */
 export function useAttachFiles(
@@ -25,9 +25,11 @@ export function useAttachFiles(
 ): AttachAction | null {
   const { composerSeed, currentUser, announcer } = useShellServices();
   const { uploadFile, logger } = useAppPlatform();
+
   const attach = useCallback(
     (files: readonly File[]) => {
       if (target === undefined || files.length === 0) return;
+
       const tiles = attachFiles({
         composerSeed,
         target,
@@ -36,15 +38,18 @@ export function useAttachFiles(
         uploadFile,
         logger,
       });
+
       const { announce } = announcer.getState();
       const [first] = tiles;
-      if (tiles.length === 1 && first !== undefined)
+      if (tiles.length === 1 && first !== undefined) {
         announce('announce.fileAttached', { name: first.file.name });
-      else if (tiles.length > 1)
+      } else if (tiles.length > 1) {
         announce('announce.filesAttached', { count: tiles.length });
+      }
     },
     [announcer, composerSeed, currentUser, logger, target, uploadFile],
   );
+
   return target === undefined ? null : attach;
 }
 

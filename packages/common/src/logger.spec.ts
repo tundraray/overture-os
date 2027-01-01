@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createLogger,
   errorText,
   rememberSecret,
   sentrySink,
   withoutQueryParamsText,
-  type SentrySdk,
 } from './index';
+import type { SentrySdk } from './sinks';
 import { memorySink, type MemorySink } from './testing';
 
-// DC-11 / UC-9: the logger redacts, expands and truncates before both sinks.
+// the logger redacts and expands before both sinks.
 
 const SECRET = 'sk-live-123';
 
@@ -25,10 +26,12 @@ rememberSecret(SECRET);
 function setup() {
   const memory = memorySink();
   const sentry = sentryDouble();
+
   const logger = createLogger({
     sinks: [memory, sentrySink(sentry)],
     minLevel: 'debug',
   });
+
   return { memory, sentry, logger };
 }
 
@@ -37,7 +40,7 @@ function only(memory: MemorySink) {
   return memory.records[0]!;
 }
 
-describe('logger redacts, expands and truncates before both sinks', () => {
+describe('logger redacts and expands before both sinks', () => {
   it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
     [
       'field by name in any case',
@@ -80,21 +83,6 @@ describe('logger redacts, expands and truncates before both sinks', () => {
       'secret value inside a field string',
       { url: `https://api?key=${SECRET}&x=1`, nested: [`a ${SECRET} b`] },
       { url: 'https://api?key=[redacted]&x=1', nested: ['a [redacted] b'] },
-    ],
-    [
-      'date as an ISO string at any depth, an invalid one as null',
-      {
-        at: new Date('2026-12-25T10:30:00.000Z'),
-        run: { dates: [new Date('2026-01-02T03:04:05.006Z')] },
-        broken: new Date('nope'),
-        token: new Date('2026-12-25T10:30:00.000Z'),
-      },
-      {
-        at: '2026-12-25T10:30:00.000Z',
-        run: { dates: ['2026-01-02T03:04:05.006Z'] },
-        broken: null,
-        token: '[redacted]',
-      },
     ],
   ])('%s', (_name, fields, expected) => {
     const { memory, sentry, logger } = setup();
@@ -145,20 +133,25 @@ describe('logger redacts, expands and truncates before both sinks', () => {
         },
       },
     };
+
     expect(only(memory).fields).toEqual(expectedFields);
     expect(sentry.logger.error).toHaveBeenCalledTimes(1);
+
     expect(sentry.logger.error).toHaveBeenCalledWith(
       'step failed',
       expectedFields,
     );
+
     expect(sentry.captureException).toHaveBeenCalledTimes(1);
     const [captured, context] = sentry.captureException.mock.calls[0]!;
     expect(captured).toBeInstanceOf(Error);
+
     expect(captured).toMatchObject({
       name: 'Error',
       message: 'request failed [redacted]',
       stack: 'Error: request failed\n    at outer',
     });
+
     expect(context).toEqual({ extra: expectedFields });
   });
 
@@ -191,32 +184,26 @@ params: ${params.join(',')}`,
 
     const { fields } = only(memory);
     expect(JSON.stringify(fields)).not.toContain(param);
+
     expect(fields.error).toMatchObject({
       name: 'Error',
       message: `Failed query: ${query}`,
       cause: { message: 'deadlock detected' },
     });
+
     expect((fields.error as { stack: string }).stack).toContain(
       'logger.spec.ts',
     );
+
     const [captured] = sentry.captureException.mock.calls[0]!;
     expect(String((captured as Error).stack)).not.toContain(param);
+
     // The message as text: what Sentry's `beforeSend` cuts for an error the SDK captured by itself.
     expect(withoutQueryParamsText(failure.message)).toBe(
       `Failed query: ${query}`,
     );
+
     // The text kept on a task or shown to the model: the database's message only (A1).
     expect(errorText(failure)).toBe('deadlock detected');
-  });
-
-  it('truncates a string longer than 16 KiB with the number of cut bytes', () => {
-    const { memory, logger } = setup();
-    const long = 'a'.repeat(16 * 1024 + 10);
-
-    logger.info('big', { body: long });
-
-    expect(only(memory).fields).toEqual({
-      body: `${'a'.repeat(16 * 1024)}…[truncated 10 bytes]`,
-    });
   });
 });

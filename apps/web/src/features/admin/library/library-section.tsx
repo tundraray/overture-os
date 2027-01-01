@@ -1,45 +1,9 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  StateBadge,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  builtinName,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type Resource,
-  isNotFound,
-  type LibraryTranslator,
-  ShellLink,
-  shownInLibrary,
-  useAdminTitles,
-  PageHeader,
-  ThreadNotice,
-  audienceText,
-  useCreatedHandoff,
-  RecordPlaceholder,
-  MemoryPage,
-} from '@overture-os/ui';
-import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { RecordSummary } from '@overture-os/contracts';
+import type { ReactNode } from 'react';
 
-import { useResource } from '@/hooks/use-resource';
-import type { Locale } from '@/i18n/pick-locale';
-import { SelfLearningSettingsForm } from './self-learning-settings-form';
-import { LibrarySettingsForm } from './library-settings-form';
-import { RunningAgentsSettingsForm } from './running-agents-settings-form';
-import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 import {
   adminLibraryTabPath,
   adminNewPath,
@@ -47,10 +11,47 @@ import {
   FORM_KINDS,
   LIBRARY_TABS,
   recordPath,
+  systemLibraryApi,
   type AdminPage,
   type LibraryTab,
-  systemLibraryApi,
 } from '@overture-os/client';
+import type { RecordSummary } from '@overture-os/contracts';
+import {
+  audienceText,
+  builtinName,
+  Button,
+  DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  MemoryPage,
+  PageHeader,
+  resourceTableState,
+  ShellLink,
+  shownInLibrary,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  ThreadNotice,
+  useAdminTitles,
+  useCreatedHandoff,
+  type DataTableColumn,
+  type DataTableRow,
+  type LibraryTranslator,
+  type Resource,
+} from '@overture-os/ui';
+
+import { useResource } from '@/hooks/use-resource';
+import type { Locale } from '@/i18n/pick-locale';
+import { RecordPage } from '../record-page';
+
+import { LibrarySettingsForm } from './library-settings-form';
+import { RunningAgentsSettingsForm } from './running-agents-settings-form';
+import { SelfLearningSettingsForm } from './self-learning-settings-form';
+import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
 
@@ -68,23 +69,27 @@ const pluginColumns = (t: SectionTranslator): readonly DataTableColumn[] => [
 ];
 
 type LibrarySectionProps = {
-  /** A tab, a record or a new record, from the address (design-web.md KD-1). */
+  /** A tab, a record or a new record, from the address. */
   page: AdminPage;
 };
 
 /**
- * plugins UXRD AD-01: the panel's "Library", tabs "System" and "Plugins" over one read (KD-9). Each tab is an
- * address, so a reload and "Back" return it (DC-6); a system record opens its page in the panel, a plugin its page
- * in the library; "New record" on "System" opens a new system agent or skill (deep-agents DA-14). Mounted by
+ * The panel's "Library", tabs "System" and "Plugins" over one read. Each tab is an
+ * address, so a reload and "Back" return it; a system record opens its page in the panel, a plugin its page
+ * in the library; "New record" on "System" opens a new system agent or skill. Mounted by
  * `AdminScreen` only, under `AdminGate`.
  */
 export function LibrarySection({ page }: LibrarySectionProps) {
-  if (page.kind === 'record')
+  if (page.kind === 'record') {
     return <LibraryRecord key={page.key} id={page.key} />;
-  if (page.kind === 'memory')
+  }
+  if (page.kind === 'memory') {
     return <MemoryPage key={page.key} id={page.key} variant="panel" />;
-  if (page.kind === 'new' && page.recordKind !== undefined)
+  }
+  if (page.kind === 'new' && page.recordKind !== undefined) {
     return <NewSystemRecordPage key={page.recordKind} kind={page.recordKind} />;
+  }
+
   return (
     <LibraryTabs
       tab={page.kind === 'list' ? (page.tab ?? 'system') : 'system'}
@@ -98,22 +103,20 @@ function LibraryRecord({ id }: { id: string }) {
   const record = useResource(() => systemLibraryApi.get(id), `library:${id}`);
   // Taken on mount, before the record is read: leaving during the read must not leave the handoff behind.
   const created = useCreatedHandoff(adminRecordPath('library', id));
-  if (isNotFound(record.error))
-    return <ThreadNotice variant="record-not-found" section="library" />;
-  if (record.data === undefined) {
-    return (
-      <RecordPlaceholder
-        section="library"
-        resource={record}
-        loadFailed={t('loadFailed')}
-      />
-    );
-  }
-  // A plugin and an app have pages of their own in the library, never in the panel.
-  if (record.data.kind === 'plugin' || record.data.kind === 'app')
-    return <ThreadNotice variant="record-not-found" section="library" />;
-  // A system record: AL-02, the administrator edits it.
-  return <SystemRecordPage record={record.data} created={created} />;
+
+  return (
+    <RecordPage section="library" record={record} loadFailed={t('loadFailed')}>
+      {(data) => {
+        // A plugin and an app have pages of their own in the library, never in the panel.
+        if (data.kind === 'plugin' || data.kind === 'app') {
+          return <ThreadNotice variant="record-not-found" section="library" />;
+        }
+
+        // A system record: the administrator edits it.
+        return <SystemRecordPage record={data} created={created} />;
+      }}
+    </RecordPage>
+  );
 }
 
 function LibraryTabs({ tab }: { tab: LibraryTab }) {
@@ -205,7 +208,7 @@ function systemRow(
 type TabProps = { caption: string; list: Resource<RecordSummary[]> };
 
 /**
- * deep-agents DA-14, MC-29: "New record" at the right end of the tab row with the kinds the editor opens; a system
+ * "New record" at the right end of the tab row with the kinds the editor opens; a system
  * deep agent is created in the administrator's chat.
  */
 function NewRecordMenu() {
@@ -238,34 +241,46 @@ function SystemTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');
   const locale = useLocale();
+
   const state = resourceTableState(list, t('loadFailed'), (records) => ({
     rows: records
       .filter((record) => record.kind !== 'plugin' && shownInLibrary(record))
       .map((record) => systemRow(record, { t, tLibrary, locale })),
   }));
+
   return (
     <DataTable caption={caption} columns={systemColumns(t)} state={state} />
   );
 }
 
-/** "Plugins": every plugin of the company; a row opens the plugin's page in the library (MC-28). */
+/** "Plugins": every plugin of the company; a row opens the plugin's page in the library. */
 function PluginsTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');
   const locale = useLocale();
+
   const state = resourceTableState(list, t('loadFailed'), (records) => ({
     rows: records
       .filter((record) => record.kind === 'plugin')
       .map((record): DataTableRow => {
+        const shipped = record.builtinKey !== null;
         const name = builtinName(record, locale);
         return {
           key: record.id,
           name,
           href: recordPath(record.id),
           cells: [
-            <NameCell key="name" name={name} />,
+            <NameCell
+              key="name"
+              name={name}
+              extra={
+                shipped && (
+                  <StateBadge variant="source">{t('builtin')}</StateBadge>
+                )
+              }
+            />,
             record.author?.name ?? '',
-            record.version,
+            shipped ? '' : record.version,
             audienceText(tLibrary, record.audience, locale) ?? '',
           ],
         };
@@ -276,6 +291,7 @@ function PluginsTab({ caption, list }: TabProps) {
       description: t('pluginsEmptyHint'),
     },
   }));
+
   return (
     <DataTable caption={caption} columns={pluginColumns(t)} state={state} />
   );

@@ -1,36 +1,36 @@
-import { createLogger, type LogRecord } from '@overture-os/common';
+import { Test } from '@nestjs/testing';
+
+import { createLogger } from '@overture-os/common';
+import { memorySink, type LogRecord } from '@overture-os/common/testing';
 import type { ModelPrice } from '@overture-os/contracts';
-import { memorySink } from '@overture-os/common/testing';
-import { DATABASE, type Database, Db } from '@overture-os/db';
-import { databaseUrl } from '@overture-os/db/testing';
+import { Db } from '@overture-os/db';
+import { DATABASE, databaseUrl, type Database } from '@overture-os/db/testing';
 import {
-  CLOCK,
-  type Clock,
   HandlerRegistry,
   Inbox,
   parseRuntimeConfig,
-  type RuntimeConfig,
-  RuntimeWorkers,
-  systemClock,
-  type TaskHandler,
   TaskControl,
   TaskEndHooks,
   TaskInterruptHooks,
   TokenLedger,
+  type RuntimeConfig,
 } from '@overture-os/runtime';
 import { runtimeModules } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
+
+import type { TaskHandler } from '../../src/steps/step-contract';
+import { RuntimeWorkers } from '../../src/workers/runtime-workers';
+
 import { boundToDb, ensureHandlerRowsTable } from './testHandlers';
 
 /**
- * Test assembly of the runtime (design-runtime.md, Test Strategy): a Nest context of the package's
+ * Test assembly of the runtime: a Nest context of the package's
  * own `RuntimeModule` over `DbModule` with its own pool, without `apps/api`. The package is imported
- * by name, as the child of E2E-1 imports it.
+ * by name, as the child process of the kill tests imports it.
  */
 
 /*
  * Two test models with different input and output prices, all rates exact in binary so that
- * hand-computed costs are literal. A call to the ledger carries its model's price (ADR-0015).
+ * hand-computed costs are literal. A call to the ledger carries its model's price.
  * Expected costs are computed from these numbers by hand, never by the cost rule.
  */
 
@@ -60,29 +60,11 @@ export const TEST_MODEL_TWO_PRICE: ModelPrice = {
   longContext: null,
 };
 
-/** A clock whose `now` the test sets; timers and randomness are the system's. */
-export interface SettableClock extends Clock {
-  set(now: Date): void;
-}
-
-export function settableClock(start: Date): SettableClock {
-  let current = start;
-  return {
-    now: () => current,
-    setTimer: (...args) => systemClock.setTimer(...args),
-    set: (now) => {
-      current = now;
-    },
-  };
-}
-
 export interface RuntimeHarnessOptions {
   /** Test handlers, registered before the workers start. */
   handlers: readonly TaskHandler[];
   /** Runtime settings over the test defaults (workers on, 2 slots, 50 ms poll, pool of 4). */
   config?: Partial<RuntimeConfig>;
-  /** The runtime's clock; the system clock by default. */
-  clock?: Clock;
   /** `false` holds the workers until {@link RuntimeHarness.start}; on by default. */
   startWorkers?: boolean;
 }
@@ -122,23 +104,27 @@ export async function createRuntimeHarness(
     dbPoolMax: 4,
     ...options.config,
   };
+
   const sink = memorySink();
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const app = await Test.createTestingModule({
     imports: runtimeModules(logger, databaseUrl(), config),
-  })
-    .overrideProvider(CLOCK)
-    .useValue(options.clock ?? systemClock)
-    .compile();
+  }).compile();
+
   const db = app.get<Database>(DATABASE);
   const runtimeDb = app.get(Db);
   await ensureHandlerRowsTable(runtimeDb);
   const handlers = app.get(HandlerRegistry);
-  for (const handler of options.handlers)
+
+  for (const handler of options.handlers) {
     handlers.register(boundToDb(handler, runtimeDb));
+  }
+
   const workers = app.get(RuntimeWorkers);
   // The context's start runs `onApplicationBootstrap`, which starts the workers; held workers
   // start by `start()`. `close()` runs the shutdown hooks either way.

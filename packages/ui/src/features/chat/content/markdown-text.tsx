@@ -1,37 +1,45 @@
 'use client';
 
-import { useLogger } from '../../../app-platform';
-import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
-import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
-import { cn } from '../../../utils';
-import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
-import { CodeHeading, MarkdownBody } from '../../../markdown';
-import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
-import { type MarkdownWarning, HighlightedCode } from '../../../code-highlight';
-
+import { useAuiState } from '@assistant-ui/react';
 import {
-  type CodeHeaderProps,
   escapeCurrencyDollars,
-  type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
   normalizeMathDelimiters,
+  type CodeHeaderProps,
+  type MarkdownTextPrimitiveProps,
   type SyntaxHighlighterProps,
 } from '@assistant-ui/react-markdown';
 import {
-  type ComponentProps,
-  type FC,
   createContext,
   memo,
   useContext,
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
+  type FC,
 } from 'react';
-import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 
-import { linkPolicy } from '../../../markdown-policy';
-import { SourceMark } from '../../../source-link';
+import {
+  ACTION_BUTTON_CLASS,
+  AnswerLink,
+  AnswerLinkContext,
+  CodeHeading,
+  CopyAction,
+  HighlightedCode,
+  MarkdownBody,
+  SourceMark,
+  useCopyToClipboard,
+  type MarkdownWarning,
+} from '../../../elements';
+import {
+  cn,
+  LINK_CLASS,
+  linkPolicy,
+  UNSAFE_LINK_CLASS,
+  useLogger,
+} from '../../../lib';
 
 type MarkdownTextProps = {
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
@@ -62,6 +70,7 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(
     setStable(value);
     return value;
   }
+
   return stable;
 };
 
@@ -70,9 +79,10 @@ export type MdNode = {
   value?: string;
   children?: MdNode[];
   data?: { hName?: string; hProperties?: Record<string, unknown> };
+  position?: { start: { offset?: number }; end: { offset?: number } };
 };
 
-/** `[n]` of digits: a source number (chat-elements KD-1); `[1, 3]` and `[^1]` are not. */
+/** `[n]` of digits: a source number; `[1, 3]` and `[^1]` are not. */
 const SOURCE_NUMBER = /\[(\d+)\]/g;
 
 /** Nodes whose text never becomes a source mark: a link's own text. Code and formulas hold no text nodes. */
@@ -82,32 +92,42 @@ const KEEPS_NUMBERS = new Set(['link', 'linkReference']);
 const sourceNumberPieces = (text: string): MdNode[] => {
   const pieces: MdNode[] = [];
   let from = 0;
+
   for (const match of text.matchAll(SOURCE_NUMBER)) {
-    if (match.index > from)
+    if (match.index > from) {
       pieces.push({ type: 'text', value: text.slice(from, match.index) });
+    }
+
     pieces.push({
       type: 'sourceNumber',
       data: { hName: 'data', hProperties: { value: match[1] } },
       children: [{ type: 'text', value: match[0] }],
     });
+
     from = match.index + match[0].length;
   }
-  if (from < text.length)
+
+  if (from < text.length) {
     pieces.push({ type: 'text', value: text.slice(from) });
+  }
+
   return pieces;
 };
 
 const markSourceNumbers = (node: MdNode) => {
   if (node.children === undefined || KEEPS_NUMBERS.has(node.type)) return;
+
   node.children = node.children.flatMap((child) => {
     if (child.type === 'text') return sourceNumberPieces(child.value ?? '');
+
     markSourceNumbers(child);
     return [child];
   });
 };
+
 /**
  * `[n]` in text outside code and links becomes its own element; whether it is a mark decides the element by the
- * sources its answer provides, so the parse is the same for every text (chat-elements KD-1).
+ * sources its answer provides, so the parse is the same for every text.
  */
 const remarkSourceNumbers = () => markSourceNumbers;
 
@@ -131,15 +151,19 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
   const partText = useAuiState((s) =>
     s.part.type === 'text' || s.part.type === 'reasoning' ? s.part.text : '',
   );
+
   const hasFormula = useMemo(
     () => FORMULA.test(preprocessMath(partText)),
     [partText],
   );
+
   const [math, setMath] = useState(loadedMath);
 
   useEffect(() => {
     if (!hasFormula || math !== null) return;
+
     let current = true;
+
     import('./markdown-math').then(
       (loaded) => {
         loadedMath = loaded;
@@ -149,6 +173,7 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
         warn('chat answer: formulas not loaded', { error });
       },
     );
+
     return () => {
       current = false;
     };
@@ -157,7 +182,7 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
   return math;
 }
 
-/** The smoothed status of the text the markdown shows, as its container gets it (chat-elements KD-7); null outside one. */
+/** The smoothed status of the text the markdown shows, as its container gets it; null outside one. */
 const MarkdownStatusContext = createContext<string | null>(null);
 
 /**
@@ -177,8 +202,10 @@ function StatusContainer(
 /** The text around the block is still being written: a fence inside it may not be closed yet. */
 export function useMarkdownWriting(): boolean {
   const status = useContext(MarkdownStatusContext);
-  if (status === null)
+  if (status === null) {
     throw new Error('useMarkdownWriting must be used inside MarkdownText');
+  }
+
   return status === 'running';
 }
 
@@ -213,8 +240,7 @@ export const MarkdownText = memo(MarkdownTextImpl);
 
 /**
  * The header of a code block in the reply, a 36 px row: language in Caption and "Copy"; the visualization block reuses
- * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg (foundations, code, formulas
- * and diagrams in an answer).
+ * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg.
  */
 export function CodeBlockHeader({
   language,
@@ -225,9 +251,11 @@ export function CodeBlockHeader({
   readCode: () => string | undefined;
 }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
+
   const onCopy = () => {
     const code = readCode();
     if (!code || isCopied) return;
+
     void copyToClipboard(code);
   };
 
@@ -263,6 +291,7 @@ const CodeBody: FC<SyntaxHighlighterProps> = ({
 const NewTabHint: FC = () => {
   const t = useTranslations('chat');
   if (useContext(AnswerLinkContext)) return null;
+
   return <span className="sr-only"> {t('newTab')}</span>;
 };
 
@@ -289,6 +318,7 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
       </AnswerLink>
     );
   }
+
   return (
     <span className="aui-md-img-unavailable text-muted-foreground">
       {alt ? t('unavailable', { alt }) : t('unavailableNoAlt')}
@@ -304,6 +334,7 @@ const markdownComponents = memoizeMarkdownComponents({
         <span className={cn(UNSAFE_LINK_CLASS, className)}>{children}</span>
       );
     }
+
     return (
       <AnswerLink
         {...props}

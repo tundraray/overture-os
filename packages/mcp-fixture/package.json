@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node --import tsx src/main.ts --port 4100",
     "lint": "oxlint --type-aware --deny-warnings",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

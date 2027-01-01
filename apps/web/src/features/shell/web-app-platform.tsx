@@ -1,24 +1,26 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { SignOutBody } from '@overture-os/contracts';
+import { useMemo, useState, type ReactNode } from 'react';
+
 import { uploadFile } from '@overture-os/client';
+import type { SignOutBody } from '@overture-os/contracts';
 import {
   AppPlatformContext,
   openBrowserAddress,
-  shellDocument,
   type AppPlatform,
-  type ShellServices,
   type NotificationsStore,
+  type ShellServices,
 } from '@overture-os/ui';
+
 import { authApi } from '@/features/auth/auth-api';
 import { loginPath } from '@/features/auth/login-reason';
 import { redirectToLogin } from '@/features/auth/session-redirect';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
+
 import { createTabNotifications } from './notifications/tab-notifications';
 import { WebSectionScreen } from './section-screens';
 import { takeSpareEntry } from './use-leave-guard-history';
@@ -29,7 +31,7 @@ import {
 } from './web-mcp-connect';
 
 /**
- * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
+ * The sign-out body with this browser's push endpoint, so the server deletes its subscription;
  * none without a subscription. Signing out matters more than the subscription: a browser error goes to the log and
  * the sign-out goes on without a body.
  */
@@ -43,11 +45,12 @@ async function signOutBody(
     logger.error('sign-out: reading the push endpoint failed', {
       error: error instanceof Error ? error.name : 'unknown',
     });
+
     return undefined;
   }
 }
 
-/** The tab icon with the attention dot (app-icon.md, state "Waiting for you"). */
+/** The tab icon with the attention dot. */
 const ATTENTION_ICON = '/icon-attention.svg';
 
 /** While decisions wait, a second tab icon link, which React lifts into `<head>` after the app's own icon. */
@@ -95,11 +98,13 @@ export function WebAppPlatform({
   const router = useRouter();
   useDesktopConnectReturn(services.mcpConnections);
   const [notifications] = useState(createTabNotifications);
+
   const platform = useMemo<AppPlatform>(() => {
     const navigate: AppPlatform['navigate'] = (address, options) =>
       takeSpareEntry() || options?.replace
         ? router.replace(address)
         : router.push(address);
+
     return {
       ...BROWSER_TAB,
       navigate,
@@ -111,9 +116,9 @@ export function WebAppPlatform({
         await authApi.signOut(await signOutBody(services.notifications));
         services.navigate(loginPath({ reason: 'signed_out' }));
       },
-      document: shellDocument(services, logger),
     };
   }, [notifications, router, services]);
+
   return (
     <AppPlatformContext value={platform}>
       <LocaleSync currentUser={services.currentUser} />

@@ -1,22 +1,33 @@
-import type { FileSummary } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { FileSummary } from '@overture-os/contracts';
+import { fileSummary } from '@overture-os/contracts/testing';
+
 import type { HistoryEntry } from '../session/history-entries';
+
 import { agentFiles } from './agent-files';
 
-const file = (id: string, name: string): FileSummary => ({
-  id,
-  name,
-  mediaType: 'text/csv',
-  kind: 'text',
-  size: 10,
-});
+const REPORT = fileSummary(
+  '00000000-0000-4000-8000-000000000001',
+  'report.csv',
+);
 
-const REPORT = file('00000000-0000-4000-8000-000000000001', 'report.csv');
-const SCREEN = file('00000000-0000-4000-8000-000000000002', 'screen.png');
-const SAVED = file('00000000-0000-4000-8000-000000000003', 'incidents.csv');
-const LATER = file('00000000-0000-4000-8000-000000000004', 'later.pdf');
-const CHILD_SAVED = file('00000000-0000-4000-8000-000000000005', 'child.md');
+const SCREEN = fileSummary(
+  '00000000-0000-4000-8000-000000000002',
+  'screen.png',
+);
+
+const SAVED = fileSummary(
+  '00000000-0000-4000-8000-000000000003',
+  'incidents.csv',
+);
+
+const LATER = fileSummary('00000000-0000-4000-8000-000000000004', 'later.pdf');
+
+const CHILD_SAVED = fileSummary(
+  '00000000-0000-4000-8000-000000000005',
+  'child.md',
+);
 
 const createdAt = new Date('2026-12-01T10:00:00Z');
 
@@ -27,7 +38,6 @@ const task = (seq: number, files: FileSummary[]): HistoryEntry => ({
   content: {
     text: 'go',
     tools: [],
-    schedule: null,
     sentAt: null,
     files,
     mentions: [],
@@ -42,11 +52,11 @@ const message = (seq: number, files: FileSummary[]): HistoryEntry => ({
   content: {
     text: 'and this',
     tools: [],
-    schedule: null,
     sentAt: null,
     files,
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
 
@@ -70,9 +80,6 @@ const result = (seq: number, saved: FileSummary | null): HistoryEntry => ({
   },
 });
 
-// KD-2, Invariant 2: an agent reads only the files its history refers to. A fork subagent also sees the parent's
-// entries it inherited (DC-9; the history read stops at the fork point); a file the agent saved itself stays in its
-// list (AC-04.4).
 describe('agentFiles is the files the agent history refers to', () => {
   const parent = [task(1, [REPORT]), result(2, null), message(3, [LATER])];
 

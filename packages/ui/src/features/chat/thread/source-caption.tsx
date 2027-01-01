@@ -1,19 +1,41 @@
 'use client';
 
-import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
 import { useAuiState } from '@assistant-ui/react';
-import { sourceCaption } from '../../../source-caption';
+import { useLocale, useTranslations } from 'use-intl';
+
+import { LanguageSchema, threadPath } from '@overture-os/contracts';
+
+import { useAssistant } from '../../../lib/shell';
+import { CAPTION_LINK, ShellLink, sourceCaption } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 
 export const useSourceCaption = (): string | null => {
   const t = useTranslations('chat');
   const locale = LanguageSchema.parse(useLocale());
+
   const inAgentChat = useFeedSelector(
     (state) => state.view?.kind === 'agent',
     false,
   );
+
   return useAuiState((s) =>
     sourceCaption(t, locale, s.message.metadata.custom, inAgentChat),
   );
 };
+
+/** The source of a message the user's assistant passed on: its current name, a link to its conversation. */
+export function AssistantSource() {
+  const t = useTranslations('chat');
+  const assistant = useAssistant();
+  if (assistant === null) return null;
+
+  const { name, threadId } = assistant;
+  return t.rich('caption.fromAssistant', {
+    name,
+    link: (chunks) => (
+      <ShellLink href={threadPath(threadId)} className={CAPTION_LINK}>
+        {chunks}
+      </ShellLink>
+    ),
+  });
+}

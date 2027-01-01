@@ -3,12 +3,16 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { ProjectView, ThreadListItem } from '@overture-os/contracts';
-import { threadPath } from '@overture-os/client';
-import { Button } from '../../button';
-import { ConversationStateLabel } from '../../conversation-state';
-import { formatListTime } from '../../formats';
-import { ButtonRow, LinkRow } from '../../link-row';
+
+import {
+  threadPath,
+  type ProjectView,
+  type ThreadListItem,
+} from '@overture-os/contracts';
+
+import { Button, ConversationStateLabel } from '../../elements';
+import { formatListTime } from '../../lib';
+import { ButtonRow, LinkRow } from '../../shared';
 import { useOpenTab } from '../chat/feed/feed-context';
 
 /** Rows shown at first and added by each "Show more". */
@@ -56,12 +60,15 @@ function RowsSection({
   const headingId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const [shown, setShown] = useState(ROWS_STEP);
+
   const showMore = (): void => {
     flushSync(() => setShown(shown + ROWS_STEP));
+
     listRef.current?.children[shown]
       ?.querySelector<HTMLElement>('a, button')
       ?.focus();
   };
+
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2

@@ -6,7 +6,7 @@
 
 ### KD-1. Один владелец генерации — ChatAgent
 
-В main есть отдельный ChatAgent (packages/agents/src/agent/chat-agent.ts), который получает специальные инструменты через kindOwnTools/kindTools и формирует executionPrompt. Добавить present туда, с общей константой имени из contracts, по существующему pattern tool-declaration. Не добавлять в OwnTools.named, runtime tools, общий core policy или системный текст всех агентов. В отличие от общего rootOnly, выбор класса исключает корневой Trainer. Для расписания использовать существующее attendedOnly и его фактическую проверку; служебный trackerTask исключить из declaration и prompt. Политика обычного чата должна быть одинаковой при сборке и исполнении, а не только на стороне отображения. Закрытый браузер не меняет attendance пользовательского сообщения.
+В main есть отдельный ChatAgent (packages/agents/src/agents/chat/chat-agent.ts), который получает специальные инструменты через kindOwnTools/kindTools и формирует executionPrompt. Добавить present туда, с общей константой имени из contracts, по существующему pattern tool-declaration. Не добавлять в OwnTools.named, runtime tools, общий core policy или системный текст всех агентов. В отличие от общего rootOnly, выбор класса исключает корневой Trainer. Для расписания использовать существующее attendedOnly и его фактическую проверку; служебный trackerTask исключить из declaration и prompt. Политика обычного чата должна быть одинаковой при сборке и исполнении, а не только на стороне отображения. Закрытый браузер не меняет attendance пользовательского сообщения.
 
 ### KD-2. Один каталог и описание для модели
 
@@ -128,4 +128,5 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 | 2026-12-12 | chat-library: installed `@assistant-ui/react` is 0.15.40; `GenerativeUIRender` is still exported. The present view is the `FEED_WIDGETS` entry `present` of class `answer` (KD-5). |
 | 2026-12-12 | KD-3: the policy sends input collection to `ask_user` with a form; input forms live in [chat-forms design.md](../chat-forms/design.md) (KD-3). |
 | 2026-12-23 | Диаграмма: сообщения ленты из истории строит `settledFeed`. |
+| 2026-12-31 | По коду: путь `chat-agent.ts`. |
 

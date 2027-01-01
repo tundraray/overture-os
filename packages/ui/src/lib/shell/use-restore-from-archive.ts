@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback } from 'react';
 import { useAui } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
+import { useCallback } from 'react';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
+
+import { useLogger } from '../index';
+
 import { useShellServices } from './shell-services';
 
 /**
@@ -24,8 +27,10 @@ export function useUnarchiveThread(): (threadId: string) => Promise<boolean> {
           threadId,
           ...describeApiError(error),
         });
+
         return false;
       }
+
       logger.info('[web-shell] thread restored', { threadId });
       return true;
     },
@@ -34,9 +39,9 @@ export function useUnarchiveThread(): (threadId: string) => Promise<boolean> {
 }
 
 /**
- * "Restore" from the notice, the row «Archived», the archive screen and the palette (history-organisation KD-2): takes
+ * "Restore" from the notice, the row «Archived», the archive screen and the palette: takes
  * the conversation out of the archive, then re-reads page 1 of the list even when later pages are loaded — only the
- * server knows where it returns. A refusal is shown (MC-5); resolves whether it was restored.
+ * server knows where it returns. A refusal is shown; resolves whether it was restored.
  */
 export function useRestoreFromArchive(): (
   threadId: string,
@@ -50,6 +55,7 @@ export function useRestoreFromArchive(): (
         toast.error(t('restoreFailed'));
         return false;
       }
+
       // A failed read shows the list's own error; the restore itself is done.
       await aui.threads.reload();
       return true;

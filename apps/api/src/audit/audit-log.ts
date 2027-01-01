@@ -1,6 +1,7 @@
+import { Injectable } from '@nestjs/common';
+
 import { isSecretFieldName } from '@overture-os/common';
 import { AuditEventsRepository } from '@overture-os/db';
-import { Injectable } from '@nestjs/common';
 
 /** A JSON object of `before`/`after`; secret and password fields in it are masked before the write. */
 type AuditState = Record<string, unknown> | null;
@@ -34,9 +35,11 @@ const SECRET_CHANGED = 'secret_changed';
 function mask(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(mask);
   if (value === null || typeof value !== 'object') return value;
+
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => {
       if (!isSecretFieldName(key)) return [key, mask(item)];
+
       return [
         key,
         key.toLowerCase().includes('password')
@@ -48,7 +51,7 @@ function mask(value: unknown): unknown {
 }
 
 /**
- * Writes `app.audit_events` right after a change (design-identity.md KD-7): masks secrets, then
+ * Writes `app.audit_events` right after a change: masks secrets, then
  * inserts; inside a caller's transaction the insert joins it. Code outside Nest builds it with `new`.
  */
 @Injectable()

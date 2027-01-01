@@ -1,12 +1,14 @@
-import type { Screen } from '@overture-os/contracts';
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { sourceKeyOf, type FeedSource } from './feed-source';
-import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
-import { isNewChatTarget } from './new-chat-target';
-import type { CurrentUserStore } from './current-user';
 
-/** The panel's element id (WS-01): the target of HD-04 `aria-controls`. */
+import type { Screen } from '@overture-os/contracts';
+
+import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import type { CurrentUserStore } from './current-user';
+import { sourceKeyOf, type FeedSource } from './feed-source';
+import { isNewChatTarget } from './new-chat-target';
+
+/** The panel's element id: the target of the panel button's `aria-controls`. */
 export const WORKSPACE_ID = 'workspace-panel';
 
 const SourceSchema = z.discriminatedUnion('kind', [
@@ -15,25 +17,26 @@ const SourceSchema = z.discriminatedUnion('kind', [
 ]) satisfies z.ZodType<FeedSource>;
 
 /**
- * A tab of the conversation's panel (feed-widgets design-web.md, KD-2, «Вид вкладки»): a view of the conversation —
- * one tab per conversation — or an item, one tab per set of params. The params are the item's key and the name its
- * card or list showed, never its content (KD-4): the pill shows that name and reads nothing, and keeps it once the
- * item is gone (FW-03).
+ * A tab of the conversation's panel: a view of the conversation — one tab per conversation — or an item, one tab per
+ * set of params. The params are the item's key and the name its card or list showed, never its content: the pill shows
+ * that name and reads nothing, and keeps it once the item is gone.
  */
 const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schema') }),
-  /** The conversation's outline (history-organisation FR-13): the panel's conversation is its only param. */
+  /** The conversation's outline: the panel's conversation is its only param. */
   z.object({ kind: z.literal('outline') }),
   z.object({ kind: z.literal('tasks') }),
   z.object({ kind: z.literal('documents') }),
-  /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
+  /** The conversation's files: the panel's conversation is its only param. */
   z.object({ kind: z.literal('files') }),
-  /** The user's own memory (chat-elements EL-12): shared by all conversations, so it has no param. */
+  /** The user's own memory: shared by all conversations, so it has no param. */
   z.object({ kind: z.literal('memory') }),
   z.object({ kind: z.literal('run') }),
+  /** What the assistant works on, in its own conversation only: the list, or one activity by its id. */
+  z.object({ kind: z.literal('activity'), activityId: z.string().nullable() }),
   /**
-   * Another conversation of the user beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
-   * its key is its kind. No name: the pill reads the conversation's current title.
+   * Another conversation of the user beside the one on screen: one per panel, its key is its kind. No name: the pill
+   * reads the conversation's current title.
    */
   z.object({ kind: z.literal('beside'), threadId: z.string() }),
   /** A document by its number alone: a colleague's one names no conversation. */
@@ -52,8 +55,8 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
   }),
   /**
-   * The MCP App widget of a call (chat-forms KD-5): its feed's source and the call's `callId`; the widget's name for the
-   * pill and its server for the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+   * The MCP App widget of a call: its feed's source and the call's `callId`; the widget's name for the pill and its
+   * server for the pill's tooltip.
    */
   z.object({
     kind: z.literal('mcp_app'),
@@ -62,13 +65,8 @@ const TabSchema = z.discriminatedUnion('kind', [
     name: z.string(),
     server: z.string(),
   }),
-  z.object({
-    kind: z.literal('schedule'),
-    scheduleId: z.string(),
-    name: z.string(),
-  }),
   /**
-   * A conversation file (file-preview KD-4): the conversation it is read through and the name for the pill. One tab
+   * A conversation file: the conversation it is read through and the name for the pill. One tab
    * per file, whichever feed or list opened it.
    */
   z.object({
@@ -89,7 +87,7 @@ const TabSchema = z.discriminatedUnion('kind', [
     agentId: z.string(),
     name: z.string(),
   }),
-  /** A tracker task from its card in the feed (tracker-chat KD-5). */
+  /** A task opened from the overview. */
   z.object({
     kind: z.literal('task'),
     taskId: z.string(),
@@ -101,21 +99,8 @@ export type PanelTab = z.infer<typeof TabSchema>;
 
 export type PanelTabKind = PanelTab['kind'];
 
-/** The views of the conversation: one tab each, a new open changes its params in place (AC-07.2, AC-07.3). */
-const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
-  'schema',
-  'outline',
-  'tasks',
-  'documents',
-  'files',
-  'memory',
-  'run',
-  'beside',
-]);
-
 /** Two tabs match when their keys do: a view of the conversation by its kind, an item by its kind and params. */
 export function tabKey(tab: PanelTab): string {
-  if (CONVERSATION_VIEWS.has(tab.kind)) return tab.kind;
   switch (tab.kind) {
     case 'document':
       return `document:${tab.documentId}`;
@@ -123,8 +108,6 @@ export function tabKey(tab: PanelTab): string {
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
     case 'mcp_app':
       return `mcp_app:${sourceKeyOf(tab.source)}:${tab.callId}`;
-    case 'schedule':
-      return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
     case 'agent':
@@ -139,7 +122,7 @@ export function tabKey(tab: PanelTab): string {
 }
 
 /**
- * «Сохранённые вкладки»: the tabs in order, the selected tab's key — null for the pinned Overview, which is never among
+ * Saved tabs: the tabs in order, the selected tab's key — null for the pinned Overview, which is never among
  * the tabs — and whether the panel is open.
  */
 const SavedPanelSchema = z.object({
@@ -155,7 +138,7 @@ const EMPTY: SavedPanel = { tabs: [], selected: null, open: false };
 const STORAGE_PREFIX = 'aos_panel_tabs:';
 
 /** One key per employee and conversation: the next employee of the browser does not get the tabs. */
-export const panelStorageKey = (userId: string, threadId: string): string =>
+const panelStorageKey = (userId: string, threadId: string): string =>
   `${STORAGE_PREFIX}${userId}:${threadId}`;
 
 /** The tabs of `moved` join those opened in `panel` meanwhile, which stay as they are. */
@@ -175,10 +158,12 @@ function joined(panel: SavedPanel, moved: SavedPanel): SavedPanel {
 function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
   const key = tabKey(tab);
   const index = panel.tabs.findIndex((other) => tabKey(other) === key);
+
   const tabs =
     index === -1
       ? [...panel.tabs, tab]
       : panel.tabs.map((other, at) => (at === index ? tab : other));
+
   return { tabs, selected: key, open: true };
 }
 
@@ -189,8 +174,10 @@ function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
 function withoutTab(panel: SavedPanel, key: string): SavedPanel {
   const index = panel.tabs.findIndex((tab) => tabKey(tab) === key);
   if (index === -1) return panel;
+
   const tabs = panel.tabs.filter((_, at) => at !== index);
   if (panel.selected !== key) return { ...panel, tabs };
+
   const next = tabs[index] ?? tabs[index - 1];
   return {
     tabs,
@@ -212,22 +199,26 @@ function withAdjacentTab(panel: SavedPanel, step: 1 | -1): SavedPanel {
 /** A value that does not parse reads as an empty panel; a selection the tabs do not hold reads as Overview. */
 function parseSavedPanel(raw: string | null): SavedPanel {
   if (raw === null) return EMPTY;
+
   let json: unknown;
+
   try {
     json = JSON.parse(raw);
   } catch {
-    // Not JSON: the same as a value the schema refuses (KD-3).
+    // Not JSON: the same as a value the schema refuses.
     return EMPTY;
   }
+
   const parsed = SavedPanelSchema.safeParse(json);
   if (!parsed.success) return EMPTY;
+
   const { tabs, selected, open } = parsed.data;
   const held = tabs.some((tab) => tabKey(tab) === selected);
   return { tabs, selected: held ? selected : null, open };
 }
 
 /**
- * Where an open from the screen asks focus to go (design-beside.md, KD-4): the selected pill (UXRD KD-7), or the beside
+ * Where an open from the screen asks focus to go: the selected pill, or the beside
  * conversation's field after "Ask aside". The tab row and the shelf's first focus take the request once.
  */
 export type PanelFocus = 'pill' | 'beside-composer';
@@ -260,7 +251,8 @@ export type PanelStore = StoreApi<PanelState> & {
   move: (from: SeedTarget, to: SeedTarget) => void;
   /**
    * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
-   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved value only (KD-2).
+   * pill by default, or by null leaves focus to the caller. A conversation not on screen gets the tab in its saved
+   * value only.
    */
   open: (
     threadId: string | null,
@@ -307,9 +299,9 @@ type PanelLogger = {
 };
 
 /**
- * The panel of the conversation on screen (feed-widgets KD-2, KD-3; shell-store pattern, «Исключение»): its tabs, the
- * selected one and whether it is open, written whole to the conversation's key of `storage` after every change and
- * read when the conversation on screen changes. The Next server never reads it: the state starts empty.
+ * The panel of the conversation on screen: its tabs, the selected one and whether it is open, written whole to the
+ * conversation's key of `storage` after every change and read when the conversation on screen changes. The Next server
+ * never reads it: the state starts empty.
  */
 export function createPanelStore({
   logger,
@@ -330,6 +322,7 @@ export function createPanelStore({
     shownDocument: null,
     material: 'unseen',
   }));
+
   const openers = new Map<string, HTMLElement>();
   /** The closed tabs of each place, the last closed at the end; never saved, so a reload forgets them. */
   const closed = new Map<SeedTarget, readonly PanelTab[]>();
@@ -337,8 +330,10 @@ export function createPanelStore({
 
   const read = (place: SeedTarget): SavedPanel => {
     if (isNewChatTarget(place)) return newChats.get(place) ?? EMPTY;
+
     const { user } = currentUser.getState();
     if (user === null) return EMPTY;
+
     try {
       return parseSavedPanel(
         storage().getItem(panelStorageKey(user.id, place)),
@@ -348,6 +343,7 @@ export function createPanelStore({
         threadId: place,
         error: String(error),
       });
+
       return EMPTY;
     }
   };
@@ -358,12 +354,15 @@ export function createPanelStore({
       selected: panel.selected,
       open: panel.open,
     };
+
     if (isNewChatTarget(place)) {
       newChats.set(place, value);
       return;
     }
+
     const { user } = currentUser.getState();
     if (user === null) return;
+
     try {
       storage().setItem(panelStorageKey(user.id, place), JSON.stringify(value));
     } catch (error) {
@@ -382,6 +381,7 @@ export function createPanelStore({
   ): void => {
     const state = store.getState();
     const panel = next(state);
+
     store.setState({
       material,
       shownDocument:
@@ -390,6 +390,7 @@ export function createPanelStore({
       selected: panel.selected,
       open: panel.open,
     });
+
     write(state.place, panel);
   };
 
@@ -419,11 +420,14 @@ export function createPanelStore({
   ): void => {
     const key = tabKey(tab);
     if (opener != null) openers.set(openerKey(threadId, key), opener);
+
     const state = store.getState();
     if (threadId !== state.threadId) {
       if (threadId !== null) write(threadId, withTab(read(threadId), tab));
+
       return;
     }
+
     change((panel) => withTab(panel, tab));
     store.setState({ focusPending: focus });
   };
@@ -431,29 +435,21 @@ export function createPanelStore({
   // The saved tabs are known by the employee's id, which arrives after the first screen.
   currentUser.subscribe(({ user }, before) => {
     if (user === null || user.id === before.user?.id) return;
+
     const { place } = store.getState();
     if (!isNewChatTarget(place)) store.setState(opened(place));
-    try {
-      // Tabs once saved without the employee are readable by anyone in the browser.
-      for (const key of Object.keys(storage()))
-        if (key.startsWith(STORAGE_PREFIX) && key.split(':').length === 2)
-          storage().removeItem(key);
-    } catch (error) {
-      logger.warn('[shell] old panel tabs not removed', {
-        error: String(error),
-      });
-    }
   });
 
   return Object.assign(store, {
     show: (place: SeedTarget): void => {
       const { place: left, visit } = store.getState();
-      if (left !== place)
+      if (left !== place) {
         store.setState({
           ...opened(place),
           ...onScreen(place),
           visit: visit + 1,
         });
+      }
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
       const moved = read(from);
@@ -464,6 +460,7 @@ export function createPanelStore({
         write(to, panel);
         if (place === to) store.setState(opened(to));
       }
+
       newChats.delete(from);
       closed.set(to, [...(closed.get(to) ?? []), ...(closed.get(from) ?? [])]);
       closed.delete(from);
@@ -483,8 +480,10 @@ export function createPanelStore({
     close: (key: string): void => {
       const { place, tabs, selected, material } = store.getState();
       const tab = tabs.find((candidate) => tabKey(candidate) === key);
-      if (tab !== undefined)
+      if (tab !== undefined) {
         closed.set(place, [...(closed.get(place) ?? []), tab]);
+      }
+
       change(
         (panel) => withoutTab(panel, key),
         key === selected ? 'offered' : material,
@@ -497,6 +496,7 @@ export function createPanelStore({
       const stack = closed.get(place);
       const tab = stack?.at(-1);
       if (stack === undefined || tab === undefined) return;
+
       closed.set(place, stack.slice(0, -1));
       const key = tabKey(tab);
       // The open tab keeps its params: a beside conversation opened since is not swapped for the closed one.
@@ -504,10 +504,12 @@ export function createPanelStore({
         change((panel) => ({ ...panel, selected: key, open: true }));
         return;
       }
+
       open(threadId, tab);
     },
     toggle: (): void => {
       const { material } = store.getState();
+
       change(
         (panel) => ({ ...panel, open: !panel.open }),
         material === 'unseen' ? 'offered' : material,
@@ -518,8 +520,9 @@ export function createPanelStore({
       documentId: number,
       shown: ShownDocument | null,
     ): void => {
-      if (store.getState().place === place)
+      if (store.getState().place === place) {
         store.setState({ shownDocument: shown && { ...shown, documentId } });
+      }
     },
     dismissMaterial: (): void => store.setState({ material: 'dismissed' }),
     openerOf: (key: string): HTMLElement | null => {
@@ -553,9 +556,12 @@ export function openMaterialOf(
   place: SeedTarget,
 ): OpenMaterial | null {
   if (state.place !== place || state.material !== 'offered') return null;
+
   const tab = selectedTabOf(state);
-  if (tab?.kind === 'file')
+  if (tab?.kind === 'file') {
     return { kind: 'file', fileId: tab.fileId, name: tab.name };
+  }
+
   const { shownDocument } = state;
   return tab?.kind === 'document' &&
     shownDocument?.documentId === tab.documentId
@@ -570,8 +576,10 @@ export function screenOf(
 ): Exclude<Screen, { kind: 'thread' }> | undefined {
   const material = openMaterialOf(state, place);
   if (material === null) return undefined;
-  if (material.kind === 'file')
+  if (material.kind === 'file') {
     return { kind: 'file', fileId: material.fileId };
+  }
+
   const { documentId, version } = material;
   return version === null
     ? undefined

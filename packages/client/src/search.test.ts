@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import {
   conversationMatch,
   searchResponse,
 } from '@overture-os/contracts/testing';
+
 import { createFeedTargetStore } from './feed-target-store';
 import { createSearchStore } from './search';
 
@@ -25,7 +27,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// chat-elements KD-5, AC-15.2, Flow 2: the conversation search of the find bar. Red when a next page loses the
+// the conversation search of the find bar. Red when a next page loses the
 // conversation and brings places of other conversations, when a title match is counted as a place in the feed, or
 // when `scope(null)` leaves the old text and matches behind.
 describe('createSearchStore — a search scoped to one conversation', () => {
@@ -45,7 +47,9 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       .mockResolvedValueOnce(
         searchResponse([conversationMatch({ threadId: 't-1', seq: 2 })]),
       );
+
     const feedTargets = createFeedTargetStore();
+
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets,
@@ -61,9 +65,11 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       ['payment', { archived: false, threadId: 't-1' }],
       ['payment', { cursor: 'cursor-2', archived: false, threadId: 't-1' }],
     ]);
+
     expect(store.getState().matches.map((match) => match.seq)).toEqual([
       9, 5, 2,
     ]);
+
     expect(feedTargets.getState().target).toEqual({
       kind: 'place',
       source: { kind: 'thread', threadId: 't-1' },
@@ -79,12 +85,14 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       .mockResolvedValue(
         searchResponse([conversationMatch({ threadId: 't-1', seq: 4 })]),
       );
+
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets: createFeedTargetStore(),
       panel: { open: vi.fn() },
       logger,
     });
+
     store.scope('t-1');
     await typeAndSettle(store, 'payment');
 
@@ -98,5 +106,38 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       nextCursor: null,
       openedKey: null,
     });
+  });
+});
+
+describe('createSearchStore — answers out of order', () => {
+  it('keeps the matches of the last typed text when an older answer arrives late', async () => {
+    const older = Promise.withResolvers<ReturnType<typeof searchResponse>>();
+
+    const searchConversations = vi
+      .fn()
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce(
+        searchResponse([conversationMatch({ threadId: 't-2', seq: 4 })]),
+      );
+
+    const store = createSearchStore({
+      api: { searchConversations },
+      feedTargets: createFeedTargetStore(),
+      panel: { open: vi.fn() },
+      logger,
+    });
+
+    await typeAndSettle(store, 'pay');
+    await typeAndSettle(store, 'payment');
+
+    older.resolve(
+      searchResponse([conversationMatch({ threadId: 't-3', seq: 2 })]),
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().matches.map((match) => match.threadId)).toEqual([
+      't-2',
+    ]);
   });
 });

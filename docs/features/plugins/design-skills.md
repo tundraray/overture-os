@@ -89,7 +89,7 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | порт `RecordLibrary`, `LibraryService`, `LibraryRecords.visible` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | один список для всех читателей; `skills` берёт id версий из пар; `resolveByName` удаляется (KD-1, KD-2) |
 | `chatListing`, `inRootLaunchSet` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | скилл — только по флагу, свой тоже; в сессиях кроме чата — на строках скиллов (KD-3) |
-| `catalogueLines` у `BaseAgent`, `Agent`, `ChatAgent` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | каталог и запускаемые агенты — из одного списка шага (KD-2) |
+| `catalogueLines` у `ModelAgent`, `Agent`, `ChatAgent` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | каталог и запускаемые агенты — из одного списка шага (KD-2) |
 | разделы предзагруженных скиллов | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | после личной инструкции; их несёт и запрос сводки (KD-4) |
 | `read_skill` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | один путь поиска по списку, поле `part`, строки частей и скриптов в результате |
 | `createScriptTool`, `CodeRun` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | reused | скрипт скилла — тот же инструмент скрипта с префиксом id скилла |
@@ -264,7 +264,7 @@ config:
 flowchart TB
     entry(["▶ runtime отдаёт шаг"])
     subgraph apibox["api"]
-        step["1 · шаг модели<br/>BaseAgent"]
+        step["1 · шаг модели<br/>ModelAgent"]
         lib["2 · список владельца<br/>LibraryService"]
         decl["3 · инструменты шага<br/>stepToolsOf"]
         listing["4 · каталог<br/>chatListing"]

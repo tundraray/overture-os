@@ -1,7 +1,10 @@
 'use client';
 
-import { cn } from '../../../utils';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
+import {
+  useScrollLock,
+  type ReasoningMessagePartComponent,
+} from '@assistant-ui/react';
+import { BrainIcon } from 'lucide-react';
 import {
   createContext,
   memo,
@@ -10,22 +13,19 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useIsomorphicLayoutEffect } from '../../../use-isomorphic-layout-effect';
-import { useSecondsSince } from '../../../use-seconds-since';
-import {
-  useScrollLock,
-  type ReasoningMessagePartComponent,
-} from '@assistant-ui/react';
-import { BrainIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn, useIsomorphicLayoutEffect, useSecondsSince } from '../../../lib';
 import { MarkdownText } from '../content/markdown-text';
 
-/** The row disclosure (foundations, Motion: 200 ms). */
+/** The row disclosure. */
 const ANIMATION_DURATION = 200;
 
 const ReasoningPreviewContext = createContext(false);
@@ -47,8 +47,10 @@ export function ReasoningRoot({
   const isOpen = userOpen ?? streaming;
 
   const prevStreamingRef = useRef(streaming);
+
   useIsomorphicLayoutEffect(() => {
     if (prevStreamingRef.current === streaming) return;
+
     prevStreamingRef.current = streaming;
     if (userOpen === null) lockScroll();
   }, [streaming, userOpen, lockScroll]);
@@ -71,11 +73,7 @@ export function ReasoningRoot({
   );
 }
 
-function ReasoningFade({
-  side = 'bottom',
-  className,
-  ...props
-}: React.ComponentProps<'div'> & { side?: 'top' | 'bottom' }) {
+function ReasoningFade({ side = 'bottom' }: { side?: 'top' | 'bottom' }) {
   if (side === 'top') {
     return (
       <div
@@ -85,9 +83,7 @@ function ReasoningFade({
           'bg-[linear-gradient(to_bottom,var(--color-background),transparent)]',
           'fade-in-0 animate-in',
           'animation-duration-(--duration-normal)',
-          className,
         )}
-        {...props}
       />
     );
   }
@@ -100,9 +96,7 @@ function ReasoningFade({
         'bg-[linear-gradient(to_top,var(--color-background),transparent)]',
         'fade-in-0 animate-in',
         'animation-duration-(--duration-normal)',
-        className,
       )}
-      {...props}
     />
   );
 }
@@ -110,9 +104,7 @@ function ReasoningFade({
 function ReasoningTrigger({
   active,
   duration,
-  className,
-  ...props
-}: React.ComponentProps<typeof CollapsibleTrigger> & {
+}: {
   active?: boolean;
   duration?: number | undefined;
 }) {
@@ -121,8 +113,7 @@ function ReasoningTrigger({
   return (
     <CollapsibleTrigger
       data-slot="reasoning-trigger"
-      className={cn(TIMELINE_ROW_CLASS, className)}
-      {...props}
+      className={TIMELINE_ROW_CLASS}
     >
       <BrainIcon
         aria-hidden
@@ -143,10 +134,12 @@ function ReasoningTrigger({
 }
 
 function ReasoningContent({
-  className,
+  busy,
   children,
-  ...props
-}: React.ComponentProps<typeof CollapsibleContent>) {
+}: {
+  busy: boolean;
+  children: React.ReactNode;
+}) {
   const isPreview = useContext(ReasoningPreviewContext);
 
   return (
@@ -160,9 +153,8 @@ function ReasoningContent({
         'data-closed:fill-mode-forwards',
         'data-closed:pointer-events-none',
         '[--tw-duration:var(--duration-normal)]',
-        className,
       )}
-      {...props}
+      aria-busy={busy}
     >
       <ReasoningFade side="top" />
       {children}
@@ -171,17 +163,14 @@ function ReasoningContent({
   );
 }
 
-function ReasoningText({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<'div'>) {
+function ReasoningText({ children }: { children: React.ReactNode }) {
   const isPreview = useContext(ReasoningPreviewContext);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isPreview) return;
+
     const scrollEl = scrollRef.current;
     const contentEl = contentRef.current;
     if (!scrollEl || !contentEl) return;
@@ -189,6 +178,7 @@ function ReasoningText({
     let pinned = true;
     let lastScrollTop = scrollEl.scrollTop;
     let lastScrollHeight = scrollEl.scrollHeight;
+
     const isAtBottom = () =>
       Math.abs(
         scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight,
@@ -196,8 +186,10 @@ function ReasoningText({
 
     const pin = () => {
       if (!pinned) return;
+
       scrollEl.scrollTop = scrollEl.scrollHeight;
     };
+
     // A pin's own scroll event can arrive after new content grew the scroll
     // height and read as "not at bottom"; only an upward move at unchanged
     // scroll height is user intent.
@@ -210,6 +202,7 @@ function ReasoningText({
       ) {
         pinned = false;
       }
+
       lastScrollTop = scrollEl.scrollTop;
       lastScrollHeight = scrollEl.scrollHeight;
     };
@@ -218,6 +211,7 @@ function ReasoningText({
     scrollEl.addEventListener('scroll', onScroll);
     const observer = new ResizeObserver(pin);
     observer.observe(contentEl);
+
     return () => {
       scrollEl.removeEventListener('scroll', onScroll);
       observer.disconnect();
@@ -228,11 +222,7 @@ function ReasoningText({
     <div
       ref={scrollRef}
       data-slot="reasoning-text"
-      className={cn(
-        'relative z-0 max-h-64 overflow-y-auto py-1 text-ui text-pretty',
-        className,
-      )}
-      {...props}
+      className="relative z-0 max-h-64 overflow-y-auto py-1 text-ui text-pretty"
     >
       <div ref={contentRef} className="guide-line space-y-2 pe-2">
         {children}
@@ -258,6 +248,7 @@ export function ReasoningBody({
     timing?.completedAt === undefined
       ? undefined
       : Math.round((timing.completedAt - timing.startedAt) / 1000);
+
   return (
     <>
       {streaming && timing && timing.completedAt === undefined ? (
@@ -265,7 +256,7 @@ export function ReasoningBody({
       ) : (
         <ReasoningTrigger active={streaming} duration={duration} />
       )}
-      <ReasoningContent aria-busy={streaming}>
+      <ReasoningContent busy={streaming}>
         <ReasoningText>{children}</ReasoningText>
       </ReasoningContent>
     </>

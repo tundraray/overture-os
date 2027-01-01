@@ -1,15 +1,17 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { createShellStatusStore } from './shell-status-store';
-import { threadsApiClient } from './threads-api-client';
+
 import { createPlacesStore, type OperationNotifier } from './places-store';
+import { createShellStatusStore } from './shell-status-store';
 import { server } from './test-setup';
+import { threadsApiClient } from './threads-api-client';
 
 const API = 'http://api.test';
 const logger = { info: () => {}, warn: () => {}, error: () => {} };
 
 function setup() {
   const status = createShellStatusStore();
+
   const notify: OperationNotifier = {
     renameFailed: vi.fn(),
     deleted: vi.fn(),
@@ -21,6 +23,7 @@ function setup() {
     sectionSaveFailed: vi.fn(),
     sectionDeleteFailed: vi.fn(),
   };
+
   const places = createPlacesStore({
     api: threadsApiClient,
     notify: (notice) => notify[notice](),
@@ -28,6 +31,7 @@ function setup() {
     status,
     feeds: { forget: vi.fn() },
   });
+
   return { places, status, notify };
 }
 
@@ -40,12 +44,14 @@ describe('places store — conversation operations', () => {
           HttpResponse.json({}, { status: 500 }),
         ),
       );
+
       const { places, notify } = setup();
 
       await expect(places.rename('a', 'New title')).rejects.toMatchObject({
         kind: 'http',
         status: 500,
       });
+
       expect(notify.renameFailed).toHaveBeenCalledOnce();
     });
   });
@@ -57,6 +63,7 @@ describe('places store — conversation operations', () => {
           HttpResponse.json({}, { status: 404 }),
         ),
       );
+
       const { places, notify, status } = setup();
       status.getState().setHistory('a', 'ready');
 
@@ -75,6 +82,7 @@ describe('places store — conversation operations', () => {
           HttpResponse.json({}, { status: 500 }),
         ),
       );
+
       const { places, notify, status } = setup();
       status.getState().setHistory('a', 'ready');
 

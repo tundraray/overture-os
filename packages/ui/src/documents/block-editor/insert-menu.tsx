@@ -1,14 +1,6 @@
 'use client';
 
 import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from 'react';
-import {
   Code,
   Heading,
   List,
@@ -19,17 +11,25 @@ import {
   TextQuote,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useTranslations } from 'use-intl';
-import { SEARCH_EMPTY } from '../../combobox';
-import { DROPDOWN_MENU_ROW } from '../../dropdown-menu';
-import { TextPopover } from '../../popover';
+
+import { DROPDOWN_MENU_ROW, SEARCH_EMPTY, TextPopover } from '../../elements';
+import { foldForMatch } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import type { InsertKind } from './insert-block';
 import type { InsertMenu as OpenInsertMenu } from './text-menus';
 import { textPlace } from './text-place';
 
-const ITEMS: ReadonlyArray<{ kind: InsertKind; Icon: LucideIcon }> = [
+const ITEMS: readonly { kind: InsertKind; Icon: LucideIcon }[] = [
   { kind: 'heading', Icon: Heading },
   { kind: 'bulletList', Icon: List },
   { kind: 'numberedList', Icon: ListOrdered },
@@ -64,8 +64,9 @@ export function InsertMenu({
   const items = /^\s/.test(query)
     ? []
     : ITEMS.filter(({ kind }) =>
-        t(kind).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+        foldForMatch(t(kind)).includes(foldForMatch(query)),
       );
+
   const shown = items.length > 0 || !/\s/.test(query);
   const index = picked.query === query ? picked.index : 0;
   const optionId = (kind: InsertKind): string => `${listId}-${kind}`;
@@ -84,19 +85,25 @@ export function InsertMenu({
       menus.insert(current.kind);
       return true;
     }
+
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step === undefined) return false;
+
     setPicked({
       query,
       index: (index + step + items.length) % items.length,
     });
+
     return true;
   };
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!takeKey(event)) return;
+
     event.preventDefault();
     event.stopPropagation();
   });
+
   useEffect(() => {
     const { element } = editor;
     const listen = (event: KeyboardEvent): void => onKeyDown(event);
@@ -107,9 +114,11 @@ export function InsertMenu({
   // The text keeps focus, and a screen reader hears the picked row through it.
   useLayoutEffect(() => {
     if (currentId === null) return;
+
     view.dom.setAttribute('aria-controls', listId);
     view.dom.setAttribute('aria-activedescendant', currentId);
     document.getElementById(currentId)?.scrollIntoView({ block: 'nearest' });
+
     return () => {
       view.dom.removeAttribute('aria-controls');
       view.dom.removeAttribute('aria-activedescendant');
@@ -117,6 +126,7 @@ export function InsertMenu({
   }, [view, listId, currentId]);
 
   if (!shown) return null;
+
   return (
     <TextPopover
       anchor={anchor}

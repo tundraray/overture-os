@@ -1,9 +1,8 @@
 import type { ProviderAdapter } from './providers/adapters';
 
 /**
- * The named reason of a provider rejection (design-core.md;
- * runtime-fixes design-steps.md KD-4 for `context_overflow`). `provider_error` is any other status: the chat
- * reports it as `model_error`, the embeddings as it is.
+ * The named reason of a provider rejection. `provider_error` is any other status: the chat reports it as
+ * `model_error`, the embeddings as it is.
  */
 export type ProviderRejectionReason =
   | 'provider_key_rejected'
@@ -16,7 +15,7 @@ export type ProviderRejectionReason =
 export interface ProviderError {
   readonly statusCode: number | null;
   readonly reason: ProviderRejectionReason;
-  /** The provider's error body as it came, for the log only (AC-04.2); `null` when there is none. */
+  /** The provider's error body as it came, for the log only; `null` when there is none. */
   readonly responseBody: string | null;
 }
 
@@ -39,8 +38,10 @@ function reasonOf(
     statusCode === TOO_MANY_REQUESTS ||
     statusCode === REQUEST_TIMEOUT ||
     statusCode >= SERVER_ERROR_MIN
-  )
+  ) {
     return 'provider_unavailable';
+  }
+
   return 'provider_error';
 }
 
@@ -55,11 +56,14 @@ export function classifyRejection(
   adapter: Pick<ProviderAdapter, 'contextOverflow' | 'toolsRejected'>,
 ): ProviderError | null {
   if (!(error instanceof Error) || error.name !== API_CALL_ERROR) return null;
+
   const statusCode = 'statusCode' in error ? error.statusCode : undefined;
+
   const body =
     'responseBody' in error && typeof error.responseBody === 'string'
       ? error.responseBody
       : null;
+
   if (typeof statusCode !== 'number') {
     return {
       statusCode: null,
@@ -67,6 +71,7 @@ export function classifyRejection(
       responseBody: body,
     };
   }
+
   return {
     statusCode,
     reason: reasonOf(statusCode, body ?? '', adapter),

@@ -1,40 +1,42 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  ModelList,
-  type ModelListState,
-  type ModelListRow,
-  Field,
-  FieldError,
-  FieldLabel,
-  grantRules,
-  quotaUsdOf,
-  type GrantValues,
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-} from '@overture-os/ui';
 import { useLocale, useTranslations } from 'next-intl';
+
 import type {
   CreateGrantBody,
   Grant,
   GrantEffect,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminTextField,
+  catalogueReadiness,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  grantRules,
+  modelListRow,
+  modelOptions,
+  quotaUsdOf,
+  type GrantValues,
+  type ModelListState,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { ModelField } from '../models/model-field';
 
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };
 
-/** DC-12: the models the holder already has with this effect; the dialog offers them as "already given" (MC-20). */
+/** The holder as the grants' requests name it. */
+export const holderQuery = (
+  holder: GrantHolderRef,
+): { roleId: string } | { userId: string } =>
+  holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
+
+/** The models the holder already has with this effect; the dialog offers them as "already given". */
 function heldModels(
   grants: readonly Grant[],
   effect: GrantEffect,
@@ -52,22 +54,26 @@ function grantBody(
   effect: GrantEffect,
   values: GrantValues,
 ): CreateGrantBody {
-  const holderId =
-    holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
   const quotaUsd = values.quota === null ? null : quotaUsdOf(values.quota);
   return {
-    ...holderId,
+    ...holderQuery(holder),
     effect,
     target: { kind: 'model', model: values.model },
     ...(quotaUsd === null ? {} : { quotaUsd }),
   };
 }
 
+function listStateOf(failed: boolean, loading: boolean): ModelListState {
+  if (failed) return 'error';
+
+  return loading ? 'loading' : 'ready';
+}
+
 type GrantDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   holder: GrantHolderRef;
-  /** `deny` only for a user (MC-25 "Deny a model"). */
+  /** `deny` only for a user ("Deny a model"). */
   effect: GrantEffect;
   /** The holder's grants: models already held with `effect` are offered as "already given". */
   grants: readonly Grant[];
@@ -75,7 +81,7 @@ type GrantDialogProps = {
   onSaved: () => void;
 };
 
-/** UXRD GR-01: one dialog for a role's grant, a personal grant and a personal deny. */
+/** One dialog for a role's grant, a personal grant and a personal deny. */
 export function GrantDialog({
   open,
   onOpenChange,
@@ -108,12 +114,15 @@ function GrantForm({
   const tModels = useTranslations('admin.models');
   const locale = useLocale();
   const models = useResource(adminApi.models.list, 'models');
+
   const providers = useResource(
     adminApi.modelProviders.list,
     'model-providers',
   );
+
   const held = heldModels(grants, effect);
-  // MK-07: chat models that work, a model without tools too (AC-06.3); one already held cannot be chosen (MC-20).
+
+  // chat models that work, a model without tools too; one already held cannot be chosen.
   const modelRows = modelOptions({
     models: models.data ?? [],
     purpose: 'chat',
@@ -125,15 +134,16 @@ function GrantForm({
     ...modelListRow(tModels, option),
     unavailable: held.has(option.value) ? t('dialog.held') : null,
   }));
+
   const failed = [models, providers].filter(
     (resource) => resource.status === 'error',
   );
-  const listState: ModelListState =
-    failed.length > 0
-      ? 'error'
-      : models.data === undefined || providers.data === undefined
-        ? 'loading'
-        : 'ready';
+
+  const listState = listStateOf(
+    failed.length > 0,
+    models.data === undefined || providers.data === undefined,
+  );
+
   const initialValues: GrantValues = {
     model: '',
     quota: effect === 'allow' ? '' : null,
@@ -157,8 +167,9 @@ function GrantForm({
           <ModelField
             {...form.field('model')}
             label={t('dialog.model')}
-            value={form.values.model}
-            onChange={(model) => form.set('model', model)}
+            value={form.values.model === '' ? null : form.values.model}
+            pinned={null}
+            onChange={(model) => form.set('model', model ?? '')}
             rows={modelRows}
             state={listState}
             onRetry={() => failed.forEach((resource) => resource.reload())}
@@ -177,56 +188,5 @@ function GrantForm({
         </>
       )}
     </AdminForm>
-  );
-}
-
-type ModelFieldProps = {
-  id: string;
-  label: string;
-  error: string | undefined;
-  /** `''` — nothing chosen yet. */
-  value: string;
-  onChange: (value: string) => void;
-  rows: readonly ModelListRow[];
-  state: ModelListState;
-  onRetry: () => void;
-  disabled: boolean;
-};
-
-/** «Model» of the grant (enterprise-access GR-01, model-catalogue MK-07): label, `ModelList` in a form field, field error. */
-function ModelField({
-  id,
-  label,
-  error,
-  value,
-  onChange,
-  rows,
-  state,
-  onRetry,
-  disabled,
-}: ModelFieldProps) {
-  const errorId = `${id}-error`;
-  return (
-    <Field data-invalid={error !== undefined} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
-        {label}
-      </FieldLabel>
-      <ModelList
-        variant="field"
-        id={id}
-        rows={rows}
-        selected={value === '' ? null : value}
-        pinned={null}
-        onSelect={(next) => onChange(next ?? '')}
-        state={state}
-        onRetry={onRetry}
-        disabled={disabled}
-        invalid={error !== undefined}
-        describedBy={error !== undefined ? errorId : undefined}
-      />
-      <FieldError id={errorId} className={CAPTION}>
-        {error}
-      </FieldError>
-    </Field>
   );
 }

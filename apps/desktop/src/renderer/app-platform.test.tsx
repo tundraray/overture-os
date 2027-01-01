@@ -1,15 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import {
-  createShellServices,
-  formats,
-  uiMessages,
-  useAttentionNotifications,
-  type AttentionNotificationsInput,
-} from '@overture-os/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+
 import { ThreadSummarySchema } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
+import { createShellServices, formats, uiMessages } from '@overture-os/ui';
+import {
+  useAttentionNotifications,
+  type AttentionNotificationsInput,
+} from '@overture-os/ui/testing';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';
@@ -17,6 +17,7 @@ import { DESKTOP_SECTIONS } from './sections';
 import { createWindowTabs } from './window-tabs';
 
 const NOW = '2026-10-28T10:00:00.000Z';
+
 const thread = ThreadSummarySchema.parse({
   id: 't1',
   title: 'Budget',
@@ -29,6 +30,7 @@ const thread = ThreadSummarySchema.parse({
   pinned: false,
   sectionId: null,
   archivedAt: null,
+  executor: null,
 });
 
 afterEach(() => {
@@ -59,6 +61,7 @@ it.each([
   async ({ open, focused, shown }) => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
     const notifications: unknown[] = [];
+
     Object.assign(window, {
       desktop: {
         showNotification: async (notification: unknown) => {
@@ -68,10 +71,13 @@ it.each([
         onNotificationClick: () => () => {},
       },
     });
+
     const decided: string[] = [];
+
     let attention: Parameters<
       AttentionNotificationsInput['live']['onAttention']
     >[0] = () => {};
+
     const input: AttentionNotificationsInput = {
       live: {
         onAttention: (listener) => {
@@ -86,15 +92,18 @@ it.each([
       openPath: () => {},
       logger: { info: (text) => decided.push(text), error: vi.fn() },
     };
+
     function Shell() {
       useAttentionNotifications(input);
       return null;
     }
+
     const services = createShellServices({
       logger,
       notifications: createNotificationsStore(),
       sections: DESKTOP_SECTIONS,
     });
+
     render(
       <IntlProvider locale="en" messages={uiMessages.en} formats={formats}>
         <DesktopAppPlatform

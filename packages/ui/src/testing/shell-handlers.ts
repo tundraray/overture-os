@@ -1,3 +1,5 @@
+import { http, HttpResponse } from 'msw';
+
 import type {
   AgentNode,
   AgentTasksView,
@@ -5,21 +7,20 @@ import type {
   McpConnection,
   MentionOptionsResponse,
   MyModels,
+  PluginActions,
   ProjectListResponse,
   PromptHistoryResponse,
   RecordSummary,
-  ScheduleListResponse,
   SpendResponse,
   ThreadDocumentsView,
   ThreadFilesResponse,
 } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
-import { http, HttpResponse } from 'msw';
 
 /**
  * Reads the shell makes on every mount whatever the test is about: the signed-in user (also the probe of a closed live
  * stream), the count of waiting decisions, the month's spend, the user's MCP connections, the agents of a thread in the
- * delete dialog, the user's models, the library list behind the record labels, the projects, and the lists of the panel and its
+ * delete dialog, the user's models, the library list behind the record labels, the shipped plugins, the projects, and the lists of the panel and its
  * Overview. A test replaces one with `server.use(...)`.
  */
 export const shellHandlers = [
@@ -45,9 +46,6 @@ export const shellHandlers = [
   http.get('/api/threads/:threadId/files', () =>
     HttpResponse.json({ files: [] } satisfies ThreadFilesResponse),
   ),
-  http.get('/api/schedules', () =>
-    HttpResponse.json({ schedules: [] } satisfies ScheduleListResponse),
-  ),
   http.get('/api/mentions', () =>
     HttpResponse.json({
       conversations: [],
@@ -70,6 +68,9 @@ export const shellHandlers = [
       models: [],
       startModel: null,
     } satisfies MyModels),
+  ),
+  http.get('/api/plugin-actions', () =>
+    HttpResponse.json([] satisfies PluginActions[]),
   ),
   http.get('/api/projects', () =>
     HttpResponse.json({ projects: [] } satisfies ProjectListResponse),

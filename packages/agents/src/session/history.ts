@@ -1,17 +1,18 @@
-import {
-  CALL_RECORD_KINDS,
-  type ChipRecord,
-  chosenRecords,
-  type HistoryEntryKind,
-  HistoryEntryKindSchema,
-} from '@overture-os/contracts';
-import { type MessageRow, MessagesRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  CALL_RECORD_KINDS,
+  chosenRecords,
+  HistoryEntryKindSchema,
+  type ChipRecord,
+  type HistoryEntryKind,
+} from '@overture-os/contracts';
+import { MessagesRepository, type MessageRow } from '@overture-os/db';
+
+import {
   callIdOf,
-  type HistoryContent,
   HistoryContentSchemas,
+  type HistoryContent,
   type HistoryEntry,
 } from './history-entries';
 
@@ -24,17 +25,19 @@ export type NewHistoryEntry = {
 }[HistoryEntryKind];
 
 /** A record of one call (`CALL_RECORD_KINDS`). */
-type CallRecord = Extract<
+export type CallRecord = Extract<
   HistoryEntry,
   { kind: (typeof CALL_RECORD_KINDS)[number] }
 >;
 
 /**
- * The kinds the user does not read as entries: call records, which `history` folds onto the call's state, and
- * platform messages, which only the model reads.
+ * The kinds the user does not read as entries: the records of a call after its opening, which `history` folds onto the
+ * call's state, a procedure's operations, and platform messages, which only the model reads.
  */
 const HIDDEN_KINDS = [
-  ...CALL_RECORD_KINDS.filter((kind) => kind !== 'tool_result'),
+  ...CALL_RECORD_KINDS.filter(
+    (kind) => kind !== 'tool_result' && kind !== 'action_call',
+  ),
   'platform_message',
 ] as const;
 
@@ -87,31 +90,34 @@ export class History {
     entries: readonly NewHistoryEntry[],
   ): Promise<HistoryEntry[]> {
     if (entries.length === 0) return [];
+
     const lastSeq = await this.rows.lastSeq(taskId);
+
     const rows = await this.rows.insert(
       entries.map((entry, index) => ({
         conversationId: taskId,
         seq: lastSeq + index + 1,
         kind: entry.kind,
         content: entry.content,
-        callId: callIdOf(entry.content),
+        callId: callIdOf(entry),
       })),
     );
+
     return rows.sort((a, b) => a.seq - b.seq).map(toEntry);
   }
 
   /**
    * What a step works on: the entries after the boundary of the last `compaction` — its tail, the compaction
-   * entry and what follows it (context-compaction KD-5) — or all of them before the first one. The model sees
-   * nothing earlier (KD-7), and no open call is earlier: a compaction is written only when every call is closed.
+   * entry and what follows it — or all of them before the first one. The model sees
+   * nothing earlier, and the only open calls earlier are the parked ones (`readParkedCalls`).
    */
   async visible(taskId: string): Promise<HistoryEntry[]> {
     return (await this.rows.visible(taskId)).map(toEntry);
   }
 
-  /** The entries appended after `seq`, in order: what a kept agent takes in after its step's commit. */
-  async after(taskId: string, seq: number): Promise<HistoryEntry[]> {
-    return (await this.rows.after(taskId, seq)).map(toEntry);
+  /** Every entry, in order. */
+  async all(taskId: string): Promise<HistoryEntry[]> {
+    return (await this.rows.all(taskId)).map(toEntry);
   }
 
   /** A page for the user: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
@@ -126,7 +132,7 @@ export class History {
   }
 
   /**
-   * A window for the user read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
+   * A window for the user read backwards: the last `limit` shown entries before `beforeSeq`
    * (of the whole history without it), in order.
    */
   async pageBefore(
@@ -140,11 +146,28 @@ export class History {
       limit,
       HIDDEN_KINDS,
     );
+
     // The hidden kinds are filtered out by the query, which reads newest first.
     return rows.reverse().map(toEntry) as PageEntry[];
   }
 
-  /** The successful results of the named tools and the user's first message after each, in order (KD-6). */
+  /** The last `limit` entries before `beforeSeq` with the cards of the calls, in order, whatever was compacted since. */
+  async cardsPageBefore(
+    taskId: string,
+    beforeSeq: number | undefined,
+    limit: number,
+  ): Promise<HistoryEntry[]> {
+    const rows = await this.rows.pageBefore(
+      taskId,
+      beforeSeq,
+      limit,
+      HIDDEN_KINDS.filter((kind) => kind !== 'tool_confirmation'),
+    );
+
+    return rows.reverse().map(toEntry);
+  }
+
+  /** The successful results of the named tools and the user's first message after each, in order. */
   async successfulResults(
     taskId: string,
     tools: readonly string[],
@@ -160,18 +183,19 @@ export class History {
   }
 
   /**
-   * The session's assignment: the text of its `task` entry, its first own entry (data-model design-agents.md,
-   * KD-6). A session without one is broken.
+   * The session's assignment: the text of its `task` entry, its first own entry. A session without one is broken.
    */
   async taskText(taskId: string): Promise<string> {
     return (await this.task(taskId)).text;
   }
 
-  /** The session's first entry, its task: the text and the files a restart repeats (conversation-files DC-12). */
+  /** The session's first entry, its task: the text and the files a restart repeats. */
   async task(taskId: string): Promise<HistoryContent<'task'>> {
     const [first] = await this.through(taskId, 1);
-    if (first?.kind !== 'task')
+    if (first?.kind !== 'task') {
       throw new Error(`Session ${taskId} has no task entry first`);
+    }
+
     return first.content;
   }
 
@@ -182,20 +206,23 @@ export class History {
    */
   async answeredRecords(taskId: string, callId: string): Promise<ChipRecord[]> {
     const answerSeq = await this.rows.answerSeqOf(taskId, callId);
-    if (answerSeq === undefined)
+    if (answerSeq === undefined) {
       throw new Error(`No answer of agent ${taskId} requested call ${callId}`);
+    }
+
     const message = (await this.through(taskId, answerSeq)).findLast(
       (
         entry,
       ): entry is Extract<HistoryEntry, { kind: 'task' | 'user_message' }> =>
         entry.kind === 'task' || entry.kind === 'user_message',
     );
+
     return chosenRecords(message?.content.tools ?? []);
   }
 
   /**
-   * The session's last message: its last `task` or `user_message` entry, whatever was compacted since
-   * (improvements design-server.md KD-1); `undefined` for a session without one.
+   * The session's last message: its last `task` or `user_message` entry, whatever was compacted since; `undefined`
+   * for a session without one.
    */
   async lastMessage(taskId: string): Promise<UserMessageEntry | undefined> {
     const [last] = await this.lastMessages(taskId, 1);
@@ -204,7 +231,7 @@ export class History {
 
   /**
    * The session's last `limit` messages — `task` or `user_message` entries — oldest first, whatever was compacted
-   * since (read-marks KD-5).
+   * since.
    */
   async lastMessages(
     taskId: string,
@@ -215,7 +242,7 @@ export class History {
     return rows.reverse().map((row) => toEntry(row) as UserMessageEntry);
   }
 
-  /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */
+  /** Every entry through `throughSeq`, in order: the parent's part of a fork's history. */
   async through(taskId: string, throughSeq: number): Promise<HistoryEntry[]> {
     return (await this.rows.through(taskId, throughSeq)).map(toEntry);
   }
@@ -226,6 +253,12 @@ export class History {
     parentIds: readonly string[],
   ): Promise<CallRecord[]> {
     const rows = await this.rows.procedureRecords(taskId, parentIds);
+    return rows.map(toEntry) as CallRecord[];
+  }
+
+  /** The records of the calls put before the user that have no result yet, in order, whatever was compacted since. */
+  async unansweredCards(taskId: string): Promise<CallRecord[]> {
+    const rows = await this.rows.unansweredCards(taskId);
     return rows.map(toEntry) as CallRecord[];
   }
 

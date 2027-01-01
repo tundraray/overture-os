@@ -1,4 +1,3 @@
-import { apiRequest } from './api-request';
 import {
   AgentMemoryViewSchema,
   CopyResultSchema,
@@ -8,12 +7,9 @@ import {
   PluginEnabledSchema,
   RecordDetailSchema,
   RecordSummarySchema,
-  TestRunViewSchema,
-  TrainingActivatedSchema,
   TrainingStartedSchema,
   TrainingStateSchema,
   TrainingViewSchema,
-  type ActivateVersionBody,
   type AgentMemoryView,
   type CopyRecordBody,
   type CopyResult,
@@ -30,8 +26,6 @@ import {
   type RevertMemoryBody,
   type RollbackRecordBody,
   type StartTrainingBody,
-  type TestRunView,
-  type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
   type TrainingView,
@@ -40,10 +34,11 @@ import {
   type UpdateRecordBody,
 } from '@overture-os/contracts';
 
+import { apiRequest } from './api-request';
+
 /**
- * The user's library client (design-web.md): one function per route of
- * design-library.md, each one `apiRequest` parsed by the contract schema. The user is never sent:
- * the server takes them from the session (ADR-0012).
+ * The user's library client: one function per library route, each one `apiRequest` parsed by the contract schema. The
+ * user is never sent: the server takes them from the session.
  */
 
 const recordRoute = (id: string): string =>
@@ -51,8 +46,8 @@ const recordRoute = (id: string): string =>
 
 const RecordSummaryListSchema = RecordSummarySchema.array();
 
-const testRunRoute = (id: string): string =>
-  `/api/test-runs/${encodeURIComponent(id)}`;
+const trainingRoute = (trainingId: string): string =>
+  `/api/trainings/${encodeURIComponent(trainingId)}`;
 
 export const libraryApi = {
   list: (): Promise<RecordSummary[]> =>
@@ -68,8 +63,8 @@ export const libraryApi = {
       schema: RecordDetailSchema,
     }),
   /**
-   * `body.version` is the version the edit started from (Invariant 2). On a plugin it is a release: the server builds
-   * the records from the plugin's own and takes the name, description and the servers the lead added.
+   * `body.version` is the version the edit started from. On a plugin it is a release: the server builds the records
+   * from the plugin's own and takes the name, description and the servers the lead added.
    */
   save: (id: string, body: UpdateLibraryBody): Promise<RecordDetail> =>
     apiRequest({
@@ -109,7 +104,7 @@ export const libraryApi = {
       body: { enabled } satisfies PluginEnabled,
       schema: PluginEnabledSchema,
     }),
-  /** `language` is the page's: the copy mark and an unrenamed built-in name are written in it (i18n Flow 4). */
+  /** `language` is the page's: the copy mark and an unrenamed built-in name are written in it. */
   copy: (id: string, language: Language): Promise<CopyResult> =>
     apiRequest({
       path: `${recordRoute(id)}/copy`,
@@ -131,7 +126,7 @@ export const libraryApi = {
     }),
   remove: (id: string): Promise<void> =>
     apiRequest({ path: recordRoute(id), method: 'DELETE' }),
-  /** The deep agent's memory; the library and the panel read the same route (KD-5). */
+  /** The deep agent's memory; the library and the panel read the same route. */
   memory: (id: string): Promise<AgentMemoryView> =>
     apiRequest({
       path: `${recordRoute(id)}/memory`,
@@ -177,33 +172,11 @@ export const libraryApi = {
       body,
       schema: TrainingStartedSchema,
     }),
-  training: (id: string, trainingId: string): Promise<TrainingView> =>
+  /** The training of an existing agent or of a new one. */
+  training: (trainingId: string): Promise<TrainingView> =>
     apiRequest({
-      path: `${recordRoute(id)}/training/${encodeURIComponent(trainingId)}`,
+      path: trainingRoute(trainingId),
       schema: TrainingViewSchema,
-    }),
-  activateTraining: (
-    id: string,
-    trainingId: string,
-    version: number,
-  ): Promise<TrainingActivated> =>
-    apiRequest({
-      path: `${recordRoute(id)}/training/${encodeURIComponent(trainingId)}/activate`,
-      method: 'POST',
-      body: { version } satisfies ActivateVersionBody,
-      schema: TrainingActivatedSchema,
-    }),
-  testRun: (testRunId: string): Promise<TestRunView> =>
-    apiRequest({ path: testRunRoute(testRunId), schema: TestRunViewSchema }),
-  activateTestRun: (
-    testRunId: string,
-    version: number,
-  ): Promise<TrainingActivated> =>
-    apiRequest({
-      path: `${testRunRoute(testRunId)}/activate`,
-      method: 'POST',
-      body: { version } satisfies ActivateVersionBody,
-      schema: TrainingActivatedSchema,
     }),
   /** The servers usable to the user and the model of a new record. */
   choices: (): Promise<LibraryChoices> =>
@@ -214,7 +187,7 @@ export const libraryApi = {
 const adminLibraryRoute = (segment: string): string =>
   `/api/admin/library/${encodeURIComponent(segment)}`;
 
-/** The panel's agents and deep agents (design-library.md, admin routes). */
+/** The panel's agents and deep agents (admin routes). */
 export const systemLibraryApi = {
   system: (): Promise<RecordSummary[]> =>
     apiRequest({
@@ -223,7 +196,7 @@ export const systemLibraryApi = {
     }),
   get: (id: string): Promise<RecordDetail> =>
     apiRequest({ path: adminLibraryRoute(id), schema: RecordDetailSchema }),
-  /** A system record without an owner (design-library.md KD-11); 409 `RECORD_NAME_TAKEN` `own` — a system record has the name. */
+  /** A system record without an owner; 409 `RECORD_NAME_TAKEN` `own` — a system record has the name. */
   create: (body: CreateRecordBody): Promise<RecordDetail> =>
     apiRequest({
       path: '/api/admin/library',
@@ -257,8 +230,8 @@ export const systemLibraryApi = {
 };
 
 /**
- * `user` — the owner in the library; `system` — the administrator on a company record in the panel:
- * the whole registry with "All systems", the whole model catalogue, no owner's phrases (record-editor.md).
+ * `user` — the owner in the library; `system` — the administrator on a company record in the panel: the whole registry
+ * with "All systems", the whole model catalogue, no owner's phrases.
  */
 export type EditorMode = 'user' | 'system';
 

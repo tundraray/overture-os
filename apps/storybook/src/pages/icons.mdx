@@ -1,0 +1,24 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+
+import * as IconButton from '../controls/tooltip-icon-button.stories';
+import * as Glyph from '../layout/status-glyph.stories';
+
+<Meta title="Rules/Icons" />
+
+# Icons
+
+[Lucide](https://lucide.dev) only: no other sets and no hand-drawn icons. The one exception is the product's own sign,
+the [app icon](?path=/docs/blocks-app-shell-app-icon--docs).
+
+- **Size:** 16 px in the interface and in message and copy buttons; 14 px in feed rows, pills and status marks; 24 px in
+  empty states; 20 px under a finger on a narrow screen.
+- **Line:** 1.75 px at every size (set in the stylesheet): Lucide's 2 px looks bold beside 14 px text.
+- **Colour:** the colour of the text beside it. Row icons and chevrons use `--subtle-foreground`; a status icon its
+  status base; a rail icon `--muted-foreground`, `--foreground` for the current section and on hover.
+- **Without a label** only for well-known actions (copy, close, menu, sidebar), always with an accessible name and a
+  tooltip. A label is required for destructive actions, approval decisions and statuses outside a table.
+- **A project** is the `Folder` icon everywhere: take `PROJECT_ICON`.
+
+<Canvas of={IconButton.Default} />
+
+<Canvas of={Glyph.Still} />

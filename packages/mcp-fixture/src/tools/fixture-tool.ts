@@ -4,6 +4,7 @@ import type {
   ElicitResult,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+
 import type { LogDataset } from '../dataset';
 
 /**
@@ -21,7 +22,7 @@ export interface FixtureTool {
   /** The tool's name for the user, listed as the MCP `title`. */
   title: string;
   description: string;
-  /** Listed with `readOnlyHint: true` when set; a tool without the hint changes something (KD-4). */
+  /** Listed with `readOnlyHint: true` when set; a tool without the hint changes something. */
   readOnly: boolean;
   /** JSON Schema of the arguments, generated from the zod schema; a property's `title` is its label for the user. */
   inputSchema: { type: 'object'; [keyword: string]: unknown };
@@ -52,7 +53,7 @@ interface ToolDefinition<Schema extends z.ZodType> {
   description: string;
   readOnly: boolean;
   argsSchema: Schema;
-  /** Strict schema of what `run` returns: listed as the tool's `outputSchema` and checked on every result (KD-6). */
+  /** Strict schema of what `run` returns: listed as the tool's `outputSchema` and checked on every result. */
   resultSchema?: z.ZodObject;
   /** Returns an error string for a rejection that depends on the data (an invalid cursor). */
   run(
@@ -90,16 +91,19 @@ export function defineTool<Schema extends z.ZodObject>(
     call(args, dataset) {
       const parsed = parseArgs(definition, args);
       if (!parsed.ok) return parsed;
+
       const result = definition.run(parsed.args, dataset);
       if (typeof result === 'string') {
         return { ok: false, error: result };
       }
+
       const checked = resultSchema?.safeParse(result);
       if (checked !== undefined && !checked.success) {
         throw new Error(
           `${definition.name} returned a result outside its result schema: ${z.prettifyError(checked.error)}`,
         );
       }
+
       return { ok: true, result };
     },
   };

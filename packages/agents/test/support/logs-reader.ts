@@ -1,4 +1,5 @@
 import type { Script, ScriptedToolCall } from '@overture-os/agents/testing';
+
 import { LOGS_SERVER } from './mcp-servers';
 
 /**
@@ -32,9 +33,11 @@ export function toolCallIdOf(
   position = 0,
 ): string {
   const id = script.calls[answer]?.toolCallIds[position];
-  if (id === undefined)
+  if (id === undefined) {
     throw new Error(
       `Answer ${answer} of the script has no tool call ${position}`,
     );
+  }
+
   return id;
 }

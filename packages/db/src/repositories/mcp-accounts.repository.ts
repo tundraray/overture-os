@@ -8,6 +8,7 @@ import {
   or,
   type SQL,
 } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { ExpiryWarning, mcpAccounts } from '../schema';
 
@@ -53,7 +54,7 @@ function stillHeld(held: HeldMcpAccount) {
 }
 
 /**
- * Drizzle queries of `mcp_accounts` (ADR-0014): tokens are read by
+ * Drizzle queries of `mcp_accounts`: tokens are read by
  * the pair "server — owner" only. No method opens a transaction or calls out of the process.
  */
 export class McpAccountsRepository {
@@ -67,6 +68,7 @@ export class McpAccountsRepository {
       .select()
       .from(mcpAccounts)
       .where(accountKey(server, ownerId));
+
     return row;
   }
 
@@ -119,6 +121,7 @@ export class McpAccountsRepository {
       expiresAt: account.expiresAt,
       expiryWarning: account.expiryWarning,
     };
+
     await this.db.client
       .insert(mcpAccounts)
       .values({
@@ -163,6 +166,7 @@ export class McpAccountsRepository {
       .delete(mcpAccounts)
       .where(accountKey(server, ownerId))
       .returning();
+
     return row;
   }
 
@@ -176,6 +180,7 @@ export class McpAccountsRepository {
       .set(change)
       .where(condition)
       .returning({ server: mcpAccounts.server });
+
     return rows.length > 0;
   }
 }

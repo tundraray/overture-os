@@ -1,20 +1,26 @@
 'use client';
+
+import { BellIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
-import { BellIcon } from 'lucide-react';
 import { useStore } from 'zustand';
-import { attentionTotal, notificationsPath } from '@overture-os/client';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { buttonVariants } from '../../button';
-import { RAIL_BUTTON } from '../../sidebar';
-import { RailBadge } from '../../rail-badge';
-import { cn } from '../../utils';
+
+import { attentionTotal, NOTIFICATIONS_PATH } from '@overture-os/client';
+
+import {
+  buttonVariants,
+  RAIL_BUTTON,
+  RailBadge,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../elements';
+import { cn } from '../../lib';
+import { useShellServices, type TourStepName } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 /**
- * KD-4: mounted once in the shell, it keeps the notification centre current — the bell's number and the screen's rows
+ * mounted once in the shell, it keeps the notification centre current — the bell's number and the screen's rows
  * read and re-read by one store.
  */
 export function NotificationCentreWatch() {
@@ -35,16 +41,18 @@ export function NotificationBell({
   const counts = useStore(notificationCentre, (state) => state.counts);
   const total = attentionTotal(counts) ?? 0;
   let name = t('title');
-  if (total > 0)
+  if (total > 0) {
     name =
       total > 99 ? t('bellOverLimit') : t('bellWithCount', { count: total });
+  }
+
   const rail = variant === 'rail';
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <ShellLink
-            href={notificationsPath()}
+            href={NOTIFICATIONS_PATH}
             data-tour={'notifications' satisfies TourStepName}
           />
         }

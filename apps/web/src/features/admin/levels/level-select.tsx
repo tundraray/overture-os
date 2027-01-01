@@ -1,28 +1,29 @@
 'use client';
 
+import { ChevronDownIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+
+import type { McpServerStatus, UserLevel } from '@overture-os/contracts';
 import {
   Button,
+  CAPTION,
   cn,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  RadioGroup,
-  RadioGroupItem,
-  Label,
-  CAPTION,
 } from '@overture-os/ui';
-import { ChevronDownIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import type { McpServerStatus, UserLevel } from '@overture-os/contracts';
 
 import { ServerStatusBadge } from '../servers/server-list';
 
 type LevelSelectProps<L extends UserLevel> = {
-  /** "Access: {server}", "Access of role {role}" or "Personal access: {server}" (access-level-editor, Accessibility). */
+  /** "Access: {server}", "Access of role {role}" or "Personal access: {server}". */
   label: string;
-  /** `personal` — a user's own level, with "Denied" and its phrases (UXRD MC-37). */
+  /** `personal` — a user's own level, with "Denied" and its phrases. */
   variant: 'role' | 'personal';
   levels: readonly L[];
   value: L;
@@ -33,7 +34,7 @@ type LevelSelectProps<L extends UserLevel> = {
 };
 
 /**
- * Part 3 of access-level-editor: the level choice, as wide as its cell (200 px in the table, the line when stacked, at
+ * The level choice, as wide as its cell (200 px in the table, the line when stacked, at
  * most 384 px so it never stretches across the page); every item is the level and the phrase of what it gives. The list opens under the choice and is wide
  * enough for a phrase on one or two lines, within the screen.
  */
@@ -47,18 +48,21 @@ export function LevelSelect<L extends UserLevel>({
   disabled,
 }: LevelSelectProps<L>) {
   const t = useTranslations('admin.levels');
+
   const text = (level: UserLevel) => {
     // A role has no "Denied"; its phrases are the personal ones only for a user.
     const key =
       variant === 'role' && level !== 'denied'
         ? (`role.${level}` as const)
         : (`personal.${level}` as const);
+
     return {
       label: t(`${key}.label`),
       hint:
         level === 'pick' && !canPick ? t('pickUnavailable') : t(`${key}.hint`),
     };
   };
+
   return (
     <Select
       value={value}
@@ -106,7 +110,7 @@ export function LevelSelect<L extends UserLevel>({
   );
 }
 
-/** Part 3: "{n} of {N}" in tabular digits; a level that gives nothing reads "—". */
+/** "{n} of {N}" in tabular digits; a level that gives nothing reads "—". */
 export function LevelTotal({
   gives,
 }: {
@@ -120,7 +124,7 @@ export function LevelTotal({
   );
 }
 
-/** Part 4: the 6 px dot after the name of a changed row, like a changed field of record-editor. */
+/** The 6 px dot after the name of a changed row. */
 export function ChangedDot() {
   return (
     <span
@@ -130,7 +134,7 @@ export function ChangedDot() {
   );
 }
 
-/** Part 3 first cell and part 10: the server's name in Mono, the changed dot and its badge while it does not work. */
+/** The server's name in Mono, the changed dot and its badge while it does not work. */
 export function ServerName({
   name,
   status,
@@ -155,7 +159,7 @@ export function ServerName({
 
 export type LevelFilter = 'all' | 'granted';
 
-/** Part 1: "All" / "With access". */
+/** "All" / "With access". */
 export function FilterRadios({
   value,
   onChange,
@@ -188,7 +192,7 @@ export function FilterRadios({
   );
 }
 
-/** Part 5: "Tools" with a 14 px chevron, only on a row with "Selected". */
+/** "Tools" with a 14 px chevron, only on a row with "Selected". */
 export function ToolsToggle({
   server,
   expanded,

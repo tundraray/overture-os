@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
@@ -6,7 +7,8 @@ import {
   type SettingsValue,
 } from '@overture-os/contracts';
 import { Db, SettingsRepository, type SettingsRow } from '@overture-os/db';
-import { AuditLog } from '../audit/audit-log';
+
+import { AuditLog } from '../audit';
 
 /** The value of a key, parsed by its schema, with the time of the last administrator's change. */
 export interface StoredSettings<K extends SettingsKey> {
@@ -40,9 +42,10 @@ function storedOf<K extends SettingsKey>(
 }
 
 /**
- * The one writer of `settings` (data-model design-schema.md KD-3). Every value is parsed by its key's schema of
+ * The one writer of `settings`. Every value is parsed by its key's schema of
  * `@overture-os/contracts`, so a stored value outside it is a fault, never a default. An administrator's write and
- * its `admin_change` (object = the key, the before and after values) go in the caller's transaction; a rule of a group above
+ * its `admin_change` (object = the key, the before and after values) go in the caller's transaction; a rule of a
+ * group above
  * the schema is the group's service's, checked before the write in the same transaction. The conditional replace
  * is the service writes' (the first save of the public address, clearing a deleted default model): no audit, the
  * time and the author stay.
@@ -62,7 +65,7 @@ export class SettingsService {
 
   /**
    * Holds the key's row as the first write of the caller's transaction and returns it fresh, so claims of one key
-   * go one after the other (the nightly review's claim, daily-learning KD-1).
+   * go one after the other (the nightly review's claim).
    */
   async hold<K extends SettingsKey>(key: K): Promise<StoredSettings<K>> {
     return storedOf(key, await this.rows.hold(key));
@@ -76,12 +79,15 @@ export class SettingsService {
   ): Promise<SettingsChange<K>> {
     const startedAt = Date.now();
     const checked = parseSettingsValue(key, value);
+
     const change = await this.db.transaction(async () => {
       const before = await this.read(key);
+
       const after = storedOf(
         key,
         await this.rows.write({ key, value: checked, actorId }),
       );
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -90,8 +96,10 @@ export class SettingsService {
         after: after.value,
         outcome: 'ok',
       });
+
       return { before, after };
     });
+
     this.logger.info('settings updated', {
       actorId,
       key,
@@ -100,6 +108,7 @@ export class SettingsService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return change;
   }
 
@@ -113,17 +122,20 @@ export class SettingsService {
     value: SettingsValue<K>,
   ): Promise<boolean> {
     const checked = parseSettingsValue(key, value);
+
     const written = await this.rows.replaceIf({
       key,
       expected,
       value: checked,
     });
+
     this.logger.info('settings replaced by the service', {
       key,
       before: expected,
       after: checked,
       outcome: written ? 'ok' : 'changed_meanwhile',
     });
+
     return written;
   }
 }

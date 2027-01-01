@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useEffectEvent, useRef } from 'react';
+
 import type { SendRefusal } from '@overture-os/contracts';
-import type { Announcement } from '../../announcer-store';
+
+import type { Announcement } from '../index';
+
 import { useShellServices } from './shell-services';
 
 /**
@@ -18,17 +21,23 @@ export function useAnnounceRefusals<
 ): void {
   const { announcer } = useShellServices();
   const known = useRef<ReadonlyMap<string, SendRefusal | null> | null>(null);
+
   const announce = useEffectEvent((row: Row, refusal: SendRefusal) => {
     const { key, values } = phraseOf(row, refusal);
     announcer.getState().announce(key, values);
   });
+
   useEffect(() => {
     if (rows === undefined) return;
+
     const before = known.current;
     known.current = new Map(rows.map((row) => [row.id, row.refusal]));
     if (before === null) return;
-    for (const row of rows)
-      if (row.refusal !== null && row.refusal !== before.get(row.id))
+
+    for (const row of rows) {
+      if (row.refusal !== null && row.refusal !== before.get(row.id)) {
         announce(row, row.refusal);
+      }
+    }
   }, [rows]);
 }

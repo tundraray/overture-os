@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { accessGrants, models } from '../schema';
 
@@ -38,20 +39,12 @@ export class AccessGrantsRepository {
             inArray(accessGrants.roleId, [...roleIds]),
             eq(accessGrants.userId, userId),
           );
+
     return this.db.client.select().from(accessGrants).where(holder);
   }
 
   list(holder: GrantHolderQuery): Promise<AccessGrantWithModelName[]> {
     return this.withModelName(holderIs(holder));
-  }
-
-  /** Every grant of the role, the copy of a role starts from them (access-levels AC-37.8). */
-  ofRole(roleId: string): Promise<AccessGrantRow[]> {
-    return this.db.client
-      .select()
-      .from(accessGrants)
-      .where(eq(accessGrants.roleId, roleId))
-      .orderBy(asc(accessGrants.createdAt), asc(accessGrants.id));
   }
 
   /** The holder's grants on servers and tools, on the servers named or, without them, on every server. */
@@ -66,12 +59,13 @@ export class AccessGrantsRepository {
       .orderBy(asc(accessGrants.createdAt), asc(accessGrants.id));
   }
 
-  /** Removes the holder's grants on servers and tools of the servers named (a level is replaced, KD-1). */
+  /** Removes the holder's grants on servers and tools of the servers named (a level is replaced). */
   async deleteMcp(
     holder: GrantHolderQuery,
     servers: readonly string[],
   ): Promise<void> {
     if (servers.length === 0) return;
+
     await this.db.client
       .delete(accessGrants)
       .where(and(holderIs(holder), onServers(servers)));
@@ -80,6 +74,7 @@ export class AccessGrantsRepository {
   /** Adds the grants as they are; the caller has removed any they would repeat. */
   async insertMany(grants: readonly NewAccessGrantRow[]): Promise<void> {
     if (grants.length === 0) return;
+
     await this.db.client.insert(accessGrants).values([...grants]);
   }
 
@@ -95,6 +90,7 @@ export class AccessGrantsRepository {
       .values(grant)
       .onConflictDoNothing()
       .returning({ id: accessGrants.id });
+
     return row?.id;
   }
 

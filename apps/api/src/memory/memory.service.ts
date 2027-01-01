@@ -1,24 +1,24 @@
 import { Injectable } from '@nestjs/common';
+
+import { MemoryRecords } from '@overture-os/agents';
 import {
+  MemoryVersionKindSchema,
   type AgentMemoryView,
   type MemoryHistoryView,
   type MemoryRecordView,
-  MemoryVersionKindSchema,
   type MyMemoryView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { MemoryRecords } from '@overture-os/agents';
 import {
   Db,
-  type ListedMemoryRow,
   MemoriesRepository,
+  type ListedMemoryRow,
   type MemoryHistoryRow,
   type MemoryOwner,
 } from '@overture-os/db';
-import { apiError, httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { LibraryService } from '../library/library.service';
-import type { LibraryActor } from '../library/library.types';
+
+import { apiError, httpError, isUuid } from '../common';
+import { LibraryService, type LibraryActor } from '../library';
 
 /** A deleted record keeps the text of its last version with text; `updatedAt` is its current version's time. */
 function viewsOf(rows: readonly ListedMemoryRow[]): MemoryRecordView[] {
@@ -31,7 +31,7 @@ function viewsOf(rows: readonly ListedMemoryRow[]): MemoryRecordView[] {
   }));
 }
 
-/** The agent's versions carry no author; a person is named by name, without one by email (KD-6). */
+/** The agent's versions carry no author; a person is named by name, without one by email. */
 function versionViewsOf(rows: readonly MemoryHistoryRow[]) {
   return rows.map(
     ({ version, kind, text, changedAt, authorName, authorEmail }) => ({
@@ -45,7 +45,7 @@ function versionViewsOf(rows: readonly MemoryHistoryRow[]) {
 }
 
 /**
- * The memory screens (self-learning design-memory.md KD-5, memory-hygiene KD-3, KD-6, KD-7): an agent's memory
+ * The memory screens: an agent's memory
  * behind the library's access rule (`LibraryService.memoryTarget`), and the user's own memory, whose owner is
  * only the signed-in user. Another owner's record answers as a missing one: history and revert 404, delete
  * silent. A revert goes through `MemoryRecords` in this service's transaction.
@@ -93,8 +93,9 @@ export class MemoryService {
     memoryId: string,
   ): Promise<void> {
     const target = await this.library.memoryTarget(actor, agentId);
-    if (isUuid(memoryId))
+    if (isUuid(memoryId)) {
       await this.rows.deleteById({ agentId: target.agentId }, memoryId);
+    }
   }
 
   async myMemory(userId: string): Promise<MyMemoryView> {
@@ -125,14 +126,17 @@ export class MemoryService {
     authorId: string,
   ): Promise<MemoryHistoryView> {
     if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
+
     return this.db.transaction(async () => {
       const change = await this.records.revert(owner, memoryId, body, authorId);
       if (change.kind === 'missing') throw httpError('RECORD_NOT_FOUND');
       if (change.kind === 'changed') throw httpError('RECORD_VERSION_CONFLICT');
-      if (change.kind === 'invalid_source')
+      if (change.kind === 'invalid_source') {
         throw apiError(400, 'VALIDATION_FAILED', [
           'version: the current version, a deletion or a version the record never had',
         ]);
+      }
+
       return this.historyOf(owner, memoryId);
     });
   }
@@ -143,8 +147,10 @@ export class MemoryService {
     memoryId: string,
   ): Promise<MemoryHistoryView> {
     if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
-    const record = await this.rows.currentById(owner, memoryId);
+
+    const record = await this.rows.current(owner, { id: memoryId });
     if (record === undefined) throw httpError('RECORD_NOT_FOUND');
+
     return {
       description: record.description,
       versions: versionViewsOf(await this.rows.history(memoryId)),

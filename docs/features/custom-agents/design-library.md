@@ -18,7 +18,7 @@
 
 #### KD-2: Кто видит запись, решает одно условие репозитория; невидимая запись отвечает как несуществующая
 
-Условие — `visibleTo` в `AgentsRepository.findVisible`, его три источника описывает [plugins design-plugins.md](../plugins/design-plugins.md), KD-3. Вход условия — смотрящий: включён ли он и в каких ролях состоит сейчас (`IdentityDirectory.isActive`, `rolesOf`). Выключенный смотрящий не видит ничего. Все маршруты сотрудника, порт `RecordLibrary` и `LibraryChatService` читают записи через это условие. Маршруты панели читают через условие панели `findInPanel` ([plugins](../plugins/design-plugins.md), KD-8): системные записи, плагины и записи плагинов, без удалённых; личной записи сотрудника оно не находит никогда.
+Условие — `visibleTo` в `AgentsRepository.findVisible`, его три источника описывает [plugins design-plugins.md](../plugins/design-plugins.md), KD-3. Вход условия — смотрящий: включён ли он и в каких ролях состоит сейчас (`IdentityDirectory.viewerOf`). Выключенный смотрящий не видит ничего. Все маршруты сотрудника, порт `RecordLibrary` и `LibraryChatService` читают записи через это условие. Маршруты панели читают через условие панели `findInPanel` ([plugins](../plugins/design-plugins.md), KD-8): системные записи, плагины и записи плагинов, без удалённых; личной записи сотрудника оно не находит никогда.
 
 Право администратора видимость не расширяет (NFR-01). Так «чужое = нет» из [auth-boundary.md](../../code-system/patterns/auth-boundary.md) расширяется с поиска по владельцу на поиск по видимости. Узкое чтение имён (`names`) нужно правилу имён и выбору имени копии и не отдаёт ни описания, ни содержимого.
 
@@ -124,7 +124,7 @@ Follows the [code system](../../code-system/README.md).
 | `decideAudience`, `LibraryService.setAudience` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | решение о держателях плагина отдано и личной записи; охрана по виду записи (KD-10) |
 | `LibrarySave` в области `system`, `LibraryPanelService` | [library-record.md](../../code-system/patterns/library-record.md) | extended | создание системной записи без владельца и удаление системной записи (KD-11) |
 | `packages/contracts/src/agents/library.ts` | — | new | схемы тел, ответов и содержимого, коды ошибок |
-| `IdentityDirectory` | — | extended | `isActive` и `rolesOf` — вход условия видимости; `existing` — проверка держателей; `roleNames` и `userNames` — имена держателей и автора |
+| `IdentityDirectory` | — | extended | `viewerOf` — вход условия видимости; `existing` — проверка держателей; `roleNames` и `userNames` — имена держателей и автора |
 | `AccessService` | — | extended | `allowedModels(ownerId)` |
 | `Agents.mcp` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `usable(ownerId)` |
 | `AuditLog`, `SessionGuard` с `@AdminOnly()`, `apiError`, `ZodValidationPipe` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md), [logging.md](../../code-system/patterns/logging.md) | reused | — |
@@ -518,7 +518,7 @@ sequenceDiagram
 **`RecordSummary`** — строка списка
 
 - `id`, `kind`, `name`, `description`, `version` (номер активной версии), `updatedAt`, `offerInChat`, `builtinKey`.
-- `mine` — смотрящий — владелец; `author` — `{ id, name, disabled }` владельца или `null` у системной записи.
+- `mine` — смотрящий — владелец; `author` — `{ id, name }` владельца или `null` у системной записи.
 - `audience` — держатели: `everyone`, `roles` (`{ id, name, member }`), `users`. Кто может менять запись, и панель видят их целиком; остальные — только роли, где `member` истинно.
 - `plugin`, `enabled`, `composition` — поля плагина ([plugins](../plugins/design-plugins.md#contract-definitions)); у других записей `null`.
 - `missingRights` — список `{ subagent, servers, model }`: чего смотрящему не хватает для запуска. `subagent` — имя сабагента или `null` для самой записи. Пустой список — хватает всего. «Все серверы» и модель `null` пропусков не дают.
@@ -663,3 +663,5 @@ sequenceDiagram
 | 1.10 | 2026-12-06 | Решения владельца: держатели у личной записи тем же маршрутом и решением `decideAudience`, что у плагина (KD-10, DC-12, UC-E7); администратор создаёт и удаляет системную запись маршрутами панели `POST /api/admin/library` и `DELETE /api/admin/library/:id` (KD-11, DC-13, DC-14, UC-7) |
 | 1.11 | 2026-12-23 | `rollback` принимает и личное приложение владельца |
 | 1.12 | 2026-12-26 | `decideAudience` сравнивает держателей вместе с уровнем (KD-10) |
+| 1.13 | 2026-12-31 | По коду: смотрящего с ролями отдаёт `IdentityDirectory.viewerOf` (KD-2) |
+| 1.14 | 2026-12-31 | По коду: поля `author` |

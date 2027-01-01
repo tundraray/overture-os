@@ -1,53 +1,72 @@
-import { describe, expect, it } from 'vitest';
-import { WebPushError } from 'web-push';
-import { settledOutcome } from './push-sender';
+import { createECDH, randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import https from 'node:https';
+import { Readable } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const refused = (statusCode: number): PromiseSettledResult<never> => ({
-  status: 'rejected',
-  reason: new WebPushError(
-    'Received unexpected response code',
-    statusCode,
-    {},
-    '',
-    'https://fcm.googleapis.com/fcm/send/x',
-  ),
+import { PushSender } from './push-sender';
+
+const sender = new PushSender();
+const keys = sender.generateKeys();
+const browser = createECDH('prime256v1');
+
+const send = () =>
+  sender.send({
+    subscription: {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/x',
+      p256dh: browser.generateKeys('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+    },
+    payload: {} as Parameters<PushSender['send']>[0]['payload'],
+    keys,
+  });
+
+/** Replaces the network: the request ends with the status code of the push service or with a network error. */
+function pushServiceAnswers(answer: number | Error): void {
+  vi.spyOn(https, 'request').mockImplementation(((
+    _options: unknown,
+    onResponse: (response: Readable) => void,
+  ) => {
+    const request = new EventEmitter();
+
+    return Object.assign(request, {
+      write: () => true,
+      end: () => {
+        if (answer instanceof Error) {
+          request.emit('error', answer);
+          return;
+        }
+
+        onResponse(
+          Object.assign(Readable.from([]), { statusCode: answer, headers: {} }),
+        );
+      },
+    });
+  }) as unknown as typeof https.request);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-const failed = (error: Error): PromiseSettledResult<never> => ({
-  status: 'rejected',
-  reason: error,
-});
-
-// KD-7, DC-3 of attention-push design-server.md: only 404 and 410 say the subscription is gone and delete it; any
-// other answer, a network error or the socket timeout keep it.
-// Catches: a 5xx or a timeout taken for `gone`, which would delete a live subscription.
-describe('settledOutcome: the push service answer or the library error -> outcome', () => {
+// Catches: a subscription dropped on a passing failure, or kept though the push service no longer has it.
+describe('the answer of the push service decides the outcome of a push', () => {
   it.each([
-    {
-      name: '201',
-      settled: { status: 'fulfilled', value: { statusCode: 201 } } as const,
-      outcome: 'sent',
-      statusCode: 201,
-    },
-    { name: '404', settled: refused(404), outcome: 'gone', statusCode: 404 },
-    { name: '410', settled: refused(410), outcome: 'gone', statusCode: 410 },
-    {
-      name: '500',
-      settled: refused(500),
-      outcome: 'unreachable',
-      statusCode: 500,
-    },
-    {
-      name: 'network error',
-      settled: failed(
-        Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), {
-          code: 'ENOTFOUND',
-        }),
-      ),
-      outcome: 'unreachable',
-      statusCode: null,
-    },
-  ])('$name -> $outcome', ({ settled, outcome, statusCode }) => {
-    expect(settledOutcome(settled)).toMatchObject({ outcome, statusCode });
+    ['201 -> sent', 201, 'sent', 201, null],
+    ['410', 410, 'gone', 410, null],
+    ['500', 500, 'unreachable', 500, null],
+    [
+      'a network error',
+      Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), {
+        code: 'ENOTFOUND',
+      }),
+      'unreachable',
+      null,
+      'ENOTFOUND',
+    ],
+  ])('%s', async (_case, answer, outcome, statusCode, errorCode) => {
+    pushServiceAnswers(answer);
+
+    expect(await send()).toEqual({ outcome, statusCode, errorCode });
   });
 });

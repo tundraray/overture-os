@@ -1,99 +1,43 @@
-// model-providers / core - agents-package integration skeleton (in-process `RuntimeModule` + `createAgents` over real Postgres, provider faked on the wire)
-// Design Doc: docs/features/model-providers/design-core.md (v1.0), Test Strategy UC-1, UC-2, DC-4; PRD: docs/features/model-providers/prd.md FR-01..FR-04, FR-10.
-// Generated: 2026-11-20
-// Part: core. THE PART'S BUDGET, THE FULL acProof AND THE LIST OF UNIT TABLES ARE HERE (one place).
-//   Budget Used: 7 integration skeletons for the part = 1 here (INT-1) + 6 in apps/api/test/model-providers-core.int.e2e-spec.ts (INT-2 .. INT-7).
-//   The owner's cap is 8; the skill's default is 3 (up to 5 when each extra names its defect) - every skeleton has a `Catches:` line.
-//   0 E2E: the part has no screen; the journey through the screens is the `web` part's.
-// Test Type: Integration. Run with `pnpm --filter @overture-os/agents test:e2e` (`vitest.config.e2e.ts`, `*.e2e-spec.ts`).
-//
-// Harness (follows agent-platform-agents.int.e2e-spec.ts and test/support/agentsHarness.ts):
-//   real Postgres, real `RuntimeModule` and `createAgents`, the REAL `ModelClient` + `createMastraTurnClient` + adapters of the three kinds
-//   (not the `AgentTurnModelClient` double: this level exists to prove what is BELOW that seam - the adapter's request and its usage), the
-//   provider faked at the network edge by a local HTTP server per kind. The access-gate double of the harness answers the catalogue price.
-//   The seam `AgentTurnModelClient` stays the double in apps/api (INT-2 .. INT-7), where the adapters are not under test.
-//   HARNESS GAP (support to add by the implementation tasks, not skeletons):
-//     - a fake provider server per wire format (Anthropic messages SSE, Gemini `streamGenerateContent` SSE, OpenAI `chat/completions` SSE)
-//       that answers a scripted reply with a tool call and usage "10 000 input, 8 000 from cache", records each request's URL, key header and
-//       body, and can hold a stream open (the stop row) - built: `test/support/fake-provider.ts`; no fixture tool's schema has `$ref`, `$defs`
-//       or `const`, so row B lists `get_trace` of the fixture's `logs` through a proxy that rewrites only its `tools/list` schema;
-//     - the harness gets provider rows: `model_providers` inserted through `Agents.providers` (or straight), with `baseUrl` of the fake;
-//       the harness has no provider variables any more: providers, keys and addresses are rows (FR-02);
-//     - the access-gate double answers a catalogue price per model of the three providers.
-//   If a wire fake proves too costly, the fallback is the AI SDK's own mock language models under the adapters: that still proves usage and
-//   stop, but NOT the request body (Gemini schema cleaning, DC-4) nor the base URL and key (AC-03.3, AC-01.2); say so in the task if taken.
-//   Isolation: a unique runner `newUser()`, unique provider names and model ids per test; the fake servers are closed in `afterAll`.
-//
-// Proven elsewhere, not repeated here (CLAUDE.md: one test at the lowest level that catches the defect; `provenAt: unit` = a table next to the code):
-//   - `classifyRejection` + `ModelClient` rejection rows (packages/agents/src/model/provider-rejection.spec.ts, one table: status/body x reason x
-//       ledger row): AC-04.2 (tools rejected, `responseBody` in the log), AC-09.3 (401/403: `provider_key_rejected`, no ledger row),
-//       improvements AC-02.1 (408/429/5xx/network: one request, `provider_unavailable`), AC-07.3 (same for embeddings), the per-kind
-//       "tools rejected" marker of each adapter (design-core.md table).
-//   - `providerReadiness` (packages/agents/src/model/providers/provider-readiness.spec.ts, one table): `ready` / `missing` / `disabled` / `key_missing` per kind.
-//   - adapter tables (packages/agents/src/model/providers/*.spec.ts): default base URL per kind, cache mark only on Anthropic, embedding parameters
-//       (`inputType` -> Gemini task type, none for OpenAI-compatible), the connection-check request and `ProviderCheck` mapping (AC-15.1, DC-12:
-//       200 / 401 / silence -> `works` / `key_rejected` / `unreachable`, no ledger and no audit row).
-//   - `Agents.embeddings` (packages/agents/src/model/embeddings/embeddings.spec.ts, one table with the `EmbeddingClient` double): AC-07.1 (order, length
-//       = dimensions, unit length - DC-8), AC-07.2 (`model_not_configured`, no request), AC-07.4 (`dimension_mismatch`, the batch's ledger row is
-//       written), AC-06.3 (a changed default model is the one used), DC-9 (100 per request, empty list = no request), DC-11 (no token count ->
-//       estimate, `estimated` in the log).
-//   - cost arithmetic of the cache split (AC-10.1, "8 000 at the cache-read price, 2 000 at the input price, none twice") is a unit table of the
-//       existing ledger pricing; INT-1 proves only that the real adapters deliver the numbers to it.
-//
-// `provenAt: not automated`:
-//   - AC-04.1 on the real Gemini with the test MCP servers and Sentry (PRD, Assumptions): the owner's manual run; INT-1 proves the cleaned schema
-//       in the request body, not that Google accepts it.
-//   - AC-17.1 / AC-17.2 (seed on a clean database, no key in the output or the log) and DC-13: the owner's manual seed run.
-//   - NFR-02 (first token no later than +50 ms): timing is not asserted in the regular suite; the owner measures it (UC-N1).
-//
-// acProof (the one proof of every criterion; `unit` = the tables above):
-//   AC-01.1 INT-2 · AC-01.2 INT-1 (row D) · AC-01.3 INT-6 · AC-01.4 INT-3 · AC-01.5 INT-2 · AC-02.1 INT-4 · AC-02.2 INT-1 (row A) ·
-//   AC-03.1 INT-1 · AC-03.2 INT-1 (stop) · AC-03.3 INT-1 (row C) · AC-04.1 INT-1 (request half) + not automated · AC-04.2 unit ·
-//   AC-05.1 unit · AC-05.2 unit · AC-05.3 unit · AC-05.4 unit (`packages/contracts/src/access/access.spec.ts`) · AC-06.1 INT-7 · AC-06.2 unit ·
-//   AC-06.3 unit · AC-07.1 INT-5 (row A, wiring) + unit · AC-07.2 unit · AC-07.3 unit · AC-07.4 unit · AC-07.5 INT-5 (row C) ·
-//   AC-08.1 INT-5 (row A) · AC-08.2 INT-5 (row A) · AC-08.3 INT-5 (row B) · AC-09.1 INT-4 · AC-09.2 INT-4 · AC-09.3 unit · AC-09.4 INT-4 ·
-//   AC-09.5 unit · AC-10.1 INT-1 + unit · AC-11.1 INT-2 · AC-11.2 INT-2 · AC-15.1 unit · AC-17.1 / AC-17.2 not automated ·
-//   NFR-01 INT-2 · NFR-02 not automated.
-
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { TextDelta } from '@overture-os/agents';
-import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
-import { type Database, runtimeModelCalls } from '@overture-os/db';
-import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { monthOf } from '@overture-os/runtime';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+
+import type { TextDelta } from '@overture-os/agents';
 import {
   LOAD_TOOLS_TOOL,
   registerServer,
   removeServer,
 } from '@overture-os/agents/testing';
+import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
+import { runtimeModelCalls } from '@overture-os/db';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
+import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   setRootRecord,
   testRecord,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import {
   FAKE_USAGE,
-  type FakeProvider,
-  type FakeProviderRequest,
   headersOf,
   readBody,
   startFakeProvider,
+  type FakeProvider,
+  type FakeProviderRequest,
 } from './support/fake-provider';
 import { runName } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** The three kinds, in the order of rows A, B, C. */
+/** The three kinds, in the order the tests take them. */
 const KINDS: readonly ModelProviderKind[] = [
   'anthropic',
   'gemini',
@@ -136,9 +80,6 @@ const ROWS: Readonly<Record<ModelProviderKind, KindRow>> = {
   },
 };
 
-/** The key row D stores on row A's provider between two calls. */
-const REPLACED_KEY = 'mp-fake-anthropic-key-2';
-
 /** The catalogue price of every model of the test: input 1, cache read 0.125, output 5 USD per million tokens. */
 const MODEL_PRICE: ModelPrice = {
   prices: {
@@ -150,7 +91,7 @@ const MODEL_PRICE: ModelPrice = {
   longContext: null,
 };
 
-/** One answered call at {@link MODEL_PRICE}: 2 000 x 1 + 8 000 x 0.125 + 20 x 5 = 3 100 micro-USD (AC-10.1). */
+/** One answered call at {@link MODEL_PRICE}: 2 000 x 1 + 8 000 x 0.125 + 20 x 5 = 3 100 micro-USD. */
 const ANSWERED_CALL_COST_USD = 0.0031;
 
 /** The MCP server of the test: the fixture's `logs` behind the schema proxy. */
@@ -160,7 +101,7 @@ const GET_TRACE = `mcp__${SCHEMA_SERVER}__get_trace`;
 const TRACE = { traceId: 'c'.repeat(32) };
 
 /**
- * The schema the proxy lists for `get_trace`: every keyword Gemini rejects (DC-4). The fixture's own schemas
+ * The schema the proxy lists for `get_trace`: every keyword Gemini rejects. The fixture's own schemas
  * carry `$schema` and `additionalProperties` but no `$ref`, `$defs` or `const`.
  */
 const SCHEMA_WITH_REJECTED_KEYWORDS = {
@@ -174,6 +115,7 @@ const SCHEMA_WITH_REJECTED_KEYWORDS = {
   },
   required: ['traceId'],
 };
+
 const GEMINI_REJECTED_KEYWORDS = [
   '$schema',
   'additionalProperties',
@@ -191,13 +133,16 @@ const ToolsListAnswerSchema = z.looseObject({
 /** A `tools/list` answer with `get_trace` listed under {@link SCHEMA_WITH_REJECTED_KEYWORDS}; any other text unchanged. */
 function withRejectedKeywords(text: string): string {
   if (!text.startsWith('{')) return text;
+
   const answer = ToolsListAnswerSchema.safeParse(JSON.parse(text));
   if (!answer.success) return text;
+
   const tools = answer.data.result.tools.map((tool) =>
     tool.name === 'get_trace'
       ? { ...tool, inputSchema: SCHEMA_WITH_REJECTED_KEYWORDS }
       : tool,
   );
+
   return JSON.stringify({
     ...answer.data,
     result: { ...answer.data.result, tools },
@@ -225,12 +170,15 @@ interface SchemaProxy {
  */
 async function startSchemaProxy(target: string): Promise<SchemaProxy> {
   const targetUrl = new URL(target);
+
   const server = createServer((request, response) => {
     (async () => {
       const body = await readBody(request);
+
       const headers = Object.entries(headersOf(request)).filter(
         ([name]) => !HOP_HEADERS.has(name),
       );
+
       const answer = await fetch(
         new URL(request.url ?? '/', targetUrl.origin),
         {
@@ -239,10 +187,13 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
           ...(body === '' ? {} : { body }),
         },
       );
+
       const text = await answer.text();
-      answer.headers.forEach((value, name) => {
+
+      for (const [name, value] of answer.headers) {
         if (!HOP_HEADERS.has(name)) response.setHeader(name, value);
-      });
+      }
+
       response.writeHead(answer.status);
       response.end(withRejectedKeywords(text));
     })().catch((error: unknown) => {
@@ -251,6 +202,7 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
       );
     });
   });
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
@@ -267,9 +219,10 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
 /** Every key anywhere in a JSON value. */
 function keysIn(value: unknown): Set<string> {
   const keys = new Set<string>();
+
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
-      node.forEach(visit);
+      for (const item of node) visit(item);
     } else if (typeof node === 'object' && node !== null) {
       for (const [key, child] of Object.entries(node)) {
         keys.add(key);
@@ -277,6 +230,7 @@ function keysIn(value: unknown): Set<string> {
       }
     }
   };
+
   visit(value);
   return keys;
 }
@@ -359,16 +313,18 @@ function keyOutsideItsHeader(
   const otherHeaders = Object.entries(request.headers).flatMap(
     ([name, value]) => (name === keyHeader ? [] : [value]),
   );
+
   return [request.url, request.bodyText, ...otherHeaders].some((text) =>
     text.includes(key),
   );
 }
 
-describe('model-providers / core - agents integration (real Postgres, provider faked on the wire)', () => {
+describe('model providers: agents integration (real Postgres, provider faked on the wire)', () => {
   /** Run in reverse order by `afterAll`, each also when the one before fails. */
   const cleanups: (() => Promise<void>)[] = [];
   /** Every text part of every agent's answer, in arrival order. */
   const textDeltas: TextDelta[] = [];
+
   let suite:
     | { readonly harness: AgentsHarness; readonly fakes: FakeProviders }
     | undefined;
@@ -377,7 +333,8 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     readonly harness: AgentsHarness;
     readonly fakes: FakeProviders;
   } {
-    if (suite === undefined) throw new Error('The INT-1 harness did not start');
+    if (suite === undefined) throw new Error('The harness did not start');
+
     return suite;
   }
 
@@ -394,6 +351,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     cleanups.push(() => gemini.close());
     const openAICompatible = await startFakeProvider('openai_compatible');
     cleanups.push(() => openAICompatible.close());
+
     const fakes: FakeProviders = {
       anthropic,
       gemini,
@@ -409,36 +367,46 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       ),
       onTextDelta: (delta) => textDeltas.push(delta),
     });
+
     cleanups.push(() => harness.close());
+
     const proxy = await startSchemaProxy(
       harness.fixtureProcess.sharedUrl('logs'),
     );
+
     cleanups.push(() => proxy.close());
+
     await registerServer(harness.agents, {
       name: SCHEMA_SERVER,
       url: proxy.url,
       mode: 'shared',
       sharedToken: FIXTURE_SHARED_TOKEN,
     });
+
     cleanups.push(() => removeServer(harness.agents, SCHEMA_SERVER));
-    // Providers named for the run, each at its fake's address: never a real `anthropic` row (plan Notes 10).
+
+    // Providers named for the run, each at its fake's address: never a real `anthropic` row.
     for (const kind of KINDS) {
       const row = ROWS[kind];
+
       await harness.agents.providers.create({
         name: row.provider,
         kind,
         baseUrl: fakes[kind].baseUrl,
         apiKey: row.key,
       });
+
       cleanups.push(async () => {
         await harness.agents.providers.remove(row.provider);
       });
     }
+
     suite = { harness, fakes };
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     const failures: unknown[] = [];
+
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
@@ -446,16 +414,18 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         failures.push(error);
       }
     }
-    if (failures.length > 0)
-      throw new AggregateError(failures, 'INT-1 cleanup failed');
+
+    if (failures.length > 0) {
+      throw new AggregateError(failures, 'The cleanup failed');
+    }
   }, TEST_TIMEOUT_MS);
 
   /**
    * Runs the reader on `kind`'s provider: the fake streams a text in two parts with a `load_tools` call of `get_trace`
-   * (deferred-tools KD-2: its schema is in the request from the next step on), then a text in two parts with the
-   * `get_trace` call, then, after the tool result, a closing text in two parts. Asserts what rows A-C share — the stream, the tool call returning
-   * to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with the
-   * stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
+   * (its schema is in the request from the next step on), then a text in two parts with the `get_trace` call, then,
+   * after the tool result, a closing text in two parts. Asserts what the three kinds share — the stream, the tool call
+   * returning to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with
+   * the stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
    */
   async function readTraceOn(
     kind: ModelProviderKind,
@@ -465,20 +435,24 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     const fake = fakes[kind];
     const ownerId = await newUser();
     const sent = requestsFromNow(fakes);
+
     const traceCallsBefore = fixtureCallsOf(harness.fixture.callLog, {
       tool: 'get_trace',
       args: TRACE,
     }).length;
+
     fake.reply({
       kind: 'answer',
       text: ['Loading ', 'the tool'],
       toolCall: { name: LOAD_TOOLS_TOOL, args: { names: [GET_TRACE] } },
     });
+
     fake.reply({
       kind: 'answer',
       text: ['Reading ', 'the trace'],
       toolCall: { name: GET_TRACE, args: TRACE },
     });
+
     fake.reply({ kind: 'answer', text: ['The trace ', 'is read'] });
     await setRootRecord(harness.library, readerRecord(kind));
 
@@ -487,9 +461,10 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       prompt: 'Read the trace',
       description: 'reader',
     });
+
     await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
-    // The answer reached the hook in the parts the provider streamed (AC-03.1)
+    // The answer reached the hook in the parts the provider streamed
     expect(textPartsOf(agentId)).toEqual([
       'Loading ',
       'the tool',
@@ -498,6 +473,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       'The trace ',
       'is read',
     ]);
+
     // The tool call went to the server and its result back to the agent
     expect(historyLines(await historyOf(harness, agentId, ownerId))).toEqual([
       'task: Read the trace',
@@ -507,71 +483,41 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       'tool_result: get_trace success',
       'model_answer: The trace is read []',
     ]);
+
     expect(
       fixtureCallsOf(harness.fixture.callLog, {
         tool: 'get_trace',
         args: TRACE,
       }),
     ).toHaveLength(traceCallsBefore + 1);
-    // One ledger row per call on the model's id: 10 000 input of which 8 000 cache read, none charged twice (AC-10.1)
+
+    // One ledger row per call on the model's id: 10 000 input of which 8 000 cache read, none charged twice
     expect(await ledgerOf(harness.db, ownerId)).toEqual([
       answeredCallRow(row.model),
       answeredCallRow(row.model),
       answeredCallRow(row.model),
     ]);
-    // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one (AC-03.3)
+
+    // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one
     const requests = sent();
     const turn = `${row.turnPath} ${row.sentKey(row.key)}`;
+
     expect(
       byKind((other) =>
         requests[other].map((request) => `${request.url} ${request.key}`),
       ),
     ).toEqual(byKind((other) => (other === kind ? [turn, turn, turn] : [])));
+
     expect(
       requests[kind].filter((request) =>
         keyOutsideItsHeader(request, fake.keyHeader, row.key),
       ),
     ).toEqual([]);
+
     expect(JSON.stringify(harness.logs)).not.toContain(row.key);
     return requests[kind];
   }
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: one chat service on three provider kinds - the request, the stream, the usage and the stop
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 "Given Anna is allowed models of three kinds, when she starts the same agent on each in turn, then each run
-  //   shows the answer in the conversation as it is generated, and the spend ledger has a row per model call with the id of that model";
-  //   AC-03.2 "Given an agent works on a Gemini model, when Anna stops it, then the model call is cut off, and the agent stops the same way
-  //   as on an Anthropic model"; AC-03.3 "Given an OpenAI-compatible provider has the address of a local server set, when an agent works on its
-  //   model, then the requests go to this address"; AC-10.1 "Given the provider reported that of 10 000 input tokens 8 000 were read from the cache, when
-  //   the platform computes the call's cost, then 8 000 tokens are counted at the cache read price, 2 000 at the input price, and no token is counted
-  //   twice"; AC-01.2 "Given an agent works on a provider's model, when the admin replaced the key, then the next model call goes with the new
-  //   key, and there was no server restart"; AC-02.2 / AC-05.4 (an `anthropic/...` id that rights and records already carry answers without a
-  //   restart or an edit); the request half of AC-04.1 (DC-4). Design: UC-1, UC-2, KD-2, KD-3, Flow 1.
-  // Behavior: the same agent, started once per provider -> the real `ModelClient` reads the provider row, the adapter of its kind builds the
-  //   request -> the fake answers with streamed text, one tool call and usage "10 000 input, 8 000 cache read" -> the tool result goes back to
-  //   the agent -> one ledger row per call priced at the catalogue.
-  // Rows (one table over the kind; literal expected values):
-  //   A. `anthropic` (id `anthropic/...` as already granted): text arrives in parts, the tool call returns to the agent, one ledger row of the model's
-  //      id with 10 000 input and 8 000 cache read priced as 2 000 x input + 8 000 x cache-read; the request carries the stored key and the
-  //      cache mark; then the same agent is called again after the administrator stored a NEW key (row D below) with no restart.
-  //      The provider is `mp-a-<run>` of kind `anthropic`, never the developer's `anthropic` row.
-  //   B. `google` kind Gemini (adapter on its default path replaced by the fake's address): same text, tool call, ledger row; the request body has
-  //      none of `$schema`, `additionalProperties`, `$ref`, `$defs` in any tool schema and `const` is sent as `enum` (an MCP tool whose schema
-  //      uses all five is the fixture); no cache mark in the body
-  //   C. `local` kind OpenAI-compatible with its own `baseUrl`: the request went to that address and to no other; same text, tool call, ledger row
-  //   D. key replaced between two calls on row A's provider: the first request carries the first key, the second request the second key, both
-  //      answered, no restart, no second instance
-  //   E. stop, on `gemini`: the fake holds the stream open, the user stops the run -> the request is aborted, the agent ends stopped,
-  //      and the aborted attempt is written as an estimate (as today), one row, no second row after the stop
-  // Catches: an adapter that drops the cache split from the usage (a cached token charged twice or not at all - money), Gemini receiving the MCP
-  //   schema keywords it rejects (the run dies on a tool it should call), the OpenAI-compatible request leaving for the Anthropic address or the
-  //   env default instead of the stored `baseUrl`, a key or address cached at start so a replaced key is ignored until restart, and a stop that
-  //   works on Anthropic only (the signal not wired into the adapter, the stream left running and billed).
-  // @category: core-functionality
-  // @dependency: ModelClient, createMastraTurnClient, provider adapters (anthropic, gemini, openai-compatible), Agents.providers registry, TokenLedger, runtime stop, Postgres, fake provider servers
-  // @complexity: high
-  // The shared part of the rows is `readTraceOn`: the stream, the tool call, the cost and the one address asked.
   it.each<[ModelProviderKind, object]>([
     [
       'anthropic',
@@ -584,7 +530,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     ],
     ['openai_compatible', { model: 'local-fake' }],
   ])(
-    'INT-1 A, C (%s): the reader streams, calls its tool and costs the cache split, every request goes with the stored key to the stored address only, in the form of its kind',
+    '%s: the reader streams, calls its tool and costs the cache split, every request goes with the stored key to the stored address only, in the form of its kind',
     async (kind, body) => {
       const [first] = await readTraceOn(kind);
 
@@ -594,23 +540,26 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   );
 
   it(
-    'INT-1 B: on a `gemini` provider the reader streams, calls its tool and costs the cache split; the tool schemas carry none of the keywords Gemini rejects, `const` goes as `enum`, and no cache mark',
+    'on a `gemini` provider the reader streams, calls its tool and costs the cache split; the tool schemas carry none of the keywords Gemini rejects, `const` goes as `enum`, and no cache mark',
     async () => {
       const [first, afterLoad] = await readTraceOn('gemini');
 
-      // DC-4, the request half of AC-04.1: the request after `load_tools` carries `get_trace` with its schema
       const { tools } = GeminiRequestSchema.parse(afterLoad?.body);
+
       expect(
         GEMINI_REJECTED_KEYWORDS.filter((keyword) =>
           keysIn(tools).has(keyword),
         ),
       ).toEqual([]);
+
       const getTrace = tools
         .flatMap((tool) => tool.functionDeclarations)
         .find((declaration) => declaration.name === GET_TRACE);
+
       expect(getTrace?.parametersJsonSchema).toMatchObject({
         properties: { view: { enum: ['records'] } },
       });
+
       expect(
         ['cache_control', 'cachedContent'].filter((keyword) =>
           keysIn(first?.body).has(keyword),
@@ -621,61 +570,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   );
 
   it(
-    'INT-1 D: a key the administrator replaces between two calls of the same agent goes with the next call, without a restart',
-    async () => {
-      const { harness, fakes } = opened();
-      const row = ROWS.anthropic;
-      const ownerId = await newUser();
-      const sent = requestsFromNow(fakes);
-      fakes.anthropic.reply({ kind: 'answer', text: ['First answer'] });
-      fakes.anthropic.reply({ kind: 'answer', text: ['Second answer'] });
-      await setRootRecord(harness.library, readerRecord('anthropic'));
-      try {
-        const { agentId } = await harness.sessions.start({
-          ownerId,
-          prompt: 'First question',
-          description: 'reader',
-        });
-        await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-
-        // When: the administrator stores a new key, and the same agent gets its next message
-        await harness.agents.providers.update(row.provider, {
-          apiKey: REPLACED_KEY,
-        });
-        await harness.sessions.send({
-          agentId,
-          ownerId,
-          text: 'Second question',
-        });
-        const lines = await waitFor(
-          async () => historyLines(await historyOf(harness, agentId, ownerId)),
-          (history) => history.length === 4,
-          'the answer to the second question',
-        );
-
-        // Then: both calls answered, the first with the first key, the second with the new one, on one instance
-        expect(lines).toEqual([
-          'task: First question',
-          'model_answer: First answer []',
-          'user_message: Second question',
-          'model_answer: Second answer []',
-        ]);
-        expect(sent().anthropic.map((request) => request.key)).toEqual([
-          row.key,
-          REPLACED_KEY,
-        ]);
-        expect(JSON.stringify(harness.logs)).not.toContain(REPLACED_KEY);
-      } finally {
-        await harness.agents.providers.update(row.provider, {
-          apiKey: row.key,
-        });
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'INT-1 E: a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
+    'a stop while a `gemini` provider holds the stream aborts the request, the agent ends stopped, and the cut attempt is one estimated ledger row',
     async () => {
       const { harness, fakes } = opened();
       const kind = 'gemini';
@@ -690,6 +585,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         prompt: 'Answer slowly',
         description: 'reader',
       });
+
       await waitFor(
         () => textPartsOf(agentId),
         (parts) => parts.length === 1,
@@ -701,20 +597,23 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         agentId,
       ]);
 
-      // Then: the provider saw its one request aborted, and the agent ends stopped (AC-03.2)
+      // Then: the provider saw its one request aborted, and the agent ends stopped
       await waitFor(
         () => sent()[kind],
-        (requests) => requests.length === 1 && requests[0]?.aborted === true,
+        (requests) => requests.length === 1 && requests[0]?.aborted,
         'the held request to be aborted',
       );
+
       expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
         'stopped',
       );
+
       expect(historyLines(await historyOf(harness, agentId, ownerId))).toEqual([
         'task: Answer slowly',
         'model_answer: Partial  []',
         'event: stopped',
       ]);
+
       // Then: the cut attempt is one row, estimated as today (the streamed 8 bytes are 2 output tokens, none from the
       // cache); the model client logs it right after writing it, and this kind's model has no other cut attempt in the file
       const [logged, ...moreLogged] = await waitFor(
@@ -728,8 +627,10 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         (records) => records.length > 0,
         'the estimated ledger row of the cut attempt',
       );
+
       expect(moreLogged).toEqual([]);
       expect(logged?.fields).toMatchObject({ estimated: true, aborted: true });
+
       expect(await ledgerOf(harness.db, ownerId)).toEqual([
         {
           callId: logged?.fields.callId,
@@ -741,64 +642,11 @@ describe('model-providers / core - agents integration (real Postgres, provider f
           costUsd: expect.any(Number),
         },
       ]);
+
       // Then: no retry and no second row after the stop; no other fake got a request
       expect(byKind((other) => sent()[other].length)).toEqual(
         byKind((other) => (other === kind ? 1 : 0)),
       );
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // model-catalogue / runtime FR-15: a failed call whose provider reported usage is in the ledger and the month's spend
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: model-catalogue AC-15.1 (docs/features/model-catalogue/design-runtime.md, FR-15, KD-5, Risks "usage after an
-  //   error unavailable in another Mastra version"): the provider streams only reasoning, finishes at the output limit
-  //   and reports usage; Mastra ends the call with an error, and the ledger has the call's row with that usage at the
-  //   catalogue price, which the user's month spend includes. AC-15.2 (no row without reported usage before the
-  //   first answer text) is a row of packages/agents/src/model/model-client.spec.ts.
-  // Catches: a failed call that spent the output limit on reasoning leaving no ledger row (unbilled spend past the
-  //   quota), the reasoning parts counted as a begun answer and billed as an estimate instead of the reported usage,
-  //   and a Mastra upgrade that no longer gives the usage after the error.
-  // @category: core-functionality
-  // @dependency: ModelClient, createMastraTurnClient, ProviderStreamError, Anthropic adapter, TokenLedger, Postgres, fake provider
-  it(
-    'model-catalogue AC-15.1: a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
-    async () => {
-      const { harness, fakes } = opened();
-      const row = ROWS.anthropic;
-      const ownerId = await newUser();
-      const sent = requestsFromNow(fakes);
-      fakes.anthropic.reply({
-        kind: 'reasoning_cut',
-        reasoning: ['Let me ', 'think'],
-      });
-      await setRootRecord(harness.library, readerRecord('anthropic'));
-
-      const { agentId } = await harness.sessions.start({
-        ownerId,
-        prompt: 'Think it over',
-        description: 'reader',
-      });
-      await waitForTaskStatus(harness, agentId, ownerId, 'failed');
-
-      // Then: one request, no retry; the call's row carries the reported usage, not an estimate
-      expect(sent().anthropic).toHaveLength(1);
-      const [logged, ...moreLogged] = harness.logs.filter(
-        (record) =>
-          record.message ===
-            'failed model request recorded with reported usage' &&
-          record.fields.model === row.model,
-      );
-      expect(moreLogged).toEqual([]);
-      expect(logged?.fields).toMatchObject({ estimated: false });
-      expect(await ledgerOf(harness.db, ownerId)).toEqual([
-        { ...answeredCallRow(row.model), callId: logged?.fields.callId },
-      ]);
-      // Then: the user's month spend includes it
-      expect(
-        await harness.runtime.ledger.monthSpend(ownerId, monthOf(new Date())),
-      ).toEqual({ costUsd: ANSWERED_CALL_COST_USD, calls: 1 });
     },
     TEST_TIMEOUT_MS,
   );

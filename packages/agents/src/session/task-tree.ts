@@ -1,12 +1,25 @@
+import { z } from 'zod';
+
 import { CODE_RUN_TASK_TYPE, FormAnswersSchema } from '@overture-os/contracts';
 import {
   isFinished,
   QUESTION_TASK_TYPE,
   type Task,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
-/** A question to a human (data-model/design-runtime.md, KD-3): a task of the tree that is not an agent. */
+/**
+ * What an agent or a background script carries of the tracker tasks it was started for; both absent for the user's own
+ * turn.
+ */
+export const TrackerWorkSchema = z.object({
+  /** The tasks whose run the turn that started it was: the work here and the turn its report opens are theirs too. */
+  grantingTaskIds: z.array(z.string().min(1)).optional(),
+  /** Every task it works for: a run of one ends only when it has ended. */
+  trackerTaskIds: z.array(z.string().min(1)).optional(),
+});
+export type TrackerWork = z.infer<typeof TrackerWorkSchema>;
+
+/** A question to a human: a task of the tree that is not an agent. */
 export function isQuestion(task: Pick<Task, 'type'>): boolean {
   return task.type === QUESTION_TASK_TYPE;
 }
@@ -20,6 +33,7 @@ export const ScriptTaskInputSchema = z.object({
   /** The saved script's name; `null` for `run_code`. */
   script: z.string().nullable(),
   startedAt: z.iso.datetime(),
+  ...TrackerWorkSchema.shape,
 });
 export type ScriptTaskInput = z.infer<typeof ScriptTaskInputSchema>;
 
@@ -29,8 +43,8 @@ export function isScript(task: Pick<Task, 'type'>): boolean {
 }
 
 /**
- * The agent tasks of a tree: every reader of a tree that shows or counts agents skips the questions
- * (data-model/design-runtime.md) and the background scripts.
+ * The agent tasks of a tree: every reader of a tree that shows or counts agents skips the questions and the
+ * background scripts.
  */
 export function agentTasksOf(tree: readonly Task[]): Task[] {
   return tree.filter((task) => !isQuestion(task) && !isScript(task));
@@ -60,7 +74,7 @@ export function runningScriptsOf(
     }));
 }
 
-/** A question of `agentId` waits for the user (data-model/design-runtime.md). */
+/** A question of `agentId` waits for the user. */
 export function hasOpenQuestion(
   tree: readonly Task[],
   agentId: string,
@@ -81,12 +95,14 @@ export function hasOpenQuestion(
 export function descendantsOf(tree: readonly Task[], agentId: string): Task[] {
   const subtree = new Set([agentId]);
   const descendants: Task[] = [];
+
   for (const task of agentTasksOf(tree)) {
     if (task.parentId !== null && subtree.has(task.parentId)) {
       subtree.add(task.taskId);
       descendants.push(task);
     }
   }
+
   return descendants;
 }
 
@@ -101,14 +117,16 @@ export function descendantOf(
 
 /**
  * The answer `resolveConfirmation` gives the question; `args` — the user's edit, if the tool allows one;
- * `allowInConversation` — the third answer «allow in this conversation» (improvements design-server.md Flow 2).
+ * `allowInConversation` — the third answer «allow in this conversation».
  */
 export const ConfirmationResolutionSchema = z.object({
   approve: z.boolean(),
   args: z.unknown().optional(),
   allowInConversation: z.boolean().optional(),
-  /** The user's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
+  /** The user's answers to an `agents.question` card; absent — he skipped it. */
   answers: FormAnswersSchema.optional(),
   /** What the user said with a refusal: the text of the rejected call's result. */
   comment: z.string().optional(),
+  /** The answer «allow until the reply ends» to a CLI's request. */
+  forSession: z.literal(true).optional(),
 });

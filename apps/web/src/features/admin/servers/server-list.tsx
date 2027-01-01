@@ -1,38 +1,30 @@
 'use client';
 
-import {
-  buttonVariants,
-  cn,
-  StateBadge,
-  type StateBadgeState,
-  type ServersTranslator,
-  CAPTION,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  PageHeader,
-  useAdminTitles,
-} from '@overture-os/ui';
-import Link from 'next/link';
 import { ServerIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type {
-  McpServerMode,
-  McpServerStatus,
-  McpServerSummary,
-} from '@overture-os/contracts';
+import Link from 'next/link';
 
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { ToolResultSettingsForm } from './tool-result-settings-form';
 import { adminNewPath, adminRecordPath } from '@overture-os/client';
+import type { McpServerStatus, McpServerSummary } from '@overture-os/contracts';
+import {
+  buttonVariants,
+  CAPTION,
+  cn,
+  DataTable,
+  PageHeader,
+  resourceTableState,
+  StateBadge,
+  useAdminTitles,
+  type DataTableColumn,
+  type DataTableRow,
+  type ServersTranslator,
+  type StateBadgeState,
+} from '@overture-os/ui';
 
-/** MC-29: the credentials mode as the panel names it. */
-export const serverModeLabel = (
-  t: ServersTranslator,
-  mode: McpServerMode,
-): string => t(`mode.${mode}`);
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
+import { ToolResultSettingsForm } from './tool-result-settings-form';
 
 /** The state-badge kinds: "On" is good, "Off" is off, the missing admin account wants an action. */
 const SERVER_STATE: Readonly<Record<McpServerStatus, StateBadgeState>> = {
@@ -75,14 +67,14 @@ const toRow = (
         {server.url}
       </span>
     </span>,
-    serverModeLabel(t, server.mode),
+    t(`mode.${server.mode}`),
     server.toolCount,
     <ServerStatusBadge key="status" status={server.status} />,
   ],
 });
 
 /**
- * UXRD AD-08: the registered servers as link rows in the server's order (by name); under them the settings of
+ * the registered servers as link rows in the server's order (by name); under them the settings of
  * large tool results (tool-result-reading R-5).
  */
 export function ServerList() {

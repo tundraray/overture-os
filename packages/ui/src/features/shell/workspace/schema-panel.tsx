@@ -1,8 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  isApiRequestError,
+  libraryApi,
+  recordCardOf,
+  recordPath,
+  selectThreadId,
+  type FeedState,
+  type FeedStore,
+} from '@overture-os/client';
 import type {
   Confirmation,
   ConversationTraining,
@@ -10,31 +20,18 @@ import type {
   RecordKind,
 } from '@overture-os/contracts';
 
-import {
-  isApiRequestError,
-  recordPath,
-  recordCardOf,
-  type FeedState,
-  type FeedStore,
-  selectThreadId,
-  libraryApi,
-} from '@overture-os/client';
-import { Button } from '../../../button';
-import { Skeleton } from '../../../skeleton';
-import { formatListTime } from '../../../formats';
-import { useAgentTasks } from '../../../session-task-list';
-import { RecordLabel } from '../../library/record-label';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
+import { PanelReadError, Skeleton } from '../../../elements';
+import { formatListTime, useResource } from '../../../lib';
+import type { ChatTasks } from '../../../lib/shell';
+import { ShellLink, useAgentTasks } from '../../../shared';
 import {
   useFeedSelector,
   useFeedStoreSelector,
 } from '../../chat/feed/feed-context';
-import { ShellLink } from '../../../shell-link';
 import { DefinitionView } from '../../library/definition-view';
-import { useReadErrors } from '../../../read-errors';
-import { useResource } from '../../../use-resource';
+import { RecordLabel } from '../../library/record-label';
 
-/** Skeleton rows of the loading state (UXRD DA-12: the header and six rows). */
+/** Skeleton rows of the loading state: the header and six rows. */
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
 const NO_DECISIONS: readonly Confirmation[] = [];
@@ -42,25 +39,30 @@ const NO_DECISIONS: readonly Confirmation[] = [];
 const LINK_CLASS =
   'text-foreground self-start rounded-sm text-ui underline underline-offset-2';
 
-/** The record the conversation last touched (KD-6); null off a conversation and while it touched none. */
+/** The record the conversation last touched; null off a conversation and while it touched none. */
 export const selectFocus = (state: FeedState): RecordFocus | null =>
   state.view?.kind === 'thread' ? state.view.focus : null;
+
 const selectRoot = (state: FeedState): string | null =>
   state.view?.kind === 'thread' ? state.view.chat.rootAgentId : null;
+
 const selectThread = (state: FeedState): string | null =>
   selectThreadId(state.view);
+
 /**
  * A training's own conversation, or a chat with the test run it started: its run, shown on the tab «Test» or
- * «Training» (KD-6).
+ * «Training».
  */
 export const selectRun = (state: FeedState): ConversationTraining => {
   const training = state.view?.training ?? null;
-  return training?.isRoot === true || training?.run != null ? training : null;
+  return training?.isRoot === true || state.view?.kind === 'thread'
+    ? training
+    : null;
 };
 
 /**
  * The open conversation's task list — its root's list, read once for the shell and re-read on every live change of
- * the conversation (design-task-list.md, KD-5). `feed` is null where the panel is not offered.
+ * the conversation. `feed` is null where the panel is not offered.
  */
 export function useChatTasks(feed: FeedStore | null): ChatTasks {
   const rootAgentId = useFeedStoreSelector(feed, selectRoot, null);
@@ -69,10 +71,11 @@ export function useChatTasks(feed: FeedStore | null): ChatTasks {
   // The root that has had a task in this visit: deleting every task does not take the tab away.
   const [listedRoot, setListedRoot] = useState<string | null>(null);
   const hasTasks = (tasks.data?.tasks.length ?? 0) > 0;
-  if (hasTasks && rootAgentId !== null && listedRoot !== rootAgentId)
+  if (hasTasks && rootAgentId !== null && listedRoot !== rootAgentId) {
     setListedRoot(rootAgentId);
+  }
+
   return {
-    rootAgentId,
     tasks,
     tabShown: rootAgentId !== null && (hasTasks || listedRoot === rootAgentId),
   };
@@ -94,6 +97,7 @@ export function FocusSchema({ focus }: { focus: RecordFocus | null }) {
       </div>
     );
   }
+
   // A new key per record: nothing of one record's read carries over to the next.
   return <FocusRecord key={focus.recordId} focus={focus} />;
 }
@@ -102,23 +106,26 @@ type KnownRecord = { kind: RecordKind; name: string };
 
 /**
  * The record in focus, read by `GET /api/library/:id` and read again when the focus time changes (a new edit of
- * the same record, AC-28.2); the version on screen stays until the new one replaces it.
+ * the same record); the version on screen stays until the new one replaces it.
  */
 function FocusRecord({ focus }: { focus: RecordFocus }) {
   const t = useTranslations('shell.schema');
   const tLibrary = useTranslations('library');
   const tCard = useTranslations('agents.recordCard');
   const format = useFormatter();
+
   const record = useResource(
     () => libraryApi.get(focus.recordId),
     focus.recordId,
     'library',
-    useReadErrors(),
   );
+
   const { reload } = record;
   const readAt = useRef(focus.at);
+
   useEffect(() => {
     if (readAt.current === focus.at) return;
+
     readAt.current = focus.at;
     reload();
   }, [focus.at, reload]);
@@ -128,6 +135,7 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
     (state) => state.view?.decisions ?? NO_DECISIONS,
     NO_DECISIONS,
   );
+
   const [lastRead, setLastRead] = useState<KnownRecord | null>(null);
   if (
     record.data !== undefined &&
@@ -150,14 +158,8 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
         </p>
       );
     }
-    return (
-      <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-foreground text-ui">{t('loadError')}</p>
-        <Button variant="outline" size="sm" onClick={reload}>
-          {t('retry')}
-        </Button>
-      </div>
-    );
+
+    return <PanelReadError text={t('loadError')} onRetry={reload} />;
   }
 
   const data = record.data;
@@ -198,9 +200,8 @@ function knownFromCards(
 ): KnownRecord | null {
   const card = decisions
     .map(recordCardOf)
-    .findLast(
-      (candidate) => candidate !== null && candidate.recordId === recordId,
-    );
+    .findLast((candidate) => candidate?.recordId === recordId);
+
   const shown = card?.next ?? card?.previous;
   return card == null || shown == null
     ? null

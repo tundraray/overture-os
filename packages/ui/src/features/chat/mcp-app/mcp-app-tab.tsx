@@ -1,23 +1,24 @@
 'use client';
 
 import type { ToolCallMessagePartProps } from '@assistant-ui/react';
-import type { HistoryEntry, HistoryQuery } from '@overture-os/contracts';
+
 import {
-  sourceKeyOf,
-  type FeedSource,
-  type ThreadsApiClient,
   feedAgentIdOf,
   feedViewOf,
   mcpAppCallOf,
+  sourceKeyOf,
+  type FeedSource,
+  type ThreadsApiClient,
 } from '@overture-os/client';
-import { TabState } from '../../../tab-state';
-import { useResource } from '../../../use-resource';
-import { useReadErrors } from '../../../read-errors';
-import { isNotFound } from '../../../admin-errors';
-import { McpAppTabBody } from './mcp-app-frame';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import type { HistoryEntry, HistoryQuery } from '@overture-os/contracts';
 
-/** Where a widget stands: its feed's source and its call's `callId` (feed-widget.md, «Вкладка панели»). */
+import { TabState } from '../../../elements';
+import { isNotFound, useResource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+
+import { McpAppTabBody } from './mcp-app-frame';
+
+/** Where a widget stands: its feed's source and its call's `callId`. */
 type McpAppKey = { source: FeedSource; callId: string };
 
 /** The call with its widget and the agent whose `mcp-apps` route serves it. */
@@ -33,7 +34,7 @@ const finishedCall = (): never => {
 };
 
 /**
- * The call `callId` of the source's history (chat-forms KD-5): its windows are read from the latest back until they
+ * The call `callId` of the source's history: its windows are read from the latest back until they
  * hold the call and its result, so the call is found however far back it stands. Null when the history has no such
  * call with a widget.
  */
@@ -43,16 +44,18 @@ async function readMcpAppCall(
 ): Promise<McpAppCall | null> {
   let entries: readonly HistoryEntry[] = [];
   let query: HistoryQuery = {};
+
   for (;;) {
     const page =
       source.kind === 'agent'
         ? await api.getAgentPage(source.agentId, query)
         : await api.getConversation(source.threadId, query);
+
     const view = feedViewOf(page);
     entries = [...page.entries, ...entries];
     const part = mcpAppCallOf(entries, callId);
     const serverId = part?.mcp?.app?.serverId;
-    if (part !== null && serverId !== undefined)
+    if (part !== null && serverId !== undefined) {
       return {
         part: {
           ...part,
@@ -67,15 +70,18 @@ async function readMcpAppCall(
         serverId,
         agentId: feedAgentIdOf(view),
       };
+    }
+
     const first = page.entries[0];
     if (!page.hasOlder || first === undefined) return null;
+
     query = { beforeSeq: first.seq };
   }
 }
 
 /**
- * FW-05: the widget of a call on the whole body of its tab (mcp-app-frame.md, «Во вкладке панели»), drawn by the same
- * renderer as in the feed, with the FW-03 states. Read once: a finished call does not change.
+ * The widget of a call on the whole body of its tab, drawn by the same renderer as in the feed, with the loading,
+ * missing and error states of a tab. Read once: a finished call does not change.
  */
 export function McpAppTab({
   app,
@@ -85,12 +91,13 @@ export function McpAppTab({
   onClose: () => void;
 }) {
   const { apiClient } = useShellServices();
+
   const call = useResource(
     () => readMcpAppCall(apiClient, app),
     `${sourceKeyOf(app.source)}|${app.callId}`,
     'chat',
-    useReadErrors(),
   );
+
   return (
     <TabState
       resource={call}

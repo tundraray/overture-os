@@ -1,7 +1,5 @@
 {
   "sidebar": {
-    "show": "Show sidebar",
-    "hide": "Hide sidebar",
     "newChat": "New chat",
     "newChatTooltip": "New chat · {shortcut}",
     "panel": "Admin panel",
@@ -9,7 +7,6 @@
     "tasks": "Tasks",
     "library": "Library",
     "space": "Space",
-    "schedules": "Schedules",
     "archive": "Archive",
     "projects": "Projects"
   },
@@ -178,7 +175,7 @@
       "failure": "Failed: the agent stopped with an error"
     },
     "notice": {
-      "schedule_refused": "The schedule didn't run: {reason}",
+      "task_refused": "The task didn't start: {reason}",
       "mcp_connection": {
         "ended": {
           "title": "{server}: connection ended",
@@ -188,8 +185,8 @@
           "title": "{server}: connection ends soon",
           "body": "It ends within 24 hours. Connect the server again so agents don't lose it."
         },
-        "scheduleName": "“{name}”",
-        "schedules": "{count, plural, =1 {The schedule {names} may use this server.} other {Schedules that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
+        "taskName": "“{name}”",
+        "tasks": "{count, plural, =1 {The task {names} may use this server.} other {Tasks that may use this server: {names}{more, plural, =0 {} other { and # more}}.}}"
       }
     }
   },
@@ -223,7 +220,8 @@
   "connectionLost": "No connection to the server. Reconnecting…",
   "welcome": {
     "title": "How can I help?",
-    "hint": "Ask a question, request a text or a breakdown of a task."
+    "hint": "Ask a question, request a text or a breakdown of a task.",
+    "assistantHint": "One conversation for everything you do. Hand over work: it goes on even when the tab is closed."
   },
   "schema": {
     "openInLibrary": "Open in library",
@@ -231,7 +229,6 @@
     "emptyHint": "Ask the chat to create or show an agent — its diagram appears here.",
     "gone": "{kind, select, agent {Agent} skill {Skill} other {Deep agent}} “{name}” was deleted or closed to you",
     "loadError": "Couldn't load the diagram",
-    "retry": "Try again",
     "runTitle": "Progress and outcome"
   },
   "leaveGuard": {
@@ -275,17 +272,9 @@
       "title": "Couldn't load",
       "description": "Check your connection and try again."
     },
-    "scheduleNotFound": {
-      "title": "Schedule not found",
-      "description": "It was deleted, or it belongs to another user."
-    },
-    "scheduleLoadError": {
-      "title": "Couldn't load the schedule",
-      "description": "Check your connection and try again."
-    },
     "taskNotFound": {
       "title": "Task not found",
-      "description": "It was deleted, or it belongs to another user."
+      "description": "It was deleted or belongs to someone else."
     },
     "taskLoadError": {
       "title": "Couldn't load the task",
@@ -295,8 +284,7 @@
     "toChat": "Go to chat",
     "toList": "Back to list",
     "toLibrary": "Go to library",
-    "toSchedules": "Back to schedules",
-    "toTasks": "Back to tasks",
+    "toTasks": "Go to tasks",
     "appNotFound": {
       "title": "App not found",
       "description": "It was deleted, is no longer shared with you, or never existed."
@@ -320,6 +308,7 @@
   },
   "panel": {
     "name": "Panel",
+    "agentTab": "Agent",
     "open": "Open panel",
     "hide": "Hide panel",
     "resize": "Resize panel",
@@ -327,7 +316,7 @@
     "tabHint": "Delete — close tab",
     "addView": "Open conversation view",
     "loading": "Loading…",
-    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, document {This document no longer exists} task {Task deleted} app {App unavailable} agent {This agent no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
@@ -335,9 +324,7 @@
       "empty": "Nothing to show in this conversation yet.",
       "waiting": "Waiting for you",
       "agents": "Agents",
-      "schedules": "Schedules",
       "delayed": "Scheduled",
-      "task": "Task",
       "forks": "Branches",
       "planCount": "{done} of {total}",
       "running": "running {count}",
@@ -384,10 +371,25 @@
       "documents": "Documents",
       "files": "Files",
       "document": "Document",
-      "plan": "Plan",
-      "offer": "Similar agent",
-      "schedule": "Schedule",
-      "memory": "Memory"
+      "memory": "Memory",
+      "activity": "Activity"
+    },
+    "activity": {
+      "status": {
+        "in_progress": "In progress",
+        "needs_decision": "Waiting for you",
+        "done": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "filter": "Show",
+      "scheduled": "Next run {time}",
+      "hideScheduled": "Hide scheduled",
+      "hint": "To reply or correct something, write in the conversation",
+      "empty": "No activities yet. They appear when you give the assistant something to do",
+      "gone": "This activity no longer exists",
+      "deletedLink": "{kind, select, document {document deleted} task {task deleted} other {chat deleted}}",
+      "closedLink": "{kind, select, document {document unavailable} other {chat unavailable}}"
     }
   },
   "section": {
@@ -432,7 +434,6 @@
     "restore": "Restore",
     "restoreName": "Restore “{title}” from archive",
     "actions": "Actions for conversation “{title}”",
-    "delete": "Delete",
     "rowName": "{title}, archived on {date}",
     "foundRowName": "{title}, archived on {date}, {where}: {snippet}",
     "empty": "The archive is empty",
@@ -440,7 +441,6 @@
     "nothingFound": "Nothing found",
     "loading": "Loading archive…",
     "loadFailed": "Couldn't load the archive",
-    "retry": "Try again",
     "showMore": "Show more"
   },
   "palette": {
@@ -595,7 +595,7 @@
       },
       "composer-add": {
         "title": "The + menu",
-        "text": "Attach files, insert one of your prompts, or send a message later or on a schedule."
+        "text": "Attach files, insert one of your prompts or send a message later."
       },
       "panel": {
         "title": "Panel",

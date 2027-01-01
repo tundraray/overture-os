@@ -1,4 +1,5 @@
-import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   SessionTaskStatusSchema,
@@ -7,18 +8,25 @@ import {
   TASK_LIST_TOOL,
   TASK_UPDATE_TOOL,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
 
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine } from '../../start';
 import {
-  taskLine,
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
+
+import {
   decideTaskChange,
   TASK_DELETED,
+  taskLine,
   type TaskChangeCall,
   type TaskCreateArgs,
   type TaskUpdateArgs,
 } from './task-list-rules';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
 
 /** Field limits of the tools contract. */
 const SUBJECT_MAX_LENGTH = 200;
@@ -76,12 +84,14 @@ const TaskUpdateArgsSchema = z.object({
     .optional()
     .describe('The replacement ongoing-action phrase'),
 }) satisfies z.ZodType<TaskUpdateArgs>;
+
 type TaskCreateInput = z.infer<typeof TaskCreateArgsSchema>;
 type TaskUpdateInput = z.infer<typeof TaskUpdateArgsSchema>;
 
 const TaskGetArgsSchema = z.object({
   taskId: taskNumber.describe('The task number from task_create or task_list'),
 });
+
 type TaskGetInput = z.infer<typeof TaskGetArgsSchema>;
 const TaskListArgsSchema = z.object({});
 type TaskListInput = z.infer<typeof TaskListArgsSchema>;
@@ -105,33 +115,6 @@ const GET_DESCRIPTION =
 
 const LIST_DESCRIPTION =
   'Show the whole task list, one line per task: number, status and title, no descriptions. Look at it after finishing a task to pick the next one.';
-
-/**
- * The trainer's own rule over its fixed pool (design-task-list.md «Список тренера»), checked before the list's
- * rules: its model creates and deletes no task, and the tasks with these numbers — and any above them, which code
- * added (create-and-test design-trainer-dialog.md, KD-7) — are moved by code only. `true` — the call breaks it.
- */
-function breaksFixedList(
-  call: TaskChangeCall,
-  fixed: readonly number[],
-): boolean {
-  if (call.tool === 'create') return true;
-  const { args } = call;
-  return (
-    args.status === TASK_DELETED ||
-    fixed.includes(args.taskId) ||
-    args.taskId > Math.max(...fixed)
-  );
-}
-
-/** The fields of `task_update` the log may name. */
-const UPDATE_FIELDS = new Set(Object.keys(TaskUpdateArgsSchema.shape));
-
-/** Statuses only out of arguments the model wrote, before they were checked: anything else is dropped. */
-function statusOf(value: unknown): string | undefined {
-  const parsed = TaskUpdateArgsSchema.shape.status.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
 
 /** The log fields of a call: the caller's ids and the call id, never a task's texts (Contract, log). */
 function idsOf(caller: ToolCaller, callId: string): Record<string, unknown> {
@@ -157,9 +140,9 @@ function taskDetails(task: SessionTask): string {
 }
 
 /**
- * The four task tools (design-task-list.md KD-1 – KD-3, Contract). Each runs in the step's commit: the list and the
+ * The four task tools. Each runs in the step's commit: the list and the
  * session's counter are read in that transaction, the rules decide, and the change is written with the call's
- * `tool_result`, so a replayed step never writes a task twice (DC-3). The session is the caller's own — its id
+ * `tool_result`, so a replayed step never writes a task twice. The session is the caller's own — its id
  * comes from the call's context, never from the arguments. The log names the numbers, statuses and field names
  * only; `loggedArgs` likewise.
  */
@@ -180,19 +163,6 @@ export function createTaskListTools(deps: {
     input: { readonly caller: ToolCaller; readonly callId: string },
   ): Promise<ToolRunResult> {
     const ids = idsOf(input.caller, input.callId);
-    const { fixedTasks } = input.caller;
-    if (fixedTasks !== null && breaksFixedList(call, fixedTasks)) {
-      logger.info('task call refused', {
-        ...ids,
-        tool: call.tool,
-        rule: 'fixed_list',
-      });
-      return {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: `Your task list is fixed: no task is created or deleted, and tasks ${fixedTasks.join(', ')} are moved by the platform only.`,
-      };
-    }
     const state = await sessionTaskRows.read(input.caller.agentId);
     const decision = decideTaskChange(state, call);
     if (decision.kind === 'refused') {
@@ -202,13 +172,12 @@ export function createTaskListTools(deps: {
         field: decision.field,
         rule: decision.rule,
       });
-      return {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: decision.text,
-      };
+
+      return refused(decision.text);
     }
+
     await sessionTaskRows.write(input.caller.agentId, decision);
+
     logger.info(`task ${decision.event.action}`, {
       ...ids,
       ...decision.event,
@@ -217,7 +186,8 @@ export function createTaskListTools(deps: {
         (decision.event.action === 'created' ? 1 : 0) -
         decision.deleted.length,
     });
-    return { kind: 'done', outcome: 'success', text: decision.text };
+
+    return done(decision.text);
   }
 
   const create: InCommitAgentTool<TaskCreateInput> = {
@@ -225,11 +195,7 @@ export function createTaskListTools(deps: {
     description: CREATE_DESCRIPTION,
     argsSchema: TaskCreateArgsSchema,
     mode: 'in_commit',
-    loggedArgs: (args) => ({
-      fields: Object.keys(args).filter(
-        (key) => key in TaskCreateArgsSchema.shape,
-      ),
-    }),
+    loggedArgs: (args) => ({ fields: Object.keys(args) }),
     execute: ({ args, caller, callId }) =>
       change({ tool: 'create', args }, { caller, callId }),
   };
@@ -240,9 +206,9 @@ export function createTaskListTools(deps: {
     argsSchema: TaskUpdateArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
-      taskId: typeof args.taskId === 'number' ? args.taskId : null,
-      status: statusOf(args.status) ?? null,
-      fields: Object.keys(args).filter((key) => UPDATE_FIELDS.has(key)),
+      taskId: args.taskId,
+      status: args.status ?? null,
+      fields: Object.keys(args),
     }),
     execute: ({ args, caller, callId }) =>
       change({ tool: 'update', args }, { caller, callId }),
@@ -254,9 +220,7 @@ export function createTaskListTools(deps: {
     description: GET_DESCRIPTION,
     argsSchema: TaskGetArgsSchema,
     mode: 'in_commit',
-    loggedArgs: (args) => ({
-      taskId: typeof args.taskId === 'number' ? args.taskId : null,
-    }),
+    loggedArgs: ({ taskId }) => ({ taskId }),
     async execute({ args, caller }) {
       const tasks = await sessionTaskRows.list(caller.agentId);
       const task = tasks.find((candidate) => candidate.number === args.taskId);
@@ -266,7 +230,7 @@ export function createTaskListTools(deps: {
             outcome: 'empty',
             text: `There is no task ${args.taskId}`,
           }
-        : { kind: 'done', outcome: 'success', text: taskDetails(task) };
+        : done(taskDetails(task));
     },
   };
 
@@ -279,17 +243,15 @@ export function createTaskListTools(deps: {
     loggedArgs: () => ({}),
     async execute({ caller, callId }) {
       const tasks = await sessionTaskRows.list(caller.agentId);
+
       logger.info('task list read', {
         ...idsOf(caller, callId),
         tasks: tasks.length,
       });
+
       return tasks.length === 0
         ? { kind: 'done', outcome: 'empty', text: 'No tasks' }
-        : {
-            kind: 'done',
-            outcome: 'success',
-            text: tasks.map(taskLine).join('\n'),
-          };
+        : done(tasks.map(taskLine).join('\n'));
     },
   };
 

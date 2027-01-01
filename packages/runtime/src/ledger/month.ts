@@ -1,5 +1,5 @@
 /**
- * The month rule of spend (AC-21.4, DC-9): a month is the UTC calendar month `YYYY-MM`. The access
+ * The month rule of spend: a month is the UTC calendar month `YYYY-MM`. The access
  * check, "My access" and `GET /spend` all take the month here.
  */
 
@@ -16,6 +16,7 @@ export function monthWindowUtc(month: string): { from: Date; to: Date } {
   if (match === null) {
     throw new Error(`Invalid month "${month}": expected YYYY-MM`);
   }
+
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   return {

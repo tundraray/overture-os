@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { memoryVectors } from '../schema';
 

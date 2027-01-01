@@ -11,6 +11,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
 import {
   McpAccounts,
   McpRegistry,
@@ -19,15 +21,14 @@ import {
 import {
   ACCOUNT_PATH,
   SaveMcpTokenBodySchema,
+  threadPath,
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
-import type { Response } from 'express';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { frontendOrigin } from '../identity/session/session-cookie';
-import { refuseCrossSite } from '../identity/session/session.guard';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
+
+import { ZodValidationPipe, type AuthedRequest } from '../common';
+import { frontendOrigin, IdentitySettings, refuseCrossSite } from '../identity';
+
 import {
   adminServerPage,
   McpAdminService,
@@ -40,12 +41,12 @@ function accountPage(query: Record<string, string>): string {
   return `${frontendOrigin()}${ACCOUNT_PATH}?${new URLSearchParams(query).toString()}`;
 }
 
-/** The web's page of a conversation with the outcome of a connection begun from its card (personal-token DC-4). */
+/** The web's page of a conversation with the outcome of a connection begun from its card. */
 function conversationPage(
   conversationId: string,
   query: Record<string, string>,
 ): string {
-  return `${frontendOrigin()}/chat/${encodeURIComponent(conversationId)}?${new URLSearchParams(query).toString()}`;
+  return `${frontendOrigin()}${threadPath(conversationId)}?${new URLSearchParams(query).toString()}`;
 }
 
 /** Where a failed connection of a user leads: the card's conversation, otherwise "My access". */
@@ -67,7 +68,7 @@ function userConnectFailed(server: string | null): string {
   );
 }
 
-/** Where the browser goes after the return, by the outcome and the target (design-mcp-connect.md, Contract Definitions). */
+/** Where the browser goes after the return, by the outcome and the target (Contract Definitions). */
 function returnPage({
   outcome,
   server,
@@ -77,10 +78,12 @@ function returnPage({
   if (server === null) return userConnectFailed(null);
   if (target !== 'admin') {
     if (outcome !== 'connected') return userFailurePage(server, conversationId);
+
     return conversationId === null
       ? accountPage({ connected: server })
       : conversationPage(conversationId, { connected: server });
   }
+
   switch (outcome) {
     case 'connected':
       return adminServerPage(server, { connected: '1' });
@@ -97,7 +100,7 @@ function single(value: unknown): string | undefined {
 }
 
 /**
- * A user's MCP accounts (design-mcp-connect.md, Contract Definitions, KD-6). Every route,
+ * A user's MCP accounts (Contract Definitions). Every route,
  * the OAuth return included, is closed by the session: the return is bound to the user who began the
  * request through the one-time `state`. The owner is only `req.user.id`; no route logs or answers a token,
  * a code or `state`.
@@ -121,7 +124,7 @@ export class McpConnectionsController {
   /**
    * 302 to the authorization server, or to `/account?error=connect_failed&server=<name>`. With `decision` — the id of
    * the user's open connection card for this server — the return and a refusal lead to the card's conversation
-   * instead (personal-token DC-4); any other `decision` does nothing.
+   * instead; any other `decision` does nothing.
    */
   @Get('connections/:server/connect')
   async connect(
@@ -134,6 +137,7 @@ export class McpConnectionsController {
     const ownerId = req.user.id;
     const publicUrl = await this.settings.savedPublicUrl();
     const decision = single(query.decision);
+
     const started =
       publicUrl === null
         ? ({ kind: 'refused', conversationId: null } as const)
@@ -143,9 +147,10 @@ export class McpConnectionsController {
               server,
               target: 'user',
               redirectUrl: mcpCallbackUrl(publicUrl, server),
-              ...(decision === undefined ? {} : { decision }),
+              decision,
             }),
           );
+
     res.redirect(
       302,
       started.kind === 'redirect'
@@ -155,9 +160,10 @@ export class McpConnectionsController {
   }
 
   /**
-   * The return from the authorization server at the server's own address (DC-5, DC-13): 302 to the page of
+   * The return from the authorization server at the server's own address: 302 to the page of
    * the target with the outcome. A return at another server's address than the request's is refused before
-   * the exchange. An admin's return without the admin right is refused before the exchange and audited as `access_denied`;
+   * the exchange. An admin's return without the admin right is refused before the exchange and audited as
+   * `access_denied`;
    * an admin's list read with his account is audited as `admin_change`.
    */
   @Get('oauth/callback/:server')
@@ -168,6 +174,7 @@ export class McpConnectionsController {
     @Res() res: Response,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     const result = await mcpAnswer(
       this.registry.finishConnect({
         ownerId,
@@ -179,12 +186,13 @@ export class McpConnectionsController {
         error: single(query.error),
       }),
     );
+
     await this.mcpAdmin.auditConnectReturn(ownerId, result);
     res.redirect(302, returnPage(result));
   }
 
   /**
-   * 204: the user's own token saved or replaced, unchecked (personal-token KD-1); 404 MCP_SERVER_NOT_FOUND alike
+   * 204: the user's own token saved or replaced, unchecked; 404 MCP_SERVER_NOT_FOUND alike
    * for a server that is missing, switched off, not in mode `token` or not allowed to him. The body is never logged.
    */
   @Put('connections/:server/token')
@@ -195,6 +203,7 @@ export class McpConnectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     await mcpAnswer(
       this.accounts.saveToken({
         ownerId,

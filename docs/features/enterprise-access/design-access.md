@@ -20,7 +20,7 @@
 
 #### KD-2: Действующие права вычисляет одна чистая функция `effectiveAccess` при каждом запросе из ролей сотрудника и строк прав; хранимого «итога» нет
 
-Функция получает роли сотрудника (`IdentityDirectory.rolesOf`), разрешения этих ролей, личные разрешения и личные запреты и отвечает на три вопроса: доступен ли инструмент сервера, доступна ли модель и какова действующая квота с её слагаемыми. Об инструменте функция отвечает по уровням доступа, которые выводит из строк, правилом покрытия ([design-access-levels.md](./design-access-levels.md), KD-1, KD-3). Запрет модели закрывает модель, и любой личный запрет сильнее любого разрешения. Квоты всех разрешений модели складываются, а одно разрешение без квоты снимает предел.
+Функция получает роли сотрудника (`IdentityRolesRepository.ofUser`: назначенные и «Все пользователи»), разрешения этих ролей, личные разрешения и личные запреты и отвечает на три вопроса: доступен ли инструмент сервера, доступна ли модель и какова действующая квота с её слагаемыми. Об инструменте функция отвечает по уровням доступа, которые выводит из строк, правилом покрытия ([design-access-levels.md](./design-access-levels.md), KD-1, KD-3). Запрет модели закрывает модель, и любой личный запрет сильнее любого разрешения. Квоты всех разрешений модели складываются, а одно разрешение без квоты снимает предел.
 
 Этой же функцией пользуются проверка вызова и страница «Мой доступ», поэтому они не расходятся (FR-18). Функция — экземпляр паттерна [pure-decision.md](../../code-system/patterns/pure-decision.md), и все её правила проверяет один табличный тест. Хранимой таблицы действующих прав нет: она была бы вторым местом правды, которое расходится с ролями при сбое посреди пересчёта.
 
@@ -36,7 +36,7 @@
 
 Модель берётся при запуске агента ([agent-launch.md](../../code-system/patterns/agent-launch.md)): сабагенты, форк и перезапуск её наследуют. Снятое посреди работы разрешение видно только проверке в момент вызова (AC-20.3), поэтому `ModelClient.call` и `ModelClient.completeText` спрашивают `AccessGate` один раз, до запроса к провайдеру. Если вердикт — не «можно», `ModelClient` возвращает шагу результат «вызов не начат», и шаг модели и шаг сжатия завершают агента одной общей функцией (KD-5).
 
-`resolveStart` — одна процедура любого запуска: первого сообщения беседы, перезапуска, `start_agent`, `start_deep_agent` и сабагента глубокого агента. Она спрашивает порт о модели снимка до транзакции запуска. При отказе агент не создаётся: инструмент запуска отдаёт отказ в историю родителя (AC-20.1), а первое сообщение и перезапуск получают 409 `START_REFUSED` с причиной и моделью. Вердикт `no_models_allowed` при запуске отдаётся как `model_not_allowed`, `model_not_connected` — как есть, а на `quota_exhausted` агент запускается и завершится на своём первом вызове модели. У `start_agent` проверка идёт в хуке `prepare` до `gateStart`, а отказ по модели отдаётся после ответа `gateStart`: запуск, отклонённый по глубине, отвечает отказом глубины и записи `access_denied` не пишет.
+`resolveStart` — одна процедура любого запуска: первого сообщения беседы, перезапуска, `start_agent`, `start_deep_agent` и сабагента глубокого агента. Она спрашивает порт о модели снимка до транзакции запуска. При отказе агент не создаётся: инструмент запуска отдаёт отказ в историю родителя (AC-20.1), а первое сообщение и перезапуск получают 409 `START_REFUSED` с причиной и моделью. Вердикт `no_models_allowed` при запуске отдаётся как `model_not_allowed`, `model_not_connected` — как есть, а на `quota_exhausted` агент запускается и завершится на своём первом вызове модели. У `start_agent` проверка идёт в хуке `prepare`, а отказ по модели отдаётся в `execute` после отказа по имени глубокого агента: такой запуск записи `access_denied` не пишет.
 
 Заголовок беседы — вызов модели чата по умолчанию за счёт сотрудника, поэтому он подчиняется тем же правам и квоте. Если модель не разрешена или квота исчерпана, заголовка нет, и беседа остаётся без названия, как при любой ошибке заголовка (DC-7). Без этого заголовок был бы вызовом модели без права, а критерий успеха PRD — ноль таких вызовов.
 
@@ -48,7 +48,7 @@
 
 #### KD-6: Отказы по правам пишутся в аудит в момент решения об отказе через хук `AccessAudit`
 
-`AuditLog` живёт в `apps/api`, а отказы решаются в пакете `agents`: отказ в инструменте закрывает вызов, отказ модели и исчерпанная квота завершают агента или закрывают запуск, отказ заголовка бросает ошибку. Агенты зовут хук, как только отказ решён, — до коммита шага, который этот отказ записывает, — и `apps/api` пишет `AuditLog.record(null, entry)` с видом `access_denied` (AC-18.1, AC-20.4, FR-22). Общей транзакции с записью отказа нет: шаг, который потом не закоммитился, при повторе может записать ту же запись ещё раз. Изменения каталога и прав администратора `apps/api` пишет в аудит в транзакции самого изменения: изменение без записи откатывается. Хук нужен, потому что пакет не импортирует `apps/api`: `AgentsModule` получает его по токену `ACCESS_AUDIT`, как порт `AccessGate` по `ACCESS_GATE`, а отдаёт оба `AgentsPortsModule` в `apps/api`. Тот же хук несёт отказы MCP-вызовов по аргументам и по повтору — вид `tool_call_refused` из [agent-harness design-core](../agent-harness/design-core.md), KD-6.
+`AuditLog` живёт в `apps/api`, а отказы решаются в пакете `agents`: отказ в инструменте закрывает вызов, отказ модели и исчерпанная квота завершают агента или закрывают запуск, отказ заголовка бросает ошибку. Агенты зовут хук, как только отказ решён, — до коммита шага, который этот отказ записывает, — и `apps/api` пишет `AuditLog.record(null, entry)` с видом `access_denied` (AC-18.1, AC-20.4, FR-22). Общей транзакции с записью отказа нет: шаг, который потом не закоммитился, при повторе может записать ту же запись ещё раз. Изменения каталога и прав администратора `apps/api` пишет в аудит в транзакции самого изменения: изменение без записи откатывается. Хук нужен, потому что пакет не импортирует `apps/api`: `AgentsModule` получает его по токену `ACCESS_AUDIT`, как порт `AccessGate` по `ACCESS_GATE`, а отдаёт оба `AgentsPortsModule` в `apps/api`. Тот же хук несёт отказы MCP-вызовов по аргументам — вид `tool_call_refused` из [agent-harness design-core](../agent-harness/design-core.md), KD-6.
 
 ## Terms
 
@@ -62,7 +62,7 @@
 
 - **Part**: `access`
 - **Covers**: FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23; NFR-04; NFR-03 для маршрутов этой части
-- **Depends on**: [design-identity.md#contract-definitions](./design-identity.md#contract-definitions) — `IdentityDirectory.rolesOf` и `isActive`, внешние ключи на `identity_roles` и `identity_users`, `AuditLog.record`, `@AdminOnly()`, `req.user.id`, вход в тестах; [design-mcp-connect.md#contract-definitions](./design-mcp-connect.md#contract-definitions) — места, где пакет спрашивает права на инструменты, набор агента, ссылка права на пару «сервер — инструмент» текстом, список инструментов реестра
+- **Depends on**: [design-identity.md#contract-definitions](./design-identity.md#contract-definitions) — `IdentityDirectory.isActive`, роли сотрудника из `IdentityRolesRepository.ofUser`, внешние ключи на `identity_roles` и `identity_users`, `AuditLog.record`, `@AdminOnly()`, `req.user.id`, вход в тестах; [design-mcp-connect.md#contract-definitions](./design-mcp-connect.md#contract-definitions) — места, где пакет спрашивает права на инструменты, набор агента, ссылка права на пару «сервер — инструмент» текстом, список инструментов реестра
 - **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (свои таблицы в схеме `app`, Drizzle), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) (пакеты не читают окружение, порты параметрами), [ADR-0012](../../adr/ADR-0012-closed-api-and-server-issued-employee-id.md) (UUID сотрудника выдаёт сервер), [ADR-0024](../../adr/ADR-0024-every-reference-is-a-foreign-key.md) (каждая ссылка, в том числе столбцы владельца и `access_grants.server`, — внешний ключ), [ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md) (реестр MCP в пакете `agents`), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md) (порт `AccessGate` и каталог), [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (модель в снимке запуска), [ADR-0018](../../adr/ADR-0018-model-id-provider-prefix.md) (id модели с провайдером)
 - **Sibling parts**: `identity` (FR-01–FR-04, FR-06–FR-08, FR-11, FR-32, FR-33), `mcp-connect` (FR-12–FR-15), `admin` (FR-24–FR-29, FR-31)
 
@@ -238,7 +238,7 @@ flowchart TB
         client["2 · ModelClient<br/>проверка до вызова"]
         access["3 · AccessService<br/>реализует AccessGate"]
         rule["4 · modelVerdict<br/>права и квота"]
-        ident["IdentityDirectory<br/>включён, роли"]
+        ident["IdentityDirectory<br/>включён ли"]
         ledger["TokenLedger<br/>расход, стоимость"]
     end
     db[("Postgres")]
@@ -252,10 +252,10 @@ flowchart TB
     client e6@-->|"вызов"| llm
     llm e7@-->|"ответ"| client
     client e8@-->|"ответ или не начат"| step
-    access -.->|"роли"| ident
+    access -.->|"включён ли"| ident
     access -.->|"расход за месяц"| ledger
     client -.->|"строка по цене"| ledger
-    access -.->|"права, каталог"| db
+    access -.->|"роли, права, каталог"| db
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
@@ -284,7 +284,7 @@ flowchart TB
 
 - Шаг агента спрашивает `AccessGate.model` один раз и передаёт вердикт в `ModelClient.call`; `completeText` работает вне шага и спрашивает порт сам. При вердикте «можно» `ModelClient` берёт подключение провайдера ([model-providers design-core](../model-providers/design-core.md), KD-2), вызывает модель и за каждую попытку, дошедшую до провайдера, передаёт цену из вердикта в `TokenLedger.record` (KD-3). При любом другом вердикте `ModelClient` не вызывает модель и возвращает шагу результат «вызов не начат»; `completeText` в этом случае бросает ошибку, и сервис заголовков записывает её в лог записью уровня info с причиной отказа.
 - Шаг модели и шаг сжатия превращают результат «вызов не начат» в итог `fail` с причиной вердикта — `owner_disabled`, `quota_exhausted`, `model_not_allowed`, `model_not_connected` или `no_models_allowed` — и, кроме `owner_disabled`, зовут хук `audit` (KD-5, KD-6). Шаг инструментов так же завершает агента, если `AccessGate.tools` ответил `owner_disabled`.
-- `AccessService` читает сотрудника (`IdentityDirectory.isActive`, `rolesOf`), права его ролей и его личные права одним запросом, строку каталога и, только для модели с квотой, расход за месяц (`TokenLedger.monthSpendByModel`). Вердикт отвечает `modelVerdict` над ответом `effectiveAccess`, с ценой из каталога.
+- `AccessService` читает, включён ли сотрудник (`IdentityDirectory.isActive`), его роли (`IdentityRolesRepository.ofUser`), права этих ролей и личные права одним запросом, строку каталога и, только для модели с квотой, расход за месяц (`TokenLedger.monthSpendByModel`). Вердикт отвечает `modelVerdict` над ответом `effectiveAccess`, с ценой из каталога.
 
 #### Как `AccessGate` решает о вызове модели
 
@@ -538,7 +538,7 @@ sequenceDiagram
 #### Пакеты — для `apps/api` и между пакетами
 
 - **`AgentsModule.forRootAsync`** получает `AccessGate` по токену `ACCESS_GATE` и `AccessAudit` по токену `ACCESS_AUDIT` из модулей в своём `imports`; в `apps/api` их отдаёт `AgentsPortsModule`.
-- **`AccessGate.tools(ownerId)`** — права сотрудника на инструменты: `owner_disabled` для заблокированного или неизвестного сотрудника, иначе ответ, который без базы говорит, доступен ли инструмент — сервер, имя и действующий класс ([design-access-levels.md](./design-access-levels.md), KD-4). Его спрашивают при сборке набора хода на каждом шаге (`ToolRegistry.toolsFor`; вызов вне набора `checkCall` отклоняет, второй проверки до конца шага нет), на каждый вызов скрипта из кода (`ToolRunner.callFromCode`), в `McpAccounts.connections` и в `McpAccounts.usable` и `usableTools`; каждый отказ пары вызова из кода даёт одну запись аудита. На `owner_disabled` шаг завершает агента сбоем с этой причиной, а списки серверов пусты. Вызов, оставшийся в `sending` без результата, шаг инструментов закрывает до вопроса к порту, поэтому его закрывает и выход заблокированного сотрудника. У вызова встроенного инструмента ответ даёт только проверку «сотрудник включён»: пару «сервер — инструмент» проверяют только у MCP-инструментов.
+- **`AccessGate.tools(ownerId)`** — права сотрудника на инструменты: `owner_disabled` для заблокированного или неизвестного сотрудника, иначе ответ, который без базы говорит, доступен ли инструмент — сервер, имя и действующий класс ([design-access-levels.md](./design-access-levels.md), KD-4). Его спрашивают при сборке набора хода на каждом шаге (`ToolRegistry.toolsFor`; вызов вне набора `checkCall` отклоняет, второй проверки до конца шага нет), на каждый вызов скрипта из кода (`CodeCalls.call`), в `McpAccounts.connections` и в `McpAccounts.usable` и `usableTools`; каждый отказ пары вызова из кода даёт одну запись аудита. На `owner_disabled` шаг завершает агента сбоем с этой причиной, а списки серверов пусты. Вызов, оставшийся в `sending` без результата, шаг инструментов закрывает до вопроса к порту, поэтому его закрывает и выход заблокированного сотрудника. У вызова встроенного инструмента ответ даёт только проверку «сотрудник включён»: пару «сервер — инструмент» проверяют только у MCP-инструментов.
 - **`AccessGate.model(ownerId, model)`** — вердикт: `allowed` с ценой; `refused` с причиной `owner_disabled`, `quota_exhausted` (и `spentUsd`, `quotaUsd`, `month`), `model_not_connected`, `model_not_allowed` или `no_models_allowed`. Модели эмбеддингов этот вопрос отвечает `model_not_connected`.
 - **`AccessGate.defaultChatModel()`**, **`AccessGate.embedding(ownerId)`** — модели по умолчанию и проверка эмбеддингов по [model-providers design-core](../model-providers/design-core.md), KD-5 и KD-6.
 - **`AccessGate.chatModels(ownerId)`** — включённые чат-модели, которые права пользователя разрешают сейчас, с ценами и способностями, в порядке каталога; его читает только инструмент тренера `list_models`.
@@ -614,8 +614,8 @@ sequenceDiagram
 
 - **UC-N1: Цена проверки перед вызовом** — covers NFR-04
   - Given: у сотрудника десять ролей со ста правами и разрешение модели с квотой — 101 право, локальный Postgres
-  - When: скрипт замера (`pnpm --filter api test:verify`, `apps/api/test/verify/access-check.verify.ts`) сто раз меряет саму проверку `AccessService.model`
-  - Then: p95 укладывается в бюджет NFR-04, 50 мс; замер при постройке части — p95 5,81 мс; скрипт не входит в обычный набор тестов
+  - When: проверку `AccessService.model` меряют сто раз
+  - Then: p95 укладывается в бюджет NFR-04, 50 мс; замер при постройке части — p95 5,81 мс
 
 ## Security Considerations
 
@@ -642,3 +642,6 @@ sequenceDiagram
 | 1.10 | 2026-12-06 | Сотрудник без назначенных ролей получает права роли «Все сотрудники» |
 | 1.11 | 2026-12-06 | Сверка с кодом: права в списках серверов спрашивает `McpAccounts`; порт спрашивают при сборке набора хода и на вызов из кода |
 | 1.12 | 2026-12-13 | Сверка с кодом: вердикт `AccessGate.model` спрашивает шаг агента и передаёт в `ModelClient.call`; `completeText` спрашивает сам |
+| 1.13 | 2026-12-30 | По коду: в аудит идут отказы MCP-вызовов только по аргументам; отказ `start_agent` по имени и проверка вызова из скрипта (`CodeCalls.call`) |
+| 1.14 | 2026-12-31 | По коду: роли сотрудника `AccessService` читает из `IdentityRolesRepository.ofUser` |
+| 1.15 | 2026-12-31 | По коду: замер цены проверки без скрипта (UC-N1) |

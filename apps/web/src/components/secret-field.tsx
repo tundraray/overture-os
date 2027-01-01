@@ -1,19 +1,20 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
+
 import {
-  cn,
   Button,
-  StateBadge,
+  CAPTION,
+  cn,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-  CAPTION,
   NO_PASSWORD_MANAGER,
   RevealInput,
+  StateBadge,
 } from '@overture-os/ui';
-import { useEffect, useRef } from 'react';
-import { useTranslations } from 'next-intl';
 
 export type SecretFieldProps = {
   id: string;
@@ -40,7 +41,7 @@ export const typedKey = (apiKey: string | undefined): { apiKey?: string } =>
 type FocusTarget = 'input' | 'replace';
 
 /**
- * design-system secret-field: a secret can only be set or replaced. A held secret shows "Set" and
+ * A secret can only be set or replaced. A held secret shows "Set" and
  * "Replace"; the replacement exists only in the form's state until it is sent (Invariant 3).
  */
 export function SecretField({
@@ -50,24 +51,21 @@ export function SecretField({
   value,
   onChange,
   error,
-  lastFour,
+  lastFour = null,
   hint,
 }: SecretFieldProps) {
   const t = useTranslations('admin.secret');
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  // Never more than four characters, whatever the caller passes.
-  const tail =
-    lastFour === undefined || lastFour === null || lastFour === ''
-      ? null
-      : lastFour.slice(-4);
+
   const describedBy = [
     hint !== undefined ? hintId : null,
     error !== undefined ? errorId : null,
   ]
     .filter((part) => part !== null)
     .join(' ');
+
   const hintText =
     hint === undefined ? null : (
       <FieldDescription
@@ -77,6 +75,7 @@ export function SecretField({
         {hint}
       </FieldDescription>
     );
+
   /** Where focus goes once the next commit has rendered it: the field after "Replace", "Replace" after the cancel. */
   const pendingFocus = useRef<FocusTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,6 +85,7 @@ export function SecretField({
   useEffect(() => {
     if (pendingFocus.current === 'input') inputRef.current?.focus();
     if (pendingFocus.current === 'replace') replaceRef.current?.focus();
+
     pendingFocus.current = null;
   });
 
@@ -102,7 +102,7 @@ export function SecretField({
           {label}
         </div>
         <div className="flex items-center justify-between gap-2">
-          {tail === null ? (
+          {lastFour === null ? (
             badge
           ) : (
             <span className="flex items-center gap-2">
@@ -111,9 +111,11 @@ export function SecretField({
                 aria-hidden
                 className="font-mono text-mono text-muted-foreground"
               >
-                …{tail}
+                …{lastFour}
               </span>
-              <span className="sr-only">{t('endsWith', { tail })}</span>
+              <span className="sr-only">
+                {t('endsWith', { tail: lastFour })}
+              </span>
             </span>
           )}
           <Button
@@ -181,5 +183,3 @@ export function SecretField({
     </Field>
   );
 }
-
-export { TokenField } from '@overture-os/ui';

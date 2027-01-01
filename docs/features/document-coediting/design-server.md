@@ -316,12 +316,12 @@ sequenceDiagram
 
 **DocumentSummary** — кроме авторов:
 
-- `id`, `title`, `description`, `report`, `agentId` — номер, заголовок, описание, отметка отчёта и беседа, которой документ принадлежит.
+- `id`, `title`, `description`, `report` — номер, заголовок, описание и отметка отчёта.
 - `version`, `updatedAt`, `chars` — номер, время и длина текущей версии; `version` веб отправляет как `expectedVersion`.
 - `writing` — прогон глубокого агента ещё работает.
 - `proposal` — `null` или `writer` (имя агента, менявшего предложение последним), `at` (время этого изменения; веб возвращает его как `expectedProposalAt`) и `afterSave` (человек сохранял или возвращал версию после его появления).
 
-**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `agentId`, `threadId` и `readOnly` — только владелец. `agentId` у него равен `null`, пока проект беседы ему не виден. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
+**Document** — объединение по доступу смотрящего: читатель не получает ни версий, ни предложения, редактор получает `text` и `proposalText` (или `null`), а `threadId` и `readOnly` — только владелец. `threadId` у него равен `null`, пока проект беседы ему не виден. Поля каждого доступа — [space design-sharing.md, Contract Definitions](../space/design-sharing.md#contract-definitions). **DocumentVersionSummary** — `version`, `kind` (`created`, `changed`, `accepted`, `reverted`), авторы, `at`, `revertedFrom`. **DocumentVersion** добавляет `text`.
 
 **Инструменты блокнота**
 
@@ -344,7 +344,7 @@ sequenceDiagram
 | `notepad_append` | дописать в конец или, с `section`, сразу после раздела; часть того же размера |
 | `notepad_replace` | раздел менять по заголовку и не присылать его прежний текст; `old` — для мелкой правки |
 | `save_file` | только когда просят файл; отчёт как пример уходит |
-| Правило отчёта и напоминание об отчёте | если у прогона уже есть отчёт, изменить его, а не создать второй |
+| Правило отчёта | если у прогона уже есть отчёт, изменить его, а не создать второй |
 | Отчёт ребёнка | `Report document: 41 "Title" — the user sees it in the conversation.` |
 
 Строка промпта о том, что описание `general-purpose` не запускает правила 1 и 2, после вставки называет правила 1 и 3.
@@ -401,8 +401,6 @@ sequenceDiagram
 - `apps/api/test/document-coediting-server.int.e2e-spec.ts` — имя человека в версиях, тексты после дописываний.
 - `apps/web/src/test/int/document-coediting-web.int.test.tsx`, `apps/web/src/test/int/feed-widgets-web.int.test.tsx` — поле `person` в данных.
 
-Слова `this run has no report document` в напоминании остаются: на них опираются `packages/agents/test/custom-agents-runtime.int.e2e-spec.ts` и `packages/agents/test/deep-agents-agent-types.int.e2e-spec.ts`.
-
 **Новые модульные тесты**
 
 - Таблица правила правки: `#` в блоке кода, раздел с подразделами, последний раздел, удаление, вставка после, новый текст без заголовка, раздела нет, повтор, нет заголовков. Ловит правку не того места и порчу соседнего текста.
@@ -429,3 +427,5 @@ sequenceDiagram
 | 2.0 | 2026-12-26 | Правка раздела по заголовку (KD-8), тексты ведут к правке прежнего документа (KD-9), размер части (KD-10), имя человека в версиях (KD-11); документ приведён к нынешним классам |
 | 2.1 | 2026-12-26 | Один документ — по адресу `/api/documents/:id` с доступом через `ItemAccess`, форма `Document` зависит от доступа, сохранение, принятие и отклонение несут `expectedProposalAt` (space) |
 | 2.2 | 2026-12-29 | По коду: `agentId` владельца равен `null`, пока проект беседы не виден (Contract Definitions) |
+| 2.3 | 2026-12-30 | Убрано напоминание о документе-отчёте |
+| 2.4 | 2026-12-31 | По коду: поля `DocumentSummary` и `Document` |

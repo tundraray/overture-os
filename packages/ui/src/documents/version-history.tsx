@@ -1,13 +1,13 @@
 'use client';
 
-import { cn } from '../utils';
-import { StateBadge } from '../state-badge';
-import { Skeleton } from '../skeleton';
 import type { ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { Skeleton, StateBadge } from '../elements';
+import { cn } from '../lib';
+
 /**
- * The parts every version history draws the same (design-system version-history.md): the list frame, the Caption
+ * The parts every version history draws the same: the list frame, the Caption
  * line of a version, the "Current" badge and the loading skeleton. A memory record's dialog and a document's views
  * draw their own rows and restore around them.
  */
@@ -27,7 +27,7 @@ export function VersionList({
   );
 }
 
-/** Part 1, the version line: the kind of change, then who and when. */
+/** The version line: the kind of change, then who and when. */
 export function VersionLine({
   kind,
   who,
@@ -50,7 +50,7 @@ export function VersionLine({
   );
 }
 
-/** Part 2, "Current" on the top version. */
+/** "Current" on the top version. */
 export function CurrentVersionBadge() {
   const t = useTranslations('common.versionHistory');
   return <StateBadge variant="source">{t('current')}</StateBadge>;

@@ -2,9 +2,12 @@
 
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { spaceApi } from '@overture-os/client';
-import { FormNote } from '../../form-feedback';
+
+import { FormNote } from '../../elements';
 import { ItemAudienceDialog } from '../library/item-audience-dialog';
+
 import type { OwnItem } from './item-actions';
 
 /** Who can see a document, a file or a picture. */

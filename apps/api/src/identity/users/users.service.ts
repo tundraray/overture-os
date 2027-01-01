@@ -1,4 +1,6 @@
-import { type HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type HttpException } from '@nestjs/common';
+import { z } from 'zod';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ADMIN_USER_PAGE_SIZE,
@@ -17,27 +19,25 @@ import {
   type UserStatus,
 } from '@overture-os/contracts';
 import {
+  Db,
   IdentityRolesRepository,
   IdentitySessionsRepository,
-  type IdentityUserRow,
   IdentityUsersRepository,
-  type MemberRoleRow,
   PushSubscriptionsRepository,
+  type IdentityUserRow,
+  type MemberRoleRow,
   type UserListPosition,
-  Db,
 } from '@overture-os/db';
-import { z } from 'zod';
-import { AuditLog, PASSWORD_SET } from '../../audit/audit-log';
-import { isUuid } from '../../common/is-uuid';
-import { decodeCursor, encodeCursor } from '../../common/opaque-cursor';
+
+import { AuditLog, PASSWORD_SET } from '../../audit';
+import { decodeCursor, httpError, isUuid, pageOf } from '../../common';
 import { normalizeIdentifier, takenField } from '../identity-fields';
+import { ENDED_BY_BLOCK } from '../session/session.store';
 import {
   checkNewPassword,
   hashPassword,
   verifyPassword,
 } from '../sign-in/password';
-import { ENDED_BY_BLOCK } from '../session/session.store';
-import { httpError } from '../../common/api-error';
 
 /** The `{ id, name }` of each role, as the admin views and the audit carry it. */
 export function roleRefs(
@@ -65,19 +65,29 @@ function toAdminUserSummary(
 /** Opaque list cursor: base64url of `{ n: name, i: id }` of the last user of the page. */
 const UserCursorSchema = z.strictObject({ n: z.string(), i: z.uuid() });
 
-function encodeUserCursor(user: UserListPosition): string {
-  return encodeCursor({ n: user.name, i: user.id });
-}
-
-/** A cursor of `encodeUserCursor`; anything else is 400 VALIDATION_FAILED with `invalid_cursor`. */
+/** The position in a cursor of the list; anything else is 400 VALIDATION_FAILED with `invalid_cursor`. */
 function decodeUserCursor(cursor: string): UserListPosition {
   const { n, i } = decodeCursor(cursor, UserCursorSchema, () =>
     httpError('VALIDATION_FAILED', IdentityValidationReason.INVALID_CURSOR),
   );
+
   return { name: n, id: i };
 }
 
-/** Users managed by an administrator (FR-33) and the user's own password (AC-33.3). */
+/** The columns a user changes himself: preferences only, never a right, the status or the password. */
+export type OwnPreferences = Partial<{
+  language: Language;
+  /** Null — as in the organisation. */
+  theme: ThemeId | null;
+  timeZone: string;
+  /** Null — the default name. */
+  assistantName: string | null;
+  notificationLevel: NotificationLevel;
+  newsSeenId: string;
+  tourDoneAt: Date;
+}>;
+
+/** Users managed by an administrator and the user's own password. */
 @Injectable()
 export class UsersService {
   constructor(
@@ -107,14 +117,8 @@ export class UsersService {
 
   /** The same page for a user's "Share": only active users, only what the picker shows. */
   async listForShare(query: AdminUserListQuery): Promise<ShareUserPage> {
-    const { page, nextCursor } = await this.page(
-      query,
-      UserStatusSchema.enum.active,
-    );
-    return {
-      users: page.map(({ id, name, email }) => ({ id, name, email })),
-      nextCursor,
-    };
+    const { page } = await this.page(query, UserStatusSchema.enum.active);
+    return { users: page.map(({ id, name, email }) => ({ id, name, email })) };
   }
 
   private async page(
@@ -123,21 +127,20 @@ export class UsersService {
   ): Promise<{ page: IdentityUserRow[]; nextCursor: string | null }> {
     const after =
       query.cursor === undefined ? undefined : decodeUserCursor(query.cursor);
+
     const rows = await this.users.page({
       search: query.query,
       after,
       status,
       limit: ADMIN_USER_PAGE_SIZE + 1,
     });
-    const page = rows.slice(0, ADMIN_USER_PAGE_SIZE);
-    const last = page.at(-1);
-    return {
-      page,
-      nextCursor:
-        rows.length > ADMIN_USER_PAGE_SIZE && last !== undefined
-          ? encodeUserCursor(last)
-          : null,
-    };
+
+    return pageOf(
+      rows,
+      ADMIN_USER_PAGE_SIZE,
+      ({ name, id }) =>
+        ({ n: name, i: id }) satisfies z.infer<typeof UserCursorSchema>,
+    );
   }
 
   /** The user with where his admin right comes from. 404 USER_NOT_FOUND. */
@@ -154,7 +157,7 @@ export class UsersService {
   }
 
   /**
-   * A local account without roles (AC-33.1). 400 `weak_password`, 409 LOGIN_TAKEN or EMAIL_TAKEN;
+   * A local account without roles. 400 `weak_password`, 409 LOGIN_TAKEN or EMAIL_TAKEN;
    * the audit `admin_change` carries `password_changed` instead of the password.
    */
   async createLocal(
@@ -164,6 +167,7 @@ export class UsersService {
     const startedAt = Date.now();
     checkNewPassword(body.password);
     const passwordHash = await hashPassword(body.password);
+
     const user = await this.db
       .transaction(async () => {
         const created = await this.users.insertLocal({
@@ -172,6 +176,7 @@ export class UsersService {
           name: body.name,
           passwordHash,
         });
+
         await this.auditLog.record({
           kind: 'admin_change',
           actor: actorId,
@@ -187,26 +192,30 @@ export class UsersService {
           },
           outcome: 'ok',
         });
+
         return created;
       })
       .catch((error: unknown) => {
         const taken = takenField(error);
         if (taken === 'login') throw httpError('LOGIN_TAKEN');
         if (taken === 'email') throw httpError('EMAIL_TAKEN');
+
         throw error;
       });
+
     this.logger.info('local account created', {
       actorId,
       userId: user.id,
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return toAdminUserSummary(user, []);
   }
 
   /**
    * The administrator sets a new password of a local account and ends all its sessions in the same
-   * transaction (DC-16, Invariant 1). 404 USER_NOT_FOUND, 409 NOT_LOCAL_ACCOUNT, 400 `weak_password`.
+   * transaction. 404 USER_NOT_FOUND, 409 NOT_LOCAL_ACCOUNT, 400 `weak_password`.
    */
   async resetPassword(
     actorId: string,
@@ -216,18 +225,23 @@ export class UsersService {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
     if (user.passwordHash === null) throw httpError('NOT_LOCAL_ACCOUNT');
+
     checkNewPassword(password);
     const passwordHash = await hashPassword(password);
+
     await this.db.transaction(async () => {
-      await this.users.setPasswordHash(user.id, passwordHash);
+      await this.users.update(user.id, { passwordHash });
       await this.sessions.deleteOfUser(user.id);
+
       const target = {
         actor: actorId,
         objectType: 'user',
         objectId: user.id,
         outcome: 'ok',
       };
+
       await this.auditLog.record({ kind: 'password_reset', ...target });
+
       await this.auditLog.record({
         kind: 'admin_change',
         ...target,
@@ -235,6 +249,7 @@ export class UsersService {
         after: { password: PASSWORD_SET, sessionsEnded: true },
       });
     });
+
     this.logger.info('password reset by administrator', {
       actorId,
       userId: user.id,
@@ -251,8 +266,10 @@ export class UsersService {
   ): Promise<AdminUserDetail> {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
+
     await this.db.transaction(async () => {
-      await this.users.setPersonalAdmin(user.id, enabled);
+      await this.users.update(user.id, { isAdmin: enabled });
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -263,6 +280,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info('personal admin right set', {
       actorId,
       userId: user.id,
@@ -271,31 +289,33 @@ export class UsersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.detail(user.id);
   }
 
   /**
-   * Blocks the user (KD-4, Flow 4, AC-07.2): in one transaction the status becomes `disabled`,
+   * Blocks the user: in one transaction the status becomes `disabled`,
    * every live session ends with `account_disabled` and `admin_change` is written. Running agents are
    * not stopped here: each ends at its next model or tool call, which the access gate refuses with
-   * `owner_disabled` (design-access.md KD-5). 404 USER_NOT_FOUND.
+   * `owner_disabled`. 404 USER_NOT_FOUND.
    */
   async disable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.disabled);
   }
 
   /**
-   * Sign-out on a device deletes its push subscription by the endpoint, whoever owns it (attention-push KD-3): only
+   * Sign-out on a device deletes its push subscription by the endpoint, whoever owns it: only
    * the browser knows its endpoint, and the answer is the same whatever happened.
    */
   async forgetPushDevice(endpoint: string): Promise<void> {
     await this.pushSubscriptions.deleteByEndpoint(endpoint);
+
     this.logger.info('push subscription deleted on sign-out', {
       outcome: 'ok',
     });
   }
 
-  /** Unblocks the user (AC-07.4): only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
+  /** Unblocks the user: only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
   async enable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.active);
   }
@@ -308,13 +328,16 @@ export class UsersService {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
     const disabling = status === UserStatusSchema.enum.disabled;
+
     await this.db.transaction(async () => {
-      await this.users.setStatus(user.id, status);
+      await this.users.update(user.id, { status });
+
       if (disabling) {
         await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
-        // attention-push KD-3: a disabled user has no device subscriptions; enabling does not bring them back.
+        // a disabled user has no device subscriptions; enabling does not bring them back.
         await this.pushSubscriptions.deleteByUser(user.id);
       }
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -325,6 +348,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info(disabling ? 'user blocked' : 'user unblocked', {
       actorId,
       userId: user.id,
@@ -333,12 +357,13 @@ export class UsersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     const roles = await this.roles.ofUsers([user.id]);
     return toAdminUserSummary({ ...user, status }, roles);
   }
 
   /**
-   * The user changes his own password (AC-33.3, AC-33.4); his sessions stay (KD-5). 400
+   * The user changes his own password; his sessions stay. 400
    * VALIDATION_FAILED with `not_local_account`, `wrong_current_password` or `weak_password`.
    */
   async changeOwnPassword(
@@ -359,10 +384,13 @@ export class UsersService {
         IdentityValidationReason.WRONG_CURRENT_PASSWORD,
       );
     }
+
     checkNewPassword(body.newPassword);
     const passwordHash = await hashPassword(body.newPassword);
+
     await this.db.transaction(async () => {
-      await this.users.setPasswordHash(userId, passwordHash);
+      await this.users.update(userId, { passwordHash });
+
       await this.auditLog.record({
         kind: 'password_changed',
         actor: userId,
@@ -371,6 +399,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info('own password changed', {
       userId,
       outcome: 'ok',
@@ -378,28 +407,19 @@ export class UsersService {
     });
   }
 
-  /** The user saves his own interface language (i18n KD-4); no audit: the language grants nothing. */
-  async setOwnLanguage(userId: string, language: Language): Promise<void> {
-    await this.users.setLanguage(userId, language);
-  }
-
-  /** The user's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
-  async setOwnTimeZone(userId: string, timeZone: string): Promise<void> {
-    await this.users.setTimeZone(userId, timeZone);
-  }
-
-  /** The user saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */
-  async setOwnTheme(userId: string, theme: ThemeId | null): Promise<void> {
-    await this.users.setTheme(userId, theme);
+  /** The user changes his own preferences; no audit: they grant nothing. */
+  async updateOwn(userId: string, patch: OwnPreferences): Promise<void> {
+    await this.users.update(userId, patch);
   }
 
   /**
    * The user's own personal instruction, saved by the main chat's `set_personal_instructions` after he confirmed
-   * its card (agent-guidance KD-8), in the caller's transaction; the call's `tool_result` is its audit. Only the
-   * length is logged (AC-04.3).
+   * its card, in the caller's transaction; the call's `tool_result` is its audit. Only the
+   * length is logged.
    */
   async setOwnInstructions(userId: string, text: string): Promise<void> {
-    await this.users.setInstructions(userId, text);
+    await this.users.update(userId, { instructions: text });
+
     this.logger.info('personal instructions saved', {
       userId,
       textChars: text.length,
@@ -407,25 +427,7 @@ export class UsersService {
     });
   }
 
-  /** The user has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
-  async setOwnNewsSeen(userId: string, newsSeenId: string): Promise<void> {
-    await this.users.setNewsSeen(userId, newsSeenId);
-  }
-
-  /** The user finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
-  async setOwnTourDone(userId: string): Promise<void> {
-    await this.users.setTourDone(userId);
-  }
-
-  /** The user saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
-  async setOwnNotificationLevel(
-    userId: string,
-    level: NotificationLevel,
-  ): Promise<void> {
-    await this.users.setNotificationLevel(userId, level);
-  }
-
-  /** Logs a refused own change and gives its 400 answer; the password stays as it was (AC-33.4). */
+  /** Logs a refused own change and gives its 400 answer; the password stays as it was. */
   private refuseOwnChange(
     userId: string,
     reason: IdentityValidationReason,
@@ -435,6 +437,7 @@ export class UsersService {
       outcome: 'rejected',
       reason,
     });
+
     return httpError('VALIDATION_FAILED', reason);
   }
 
@@ -442,6 +445,7 @@ export class UsersService {
   async findOr404(userId: string): Promise<IdentityUserRow> {
     const user = isUuid(userId) ? await this.users.findById(userId) : undefined;
     if (user === undefined) throw httpError('USER_NOT_FOUND');
+
     return user;
   }
 }

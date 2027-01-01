@@ -1,32 +1,31 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import type { SeedTarget } from '@overture-os/client';
 import type {
   AgentView,
   RecordKind,
   RecordSummary,
   RunOrigin,
 } from '@overture-os/contracts';
-import { useStore } from 'zustand';
-import type { SeedTarget } from '@overture-os/client';
-import { useChatPlace } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { StateBadge } from '../../../state-badge';
-import { useFeedSelector } from '../feed/feed-context';
+
+import { StateBadge } from '../../../elements';
+import { useChatPlace, useShellServices } from '../../../lib/shell';
 import { changedAfterRun, recordNamed } from '../../library/record-rules';
+import { useFeedSelector } from '../feed/feed-context';
 
 /**
- * The library record a run goes by (RN-01–RN-03): its origin when the run is the record itself — an
+ * The library record a run goes by: its origin when the run is the record itself — an
  * agent or a deep agent. A subagent's run and a conversation's root have none of their own.
  */
 export function runRecord(agent: Pick<AgentView, 'origin'>): RunOrigin | null {
-  return agent.origin !== null && agent.origin.subagent === null
-    ? agent.origin
-    : null;
+  return agent.origin?.subagent === null ? agent.origin : null;
 }
 
 /**
- * The live row of the record a start call names (data-model design-agents.md, KD-5; `recordNamed`): `undefined`
+ * The live row of the record a start call names: `undefined`
  * — the list is not read, `null` — no such record, the call starts a temporary agent.
  */
 export function useRecordNamed(
@@ -39,8 +38,8 @@ export function useRecordNamed(
 }
 
 /**
- * MC-17 "The {kind} changed after the run: now version {version}" (info state), only when the live record
- * is newer than the run's start; never for an unavailable record or an unread list.
+ * "The {kind} changed after the run: now version {version}" (info state), only when the live record is newer than the
+ * run's start; never for an unavailable record or an unread list.
  */
 export function ChangedAfterRun({
   origin,
@@ -51,6 +50,7 @@ export function ChangedAfterRun({
 }) {
   const t = useTranslations('agents.run');
   if (live == null || !changedAfterRun(origin, live)) return null;
+
   return (
     <div
       data-slot="changed-after-run"
@@ -70,6 +70,7 @@ export function useCardThread(): SeedTarget {
       state.view?.kind === 'agent' ? state.view.agent.threadId : null,
     null,
   );
+
   const place = useChatPlace();
   return agentThread ?? place;
 }

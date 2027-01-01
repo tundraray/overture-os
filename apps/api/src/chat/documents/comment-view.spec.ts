@@ -1,5 +1,7 @@
-import type { DocumentCommentRow } from '@overture-os/db';
 import { describe, expect, it } from 'vitest';
+
+import type { DocumentCommentRow } from '@overture-os/db';
+
 import { toDocumentComments } from './comment-view';
 
 const ANNA = 'user-anna';
@@ -22,6 +24,7 @@ const comment: DocumentCommentRow = {
   resolvedAt: null,
   handedAt: AT,
 };
+
 const reply: DocumentCommentRow = {
   ...comment,
   id: 'reply',
@@ -52,6 +55,7 @@ describe('toDocumentComments', () => {
     resolvedAt: null,
     canDelete: false,
   };
+
   const shownReply = {
     id: 'reply',
     author: { id: ANNA, name: 'anna@example.com' },

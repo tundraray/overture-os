@@ -7,6 +7,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
   PushSubscriptionBodySchema,
   PushTestBodySchema,
@@ -15,11 +16,12 @@ import {
   type PushTestBody,
   type PushTestResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
+
+import { ZodValidationPipe, type AuthedRequest } from '../common';
+
 import { PushService } from './push.service';
 
-/** The device's push routes (attention-push design-server.md, Contract Definitions); all under `SessionGuard`. */
+/** The device's push routes (Contract Definitions); all under `SessionGuard`. */
 @Controller('push')
 export class PushController {
   constructor(private readonly push: PushService) {}

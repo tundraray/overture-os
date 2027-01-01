@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   AppFunctions,
   appToolData,
-  type AppStoreScope,
+  done,
+  isJsonObject,
   McpApps,
+  refused,
   ToolRegistry,
+  type AppStoreScope,
   type InCommitAgentTool,
   type ToolCaller,
   type ToolRunResult,
@@ -17,17 +21,21 @@ import {
   CreateAppArgsSchema,
   EDIT_APP_TOOL,
   EditAppArgsSchema,
-  type AppContent,
+  type AppBodyContent,
   type CreateAppArgs,
   type EditAppArgs,
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
-import type { SaveResult } from '../library/library.types';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { appComponentLibrary } from '../library/records/app-library';
-import { appProgramProblems } from '../library/records/app-program';
-import { LibraryRecords } from '../library/records/library-records';
-import { LibrarySave } from '../library/records/library-save';
+
+import { IdentityDirectory } from '../identity';
+import {
+  appComponentLibrary,
+  appProgramProblems,
+  LibraryRecords,
+  LibrarySave,
+  type SaveResult,
+} from '../library';
+
 import {
   appEditTarget,
   buildRefusalOf,
@@ -40,7 +48,6 @@ import {
   functionOutcome,
   hasAppError,
   INVALID_ARGUMENTS,
-  isPlainObject,
   resendEdit,
   toolsFailed,
   trialCalls,
@@ -100,15 +107,6 @@ const EDIT_DESCRIPTION = [
   ...COMPONENTS,
 ].join('\n');
 
-interface BuildToolsOptions {
-  readonly records: Pick<LibraryRecords, 'visibleOne'>;
-  readonly identity: Pick<IdentityDirectory, 'viewerOf'>;
-  readonly saving: Pick<LibrarySave, 'save'>;
-  readonly functions: Pick<AppFunctions, 'trial'>;
-  readonly mcpApps: Pick<McpApps, 'callTool'>;
-  readonly logger: Logger;
-}
-
 /** What `create_app` reads before its commit: the author and the trial of the new content's calls. */
 interface CreatePrepared {
   readonly author: LibraryViewer;
@@ -152,170 +150,52 @@ interface BuildCall {
  * user is read before the commit. The log names the conversation, the call, the app, the outcome and the duration;
  * never the program, a function's code or a call's result.
  */
-function createBuildTools({
-  records,
-  identity,
-  saving,
-  functions,
-  mcpApps,
-  logger,
-}: BuildToolsOptions) {
-  const log = logger.child({ service: 'apps.build_tools' });
+@Injectable()
+export class BuildTools implements OnModuleInit {
+  private readonly logger: Logger;
 
-  /** One call with the user's rights, as the open app makes it; a function's store writes are not run. */
-  async function outcomeOf(
-    { name, target, args }: TrialCall,
-    scope: AppStoreScope,
-  ): Promise<TrialOutcome> {
-    if (args.kind === 'waits') return { kind: 'not_tried' };
-    const { input } = args;
-    if (!isPlainObject(input)) return INVALID_ARGUMENTS;
-    if (target.kind === 'function')
-      return functionOutcome(
-        await functions.trial({
-          scope,
-          fn: target.fn,
-          input,
-          signal: new AbortController().signal,
-        }),
-      );
-    const answer = await mcpApps.callTool(
-      {
-        ownerId: scope.viewerId,
-        server: target.server,
-        source: { kind: 'app', appId: scope.appId },
-      },
-      { tool: target.tool, args: input },
-    );
-    const data = appToolData(name, answer);
-    return data.failure === null
-      ? { kind: 'value', value: data.result }
-      : toolsFailed([data.failure]);
-  }
-
-  /**
-   * Runs the content's calls `calls` picks, before the commit: a content the save will refuse is not tried. A new app's
-   * trial reads an empty store under an id no app has yet.
-   */
-  async function trialOf(
-    content: AppContent,
-    calls: (content: AppContent) => readonly TrialCall[],
-    scope: AppStoreScope,
-  ): Promise<readonly TrialResult[]> {
-    const functionNames = content.functions.map((fn) => fn.name);
-    if (
-      appProgramProblems({ program: content.program, functionNames }).length > 0
-    )
-      return [];
-    return Promise.all(
-      calls(content).map(async (call) => ({
-        statement: call.statement,
-        name: call.name,
-        emptyArguments: call.emptyArguments,
-        outcome: await outcomeOf(call, scope),
-      })),
-    );
-  }
-
-  function callOf(
-    tool: string,
-    caller: Pick<ToolCaller, 'rootId' | 'agentId' | 'ownerId'>,
-    callId: string,
-  ): BuildCall {
-    return {
-      tool,
-      log: log.child({
-        conversationId: caller.rootId,
-        agentId: caller.agentId,
-        ownerId: caller.ownerId,
-        callId,
-        tool,
+  private readonly createApp: InCommitAgentTool<CreateAppArgs, CreatePrepared> =
+    {
+      name: CREATE_APP_TOOL,
+      description: CREATE_DESCRIPTION,
+      argsSchema: CreateAppArgsSchema,
+      mode: 'in_commit',
+      deferred: true,
+      loggedArgs: ({ name }) => ({ name }),
+      prepare: async ({ args, caller }) => ({
+        author: await this.identity.viewerOf(caller.ownerId),
+        trial: await this.trialOf(
+          { program: args.program, functions: args.functions, actions: [] },
+          trialCalls,
+          { appId: randomUUID(), viewerId: caller.ownerId },
+        ),
       }),
-      startedAt: Date.now(),
+      execute: async ({ args, caller, callId, prepared }) => {
+        const call = this.callOf(CREATE_APP_TOOL, caller, callId);
+
+        const result = await this.saving.save({
+          scope: 'user',
+          author: prepared.author,
+          target: null,
+          body: {
+            kind: 'app',
+            name: args.name,
+            description: args.description,
+            content: {
+              program: args.program,
+              functions: args.functions,
+              actions: [],
+            },
+          },
+          servers: [],
+          models: [],
+        });
+
+        return this.answered(call, null, result, args.name, prepared.trial);
+      },
     };
-  }
 
-  function refused(
-    call: BuildCall,
-    appId: string | null,
-    refusal: BuildRefusal,
-    trial: readonly TrialResult[],
-  ): ToolRunResult {
-    call.log.info('app build tool call', {
-      appId,
-      outcome: 'refused',
-      reason: refusal.reason,
-      trial: trialFields(trial),
-      durationMs: Date.now() - call.startedAt,
-    });
-    return { kind: 'refused', ...refusal };
-  }
-
-  /** The answer to a save: the saved app with its version and its trial, or the refusal the model reads. */
-  function answered(
-    call: BuildCall,
-    appId: string | null,
-    result: SaveResult,
-    name: string,
-    trial: readonly TrialResult[],
-  ): ToolRunResult {
-    if (result.outcome === 'refused')
-      return refused(call, appId, buildRefusalOf(result, name), trial);
-    const app = { appId: result.record.id, version: result.record.version };
-    call.log.info('app build tool call', {
-      ...app,
-      outcome: 'saved',
-      trial: trialFields(trial),
-      durationMs: Date.now() - call.startedAt,
-    });
-    const saved =
-      call.tool === CREATE_APP_TOOL
-        ? `Saved: the new app ${app.appId}, version ${app.version}. The user opens it from this conversation or his library.`
-        : `Saved: app ${app.appId} is now in version ${app.version}.`;
-    const report = trialReport(trial, FIX_SAVED_APP);
-    const text = report === '' ? saved : `${saved}\n\n${report}`;
-    return { kind: 'done', outcome: 'success', text, app };
-  }
-
-  const createApp: InCommitAgentTool<CreateAppArgs, CreatePrepared> = {
-    name: CREATE_APP_TOOL,
-    description: CREATE_DESCRIPTION,
-    argsSchema: CreateAppArgsSchema,
-    mode: 'in_commit',
-    deferred: true,
-    loggedArgs: ({ name }) => ({ name }),
-    prepare: async ({ args, caller }) => ({
-      author: await identity.viewerOf(caller.ownerId),
-      trial: await trialOf(
-        { program: args.program, functions: args.functions },
-        trialCalls,
-        { appId: randomUUID(), viewerId: caller.ownerId },
-      ),
-    }),
-    async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${CREATE_APP_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      const call = callOf(CREATE_APP_TOOL, caller, callId);
-      const result = await saving.save({
-        scope: 'user',
-        author: prepared.author,
-        target: null,
-        body: {
-          kind: 'app',
-          name: args.name,
-          description: args.description,
-          content: { program: args.program, functions: args.functions },
-        },
-        servers: [],
-        models: [],
-      });
-      return answered(call, null, result, args.name, prepared.trial);
-    },
-  };
-
-  const editApp: InCommitAgentTool<EditAppArgs, EditPrepared> = {
+  private readonly editApp: InCommitAgentTool<EditAppArgs, EditPrepared> = {
     name: EDIT_APP_TOOL,
     description: EDIT_DESCRIPTION,
     argsSchema: EditAppArgsSchema,
@@ -323,18 +203,20 @@ function createBuildTools({
     deferred: true,
     loggedArgs: ({ appId, name }) => ({ appId, name }),
     prepare: async ({ args, caller }) => {
-      const author = await identity.viewerOf(caller.ownerId);
+      const author = await this.identity.viewerOf(caller.ownerId);
+
       const target = appEditTarget(
-        await records.visibleOne(author, args.appId),
+        await this.records.visibleOne(author, args.appId),
         caller.ownerId,
       );
+
       return {
         author,
         target,
         trial:
           target.kind === 'refused'
             ? []
-            : await trialOf(
+            : await this.trialOf(
                 mergeAppEdit({ current: target.content, edit: args }),
                 (next) =>
                   changedTrialCalls(
@@ -345,18 +227,16 @@ function createBuildTools({
               ),
       };
     },
-    async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${EDIT_APP_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      const call = callOf(EDIT_APP_TOOL, caller, callId);
+    execute: async ({ args, caller, callId, prepared }) => {
+      const call = this.callOf(EDIT_APP_TOOL, caller, callId);
       const { target, trial } = prepared;
-      if (target.kind === 'refused')
-        return refused(call, args.appId, target.refusal, trial);
+      if (target.kind === 'refused') {
+        return this.refused(call, args.appId, target.refusal, trial);
+      }
+
       const { record } = target;
-      if (hasAppError(trial))
-        return refused(
+      if (hasAppError(trial)) {
+        return this.refused(
           call,
           record.id,
           {
@@ -365,8 +245,11 @@ function createBuildTools({
           },
           trial,
         );
+      }
+
       const name = args.name ?? record.name;
-      const result = await saving.save({
+
+      const result = await this.saving.save({
         scope: 'user',
         author: prepared.author,
         target: { id: record.id, version: record.version },
@@ -380,19 +263,11 @@ function createBuildTools({
         servers: [],
         models: [],
       });
-      return answered(call, record.id, result, name, trial);
+
+      return this.answered(call, record.id, result, name, trial);
     },
   };
 
-  return [createApp, editApp] as const;
-}
-
-/**
- * Registers the app build tools of the main chat in the tools library of the agents, in `onModuleInit`: the library
- * closes in `onApplicationBootstrap`.
- */
-@Injectable()
-export class BuildToolsRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     private readonly records: LibraryRecords,
@@ -400,18 +275,140 @@ export class BuildToolsRegistration implements OnModuleInit {
     private readonly saving: LibrarySave,
     @Inject(AppFunctions) private readonly functions: AppFunctions,
     @Inject(McpApps) private readonly mcpApps: McpApps,
-    @Inject(LOGGER) private readonly logger: Logger,
-  ) {}
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'apps.build_tools' });
+  }
 
   onModuleInit(): void {
-    const tools = createBuildTools({
-      records: this.records,
-      identity: this.identity,
-      saving: this.saving,
-      functions: this.functions,
-      mcpApps: this.mcpApps,
-      logger: this.logger,
+    this.registry.register(this.createApp);
+    this.registry.register(this.editApp);
+  }
+
+  /** One call with the user's rights, as the open app makes it; a function's store writes are not run. */
+  private async outcomeOf(
+    { name, target, args }: TrialCall,
+    scope: AppStoreScope,
+  ): Promise<TrialOutcome> {
+    if (args.kind === 'waits') return { kind: 'not_tried' };
+
+    const { input } = args;
+    if (!isJsonObject(input)) return INVALID_ARGUMENTS;
+    if (target.kind === 'function') {
+      return functionOutcome(
+        await this.functions.trial({
+          scope,
+          fn: target.fn,
+          input,
+          signal: new AbortController().signal,
+        }),
+      );
+    }
+
+    const answer = await this.mcpApps.callTool(
+      {
+        ownerId: scope.viewerId,
+        server: target.server,
+        source: { kind: 'app', appId: scope.appId },
+      },
+      { tool: target.tool, args: input },
+    );
+
+    const data = appToolData(name, answer);
+    return data.failure === null
+      ? { kind: 'value', value: data.result }
+      : toolsFailed([data.failure]);
+  }
+
+  /**
+   * Runs the content's calls `calls` picks, before the commit: a content the save will refuse is not tried. A new app's
+   * trial reads an empty store under an id no app has yet.
+   */
+  private async trialOf(
+    content: AppBodyContent,
+    calls: (content: AppBodyContent) => readonly TrialCall[],
+    scope: AppStoreScope,
+  ): Promise<readonly TrialResult[]> {
+    const functionNames = content.functions.map((fn) => fn.name);
+    if (
+      appProgramProblems({ program: content.program, functionNames }).length > 0
+    ) {
+      return [];
+    }
+
+    return Promise.all(
+      calls(content).map(async (call) => ({
+        statement: call.statement,
+        name: call.name,
+        emptyArguments: call.emptyArguments,
+        outcome: await this.outcomeOf(call, scope),
+      })),
+    );
+  }
+
+  private callOf(
+    tool: string,
+    caller: Pick<ToolCaller, 'rootId' | 'agentId' | 'ownerId'>,
+    callId: string,
+  ): BuildCall {
+    return {
+      tool,
+      log: this.logger.child({
+        conversationId: caller.rootId,
+        agentId: caller.agentId,
+        ownerId: caller.ownerId,
+        callId,
+        tool,
+      }),
+      startedAt: Date.now(),
+    };
+  }
+
+  private refused(
+    call: BuildCall,
+    appId: string | null,
+    refusal: BuildRefusal,
+    trial: readonly TrialResult[],
+  ): ToolRunResult {
+    call.log.info('app build tool call', {
+      appId,
+      outcome: 'refused',
+      reason: refusal.reason,
+      trial: trialFields(trial),
+      durationMs: Date.now() - call.startedAt,
     });
-    for (const tool of tools) this.registry.register(tool);
+
+    return refused(refusal.text, refusal.reason);
+  }
+
+  /** The answer to a save: the saved app with its version and its trial, or the refusal the model reads. */
+  private answered(
+    call: BuildCall,
+    appId: string | null,
+    result: SaveResult,
+    name: string,
+    trial: readonly TrialResult[],
+  ): ToolRunResult {
+    if (result.outcome === 'refused') {
+      return this.refused(call, appId, buildRefusalOf(result, name), trial);
+    }
+
+    const app = { appId: result.record.id, version: result.record.version };
+
+    call.log.info('app build tool call', {
+      ...app,
+      outcome: 'saved',
+      trial: trialFields(trial),
+      durationMs: Date.now() - call.startedAt,
+    });
+
+    const saved =
+      call.tool === CREATE_APP_TOOL
+        ? `Saved: the new app ${app.appId}, version ${app.version}. The user opens it from this conversation or his library.`
+        : `Saved: app ${app.appId} is now in version ${app.version}.`;
+
+    const report = trialReport(trial, FIX_SAVED_APP);
+    const text = report === '' ? saved : `${saved}\n\n${report}`;
+    return { ...done(text), app };
   }
 }

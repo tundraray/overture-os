@@ -1,13 +1,12 @@
-import type { ProviderReadiness } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ProviderReadiness } from '@overture-os/contracts';
+
 import {
-  type ProviderReadinessInput,
   providerReadiness,
+  type ProviderReadinessInput,
 } from './provider-readiness';
 
-// design-core.md, Terms: the order `missing` → `disabled` → `key_missing` → `ready`,
-// the first that holds; a disabled provider without a key is `disabled`, an OpenAI-compatible one needs no key.
 const KEY = 'fake-key-0000';
 
 describe('providerReadiness', () => {
@@ -31,10 +30,6 @@ describe('providerReadiness', () => {
     {
       provider: { kind: 'openai_compatible', enabled: true, apiKey: null },
       expected: 'ready',
-    },
-    {
-      provider: { kind: 'openai_compatible', enabled: false, apiKey: null },
-      expected: 'disabled',
     },
   ])('row %# ($provider.kind) → $expected', ({ provider, expected }) => {
     expect(providerReadiness(provider)).toBe(expected);

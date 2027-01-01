@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import type { Logger } from '@overture-os/common';
 import type { ItemAccessLevel, ItemLevel } from '@overture-os/contracts';
 import type {
@@ -5,9 +7,10 @@ import type {
   FilesRepository,
   SharesRepository,
 } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import { errorCodeOf } from '../common/api-error';
 import type { IdentityDirectory } from '../identity/identity-directory';
+
 import { ItemAccess } from './item-access';
 
 const OWNER = 'user-owner';
@@ -16,6 +19,7 @@ const HOLDER = 'user-holder';
 /** The access service over one document of `OWNER`, number 7, and what its holder rows give `HOLDER` now. */
 function openedWith(levels: { now: ItemLevel[] }) {
   const logger = { info: () => {}, child: () => logger } as unknown as Logger;
+
   const access = new ItemAccess(
     {
       find: (id: number) =>
@@ -31,6 +35,7 @@ function openedWith(levels: { now: ItemLevel[] }) {
     } as unknown as IdentityDirectory,
     logger,
   );
+
   return (viewerId: string, id: string, needed: ItemAccessLevel) =>
     access.document(viewerId, id, needed).then(
       (opened) => opened.access,

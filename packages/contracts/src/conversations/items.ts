@@ -12,7 +12,6 @@ export const ItemPersonSchema = z.object({
   id: z.uuid(),
   name: z.string(),
 });
-export type ItemPerson = z.infer<typeof ItemPersonSchema>;
 
 /**
  * The conversation an item appeared in, for its owner only: the root the web opens; `null` — the conversation is

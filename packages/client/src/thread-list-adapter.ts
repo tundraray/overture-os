@@ -1,15 +1,21 @@
-import type { AssistantStream } from 'assistant-stream';
-import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
-import { threadOrigin } from './history-groups';
-import type { ThreadsApiClient } from './threads-api-client';
-import type { LiveStore } from './live-store';
+import { createAssistantStream, type AssistantStream } from 'assistant-stream';
+
+import type {
+  CliExecutor,
+  ThreadListResponse,
+  ThreadSummary,
+} from '@overture-os/contracts';
+
 import { describeApiError } from './api-request';
-import { startThread } from './start-thread';
 import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import { threadOrigin } from './history-groups';
+import type { LiveStore } from './live-store';
 import { projectIdOfTarget } from './new-chat-target';
-import type { ShellStatusStore } from './shell-status-store';
-import { createTitlePollStream, type TitlePollInput } from './title-poller';
 import type { PlacesStore } from './places-store';
+import type { ShellStatusStore } from './shell-status-store';
+import { startThread } from './start-thread';
+import type { ThreadsApiClient } from './threads-api-client';
+import { createTitleStream } from './title-stream';
 
 /** A conversation of the list, in the shape assistant-ui's list keeps its rows. */
 type RemoteThreadMetadata = {
@@ -27,10 +33,10 @@ export type ThreadListAdapterDeps = {
     (message: string, fields: Record<string, unknown>) => void
   >;
   status: ShellStatusStore;
-  /** The stream a conversation created here is watched on before its first message. */
-  live: Pick<LiveStore, 'watch'>;
+  /** The stream a conversation created here is watched on before its first message, and which tells that its title is written. */
+  live: Pick<LiveStore, 'watch' | 'onChange'>;
   /**
-   * Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1); rename, delete and
+   * Page 1's pinned ones and sections go there, and the mark that a later page was loaded; rename, delete and
    * archive are its operations.
    */
   places: Pick<
@@ -42,6 +48,8 @@ export type ThreadListAdapterDeps = {
     | 'forget'
     | 'setArchived'
   >;
+  /** Whether the conversation is the user's own with the assistant. */
+  isAssistant: (threadId: string) => Promise<boolean>;
 };
 
 /**
@@ -54,13 +62,14 @@ const customOf = (thread: ReadThread) => ({
   forkable: thread.forkable,
   origin: threadOrigin(thread.forkedFrom),
   state: 'state' in thread ? thread.state : null,
-  /** The main agent has answered: the row may offer "Mark as unread" (read-marks KD-4). */
+  /** The main agent has answered: the row may offer "Mark as unread". */
   answered: 'answered' in thread && thread.answered,
-  /** The user titled it by hand: the row offers no "Update title" (read-marks KD-5). */
+  /** The user titled it by hand: the row offers no "Update title". */
   titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
   projectId: 'projectId' in thread ? thread.projectId : null,
+  executor: thread.executor,
   notificationLevel: thread.notificationLevel,
-  /** The archive mark (KD-2): the list hides a row that carries it. */
+  /** The archive mark: the list hides a row that carries it. */
   archivedAt: thread.archivedAt,
 });
 
@@ -70,6 +79,25 @@ const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
   title: thread.title ?? undefined,
   lastMessageAt: new Date(thread.updatedAt),
   custom: customOf(thread),
+});
+
+/** The assistant's conversation before its first message: the server does not know it yet, and the page still opens it. */
+const unstartedAssistant = (threadId: string): RemoteThreadMetadata => ({
+  status: 'regular',
+  remoteId: threadId,
+  title: undefined,
+  lastMessageAt: new Date(),
+  custom: {
+    forkable: false,
+    origin: null,
+    state: null,
+    answered: false,
+    titleSetByHand: false,
+    projectId: null,
+    executor: null,
+    notificationLevel: null,
+    archivedAt: null,
+  },
 });
 
 /** The list adapter assistant-ui's runtime takes, and what the shell tells it besides. */
@@ -92,7 +120,7 @@ export type ThreadListAdapter = {
   ) => Promise<void>;
   generateTitle: (
     remoteId: string,
-    messages: TitlePollInput['messages'],
+    messages: readonly { readonly role: string }[],
   ) => Promise<AssistantStream>;
   /**
    * The conversation was created for a first message that may not have reached the server: its coming delete is a
@@ -103,9 +131,11 @@ export type ThreadListAdapter = {
   markUnsaved: (remoteId: string) => void;
   /** The `custom` of a thread created in this tab: the library keeps only the remoteId of `initialize()`. */
   createdCustom: (remoteId: string) => ReturnType<typeof customOf> | undefined;
+  /** The conversation created in this tab is being started with a CLI. */
+  startsWithCli: (remoteId: string, executor: CliExecutor) => void;
   /**
    * The next delete or archive of the conversation shows no notice of its own: an action on the selected conversations
-   * reports its whole outcome once (read-marks KD-7).
+   * reports its whole outcome once.
    */
   quiet: (remoteId: string) => void;
 };
@@ -116,6 +146,7 @@ export function createThreadListAdapter({
   status,
   live,
   places,
+  isAssistant,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   let newChat: SeedTarget = NEW_THREAD_TARGET;
   const empty = new Set<string>();
@@ -131,13 +162,19 @@ export function createThreadListAdapter({
     markEmpty: (remoteId) => void empty.add(remoteId),
     markUnsaved: (remoteId) => void unsaved.add(remoteId),
     createdCustom: (remoteId) => created.get(remoteId),
+    startsWithCli: (remoteId, executor) => {
+      const custom = created.get(remoteId);
+      if (custom !== undefined) created.set(remoteId, { ...custom, executor });
+    },
     quiet: (remoteId) => void quiet.add(remoteId),
     async list(params) {
       const isNextPage = params?.after !== undefined;
+
       try {
         const page = await api.listThreads(
           isNextPage ? { cursor: params.after } : {},
         );
+
         if (isNextPage) {
           status.getState().noteProjects(page.threads);
           status.getState().setLoadMoreFailed(false);
@@ -147,15 +184,18 @@ export function createThreadListAdapter({
             nextCursor: page.nextCursor ?? undefined,
           };
         }
+
         // The library holds the rows of all three groups; their order and the section names live in the places store.
         const pinned = page.pinned ?? [];
         const sections = page.sections ?? [];
         places.readFirstPage({ pinned, sections });
+
         const threads = [
           ...pinned,
           ...sections.flatMap((section) => section.threads),
           ...page.threads,
         ];
+
         status.getState().noteProjects(threads);
         return {
           threads: threads.map(toRemoteMetadata),
@@ -166,7 +206,9 @@ export function createThreadListAdapter({
           nextPage: isNextPage,
           ...describeApiError(error),
         });
+
         if (isNextPage) status.getState().setLoadMoreFailed(true);
+
         throw error;
       }
     },
@@ -180,7 +222,18 @@ export function createThreadListAdapter({
       return { remoteId: thread.id };
     },
     async fetch(threadId) {
-      return toRemoteMetadata(await api.getThread(threadId));
+      try {
+        return toRemoteMetadata(await api.getThread(threadId));
+      } catch (error) {
+        if (
+          describeApiError(error).kind === 'not_found' &&
+          (await isAssistant(threadId))
+        ) {
+          return unstartedAssistant(threadId);
+        }
+
+        throw error;
+      }
     },
     rename: (remoteId, newTitle) => places.rename(remoteId, newTitle),
     async delete(remoteId) {
@@ -188,12 +241,13 @@ export function createThreadListAdapter({
         places.forget(remoteId);
         return;
       }
+
       await places.remove(remoteId, {
         cleanup: empty.delete(remoteId),
         silent: quiet.delete(remoteId),
       });
     },
-    // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
+    // the library's own archive leaves the open conversation, so "Archive" updates the row's `custom`
     // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
     updateCustom: (remoteId, custom) =>
@@ -201,14 +255,12 @@ export function createThreadListAdapter({
         archived: typeof custom?.['archivedAt'] === 'string',
         silent: quiet.delete(remoteId),
       }),
-    // The library asks once, right after `initialize()` and before any answer, which the poll closes at
-    // once; the conversation's runtime asks again after the first model answer (spike S-1, c).
+    // The library asks right after `initialize()`, before any answer: there is no title to wait for yet, so the
+    // stream is empty. The conversation's runtime asks again after the first model answer.
     async generateTitle(remoteId, messages) {
-      return createTitlePollStream({
-        remoteId,
-        messages,
-        deps: { api, status, logger },
-      });
+      return messages.some((message) => message.role === 'assistant')
+        ? createTitleStream(remoteId, { api, live, status, logger })
+        : createAssistantStream(() => {});
     },
   };
 }

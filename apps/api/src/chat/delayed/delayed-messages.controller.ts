@@ -7,24 +7,27 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import {
+  DelayMessageRequestSchema,
   type DelayedMessage,
   type DelayMessageRequest,
-  DelayMessageRequestSchema,
   type SendDelayedResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { DelayedMessagesService } from './delayed-messages.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
-} from '../../common/route-logging.interceptor';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+
+import { DelayedMessagesService } from './delayed-messages.service';
 
 /**
- * The delayed messages of a conversation (composer-context design-server.md, Contract Definitions): create, send now
+ * The delayed messages of a conversation (Contract Definitions): create, send now
  * and delete. The user is the session's; a row of another answers as a missing one. The log record carries ids
  * and the term, never the message's text.
  */
@@ -49,7 +52,12 @@ export class DelayedMessagesController {
     @Req() req: AuthedRequest,
   ): Promise<DelayedMessage> {
     const ownerId = req.user.id;
-    return this.delayed.create(threadId, ownerId, body);
+    return this.delayed.create(
+      threadId,
+      ownerId,
+      body,
+      req.user.installationId,
+    );
   }
 
   @RouteOutcome((answer: SendDelayedResponse) => ({ refusal: answer.refusal }))
@@ -61,7 +69,12 @@ export class DelayedMessagesController {
     @Req() req: AuthedRequest,
   ): Promise<SendDelayedResponse> {
     const ownerId = req.user.id;
-    return this.delayed.sendNow(threadId, delayedId, ownerId);
+    return this.delayed.sendNow(
+      threadId,
+      delayedId,
+      ownerId,
+      req.user.installationId,
+    );
   }
 
   @Delete(':threadId/delayed/:delayedId')

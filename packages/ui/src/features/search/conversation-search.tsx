@@ -1,40 +1,38 @@
 'use client';
 
-import { useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { ShellLink } from '../../shell-link';
-import { useSidebar } from '../../sidebar';
-import { isFinePointer } from '../../use-media-query';
-import { Button } from '../../button';
-import { Input } from '../../input';
+import { RotateCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import {
-  useRef,
   useLayoutEffect,
-  type ReactNode,
+  useRef,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
-import type { ConversationMatch } from '@overture-os/contracts';
-import { RotateCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Skeleton } from '../../skeleton';
-import { useNow } from '../../use-now';
+
 import {
   isSearchActive,
-  threadPath,
   matchKey,
   type SearchState,
   type SearchStore,
 } from '@overture-os/client';
-import { SEARCH_RESULT_ATTRIBUTE, SearchResult } from '../../search-result';
+import { threadPath, type ConversationMatch } from '@overture-os/contracts';
+
+import { Button, Input, Skeleton, useSidebar } from '../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  THREAD_LINK_ATTRIBUTE,
+  useLogger,
+  useNow,
+} from '../../lib';
+import { useShellServices, useShownSearch } from '../../lib/shell';
+import { SEARCH_RESULT_ATTRIBUTE, SearchResult, ShellLink } from '../../shared';
 
 const SEARCH_RESULT_SELECTOR = `[${SEARCH_RESULT_ATTRIBUTE}]`;
 
-/** Rows of the first-search skeleton (UXRD Screen 5, the first search running). */
+/** Rows of the first-search skeleton. */
 const SKELETON_ROWS = ['a', 'b', 'c'] as const;
 
 const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
@@ -43,9 +41,9 @@ const resultLinksOf = (root: HTMLElement | null): HTMLElement[] =>
     : Array.from(root.querySelectorAll<HTMLElement>(SEARCH_RESULT_SELECTOR));
 
 /**
- * SR-01 and SR-02: the search field above the conversation list and, while it holds a searchable text, the
- * matches in the list's place. State lives in the shell's search store (KD-7), so the field, the matches and the
- * opened match outlive navigation and the mobile drawer.
+ * The search field above the conversation list and, while it holds a searchable text, the matches in the list's place.
+ * State lives in the shell's search store, so the field, the matches and the opened match outlive navigation and the
+ * mobile drawer.
  */
 export function ConversationSearch({ children }: { children: ReactNode }) {
   const store = useShellServices().search;
@@ -56,10 +54,12 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const listScrollTop = useRef(0);
+
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest<HTMLElement>(
       '[data-sidebar="content"]',
     );
+
     if (scroller === null || scroller === undefined) return;
     if (active) {
       listScrollTop.current = scroller.scrollTop;
@@ -80,6 +80,7 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
     if (event.key === 'ArrowDown') {
       const first = resultLinksOf(rootRef.current)[0];
       if (first === undefined) return;
+
       event.preventDefault();
       first.focus();
     }
@@ -136,19 +137,21 @@ type SearchMatchesProps = {
   rootRef: RefObject<HTMLDivElement | null>;
 };
 
-/** What the `status` region reads (UXRD Accessibility, announcements). */
+/** What the `status` region reads. */
 function statusKey(
   state: Pick<SearchState, 'status' | 'matches' | 'loadingMore'>,
 ): 'searching' | 'found' | 'empty' | null {
   if (state.status === 'loading' || state.loadingMore) return 'searching';
   if (state.status !== 'ready') return null;
+
   return state.matches.length > 0 ? 'found' : 'empty';
 }
 
-/** SR-02 with the states of UXRD Screen 5: first-search skeleton, matches, nothing found, error, next page. */
+/** The matches with their states: first-search skeleton, matches, nothing found, error, next page. */
 function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
   const t = useTranslations('shell.search');
   const now = useNow();
+
   const {
     status,
     matches,
@@ -157,11 +160,13 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     loadMoreFailed,
     openedKey,
   } = state;
+
   const announced = statusKey(state);
   const logger = useLogger();
   const { isMobile, setOpenMobile } = useSidebar();
-  // A match in a message or a tool result: the feed focuses its target (search-result.md, opening).
-  // A title match opens its conversation as usual, like a conversation link (UXRD 7.4).
+
+  // A match in a message or a tool result: the feed focuses its target. A title match opens its conversation as usual,
+  // like a conversation link.
   const focusAfterOpen = (
     match: ConversationMatch,
     event: MouseEvent<HTMLElement>,
@@ -169,14 +174,18 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     if (isMobile) {
       setOpenMobile(false);
       if (match.place === 'title') focusShellTarget('page-title', logger);
+
       return;
     }
     if (match.place !== 'title' || event.detail === 0) return;
+
     focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
   };
+
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
     const links = resultLinksOf(rootRef.current);
     const index = links.indexOf(target);
     if (index === -1) return;
@@ -185,16 +194,39 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
       rootRef.current?.querySelector('input')?.focus();
       return;
     }
+
     const last = links.length - 1;
+
     const nextIndex = {
       ArrowDown: Math.min(index + 1, last),
       ArrowUp: index - 1,
       Home: 0,
       End: last,
     }[event.key];
+
     if (nextIndex === undefined) return;
+
     event.preventDefault();
     links[nextIndex]?.focus();
+  };
+
+  const nextPage = () => {
+    if (loadingMore) return <MatchSkeleton />;
+
+    if (loadMoreFailed) {
+      return <SearchError onRetry={() => void store.loadMore()} />;
+    }
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-full"
+        onClick={() => void store.loadMore()}
+      >
+        {t('showMore')}
+      </Button>
+    );
   };
 
   return (
@@ -240,22 +272,7 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
         </ul>
       )}
       {status === 'ready' && nextCursor !== null && (
-        <div className="px-2 py-2">
-          {loadingMore ? (
-            <MatchSkeleton />
-          ) : loadMoreFailed ? (
-            <SearchError onRetry={() => void store.loadMore()} />
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => void store.loadMore()}
-            >
-              {t('showMore')}
-            </Button>
-          )}
-        </div>
+        <div className="px-2 py-2">{nextPage()}</div>
       )}
     </div>
   );
@@ -274,7 +291,7 @@ function SearchError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Three rows the height of a match: title, where, two snippet lines (search-result.md, Loading). */
+/** Three rows the height of a match: title, where, two snippet lines. */
 function MatchSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-2 px-4">

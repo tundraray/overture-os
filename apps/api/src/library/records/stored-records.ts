@@ -3,9 +3,11 @@ import {
   AppContentSchema,
   DeepAgentContentSchema,
   PluginContentSchema,
+  PluginKeySchema,
   RecordKindSchema,
-  type RecordBody,
   SkillContentSchema,
+  type PluginKey,
+  type RecordBody,
 } from '@overture-os/contracts';
 import type { AgentRecordRow, AgentShareRow } from '@overture-os/db';
 
@@ -25,7 +27,7 @@ interface StoredHolders {
 /** A stored record with its audience. */
 export interface StoredRecord {
   readonly id: string;
-  /** `null` — a system record. */
+  /** `null` — a system record, a shipped plugin or a record of one. */
   readonly ownerId: string | null;
   readonly name: string;
   readonly description: string;
@@ -37,9 +39,13 @@ export interface StoredRecord {
   readonly updatedAt: Date;
   readonly body: RecordBody;
   readonly holders: StoredHolders;
-  /** The plugin the record belongs to; `null` — none (plugins KD-2). */
-  readonly plugin: { readonly id: string; readonly name: string } | null;
-  /** On a plugin read from the viewer's list, whether he turned it on; `null` otherwise (KD-5). */
+  /** The plugin the record belongs to, with its key when it is a shipped one; `null` — none. */
+  readonly plugin: {
+    readonly id: string;
+    readonly name: string;
+    readonly key: PluginKey | null;
+  } | null;
+  /** On a plugin read from the viewer's list, whether he turned it on; `null` otherwise. */
   readonly enabled: boolean | null;
 }
 
@@ -69,8 +75,10 @@ function holdersByRecord(
   shares: readonly AgentShareRow[],
 ): Map<string, StoredHolders> {
   const result = new Map<string, StoredHolders>();
+
   for (const row of shares) {
     const current = result.get(row.agentId) ?? NO_HOLDERS;
+
     result.set(row.agentId, {
       everyone: current.everyone || row.everyone,
       roleIds:
@@ -83,6 +91,7 @@ function holdersByRecord(
           : [...current.userIds, row.userId],
     });
   }
+
   return result;
 }
 
@@ -107,7 +116,11 @@ export function toStoredRecords(
     plugin:
       record.pluginId === null || record.pluginName === null
         ? null
-        : { id: record.pluginId, name: record.pluginName },
+        : {
+            id: record.pluginId,
+            name: record.pluginName,
+            key: PluginKeySchema.nullable().parse(record.pluginKey),
+          },
     enabled: record.enabled ?? null,
   }));
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { pageOf } from '../cursor';
 import {
   TICKET_ASSIGNEES,
@@ -6,9 +7,10 @@ import {
   TICKET_TEAMS,
   trackerTickets,
 } from '../tracker';
+
 import { defineTool } from './fixture-tool';
 
-/** Small pages on purpose: a full summary needs the cursor (AC-01.4, paged search). */
+/** Small pages on purpose: a full summary needs the cursor (paged search). */
 const SEARCH_PAGE_SIZE_MAX = 100;
 
 const SearchTicketsArgsSchema = z.strictObject({
@@ -60,10 +62,12 @@ export const searchTicketsTool = defineTool({
         (args.team === undefined || ticket.team === args.team) &&
         (args.assignee === undefined || ticket.assignee === args.assignee),
     );
+
     const page = pageOf(matched, args, dataset);
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       tickets: page.items,

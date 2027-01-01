@@ -22,22 +22,22 @@
     "loadFailed": "Couldn’t load",
     "retry": "Retry"
   },
-  "agentField": {
-    "label": "Agent",
-    "chatAgent": "Chat agent"
-  },
   "builtinNames": {
     "chat": "Main chat",
+    "assistant": "Assistant",
     "deep_agent": "Deep agent",
     "trainer": "Trainer",
     "judge": "Judge",
     "super_admin": "Super administrator",
-    "everyone": "All users"
+    "everyone": "All users",
+    "project_folder": "Project folder",
+    "codex": "Codex",
+    "claude_code": "Claude Code"
   },
-  "trainerRuns": {
-    "pairJudge": "Judge of pair {pair} of attempt {attempt}",
-    "test": "Test {test}",
-    "testJudge": "Judge of test {test}"
+  "builtinDescriptions": {
+    "project_folder": "Works with the files and programs of the project folder on your computer: finds, reads and writes files, runs programs, adds files to the conversation and shows uncommitted changes.",
+    "codex": "Works on your computer under your own Codex sign-in: reads and changes the files of the chosen folder and runs commands there.",
+    "claude_code": "Works on your computer under your own Claude Code sign-in: reads and changes the files of the chosen folder and runs commands there."
   },
   "versionHistory": {
     "current": "Current"
@@ -70,5 +70,10 @@
     "loadFailed": "Couldn't load models",
     "retry": "Retry",
     "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
+  },
+  "trainerRuns": {
+    "check": "Check {check}",
+    "run": "Version {version} on task {task}",
+    "judge": "Assessment of task {task}"
   }
 }

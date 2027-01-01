@@ -1,76 +1,66 @@
 'use client';
 
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  StateBadge,
-  builtinRoleName,
-  isNotFound,
-  rereadOnNotFound,
-  CAPTION,
-  RECORD_TABS,
-  ActionsMenu,
-  DataTable,
-  type DataTableRow,
-  SavingSwitch,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
 import { UsersIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   IdentityErrorCode,
   type RoleDetail,
   type UpdateRoleBody,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
+  ActionsMenu,
+  builtinRoleName,
+  CAPTION,
+  DataTable,
+  PageHeader,
+  rereadOnNotFound,
+  SavingSwitch,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  useAdminTitles,
+  type DataTableRow,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { GrantsSection } from '../grants/grants-section';
-import { ChangedDot } from '../levels/level-select';
+import { RecordPage } from '../record-page';
+import { RecordTabList } from '../record-tab-list';
+
 import { RoleNameDialog } from './role-name-dialog';
 import { RoleToolsTab, useRoleLevels } from './role-tools-tab';
 
 const ADMIN_RIGHT_LOG_EVENT = 'admin: role admin right';
 
-/** "Tools" lives at the role's own address; the others after it (access-levels C3 web, addresses). */
+/** "Tools" lives at the role's own address; the others after it. */
 type RoleTab = 'tools' | AdminRecordTab<'roles'>;
 const ROLE_TABS: readonly RoleTab[] = ['tools', 'models', 'rights', 'members'];
-
-const tabHref = (id: string, tab: RoleTab): string =>
-  tab === 'tools'
-    ? adminRecordPath('roles', id)
-    : adminRecordTabPath('roles', id, tab);
 
 /** Error handling: like a role that is gone (404), a built-in one (409) is read again; the page shows what the server holds. */
 const isBuiltinRefusal = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === IdentityErrorCode.BUILTIN_ROLE;
 
 /**
- * UXRD AD-06: a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
- * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes (KD-11).
- * "Super administrator" has no menu; "All users" has only "Create a copy" (AC-38.2).
+ * A role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
+ * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes.
+ * "Super administrator" has no menu; "All users" has only "Create a copy".
  */
 export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');
-  const tLevels = useTranslations('admin.levels');
   const locale = useLocale();
   const router = useRouter();
   const role = useResource(() => adminApi.roles.get(id), `role:${id}`);
@@ -79,20 +69,6 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const [copying, setCopying] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [grantingAdmin, setGrantingAdmin] = useState(false);
-
-  if (isNotFound(role.error))
-    return <ThreadNotice variant="record-not-found" section="roles" />;
-  const data = role.data;
-  if (data === undefined)
-    return (
-      <RecordPlaceholder
-        section="roles"
-        resource={role}
-        loadFailed={t('loadFailed')}
-      />
-    );
-
-  const name = builtinRoleName(data.name, locale);
 
   /** Every change: the refusal of a gone or built-in role reads the role again and still reaches its control. */
   const change = rereadOnNotFound(role.reload, isBuiltinRefusal);
@@ -108,120 +84,123 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
     router.push(adminPath('roles'));
   };
 
-  const kind = data.builtinKind;
   const copyAction = { label: t('copy'), onSelect: () => setCopying(true) };
-  const actions =
-    kind === 'super_admin'
-      ? []
-      : kind === 'everyone'
-        ? [copyAction]
-        : [
-            { label: t('rename'), onSelect: () => setRenaming(true) },
-            copyAction,
-            { label: t('remove'), onSelect: () => setDeleting(true) },
-          ];
-  const toolsChanged = levels.draft.changedCount > 0;
+
+  const actionsOf = (kind: RoleDetail['builtinKind']) => {
+    if (kind === 'super_admin') return [];
+    if (kind === 'everyone') return [copyAction];
+
+    return [
+      { label: t('rename'), onSelect: () => setRenaming(true) },
+      copyAction,
+      { label: t('remove'), onSelect: () => setDeleting(true) },
+    ];
+  };
 
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        parents={[titles.parent('roles')]}
-        title={name}
-        badge={
-          kind !== null ? (
-            <StateBadge variant="source">{t('builtin')}</StateBadge>
-          ) : undefined
-        }
-      >
-        {actions.length > 0 && <ActionsMenu name={name} actions={actions} />}
-      </PageHeader>
-      <Tabs value={tab} className="gap-4">
-        <TabsList variant="line" className={RECORD_TABS.list}>
-          {ROLE_TABS.map((value) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              nativeButton={false}
-              className={RECORD_TABS.tab}
-              // Same page: a plain link, so the leave guard does not ask (access-level-editor, leaving with changes).
-              render={<Link href={tabHref(id, value)} />}
+    <RecordPage section="roles" record={role} loadFailed={t('loadFailed')}>
+      {(data) => {
+        const kind = data.builtinKind;
+        const name = builtinRoleName(data.name, locale);
+        const actions = actionsOf(kind);
+
+        return (
+          <>
+            <PageHeader
+              area={titles.panel}
+              parents={[titles.parent('roles')]}
+              title={name}
+              badge={
+                kind !== null ? (
+                  <StateBadge variant="source">{t('builtin')}</StateBadge>
+                ) : undefined
+              }
             >
-              {t(`tabs.${value}`)}
-              {value === 'tools' && toolsChanged && (
-                <>
-                  <ChangedDot />
-                  <span className="sr-only"> {tLevels('tabChanged')}</span>
-                </>
+              {actions.length > 0 && (
+                <ActionsMenu name={name} actions={actions} />
               )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value={tab}>
-          {tab === 'tools' && (
-            <RoleToolsTab roleName={name} builtinKind={kind} levels={levels} />
-          )}
-          {tab === 'models' && <GrantsSection holder={{ kind: 'role', id }} />}
-          {tab === 'rights' && (
-            <RightsTab
-              role={data}
-              onSave={save}
-              confirmAdmin={setGrantingAdmin}
-            />
-          )}
-          {tab === 'members' &&
-            (kind === 'everyone' ? (
-              <p className="text-body text-muted-foreground">
-                {t('everyoneMembers')}
-              </p>
-            ) : (
-              <MembersTab members={data.members} />
-            ))}
-        </TabsContent>
-      </Tabs>
-      {kind !== 'super_admin' && (
-        <RoleNameDialog
-          open={copying}
-          onOpenChange={setCopying}
-          copyOf={{ id, name: data.name }}
-        />
-      )}
-      {kind === null && (
-        <>
-          <RoleNameDialog
-            open={renaming}
-            onOpenChange={setRenaming}
-            role={{ id, name: data.name }}
-            onRenamed={role.reload}
-          />
-          <ConfirmDialog
-            open={deleting}
-            onOpenChange={setDeleting}
-            title={t('removeTitle', { role: name })}
-            body={t('removeBody')}
-            confirmLabel={t('remove')}
-            onConfirm={remove}
-            logEvent="admin: role delete"
-            focusTitleAfterConfirm
-          />
-          <ConfirmDialog
-            open={grantingAdmin}
-            onOpenChange={setGrantingAdmin}
-            title={t('grantAdminTitle', { role: name })}
-            body={t('grantAdminBody', { members: data.members.length })}
-            confirmLabel={t('grantAdmin')}
-            onConfirm={() => save({ isAdmin: true })}
-            logEvent={ADMIN_RIGHT_LOG_EVENT}
-          />
-        </>
-      )}
-    </>
+            </PageHeader>
+            <Tabs value={tab} className="gap-4">
+              <RecordTabList
+                tabs={ROLE_TABS}
+                label={(value) => t(`tabs.${value}`)}
+                href={(value) => adminRecordTabPath('roles', id, value)}
+                changedTab={levels.draft.changedCount > 0 ? 'tools' : null}
+              />
+              <TabsContent value={tab}>
+                {tab === 'tools' && (
+                  <RoleToolsTab
+                    roleName={name}
+                    builtinKind={kind}
+                    levels={levels}
+                  />
+                )}
+                {tab === 'models' && (
+                  <GrantsSection holder={{ kind: 'role', id }} />
+                )}
+                {tab === 'rights' && (
+                  <RightsTab
+                    role={data}
+                    onSave={save}
+                    confirmAdmin={setGrantingAdmin}
+                  />
+                )}
+                {tab === 'members' &&
+                  (kind === 'everyone' ? (
+                    <p className="text-body text-muted-foreground">
+                      {t('everyoneMembers')}
+                    </p>
+                  ) : (
+                    <MembersTab members={data.members} />
+                  ))}
+              </TabsContent>
+            </Tabs>
+            {kind !== 'super_admin' && (
+              <RoleNameDialog
+                open={copying}
+                onOpenChange={setCopying}
+                copyOf={{ id, name: data.name }}
+              />
+            )}
+            {kind === null && (
+              <>
+                <RoleNameDialog
+                  open={renaming}
+                  onOpenChange={setRenaming}
+                  role={{ id, name: data.name }}
+                  onRenamed={role.reload}
+                />
+                <ConfirmDialog
+                  open={deleting}
+                  onOpenChange={setDeleting}
+                  title={t('removeTitle', { role: name })}
+                  body={t('removeBody')}
+                  confirmLabel={t('remove')}
+                  onConfirm={remove}
+                  logEvent="admin: role delete"
+                  focusTitleAfterConfirm
+                />
+                <ConfirmDialog
+                  open={grantingAdmin}
+                  onOpenChange={setGrantingAdmin}
+                  title={t('grantAdminTitle', { role: name })}
+                  body={t('grantAdminBody', { members: data.members.length })}
+                  confirmLabel={t('grantAdmin')}
+                  onConfirm={() => save({ isAdmin: true })}
+                  logEvent={ADMIN_RIGHT_LOG_EVENT}
+                />
+              </>
+            )}
+          </>
+        );
+      }}
+    </RecordPage>
   );
 }
 
 /**
- * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and unavailable;
- * "All users" has none and never can (FR-38).
+ * "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and
+ * unavailable; "All users" has none and never can.
  */
 function RightsTab({
   role,
@@ -245,7 +224,7 @@ function RightsTab({
         logEvent={ADMIN_RIGHT_LOG_EVENT}
         confirmOn={() => confirmAdmin(true)}
       />
-      {/* RT-01: the training rights save at once. */}
+      {/* the training rights save at once. */}
       <SavingSwitch
         label={t('trainOwn.label')}
         hint={superAdmin ? t('alwaysOn') : t('trainOwn.hint')}
@@ -262,7 +241,7 @@ function RightsTab({
         onSave={(trainAny) => onSave({ trainAny })}
         logEvent="admin: role train any"
       />
-      {/* plugins AD-02: the plugins right after the training rights (MC-29), saved at once. */}
+      {/* the plugins right after the training rights, saved at once. */}
       <SavingSwitch
         label={t('managePlugins.label')}
         hint={superAdmin ? t('alwaysOn') : t('managePlugins.hint')}
@@ -280,9 +259,10 @@ function RightsTab({
   );
 }
 
-/** AD-06 "Members": read only, each name links to the user's page (KD-7). */
+/** "Members": read only, each name links to the user's page. */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
+
   const rows: DataTableRow[] = members.map((member) => ({
     key: member.id,
     name: member.name,

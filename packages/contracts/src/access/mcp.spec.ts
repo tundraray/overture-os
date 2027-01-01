@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { RegisterMcpServerBodySchema, UpdateMcpServerBodySchema } from './mcp';
 
 // One row type for both bodies: the table mixes the two schemas.
@@ -17,10 +18,9 @@ const shared = {
   mode: 'shared',
   sharedToken: 't',
 };
+
 const oauth = { name: 'github', url: 'https://mcp.example/mcp', mode: 'oauth' };
 
-// INT-3 (provenAt: unit), DD Security Considerations / Input Validation: the schema is the boundary
-// that keeps an invalid registry body from reaching the service.
 describe('admin bodies: kebab name, http(s) url, a token only and always for shared, an update of status, token or note only', () => {
   it.each<Row>([
     {

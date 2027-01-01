@@ -1,16 +1,19 @@
 import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
+
 import { agentPageView } from '@overture-os/contracts/testing';
+
+import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
   createTestLiveSource,
-  server,
+  createTestShellServices,
   render,
   screen,
-  createTestShellServices,
+  server,
 } from '../../../test-support';
-import { ShellServicesContext } from '../../../lib/shell/shell-services';
-import { useFeedSelector } from './feed-context';
+
 import { AgentFeedProvider } from './agent-feed-provider';
+import { useFeedSelector } from './feed-context';
 
 // Catches: an agent's tab whose answer shows only after each step, because the main stream watches the conversation; the
 // second stream left on an agent whose tab is gone.
@@ -20,14 +23,17 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
       HttpResponse.json(agentPageView({ agent: { status: 'working' } })),
     ),
   );
+
   const source = createTestLiveSource();
-  const services = createTestShellServices({ openEventSource: source.open });
+  const services = createTestShellServices();
   void services.live.watch('thread:t1');
+
   function Answer() {
     return (
       <p>{useFeedSelector((state) => JSON.stringify(state.draft), null)}</p>
     );
   }
+
   const { unmount } = render(
     <ShellServicesContext.Provider value={services}>
       <AgentFeedProvider agentId="a1">
@@ -35,6 +41,7 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
       </AgentFeedProvider>
     </ShellServicesContext.Provider>,
   );
+
   const agentStream = {
     url: new URL('/api/events?watch=agent%3Aa1', location.href).href,
   };
@@ -50,6 +57,7 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
     },
     agentStream,
   );
+
   expect(await screen.findByText(/Reading the logs/)).toBeInTheDocument();
 
   unmount();

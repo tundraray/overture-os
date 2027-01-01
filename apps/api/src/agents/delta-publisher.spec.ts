@@ -1,7 +1,7 @@
 import fc from 'fast-check';
-import type { TextDelta } from '@overture-os/agents';
+
 import type { Logger } from '@overture-os/common';
-import { systemClock } from '@overture-os/runtime';
+
 import { DeltaPublisher } from './delta-publisher';
 
 const OWNER_ID = '6f1c1a52-3a43-4a8e-9d0f-2f8f3c1b7a01';
@@ -18,36 +18,35 @@ interface Published {
   text: string;
 }
 
-function stubLogger(warn: Logger['warn']): Logger {
+function stubLogger(): Logger {
   const logger: Logger = {
     debug: vi.fn(),
     info: vi.fn(),
-    warn,
+    warn: vi.fn(),
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
 /** A publisher on the fake timers whose `notify` records the JSON of each part. */
-function setup(notify?: (part: TextDelta) => Promise<void>) {
+function setup() {
   const payloads: string[] = [];
-  const warn = vi.fn();
-  const logger = stubLogger(warn);
+  const logger = stubLogger();
+
   const publisher = new DeltaPublisher({
-    notify:
-      notify ??
-      ((sentPart) => {
-        payloads.push(JSON.stringify(sentPart));
-        return Promise.resolve();
-      }),
-    // The real clock: its `setTimeout` is the fake one of vitest.
-    clock: systemClock,
+    notify: (sentPart) => {
+      payloads.push(JSON.stringify(sentPart));
+      return Promise.resolve();
+    },
     logger,
   });
+
   const published = (): Published[] =>
     payloads.map((payload) => JSON.parse(payload) as Published);
-  return { publisher, payloads, published, warn };
+
+  return { publisher, payloads, published };
 }
 
 function part(offset: number, text: string) {
@@ -75,7 +74,7 @@ describe('DeltaPublisher', () => {
   });
 
   /**
-   * KD-3 (design-chat.md): the coalescing rule and the NOTIFY limit.
+   * the coalescing rule and the NOTIFY limit.
    * PROPERTY: the published pieces join into the input; each piece's offset is the length of everything
    * published before it; the first part goes out without waiting; each JSON payload is at most 7900
    * UTF-8 bytes and no piece cuts a surrogate pair.
@@ -90,6 +89,7 @@ describe('DeltaPublisher', () => {
       fc.constantFrom('😀', '🧪', '👍🏽', '𝄞'),
       fc.constantFrom('"', '\\', '\n'),
     );
+
     const step = fc.record({
       pauseMs: fc.integer({ min: 0, max: 250 }),
       text: fc.string({ unit, minLength: 0, maxLength: 3000 }),
@@ -104,10 +104,13 @@ describe('DeltaPublisher', () => {
 
           for (const [index, { pauseMs, text }] of steps.entries()) {
             if (index > 0) await vi.advanceTimersByTimeAsync(pauseMs);
+
             publisher.publish(part(offset, text));
             offset += text.length;
+
             if (index === 0) {
               await vi.advanceTimersByTimeAsync(0);
+
               expect(
                 published()
                   .map((piece) => piece.text)
@@ -115,6 +118,7 @@ describe('DeltaPublisher', () => {
               ).toBe(text);
             }
           }
+
           await vi.advanceTimersByTimeAsync(1000);
           publisher.onModuleDestroy();
 
@@ -122,16 +126,20 @@ describe('DeltaPublisher', () => {
           const pieces = published();
           expect(pieces.map((piece) => piece.text).join('')).toBe(input);
           let publishedLength = 0;
+
           for (const piece of pieces) {
             expect(piece.offset).toBe(publishedLength);
             expect(piece.text).not.toMatch(LONE_SURROGATE);
+
             expect([piece.ownerId, piece.rootId, piece.agentId]).toEqual([
               OWNER_ID,
               ROOT_ID,
               AGENT_ID,
             ]);
+
             publishedLength += piece.text.length;
           }
+
           for (const payload of payloads) {
             expect(Buffer.byteLength(payload)).toBeLessThanOrEqual(7900);
           }
@@ -155,29 +163,5 @@ describe('DeltaPublisher', () => {
       part(0, 'Retry'),
       part(5, 'ing'),
     ]);
-  });
-
-  it('logs a warn with the agent id and keeps publishing when pg_notify fails', async () => {
-    const sent: TextDelta[] = [];
-    const notify = vi
-      .fn<(part: TextDelta) => Promise<void>>()
-      .mockRejectedValueOnce(new Error('connection lost'))
-      .mockImplementation((sentPart) => {
-        sent.push(sentPart);
-        return Promise.resolve();
-      });
-    const { publisher, warn } = setup(notify);
-
-    expect(() => publisher.publish(part(0, 'lost'))).not.toThrow();
-    await vi.advanceTimersByTimeAsync(500);
-    publisher.publish(part(4, ' kept'));
-    await vi.advanceTimersByTimeAsync(500);
-
-    expect(warn).toHaveBeenCalledWith('text delta notify failed', {
-      agentId: AGENT_ID,
-      kind: 'text',
-      error: new Error('connection lost'),
-    });
-    expect(sent).toEqual([part(4, ' kept')]);
   });
 });

@@ -1,24 +1,23 @@
 import type { HttpException } from '@nestjs/common';
+
 import type {
   ModelDefaultInvalidReason,
   ModelProviderInvalidReason,
   ModelPurpose,
 } from '@overture-os/contracts';
-import { apiError, httpErrorWith } from '../common/api-error';
+
+import { apiError, httpErrorWith } from '../common';
 
 /**
- * An access error that names the refused model id in `model`: 409 MODEL_ID_TAKEN, 422 MODEL_PROVIDER_INVALID
- * (model-catalogue KD-3) and 422 MODEL_DEFAULT_INVALID, each with its `reason` when it has one.
+ * An access error that names the refused model id in `model`: 409 MODEL_ID_TAKEN, 422 MODEL_PROVIDER_INVALID and 422
+ * MODEL_DEFAULT_INVALID, each with its `reason` when it has one.
  */
 export function modelError(
   code: 'MODEL_ID_TAKEN' | 'MODEL_PROVIDER_INVALID' | 'MODEL_DEFAULT_INVALID',
   model: string,
   reason?: ModelProviderInvalidReason | ModelDefaultInvalidReason,
 ): HttpException {
-  return httpErrorWith(code, {
-    ...(reason === undefined ? {} : { reason }),
-    model,
-  });
+  return httpErrorWith(code, { reason, model });
 }
 
 /** 400 VALIDATION_FAILED: an update of a catalogue model names fields of the other purpose. */

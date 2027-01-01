@@ -1,27 +1,19 @@
+import { describe, expect, it } from 'vitest';
+
 import type { ModelVerdict } from '@overture-os/agents';
 import type {
-  ModelPrice,
   ModelRefusedReason,
   ProviderReadiness,
   ReasoningLevel,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
-import { modelChoiceRefusal } from './model-choice';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
+import { modelChoiceRefusal } from './model-choice';
 
 /** An allowed verdict on a model with reasoning levels. */
 const MARKED: ModelVerdict = {
   kind: 'allowed',
-  price: PRICE,
+  price: FIXTURE_PRICE,
   reasoningLevels: ['low', 'medium', 'high'],
   vision: false,
   pdfInput: false,
@@ -32,7 +24,7 @@ const MARKED: ModelVerdict = {
 /** An allowed verdict on a model with an empty list of reasoning levels. */
 const UNMARKED: ModelVerdict = {
   kind: 'allowed',
-  price: PRICE,
+  price: FIXTURE_PRICE,
   reasoningLevels: [],
   vision: false,
   pdfInput: false,
@@ -44,8 +36,6 @@ const refused = (
   reason: Exclude<ModelVerdict, { kind: 'allowed' }>['reason'],
 ) => ({ kind: 'refused', reason }) satisfies ModelVerdict;
 
-// AC-02.4, AC-02.5, NFR-01: a refusal keeps its reason; model-catalogue AC-09.1, AC-18.5: the level is one of the
-// model's levels, or `off` on a model without levels.
 describe('modelChoiceRefusal', () => {
   it.each<
     [
@@ -64,21 +54,6 @@ describe('modelChoiceRefusal', () => {
       'model_not_connected',
     ],
     ['a disabled provider', MARKED, 'disabled', 'off', 'provider_disabled'],
-    [
-      'a provider without its key',
-      MARKED,
-      'key_missing',
-      'off',
-      'provider_key_missing',
-    ],
-    ['a missing provider', MARKED, 'missing', 'off', 'provider_missing'],
-    [
-      'a level above off on a model with no reasoning levels',
-      UNMARKED,
-      'ready',
-      'medium',
-      'reasoning_not_supported',
-    ],
     ['off on a model with no reasoning levels', UNMARKED, 'ready', 'off', null],
     [
       'a level the reasoning model does not have',

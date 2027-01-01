@@ -1,4 +1,5 @@
 'use client';
+
 import {
   useEffect,
   useEffectEvent,
@@ -7,9 +8,9 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from './shell-services';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,13 +20,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '../../alert-dialog';
+} from '../../elements';
+import { useLogger } from '../index';
+
+import { useShellServices } from './shell-services';
 
 type DeleteThreadDialogProps = {
   open: boolean;
   /**
-   * Server id of the thread: its agents decide the MC-26 paragraph. Undefined for a thread promoted at
-   * the first send that has no server id yet — it has no agents to read.
+   * Server id of the thread: its agents decide the paragraph about them. Undefined for a thread promoted at the first
+   * send that has no server id yet — it has no agents to read.
    */
   threadId: string | undefined;
   /** Title as the list shows it, "New chat" for an untitled thread. */
@@ -37,8 +41,8 @@ type DeleteThreadDialogProps = {
 };
 
 /**
- * DLG-01: confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel.
- * A thread with agents adds a paragraph about them; the last one says that its items stay in Space.
+ * Confirms deleting a thread; "Cancel" is the default action, Esc and a click outside cancel. A thread with agents adds
+ * a paragraph about them; the last one says that its items stay in Space.
  */
 export function DeleteThreadDialog({
   open,
@@ -52,9 +56,11 @@ export function DeleteThreadDialog({
   const { apiClient } = useShellServices();
   const t = useTranslations('shell.deleteDialog');
   const cancelRef = useRef<HTMLButtonElement>(null);
+
   const [agents, setAgents] = useState<{ id: string; present: boolean } | null>(
     null,
   );
+
   const readAgents = useEffectEvent(async (id: string): Promise<boolean> => {
     try {
       return (await apiClient.getThreadAgents(id)).length > 0;
@@ -63,19 +69,25 @@ export function DeleteThreadDialog({
         ...describeApiError(error),
         threadId: id,
       });
+
       return false;
     }
   });
+
   useEffect(() => {
     if (!open || threadId === undefined) return;
+
     let current = true;
+
     void readAgents(threadId).then((present) => {
       if (current) setAgents({ id: threadId, present });
     });
+
     return () => {
       current = false;
     };
   }, [open, threadId]);
+
   return (
     <AlertDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <AlertDialogContent

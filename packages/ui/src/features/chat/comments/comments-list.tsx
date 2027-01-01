@@ -1,10 +1,10 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../../button';
-import { Skeleton } from '../../../skeleton';
-import { Segments } from '../../../segments';
+import { Button, Segments, Skeleton } from '../../../elements';
+
 import { CommentCard, Quote } from './comment-card';
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';
@@ -26,6 +26,53 @@ export function CommentsList({
 }) {
   const t = useTranslations('agents.documents.comments');
   const { resource, shown, filter, draft, listRef } = comments;
+
+  const commentsBody = (): ReactNode => {
+    if (resource.status === 'loading') {
+      return (
+        <div role="status" aria-busy className="flex flex-col gap-2">
+          <span className="sr-only">{t('loading')}</span>
+          <Skeleton aria-hidden className="h-28 w-full rounded-lg" />
+          <Skeleton aria-hidden className="h-28 w-full rounded-lg" />
+        </div>
+      );
+    }
+    if (resource.status === 'error') {
+      return (
+        <div role="alert" className="flex flex-col items-start gap-2 text-ui">
+          {t('loadError')}
+          <Button variant="outline" size="sm" onClick={resource.reload}>
+            {t('retry')}
+          </Button>
+        </div>
+      );
+    }
+    if (shown.length === 0) {
+      return (
+        draft === null && (
+          <p className="text-muted-foreground text-body">
+            {t(filter === 'open' ? 'empty' : 'emptyResolved')}
+          </p>
+        )
+      );
+    }
+
+    return (
+      <ul className="flex flex-col gap-2">
+        {shown.map((comment) => (
+          <li key={comment.id}>
+            <CommentCard
+              comment={comment}
+              comments={comments}
+              handTo={handTo}
+              onQuote={(focus) => onQuote(comment.id, focus)}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   return (
     <section
       ref={listRef}
@@ -68,39 +115,7 @@ export function CommentsList({
           />
         </div>
       )}
-      {resource.status === 'loading' ? (
-        <div role="status" aria-busy className="flex flex-col gap-2">
-          <span className="sr-only">{t('loading')}</span>
-          <Skeleton aria-hidden className="h-28 w-full rounded-lg" />
-          <Skeleton aria-hidden className="h-28 w-full rounded-lg" />
-        </div>
-      ) : resource.status === 'error' ? (
-        <div role="alert" className="flex flex-col items-start gap-2 text-ui">
-          {t('loadError')}
-          <Button variant="outline" size="sm" onClick={resource.reload}>
-            {t('retry')}
-          </Button>
-        </div>
-      ) : shown.length === 0 ? (
-        draft === null && (
-          <p className="text-muted-foreground text-body">
-            {t(filter === 'open' ? 'empty' : 'emptyResolved')}
-          </p>
-        )
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {shown.map((comment) => (
-            <li key={comment.id}>
-              <CommentCard
-                comment={comment}
-                comments={comments}
-                handTo={handTo}
-                onQuote={(focus) => onQuote(comment.id, focus)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {commentsBody()}
     </section>
   );
 }

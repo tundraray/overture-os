@@ -6,6 +6,7 @@ import {
   type RoleList,
   type ShareUserPage,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 interface UserPageQuery {
@@ -18,6 +19,7 @@ function usersPath({ query, cursor }: UserPageQuery): string {
   const params = new URLSearchParams();
   if (query !== '') params.set('query', query);
   if (cursor !== null) params.set('cursor', cursor);
+
   const search = params.toString();
   return `/api/admin/users${search === '' ? '' : `?${search}`}`;
 }
@@ -32,7 +34,10 @@ export const audienceApi = {
   /** The administrator's full page of users. */
   users: (page: UserPageQuery): Promise<AdminUserPage> =>
     apiRequest({ path: usersPath(page), schema: AdminUserPageSchema }),
-  /** What "Share" picks from: a user who is not an administrator gets only active users in this shape. */
-  shareUsers: (page: UserPageQuery): Promise<ShareUserPage> =>
-    apiRequest({ path: usersPath(page), schema: ShareUserPageSchema }),
+  /** What "Share" picks from, the first page alone: a user who is not an administrator gets only active users. */
+  shareUsers: (query: string): Promise<ShareUserPage> =>
+    apiRequest({
+      path: usersPath({ query, cursor: null }),
+      schema: ShareUserPageSchema,
+    }),
 };

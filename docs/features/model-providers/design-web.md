@@ -72,7 +72,7 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Поиск перед «new»: `apps/web/src/components` (`admin`, `library`, `account`, `agents`, `assistant-ui`), `apps/web/src/lib`, `docs/design-system/components/`, `docs/code-system/patterns/`.
+Follows the [code system](../../code-system/README.md). Поиск перед «new»: `apps/web/src/components` (`admin`, `library`, `account`, `agents`, `assistant-ui`), `apps/web/src/lib`, `apps/storybook/src/`, `docs/code-system/patterns/`.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
@@ -82,21 +82,21 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `ModelProvidersTable`, `ModelProviderDialog`, `modelProviderRules` | — | new | MP-02, MP-04, MP-05, MP-07; образец — `providers-table.tsx` входа (KD-2) |
 | `CatalogSection`, `ModelDialog`, правила модели в `form-rules.ts` | — | extended | MP-03, MP-06: провайдер, назначение, имя у провайдера |
 | `modelUnavailableReason`, тексты типов и причин | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | KD-5 |
-| `DataTable`, `ActionsMenu` | [data-table.md](../../design-system/components/data-table.md) | extended | `result`; `disabled` пункта меню (KD-3) |
-| `SecretField` | [secret-field.md](../../design-system/components/secret-field.md), [write-only-secret.md](../../code-system/patterns/write-only-secret.md) | extended | `lastFour`, `hint` (KD-3, KD-4) |
-| `SavingSwitch` | [settings-form.md](../../design-system/components/settings-form.md) | extended | `confirmOff` (KD-3) |
-| `AdminSelectField` | [settings-form.md](../../design-system/components/settings-form.md) | new | общий список панели; третьего частного не заводим (KD-3) |
-| `describeAdminError`, `AdminErrorTarget`, `AdminErrorContext` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
-| `ModelField`, `ModelBanner`, `EditorChoices`, `blankAgent` | [record-editor.md](../../design-system/components/record-editor.md) | extended | модели чата с провайдером, пометка неработающей, модель `null` (KD-5, KD-6) |
+| `DataTable`, `ActionsMenu` | [data-table.stories.tsx](../../../apps/storybook/src/layout/data-table.stories.tsx) | extended | `result`; `disabled` пункта меню (KD-3) |
+| `SecretField` | [secret-field.stories.tsx](../../../apps/storybook/src/controls/secret-field.stories.tsx), [write-only-secret.md](../../code-system/patterns/write-only-secret.md) | extended | `lastFour`, `hint` (KD-3, KD-4) |
+| `SavingSwitch` | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | extended | `confirmOff` (KD-3) |
+| `AdminSelectField` | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | общий список панели; третьего частного не заводим (KD-3) |
+| `describeAdminError`, `AdminFieldTarget`, `AdminErrorContext` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
+| `ModelField`, `ModelBanner`, `EditorChoices`, `blankAgent` | [record-editor.stories.tsx](../../../apps/storybook/src/library/record-editor.stories.tsx) | extended | модели чата с провайдером, пометка неработающей, модель `null` (KD-5, KD-6) |
 | `GrantForm` диалога права | — | extended | только модели чата работающих провайдеров с провайдером |
 | `ModelsSection` «Мой доступ», `ModelHint` страницы записи | — | extended | провайдер, «не работает», строка MC-12 |
 | `DefinitionView` (карточка глубокого агента) | — | extended | модели только для чтения через `formatRecordModel` (KD-6) |
 | `formatModel`, `formatRecordModel`, `failureReasonText` | — | extended | KD-6, KD-7 |
 | `providerFailureText`, `providerFailureHint`, `replyFailureText`, `refusalText`, `startRefused` | — | new / extended | KD-7 |
-| строка события сбоя провайдера | [agent-status.md](../../design-system/components/agent-status.md) | new | по образцу `QuotaFailureLine`: название из `accessApi.modelsForFeed`, вторая строка подсказки |
+| строка события сбоя провайдера | [agent-status.stories.tsx](../../../apps/storybook/src/layout/agent-status.stories.tsx) | new | по образцу `QuotaFailureLine`: название из `accessApi.modelsForFeed`, вторая строка подсказки |
 | `useResource`, `resourceTableState`, `AdminForm`, `ConfirmDialog`, `StateBadge`, `PageHeader`, `AlertDialog`, `toast` | — | reused | без изменений |
 
-Новых паттернов нет; `docs/code-system/` и `docs/design-system/` эта часть не меняет: «Итог действия», концовка ключа и подтверждение выключения уже описаны в спецификациях и UXRD.
+Новых паттернов нет; `docs/code-system/` и `apps/storybook/` эта часть не меняет: «Итог действия», концовка ключа и подтверждение выключения уже описаны в спецификациях и UXRD.
 
 ## Acceptance Criteria
 
@@ -356,13 +356,13 @@ flowchart TB
 
 | Место | Спецификация | Что меняется |
 |---|---|---|
-| `ModelField`, `ModelBanner` в редакторе агента | [record-editor.md](../../design-system/components/record-editor.md), часть 4 | модели чата с провайдером, пометка и баннер MC-12, модель `null` |
+| `ModelField`, `ModelBanner` в редакторе агента | [record-editor.stories.tsx](../../../apps/storybook/src/library/record-editor.stories.tsx), часть 4 | модели чата с провайдером, пометка и баннер MC-12, модель `null` |
 | `GrantForm` диалога права | enterprise-access UXRD GR-01 | только модели чата работающих провайдеров, подпись с провайдером |
 | `ModelsSection` «Мой доступ» | enterprise-access UXRD MA-02 | провайдер Caption под названием, метка «не работает» |
 | `ModelHint` страницы записи | custom-agents UXRD RV-01 | строка MC-12 при неработающем провайдере |
-| строка события, отчёт | [agent-status.md](../../design-system/components/agent-status.md), [agent-report.md](../../design-system/components/agent-report.md) | слова MC-9, подсказка MC-10 второй строкой |
+| строка события, отчёт | [agent-status.stories.tsx](../../../apps/storybook/src/layout/agent-status.stories.tsx), [agent-report.stories.tsx](../../../apps/storybook/src/documents/agent-report.stories.tsx) | слова MC-9, подсказка MC-10 второй строкой |
 | блок ошибки ответа | chat-shell UXRD TH-08 | тексты MC-11 |
-| блок вызова, поле сообщения | [tool-call.md](../../design-system/components/tool-call.md) | отказ старта MC-12, у первого сообщения MC-11 |
+| блок вызова, поле сообщения | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | отказ старта MC-12, у первого сообщения MC-11 |
 
 #### Данные экранов
 
@@ -630,7 +630,7 @@ sequenceDiagram
 - **`formatModel(modelId, names?)`** и **`formatRecordModel(t, model | null, names?)`** — подпись модели и модели записи (KD-6).
 - **`providerFailureText(t, reason, model?)`** — слова MC-9, без модели — без названия; **`providerFailureHint(t, reason)`** — подсказка MC-10 (KD-7). Их берут `failureReasonText`, `replyFailureText`, `startRefused` и `refusalText`.
 - **`EditorChoices.models`** — у каждой модели имя провайдера и готовность; **`EditorChoices.defaultModel`** может быть `null`, и `blankAgent` кладёт `defaultModel` в запись как есть.
-- **`AdminErrorTarget`** знает `modelName`; **`AdminErrorContext`** — имя провайдера для текстов MC-4 и MC-7 «провайдера {имя} уже нет».
+- **`AdminFieldTarget`** знает `modelName`; **`AdminErrorContext`** — имя провайдера для текстов MC-4 и MC-7 «провайдера {имя} уже нет».
 
 ### Логирование
 
@@ -730,3 +730,4 @@ sequenceDiagram
 | 1.1 | 2026-11-22 | По коду; workflow убран, тексты причин через i18n, открытых вопросов нет |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-25 | Out of scope: тексты «поиск по памяти не работает» у модели эмбеддингов — за частью `memory` фичи `self-learning` |
+| 1.4 | 2026-12-31 | Поле формы, которое называет отказ панели, задаёт тип `AdminFieldTarget` |

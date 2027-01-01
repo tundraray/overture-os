@@ -1,18 +1,21 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
+
 import {
   ConversationSearchQuerySchema,
   type ConversationSearchQuery,
   type ConversationSearchResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { ConversationSearchService } from './conversation-search.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
-} from '../../common/route-logging.interceptor';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+
+import { ConversationSearchService } from './conversation-search.service';
 
 /**
  * GET /api/search (conversation-search design): the matches of the user of the session.

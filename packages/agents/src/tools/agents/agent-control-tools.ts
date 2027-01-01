@@ -1,30 +1,39 @@
-import {
-  AgentMessageKindSchema,
-  type AgentStatus,
-  TRAINER_TASK_TYPE,
-} from '@overture-os/contracts';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import { agentStatus } from '../../session/agent-view';
-import { messagePayload } from '../../session/resume';
-import type { Sessions } from '../../session/sessions';
 import {
+  AgentMessageKindSchema,
+  STOP_AGENT_TOOL,
+  TRAINER_TASK_TYPE,
+  type AgentStatus,
+} from '@overture-os/contracts';
+import type { TaskControl } from '@overture-os/runtime';
+
+import {
+  refuseTrainerRevival,
+  trainingIdOf,
+  type TrainerRevivalDeps,
+} from '../../agents/training/mark';
+import {
+  agentStatus,
   descendantOf,
   descendantsOf,
-  hasOpenQuestion,
-  type RunningScript,
+  resumeOf,
+  revivedInputOf,
   runningScriptsOf,
   scriptTasksOf,
-} from '../../session/task-tree';
+  type RunningScript,
+  type Sessions,
+} from '../../session';
+import type { AccessGate } from '../../shared';
+import { CLI_REFUSAL_TEXT, type CliAccess } from '../../start';
 import {
-  admitTrainerRevival,
-  type RevivalTerms,
-  revivalTerms,
-  type TrainerRevivalDeps,
-} from '../../training/trainer-revival';
-import { trainingIdOf } from '../../training/training-tree';
-import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
+  done,
+  inheritedWork,
+  refused,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
+  type ToolCaller,
+} from '../tool';
 
 /** The task operations the built-in tools use. */
 export type BuiltinTasks = Pick<TaskControl, 'get' | 'listTree' | 'stop'>;
@@ -37,7 +46,7 @@ export interface ListAgentsDeps {
   readonly sessions: Pick<Sessions, 'getMany'>;
 }
 
-/** A descendant of an agent as `list_agents` and the agent's state show it (context-compaction KD-6). */
+/** A descendant of an agent as `list_agents` and the agent's state show it. */
 export interface AgentSnapshot {
   readonly agentId: string;
   readonly description: string;
@@ -62,12 +71,15 @@ export async function startedWork(
 ): Promise<StartedWork> {
   const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
   const descendants = descendantsOf(tree, caller.agentId);
+
   const sessionsById = await deps.sessions.getMany(
     descendants.map((task) => task.taskId),
   );
+
   const agents = descendants.flatMap((task) => {
     const session = sessionsById.get(task.taskId);
     if (session === undefined) return [];
+
     return [
       {
         agentId: task.taskId,
@@ -79,16 +91,16 @@ export async function startedWork(
           waitReason: task.waitReason,
           pendingInterrupt: false,
           sessionInterrupted: session.interrupted,
-          openQuestion: hasOpenQuestion(tree, task.taskId),
         }),
       },
     ];
   });
+
   return { agents, scripts: runningScriptsOf(tree, caller.agentId) };
 }
 
 /**
- * `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status — and after them
+ * `list_agents`: the caller's descendants — id, description, name, model, status — and after them
  * its running scripts — id, title.
  */
 export function createListAgentsTool(
@@ -112,7 +124,7 @@ export function createListAgentsTool(
             outcome: 'empty',
             text: 'You have started no agents, and no script of yours runs in the background.',
           }
-        : { kind: 'done', outcome: 'success', text: JSON.stringify(started) };
+        : done(JSON.stringify(started));
     },
   };
 }
@@ -124,71 +136,86 @@ const MessageAgentArgsSchema = z.object({
     .describe('Id of an agent you started, or of one it started'),
   message: z.string().min(1).describe('The text of the message'),
 });
+
 type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 
 /**
- * `message_agent` in the commit transaction (design-agents.md): the target is only a
+ * `message_agent` in the commit transaction: the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
- * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
+ * descendant continues, for the tasks of the caller's turn (`revivedInputOf`). A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
- * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
- * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent.
+ * a test run its chat started: the chat passes it the user's requests. A finished one is revived only when
+ * `refuseTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it when it would take the user's own message from the computer of the call.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
+  readonly access: Pick<AccessGate, 'mayTrainOwnAgents'>;
   readonly revival: TrainerRevivalDeps;
-}): InCommitAgentTool<MessageAgentArgs, RevivalTerms> {
+  readonly cliAccess: CliAccess;
+}): InCommitAgentTool<MessageAgentArgs, { readonly mayTrain: boolean }> {
   return {
     name: 'message_agent',
     description:
       'Send a message to an agent you started (or one it started). A finished agent continues its work with the message.',
     argsSchema: MessageAgentArgsSchema,
     mode: 'in_commit',
-    prepare: ({ caller }) => revivalTerms(deps.revival, caller.ownerId),
-    async execute({ args, caller, effects, prepared }) {
+    prepare: async ({ caller }) => ({
+      mayTrain: await deps.access.mayTrainOwnAgents(caller.ownerId),
+    }),
+    async execute({ args, caller, effects, prepared, installationId }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
+
       const ownTrainer =
         target?.type === TRAINER_TASK_TYPE &&
         target.parentId === caller.agentId;
+
       if (
         target === undefined ||
         (!ownTrainer &&
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
-      )
+      ) {
         return { kind: 'refused', reason: 'unknown_agent' };
-      if (ownTrainer && target.finishedAt !== null) {
-        if (prepared === undefined)
-          throw new Error(
-            `message_agent of agent ${caller.agentId} runs without its prepare`,
-          );
-        const refusal = await admitTrainerRevival(deps.revival, {
-          trainer: target,
-          finishedAt: target.finishedAt,
-          chatId: caller.agentId,
-          ownerId: caller.ownerId,
-          tree,
-          terms: prepared,
-        });
-        if (refusal !== null)
-          return { kind: 'refused', reason: 'not_allowed', text: refusal };
       }
+
+      const closed = await deps.cliAccess.refusal(
+        target.taskId,
+        installationId ?? null,
+      );
+
+      if (closed !== null) {
+        const { why, tell } = CLI_REFUSAL_TEXT[closed];
+        return refused(
+          `The message was not sent to the agent: ${why}. Tell the user ${tell}.`,
+          closed,
+        );
+      }
+      if (ownTrainer && target.finishedAt !== null) {
+        const refusal = await refuseTrainerRevival(deps.revival, {
+          trainingId: target.taskId,
+          ownerId: caller.ownerId,
+          mayTrain: prepared.mayTrain,
+        });
+
+        if (refusal !== null) return refused(refusal, 'not_allowed');
+      }
+
       const targetParent =
         tree.find((task) => task.taskId === target.parentId) ?? null;
+
       await effects.enqueue({
         recipientId: target.taskId,
         kind: AgentMessageKindSchema.enum.agent_message,
         payload: {
-          ...messagePayload(args.message, target, targetParent),
+          text: args.message,
+          ...resumeOf(target, targetParent),
           fromAgentId: caller.agentId,
         },
         revive: true,
+        revivedInput: revivedInputOf(target.input, inheritedWork(caller)),
       });
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Message delivered to agent ${target.taskId}.`,
-      };
+
+      return done(`Message delivered to agent ${target.taskId}.`);
     },
   };
 }
@@ -201,10 +228,11 @@ const StopAgentArgsSchema = z.object({
       'Id of an agent you started, or of one it started, or of your script that runs in the background',
     ),
 });
+
 type StopAgentArgs = z.infer<typeof StopAgentArgsSchema>;
 
 /**
- * `stop_agent` (design-agents.md): stops a descendant of the caller and its own
+ * `stop_agent`: stops a descendant of the caller and its own
  * descendants, or a background script of the caller itself, through `tasks.stop`; any other target is refused with
  * `unknown_agent`.
  */
@@ -212,30 +240,31 @@ export function createStopAgentTool(deps: {
   readonly tasks: BuiltinTasks;
 }): OutsideAgentTool<StopAgentArgs> {
   return {
-    name: 'stop_agent',
+    name: STOP_AGENT_TOOL,
     description:
       'Stop an agent you started (or one it started) together with the agents it started, or a script of yours that runs in the background.',
     argsSchema: StopAgentArgsSchema,
     mode: 'outside',
     async execute({ args, caller }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+
       const script = scriptTasksOf(tree, caller.agentId).some(
         (task) => task.taskId === args.agentId,
       );
+
       if (
         !script &&
         descendantOf(tree, caller.agentId, args.agentId) === undefined
-      )
+      ) {
         return { kind: 'refused', reason: 'unknown_agent' };
+      }
+
       const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text:
-          stopped.length === 0
-            ? `${script ? 'Script' : 'Agent'} ${args.agentId} had already finished.`
-            : JSON.stringify({ stopped }),
-      };
+      return done(
+        stopped.length === 0
+          ? `${script ? 'Script' : 'Agent'} ${args.agentId} had already finished.`
+          : JSON.stringify({ stopped }),
+      );
     },
   };
 }

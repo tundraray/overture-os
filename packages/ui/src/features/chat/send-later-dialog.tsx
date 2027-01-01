@@ -1,39 +1,45 @@
 'use client';
+
+import { useAui } from '@assistant-ui/react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useAui } from '@assistant-ui/react';
+
 import { screenOf, type FeedStore, type SeedTarget } from '@overture-os/client';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFeed } from './feed/feed-context';
-import { seatTools, takeSeat } from './feed/use-feed-runtime';
-import { Button } from '../../button';
+
 import {
+  Button,
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { cn } from '../../utils';
-import { formatComingTime, formatListTime } from '../../formats';
-import { OnceFields } from '../../once-fields';
-import { delayRefusedText, isSendAtPassed } from '../../delayed-errors';
+  OnceFields,
+} from '../../elements';
 import {
-  defaultOnce,
-  utcOffset,
+  cn,
   customTerm,
+  defaultOnce,
+  delayRefusedText,
+  formatComingTime,
+  formatListTime,
   isoWithOffset,
+  isSendAtPassed,
   presetTerms,
+  utcOffset,
   type PresetKey,
-} from '../../send-later-terms';
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
+import { useFeed } from './feed/feed-context';
+import { seatTools, takeSeat } from './feed/use-feed-runtime';
 
 type SendLaterDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The conversation whose field the message comes from. */
   target: SeedTarget;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 
@@ -47,6 +53,7 @@ export function SendLaterDialog({
   const t = useTranslations('chat.sendLater');
   const firstTerm = useRef<HTMLButtonElement>(null);
   if (!feed) return null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -89,7 +96,7 @@ function SendLaterBody({
   const seat = { composerSeed, target };
   const t = useTranslations('chat');
   const tFormats = useTranslations('formats');
-  const tErrors = useTranslations('schedules.errors');
+  const tErrors = useTranslations('tracker.timeErrors');
   const format = useFormatter();
   const [now] = useState(() => new Date());
   const [once, setOnce] = useState(() => defaultOnce(now));
@@ -101,6 +108,7 @@ function SendLaterBody({
 
   const schedule = async (sendAt: string): Promise<void> => {
     const { files, pills } = composerSeed.getState();
+
     await feed.delay({
       sendAt,
       text: aui.composer.getState().text.trim(),
@@ -111,6 +119,7 @@ function SendLaterBody({
       pills: pills.get(target) ?? [],
       screen: screenOf(panel.getState(), target),
     });
+
     takeSeat(seat);
     composerSeed.takeFiles(target);
     aui.composer.setText('');
@@ -120,6 +129,7 @@ function SendLaterBody({
     setPending(key);
     setRefused(null);
     setFieldError(null);
+
     try {
       await schedule(isoWithOffset(at));
     } catch (error) {
@@ -127,9 +137,12 @@ function SendLaterBody({
       setPending(null);
       if (isSendAtPassed(error)) setFieldError('past');
       else setRefused(delayRefusedText(t, error, seatTools(seat)));
+
       return;
     }
+
     onClose();
+
     announcer.getState().announce('announce.delayedScheduled', {
       when: formatComingTime(format, tFormats, at),
     });
@@ -141,10 +154,12 @@ function SendLaterBody({
       setFieldError(term.error);
       return;
     }
+
     void delay('custom', term.at);
   };
 
   const busy = pending !== null;
+
   const spinner = (
     <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
   );

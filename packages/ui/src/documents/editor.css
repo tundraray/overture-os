@@ -1,5 +1,5 @@
 /*
- * The block editor (block-editor.md): the text looks as it reads. ProseMirror needs every space kept; the caret is the
+ * The block editor: the text looks as it reads. ProseMirror needs every space kept; the caret is the
  * sign of focus, and a chosen block has the focus ring around it. A place drawn inside a line stands in that line.
  */
 .block-editor .ProseMirror {

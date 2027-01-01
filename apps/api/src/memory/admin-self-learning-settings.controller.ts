@@ -7,21 +7,26 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
-  type NightlyReviewStarted,
   UpdateSelfLearningSettingsBodySchema,
+  type NightlyReviewStarted,
   type SelfLearningSettings,
   type UpdateSelfLearningSettingsBody,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
+
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+
 import { NightlyReviewService } from './nightly-review.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 import { SelfLearningSettingsService } from './self-learning-settings.service';
 
 /**
- * The self-learning settings for an administrator: the size of the memory index, the bounds of a training, the
+ * The self-learning settings for an administrator: the size of the memory index, the
  * nightly review switch and the vector store of memory search, with the start of the last nightly review. The body
  * is checked by the contract schema (400 VALIDATION_FAILED, nothing changes); the group's service reads and saves.
  */
@@ -54,7 +59,7 @@ export class AdminSelfLearningSettingsController {
     return this.settings.update(req.user.id, body);
   }
 
-  /** «Run now» (daily-learning KD-3, Flow 2): the nightly review at once, whatever the switch; its new mark. */
+  /** «Run now»: the nightly review at once, whatever the switch; its new mark. */
   @RouteOutcome((started: NightlyReviewStarted) => started)
   @Post('review')
   @HttpCode(200)

@@ -1,35 +1,40 @@
 'use client';
 
+import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
-import { ArrowDownIcon, InfoIcon } from 'lucide-react';
+
 import type { Tray, TrayEntry } from '@overture-os/client';
-import { cn } from '../../../utils';
-import { agentDescription } from '../../../builtin-name';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { LanguageSchema } from '@overture-os/contracts';
+
 import {
   entryText,
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
-} from '../../../message-tray';
+} from '../../../elements';
+import { agentDescription, cn } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { AssistantSource } from '../thread/source-caption';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
 
 /**
- * Speaks MC-21 once per new message of the user, through the shell's only polite region. The count
- * (not the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent,
- * entries present at mount (a reload) and deliveries are not announced.
+ * Announces a queued message once per new message of the user, through the shell's only polite region. The count (not
+ * the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent, entries present
+ * at mount (a reload) and deliveries are not announced.
  */
 function useAnnounceNewEntries(entries: readonly TrayEntry[]): void {
   const { announcer } = useShellServices();
   const userCount = countUser(entries);
   const previous = useRef(userCount);
+
   useEffect(() => {
-    if (userCount > previous.current)
+    if (userCount > previous.current) {
       announcer.getState().announce('announce.messageQueued');
+    }
+
     previous.current = userCount;
   }, [announcer, userCount]);
 }
@@ -39,13 +44,13 @@ export type QueueTrayProps = {
   tray: Tray;
   /** "To the request": opens the earliest card of the waiting stack; null while the stack is empty. */
   onToRequest: (() => void) | null;
-  /** Below 768 px with a waiting stack the tray folds into its heading line (message-queue.md, «Свёрнут»). */
+  /** Below 768 px with a waiting stack the tray folds into its heading line. */
   folded: boolean;
 };
 
 /**
- * The queue tray above the composer (message-queue.md, UXRD CV-04, MC-21): what was accepted and the
- * agent or the chat has not received yet. An empty tray renders nothing and takes no space.
+ * The queue tray above the composer: what was accepted and the agent or the chat has not received yet. An empty tray
+ * renders nothing and takes no space.
  */
 export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const { entries, blocked } = tray;
@@ -53,6 +58,7 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const locale = LanguageSchema.parse(useLocale());
   const disclosure = useTrayDisclosure(folded);
   useAnnounceNewEntries(entries);
+
   // Entries present at first render (a reload, a re-read) do not animate; only later ones open.
   const [initialIds] = useState(
     () => new Set(entries.map((entry) => entry.id)),
@@ -83,9 +89,23 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
                     'transition-[grid-template-rows] duration-(--duration-fast) starting:grid-rows-[0fr]',
                 )}
               >
-                <div className="flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5">
-                  <span className="text-muted-foreground w-20 shrink-0 text-caption font-medium">
-                    {t(`source.${entry.source}`)}
+                <div
+                  className={cn(
+                    'flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5',
+                    entry.fromAssistant && 'flex-col gap-0',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'text-muted-foreground shrink-0 text-caption font-medium',
+                      !entry.fromAssistant && 'w-20',
+                    )}
+                  >
+                    {entry.fromAssistant ? (
+                      <AssistantSource />
+                    ) : (
+                      t(`source.${entry.source}`)
+                    )}
                   </span>
                   <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-ui break-words">
                     {entry.source === 'report'

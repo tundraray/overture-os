@@ -1,19 +1,19 @@
 'use client';
 
-import type { MouseEvent, ReactNode, Ref } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   LoaderCircle,
   MoreHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { RecordSummary } from '@overture-os/contracts';
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { DropdownMenuTrigger } from '../../dropdown-menu';
-import { Skeleton } from '../../skeleton';
-import { cn } from '../../utils';
+import type { MouseEvent, ReactNode, Ref } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+
+import { LanguageSchema, type RecordSummary } from '@overture-os/contracts';
+
+import { Button, DropdownMenuTrigger, Skeleton } from '../../elements';
+import { builtinDescription, cn, useAppPlatform } from '../../lib';
+import { RECORD_KIND_ICON } from '../../shared';
+
 import { RecordLabel } from './record-label';
 
 const CARD_CLASS =
@@ -34,11 +34,14 @@ export function CardGrid({ children }: { children: ReactNode }) {
  */
 function useOpenFromCard(href: string) {
   const { navigate } = useAppPlatform();
+
   return (event: MouseEvent<HTMLLIElement>): void => {
     const target = event.target;
-    if (!(target instanceof Element) || !event.currentTarget.contains(target))
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) {
       return;
+    }
     if (target.closest('a, button, label, [role="switch"]') !== null) return;
+
     navigate(href);
   };
 }
@@ -102,6 +105,7 @@ export function RecordCard({
   children: ReactNode;
 }) {
   const t = useTranslations('library');
+  const locale = LanguageSchema.parse(useLocale());
   return (
     <GridCard
       Icon={RECORD_KIND_ICON[record.kind]}
@@ -112,7 +116,8 @@ export function RecordCard({
           summary={record}
           href={href}
           showSource={showSource}
-          showVersion={record.kind === 'plugin'}
+          // A plugin shipped with the platform has no versions for its user.
+          showVersion={record.kind === 'plugin' && record.builtinKey === null}
         />
       }
       menu={menu}
@@ -120,7 +125,7 @@ export function RecordCard({
       {/* The icon shows the kind; only a screen reader hears it in words. */}
       <p className="text-foreground line-clamp-3 text-ui break-words">
         <span className="sr-only">{t('kind', { kind: record.kind })} · </span>
-        {record.description}
+        {builtinDescription(record, locale)}
       </p>
       {children}
     </GridCard>

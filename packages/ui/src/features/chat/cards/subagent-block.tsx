@@ -1,13 +1,18 @@
 'use client';
+
 import { type ReactNode } from 'react';
-import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
 import { useLocale } from 'use-intl';
-import { LaunchBlock, type LaunchCall } from '../../../subagent-block';
-import { agentDescription } from '../../../builtin-name';
+
+import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
+
+import { agentDescription } from '../../../lib';
+import { LaunchBlock, type LaunchCall } from '../../../shared';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { useFeed, useFeedSelector, useOpenAgent } from '../feed/feed-context';
+
 const NO_CHILDREN: readonly AgentNode[] = [];
 const renderMarkdown = (text: string) => <DocumentMarkdown text={text} />;
+
 export function SubagentBlock({
   calls,
   children,
@@ -19,7 +24,9 @@ export function SubagentBlock({
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
   );
+
   const locale = LanguageSchema.parse(useLocale());
+
   const feedAgent = useFeedSelector(
     (state) =>
       state.view?.kind === 'agent'
@@ -27,6 +34,7 @@ export function SubagentBlock({
         : null,
     null,
   );
+
   const announcer = useFeed()?.announcer;
   return (
     <LaunchBlock

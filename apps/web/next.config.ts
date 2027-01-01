@@ -49,8 +49,7 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: [
           {
-            // `frame-src` takes only the shell of the MCP App frame, `SafeContentFrame`, on assistant-ui's domain
-            // (chat-forms KD-5): a visualization frame cannot navigate itself anywhere else (design-inline-vis.md, KD-3).
+            // `frame-src` takes only the shell of the MCP App frame, `SafeContentFrame`, on assistant-ui's domain: a visualization frame cannot navigate itself anywhere else.
             // `img-src` takes the app's own files, the API behind `/api` and pictures made in the page: a text or a diagram
             // a model wrote cannot make the browser request another address. `media-src` keeps sound and video to the same.
             key: 'Content-Security-Policy',

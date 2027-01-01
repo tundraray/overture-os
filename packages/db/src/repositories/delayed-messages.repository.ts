@@ -1,5 +1,7 @@
-import type { SendRefusal } from '@overture-os/contracts';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+
+import type { SendRefusal } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { delayedMessages } from '../schema';
 
@@ -8,7 +10,10 @@ export type DelayedMessageRow = typeof delayedMessages.$inferSelect;
 export type NewDelayedMessageRow = Omit<
   typeof delayedMessages.$inferInsert,
   'id' | 'refusal' | 'createdAt'
->;
+> & {
+  /** Set on a message that waits for the user alone; absent on one that waits for its term. */
+  readonly refusal?: SendRefusal;
+};
 
 /** By term, one term by creation (composer-context Contract Definitions, `delayed`). */
 const termOrder = [
@@ -18,7 +23,7 @@ const termOrder = [
 ];
 
 /**
- * Drizzle queries of `delayed_messages` (composer-context design-server.md, Data Model, KD-6). The service holds the
+ * Drizzle queries of `delayed_messages`. The service holds the
  * claim of a row: its first write is `hold` (due-row-pass.md).
  */
 export class DelayedMessagesRepository {
@@ -29,8 +34,11 @@ export class DelayedMessagesRepository {
       .insert(delayedMessages)
       .values(row)
       .returning();
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('delayed_messages insert returned no row');
+    }
+
     return inserted;
   }
 
@@ -41,6 +49,7 @@ export class DelayedMessagesRepository {
       .set({ id: sql`${delayedMessages.id}` })
       .where(eq(delayedMessages.id, id))
       .returning();
+
     return row;
   }
 
@@ -73,6 +82,25 @@ export class DelayedMessagesRepository {
       .orderBy(...termOrder);
   }
 
+  /** The nearest term of the owner's messages that still wait for theirs, one row per conversation. */
+  nextTerms(
+    ownerId: string,
+  ): Promise<{ conversationId: string; sendAt: Date }[]> {
+    return this.db.client
+      .selectDistinctOn([delayedMessages.conversationId], {
+        conversationId: delayedMessages.conversationId,
+        sendAt: delayedMessages.sendAt,
+      })
+      .from(delayedMessages)
+      .where(
+        and(
+          eq(delayedMessages.ownerId, ownerId),
+          isNull(delayedMessages.refusal),
+        ),
+      )
+      .orderBy(delayedMessages.conversationId, asc(delayedMessages.sendAt));
+  }
+
   /** Writes the refusal on the row. */
   async refuse(id: string, refusal: SendRefusal): Promise<void> {
     await this.db.client
@@ -103,6 +131,7 @@ export class DelayedMessagesRepository {
         ),
       )
       .returning({ id: delayedMessages.id });
+
     return deleted.length > 0;
   }
 }

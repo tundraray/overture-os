@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
@@ -8,8 +9,13 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 import { confirmation, fixtureId } from '@overture-os/contracts/testing';
-import { WaitingFrameContext, type WaitingCardProps } from '../../card-parts';
+
+import {
+  WaitingFrameContext,
+  type WaitingCardProps,
+} from '../../elements/card-parts';
 import { render, screen, ShellServicesProvider } from '../../test-support';
+
 import { OfferCard } from './offer-card';
 import { TrainerPlanCard } from './plan-card';
 
@@ -24,6 +30,7 @@ function show(
       <WaitingFrameContext.Provider
         value={{
           head: null,
+          matter: null,
           expanded: true,
           bodyId: 'body',
           fold: () => undefined,
@@ -44,7 +51,7 @@ const plan = confirmation({
     name: 'Weekly writer',
     description: 'Summarize the week.',
     servers: [],
-    tests: [{ task: 'Read the notes.', expected: 'A short summary.' }],
+    tests: [{ task: 'Read the notes.', criteria: ['A short summary.'] }],
   },
 });
 
@@ -70,11 +77,12 @@ describe('the trainer cards of the waiting stack', () => {
       .fn<(answer: DecisionRequest) => Promise<void>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(undefined);
+
     const user = userEvent.setup();
     show(TrainerPlanCard, plan, send);
-    expect(
-      screen.getByText('A short summary.', { exact: false }),
-    ).toBeInTheDocument();
+
+    expect(screen.getByText('A short summary.')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Change the plan' }));
     const input = screen.getByRole('textbox', { name: 'What to change' });
     await user.type(input, '  Use names  ');
@@ -83,6 +91,7 @@ describe('the trainer cards of the waiting stack', () => {
     await screen.findByText("Couldn't send the decision. Try again.");
     expect(input).toHaveValue('  Use names  ');
     await user.click(submit);
+
     expect(send.mock.calls).toEqual([
       [{ approve: false, comment: 'Use names' }],
       [{ approve: false, comment: 'Use names' }],

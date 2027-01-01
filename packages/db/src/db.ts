@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { Database } from './database';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -65,6 +66,7 @@ export class Db {
   ): Promise<T> {
     return this.client.transaction(async (tx) => {
       const open: OpenTransaction = { tx, closed: false };
+
       try {
         return await this.current.run(open, fn);
       } finally {

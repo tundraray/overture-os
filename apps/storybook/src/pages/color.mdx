@@ -1,0 +1,243 @@
+import { Markdown, Meta } from '@storybook/addon-docs/blocks';
+
+import { Specimen, Swatches } from './specimens';
+
+<Meta title="Rules/Color" />
+
+# Colour
+
+Two independent settings give the colour. The **mode** is light, dark or System (follows the operating system, the
+default). The **theme** is a set of values for every role in both modes; Graphite is the default. No mode is always
+better for the eyes, so both are checked the same way and dark is not an inversion of light. Values and results of each
+theme are on [Themes](?path=/docs/rules-themes--docs).
+
+## Comfort band
+
+Too little contrast tires as much as glare, so text sits high in the band but not at its edge. Pure white (L 1) and near black (L below 0.18) are never a background or
+the main text.
+
+<Markdown>{`
+| Text | On | WCAG 2.1 | APCA, dark |
+|---|---|---|---|
+| \`--foreground\` | page, card, popover, sidebar | 12–17:1 | Lc 75–90 |
+| \`--foreground\` | window frame, recessed, raised, muted, accent, status tints | at least 10:1 | Lc 75 and up |
+| \`--foreground\` | hover, active and checked fills | at least 4.5:1; checked at least 7:1 | |
+| \`--muted-foreground\`, \`--subtle-foreground\` | neutral surfaces and window frame | 7–10.5:1 | Lc 60 and up |
+| \`--muted-foreground\` | hover fill over sidebar, page, menu | at least 7:1 | |
+| any text | any surface | at least 4.5:1 | |`}</Markdown>
+
+Hover, active and checked fills are not adjusted to the band, so the AA level is their limit. APCA is a second check of dark mode, where WCAG 2.1 overrates light text. The high-contrast mode goes past the upper
+limit on purpose.
+
+## Neutral roles
+
+Names and structure are shadcn `neutral`. The surfaces of a theme share one hue with little chroma: none in Graphite,
+warm in Petrol, cold in Nord.
+
+<Specimen>
+  <Swatches
+    tokens={[
+      '--background',
+      '--card',
+      '--popover',
+      '--sidebar',
+      '--muted',
+      '--foreground',
+      '--muted-foreground',
+      '--border',
+      '--input',
+      '--control-edge',
+    ]}
+  />
+</Specimen>
+
+<Markdown>{`
+| Token | For |
+|---|---|
+| \`--background\` | The content card: page, feed; dialog, bottom sheet, composer |
+| \`--card\` | Cards in a page |
+| \`--popover\` | Menus, popovers, tooltips, toasts, the command palette |
+| \`--sidebar\` | Sidebar card, right panel, shelves of a narrow screen |
+| \`bg-frame\` (\`--surface-recessed\` over \`--sidebar\`) | The window frame: header row, rail, 8 px edges |
+| \`--muted\`, \`--secondary\` | Secondary buttons, plates |
+| \`--accent\` | An opaque fill that must hide what scrolls under it |
+| \`--foreground\` | Main text and icons on every neutral surface |
+| \`--muted-foreground\` | Captions, labels, time, descriptions; always opaque |
+| \`--subtle-foreground\` | Row icons, group labels, key hints, placeholder, chevrons; equals the muted colour |
+| \`--border\`, \`--sidebar-border\` | Card borders and separators |
+| \`--input\` | Outline buttons, selects, the composer while it has focus; stronger than \`--border\` |
+| \`--control-edge\` | Where the edge is the only sign of a control: fields, checkbox, radio, switch, choices; 3:1 on neutral surfaces |`}</Markdown>
+
+`--accent` in shadcn is a neutral highlight, not the brand colour. The accent is `--primary`. All `-foreground` tokens of
+neutral surfaces equal `--foreground`. In light mode the frame is darker than the sidebar, the sidebar is not lighter
+than the page, menus are not darker than it: what is sunk is darker, what is raised is lighter. In dark mode the frame is lighter than
+the cards, no surface is darker than the page, and the menu is the lightest of sidebar, card and menu.
+
+## Derived colours
+
+A theme writes its canvas (`--background`), its ink (`--foreground`) and the values of the other roles. The derived
+ones are `color-mix` of the canvas and the ink (`--surface-selected` of the accent), so they follow the theme and high
+contrast by themselves. The percentages are one per mode in every theme.
+
+- **Translucent:** the `--state-*` and `--surface-*` tokens. The fill lies on whatever surface the element stands on, so
+  its contrast is checked on each: sidebar, page, menu and frame.
+- **Solid:** the seam, the hairline, `--input` and `--control-edge` are opaque mixes of ink and canvas.
+
+<Specimen>
+  <Swatches
+    tokens={[
+      '--state-hover',
+      '--state-active',
+      '--state-checked',
+      '--surface-recessed',
+      '--surface-raised',
+      '--surface-scrim',
+      '--surface-selected',
+      '--border-seam',
+      '--border-hairline',
+    ]}
+  />
+</Specimen>
+
+<Markdown>{`
+| Token | For |
+|---|---|
+| \`--state-hover\` | Hover of a row, menu item, pill, ghost and outline button, rail button |
+| \`--state-active\` | Selected conversation, current rail section, active pill, pressed or open button |
+| \`--state-checked\` | A row picked for an action on several |
+| \`--surface-recessed\` | Frame, code block, inline code, user bubble, file icon, a call's raw value |
+| \`--surface-raised\` | Call details, the strip of an archived conversation |
+| \`--surface-scrim\` | Narrow-screen header, the veil of a drop zone and of a failed file |
+| \`--surface-selected\` | Skeletons |
+| \`--border-seam\` | User bubble, narrow header edge, feed guide line and dividers |
+| \`--border-hairline\` | Thin separators inside a block, table rows of an answer, the panel edge being dragged |`}</Markdown>
+
+**Text on a highlight** is never the accent. On active and checked fills all text is `--foreground` (icons any neutral or
+status colour, 3:1). On hover it is foreground or muted. The third text colour on a highlight is for icons and chevrons
+only. `--state-active` over the frame carries only a `--foreground` icon.
+
+## Selection
+
+A selected conversation, rail section, pill and open button have one fill, `--state-active`, with no stripe and no weight
+change. Hover is the paler `--state-hover`; a selected row does not change under the pointer. The fill alone is below the
+3:1 WCAG asks of a state, so a second sign always backs it: the conversation's title in the header and
+`aria-current="page"`; the open screen for the rail.
+
+**Picking several conversations** is a different state: the `--state-checked` fill and a `Check` icon at the start of the
+row, in place of the origin icon. The check is the main sign. A screen reader hears the choice in the row's name. An open
+conversation that is picked takes the checked look and stays marked by the header and `aria-current`. A picked row does
+not change under the pointer. See
+[history selection](?path=/docs/blocks-chat-list-history-selection--docs).
+
+## Accent
+
+One accent per theme: the person's action and choice. In a colour theme its hue matches no status; in Graphite it is
+nearly the text colour. It is the same in every area, the sidebar and the panel included. In dark mode its chroma is at most 0.08, or it glows.
+
+**Where it is, and only there:** the focus ring (`--ring`), “Send” and one primary button per screen or dialog, links,
+a checked checkbox, switch and radio, the chosen day of a calendar and the edge of a chosen theme card or model level,
+the dot of something new, the edge of a drop zone, the tour's ring and a report's progress bar. **Not** on area backgrounds, selected rows or tabs, headings, icons without
+state, agent statuses or charts.
+
+A hover on an accent or destructive fill is no more transparent than 90%, keeping 4.5:1. A link inside text is
+underlined in every theme; a separate link action is underlined on hover.
+
+## Agent statuses
+
+Five states. Each has a base (text, icon, dot) and a tint; all but success also a decorative border. They are coloured in
+every theme, because the colour is a state.
+
+<Specimen themes="all">
+  <Swatches
+    tokens={['--info', '--success', '--warning', '--destructive', '--approval']}
+  />
+</Specimen>
+
+<Markdown>{`
+| Status | Tokens | Means | Icon |
+|---|---|---|---|
+| Running | \`--info*\` | An agent, run or step works; a neutral message | \`LoaderCircle\` spinning, a still \`CircleDashed\` in the conversation list; \`Info\` for a message |
+| Success | \`--success*\` | A step or run is done | \`CircleCheck\` |
+| Warning | \`--warning*\` | Done with a reservation, budget near its limit, sign-in needed | \`TriangleAlert\`; \`KeyRound\` for sign-in |
+| Error | \`--destructive*\` | Failure, refusal, limit passed; a destructive action | \`CircleX\` |
+| Waiting for approval | \`--approval*\` | The agent is stopped and waits for a person | \`Hand\`; \`CircleHelp\` for a task |`}</Markdown>
+
+- **Never by colour alone:** always an icon with a label. A table may show one icon with an accessible name and a
+  tooltip; each status has its own shape.
+- The base colour works as text and icon on every neutral surface and on its tint. Text in a status block is
+  `--foreground`; the icon, the label and a short field error take the base. The status border is never the only sign.
+- **A solid fill** is only `--destructive`, only for a destructive action with a text label, with
+  `--destructive-foreground`. There is no tinted destructive button.
+- **Waiting for approval** is the one status that calls the person: a block on `--approval-subtle`, with ordinary system
+  buttons, not purple ones.
+- **Text comparison:** an added line on `--success-subtle` with “+”, a removed one on `--destructive-subtle` with “−”.
+  The sign is required. See [text diff](?path=/docs/blocks-documents-text-diff--docs).
+- In dark mode status chroma is at most 0.14: a saturated colour on dark blurs and looks brighter than it is. The hues
+  of the five statuses stay far apart within a theme.
+
+## Chart palette
+
+`--chart-1` to `--chart-5`, used in order. Coloured in every theme; each at least 3:1 on the page and card; at least 0.1
+apart in OKLab; dark chroma at most 0.14. Colour is never the only sign of a series: a legend or a label on the line, bar
+or sector is required. See [visualizations](?path=/docs/blocks-answer-content-inline-visualization--docs).
+
+<Specimen themes="all">
+  <Swatches
+    tokens={['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5']}
+  />
+</Specimen>
+
+## Saturated area
+
+Saturated colour tires in proportion to its area. Status bases and the accent live on small things: text, icon, dot,
+counter, ring. Solid fills belong to controls only, not to rows, banners, headers or areas. A status block, row or banner
+takes the `-subtle` tint, whose chroma is at most 0.03 in light and 0.04 in dark. Area backgrounds, selection and hover are neutral. A chart's bar or sector may be filled with
+its series colour; the chart's background stays `--background`.
+
+## High contrast
+
+Under `prefers-contrast: more` each theme changes the main text, the secondary text and the borders, and the field and
+control edges rise to a 50% mix; derived colours follow the new ink. Surfaces, accent and statuses stay. There is no switch in the interface: it follows the
+system. Thresholds: text above 15:1 on the page; secondary text at least 8:1 on neutral surfaces, frame and hover;
+field and card borders at least 3:1 on the page; the checked fill keeps its 1.3–1.9:1.
+
+## Scrollbars
+
+Thin on every scrolling area. With a precise pointer: 8 px, transparent track, thumb of 20% ink (40% under the pointer),
+fully rounded. With a coarse pointer the system shows its own. A page keeps room for its scrollbar, so rows do not shift;
+the sidebar's list hides its scrollbar.
+
+## Checking contrast
+
+Add a theme only after it passes these pairs in light, dark and high contrast, and record the results on
+[Themes](?path=/docs/rules-themes--docs). A role without a value or a pair below its threshold fails. Calculation:
+OKLCH to OKLab to sRGB, relative luminance and WCAG 2.1 contrast, plus APCA for dark. A translucent fill is composited on
+its surface in sRGB, as the browser does. The frame is `--surface-recessed` over `--sidebar`. “Min” is the lowest value
+over page, card, popover, sidebar, muted, frame, recessed and raised over the page, and the status's own tint. Highlights
+(hover and active over sidebar, page, menu and frame) are pairs of their own.
+
+<Markdown>{`
+| Pair | Threshold |
+|---|---|
+| \`--foreground\` on page, card, popover, sidebar | 12–17:1; dark Lc 75–90 |
+| \`--foreground\` on frame, recessed, raised, muted, status tints | 10:1 |
+| \`--foreground\` on any highlight, min | 4.5:1 |
+| \`--muted-foreground\` on neutral surfaces | 7–10.5:1; dark Lc 60 |
+| \`--muted-foreground\` on hover over sidebar, page, menu | 7:1; high contrast 8:1 |
+| \`--subtle-foreground\` | equals \`--muted-foreground\` |
+| \`--subtle-foreground\` as an icon on highlight, except active over the frame | 3:1 |
+| \`--primary\` as link text, min | 4.5:1 |
+| \`--ring\` on frame, sidebar, page, menu, selected row, picked row | 3:1 |
+| \`--primary-foreground\` on \`--primary\` and on 90% of it | 4.5:1 |
+| \`--state-active\` to sidebar and to \`--state-hover\` | recorded; backed by a second sign |
+| \`--state-checked\` to sidebar, and to \`--state-active\` | 1.3–1.9:1, and 1.1:1; backed by the check |
+| \`--foreground\` on \`--state-checked\` | 7:1 |
+| Row icons and status bases on \`--state-checked\` | 3:1 |
+| \`--input\` on page | stronger than \`--border\`; high contrast 3:1 |
+| \`--control-edge\` on page, card, popover, sidebar, muted | 3:1 |
+| \`--destructive-foreground\` on \`--destructive\` and on 90% | 4.5:1 |
+| Each status base as text, min | 4.5:1 |
+| Status tint on page | at least 1.05:1 |
+| Status border on page | decorative |
+| Chart series on page and card; between series | 3:1; 0.1 in OKLab |
+| Area background and main text | L not 1 and not below 0.18 |`}</Markdown>

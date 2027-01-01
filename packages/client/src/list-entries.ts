@@ -1,17 +1,19 @@
 import {
+  CliExecutorSchema,
   ConversationStateSchema,
   NotificationLevelSchema,
   type ConversationState,
   type NotificationLevel,
 } from '@overture-os/contracts';
+
+import { entryActivityAt } from './entry-activity';
+import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 import {
   isRowShown,
   rowLevel,
   type AccessState,
   type SavedLevel,
 } from './shell-status-store';
-import { entryActivityAt } from './entry-activity';
-import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 
 /** The fields of a library row the list reads. */
 export type ListItem = {
@@ -30,6 +32,8 @@ export type ListEntriesInput = {
   savedLevels: Readonly<Record<string, SavedLevel>>;
   /** What was found closed since the rows were read. */
   shown: AccessState;
+  /** The assistant's conversation has its own place in the shell and no row; `null` until the user is read. */
+  assistantThreadId: string | null;
   /** The `custom` of a conversation made in this tab before the library holds it (the list adapter's). */
   createdCustom: (remoteId: string) => Record<string, unknown> | undefined;
   now: Date;
@@ -52,15 +56,16 @@ const originOf = (value: unknown): ThreadOrigin | null =>
   value === 'fork' || value === 'import' ? value : null;
 
 /**
- * The rows the conversation list shows, for the list and for Alt+↑ / Alt+↓ (history-organisation KD-4), and the level
- * each row is listed with, by item id: a save from the menu remembers it (live-feed KD-7). An archived conversation is
- * not listed (KD-2), even while it is open.
+ * The rows the conversation list shows, for the list and for Alt+↑ / Alt+↓, and the level
+ * each row is listed with, by item id: a save from the menu remembers it. An archived conversation is
+ * not listed, even while it is open.
  */
 export function listEntriesOf({
   items,
   activityAt,
   savedLevels,
   shown,
+  assistantThreadId,
   createdCustom,
   now,
 }: ListEntriesInput): {
@@ -68,16 +73,25 @@ export function listEntriesOf({
   listedLevels: Map<string, NotificationLevel | null>;
 } {
   const listedLevels = new Map<string, NotificationLevel | null>();
+
   const entries = items.flatMap((item): ThreadListEntry[] => {
     if (item.status !== 'regular') return [];
+    if (item.remoteId !== undefined && item.remoteId === assistantThreadId) {
+      return [];
+    }
+
     // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
     const custom =
       item.custom ??
       (item.remoteId === undefined ? undefined : createdCustom(item.remoteId));
+
     if (typeof custom?.archivedAt === 'string') return [];
+
     const projectId =
       typeof custom?.projectId === 'string' ? custom.projectId : null;
+
     if (!isRowShown(shown, { threadId: item.remoteId, projectId })) return [];
+
     const listedLevel = listedLevelOf(custom?.notificationLevel);
     listedLevels.set(item.id, listedLevel);
     return [
@@ -94,6 +108,7 @@ export function listEntriesOf({
         ),
         forkable: custom?.forkable === true,
         origin: originOf(custom?.origin),
+        executor: CliExecutorSchema.safeParse(custom?.executor).data ?? null,
         state: conversationStateOf(custom?.state),
         answered: custom?.answered === true,
         titleSetByHand: custom?.titleSetByHand === true,
@@ -105,5 +120,6 @@ export function listEntriesOf({
       },
     ];
   });
+
   return { entries, listedLevels };
 }

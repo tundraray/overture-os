@@ -1,23 +1,25 @@
 'use client';
-import { useRef, useLayoutEffect, type ReactNode } from 'react';
+
 import { TextMessagePartProvider } from '@assistant-ui/react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+
 import {
   readEntry,
   sourceKeyOf,
   type FeedSource,
   type ThreadsApiClient,
 } from '@overture-os/client';
-import { isNotFound } from '../../../admin-errors';
-import { useReadErrors } from '../../../read-errors';
-import { TabState } from '../../../tab-state';
-import { useResource, type Resource } from '../../../use-resource';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
-  VisualizationPlaceContext,
-  visualizationLanguages,
-} from './inline-visualization';
-import { MarkdownText, preprocessMath } from '../content/markdown-text';
 import type { HistoryEntry } from '@overture-os/contracts';
+
+import { TabState } from '../../../elements';
+import { isNotFound, useResource, type Resource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { MarkdownText, preprocessMath } from '../content/markdown-text';
+
+import {
+  visualizationLanguages,
+  VisualizationPlaceContext,
+} from './inline-visualization';
 
 /** The visualization block at these offsets of an answer, its fence included; null when none stands there. */
 function visualizationText(
@@ -26,6 +28,7 @@ function visualizationText(
   end: number,
 ) {
   if (entry?.kind !== 'model_answer') return null;
+
   const block = preprocessMath(entry.content.text).slice(start, end);
   return /^ {0,3}(?:`{3,}|~{3,})inline-vis\b/m.test(block) ? block : null;
 }
@@ -36,23 +39,29 @@ function visualizationText(
  */
 function VisualizationTabBody({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+
   useLayoutEffect(() => {
     const box = ref.current;
     const body = box?.closest<HTMLElement>('[data-slot="tabs-content"]');
     if (box == null || body == null) return;
+
     const measure = (): void => {
       const style = getComputedStyle(body);
+
       const inner =
         body.clientHeight -
         Number.parseFloat(style.paddingTop) -
         Number.parseFloat(style.paddingBottom);
+
       box.style.setProperty('--vis-tab-height', `${inner}px`);
     };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
+
   return (
     <VisualizationPlaceContext value={{ kind: 'tab' }}>
       <div ref={ref} className="[&_.aui-md>*:first-child]:mt-0">
@@ -70,7 +79,7 @@ type VisualizationKey = {
   end: number;
 };
 
-/** The block's text — its fence included — from its answer (feed-widgets KD-4); null when no such block stands there. */
+/** The block's text — its fence included — from its answer; null when no such block stands there. */
 async function readBlock(
   api: ThreadsApiClient,
   { source, seq, start, end }: VisualizationKey,
@@ -79,7 +88,7 @@ async function readBlock(
   return visualizationText(read?.entry, start, end);
 }
 
-/** The block's text, read once: the answer does not change after it is written (Contract Definitions, «Читается снова»). */
+/** The block's text, read once: the answer does not change after it is written. */
 function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   const { source, seq, start, end } = key;
   const { apiClient } = useShellServices();
@@ -87,11 +96,13 @@ function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
     () => readBlock(apiClient, key),
     `${sourceKeyOf(source)}|${seq}|${start}|${end}`,
     'chat',
-    useReadErrors(),
   );
 }
 
-/** FW-05: the block on the whole body of its tab, drawn by the same Markdown as in the answer, with FW-03 states. */
+/**
+ * The block on the whole body of its tab, drawn by the same Markdown as in the answer, with the loading, missing and
+ * error states of a tab.
+ */
 export function VisualizationTab({
   visualization,
   onClose,

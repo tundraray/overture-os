@@ -1,4 +1,13 @@
 {
+  "assistant": {
+    "heading": "Assistant",
+    "name": "Name",
+    "hint": "This is what the assistant is called in the menu, in notifications and above its replies. An empty field brings back the name “Assistant”.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "Couldn't save the name: try again.",
+    "announced": "Assistant name saved"
+  },
   "theme": {
     "heading": "Theme",
     "hint": "Your theme applies on all your devices. Light or dark mode is in the user menu.",
@@ -101,8 +110,8 @@
     "disconnect": "Disconnect",
     "endedAt": "Ended {time}",
     "validUntil": "Valid until {time}",
-    "scheduleName": "“{name}”",
-    "schedules": "{count, plural, =1 {The schedule {names} may use this server} other {Schedules that may use this server: {names}}}",
+    "taskName": "“{name}”",
+    "tasks": "{count, plural, =1 {The task {names} may use this server} other {Tasks that may use this server: {names}}}",
     "connecting": "Going to {server}…",
     "connectedNotice": "{server} account connected",
     "disconnectedNotice": "{server} account disconnected",

@@ -1,36 +1,40 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { useAppPlatform } from '../../app-platform';
-import { useLocale, useTranslations } from 'use-intl';
 import { CircleMinus, type LucideIcon } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  adminRecordPath,
+  canUseInChat,
+  cliExecutorOfRecord,
+  formatModel,
+  recordPath,
+} from '@overture-os/client';
 import {
   LanguageSchema,
+  type CliExecutor,
   type PluginComposition,
   type RecordKind,
   type RecordSummary,
 } from '@overture-os/contracts';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
-import { type LibraryTranslator } from '../../translators';
-import { hasHolders } from './record-rules';
-import { useInChat } from './use-in-chat';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { DeleteRecordDialog } from './delete-record-dialog';
+} from '../../elements';
+import { builtinName, useAppPlatform, type LibraryTranslator } from '../../lib';
+import { useAdminRight } from '../../lib/shell';
+import { useCliUnavailable } from '../../shared';
+
 import { useCopyRecord } from './copy-record';
-import { MenuTrigger, RecordCard } from './record-card';
+import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
 import { PluginSwitch } from './plugin-page';
-import {
-  formatModel,
-  adminRecordPath,
-  recordPath,
-  canUseInChat,
-} from '@overture-os/client';
+import { MenuTrigger, RecordCard } from './record-card';
+import { hasHolders } from './record-rules';
+import { useInChat, useRecordInChat } from './use-in-chat';
 
 /** Systems a note names before "and {N} more". */
 const NAMED_SYSTEMS = 3;
@@ -55,8 +59,10 @@ function compositionText(
   const released = composition.records.filter(
     (record) => record.draft !== 'new',
   );
+
   const count = (kind: RecordKind): number =>
     released.filter((record) => record.kind === kind).length;
+
   const parts = [
     ...(count('agent') > 0
       ? [t('plugin.agents', { count: count('agent') })]
@@ -68,14 +74,17 @@ function compositionText(
       ? [t('plugin.skills', { count: count('skill') })]
       : []),
   ];
+
   const servers = composition.servers.map((server) => server.name);
-  if (servers.length > 0)
+  if (servers.length > 0) {
     parts.push(
       t('plugin.servers', {
         names: servers.slice(0, NAMED_SYSTEMS).join(', '),
         rest: Math.max(servers.length - NAMED_SYSTEMS, 0),
       }),
     );
+  }
+
   return parts.join(' · ');
 }
 
@@ -84,18 +93,23 @@ type CardNote = { icon: LucideIcon; text: string };
 /** The card's notes: what will happen when the viewer runs the record. */
 function cardNotes(t: LibraryTranslator, record: RecordSummary): CardNote[] {
   const notes: CardNote[] = [];
+
   // The record's and its subagents' systems together: the viewer's run works without each of them.
   const servers = [
     ...new Set(record.missingRights.flatMap((right) => right.servers)),
   ];
-  if (servers.length > 0)
+
+  if (servers.length > 0) {
     notes.push({
       icon: CircleMinus,
       text: systemsText(t, servers, record.kind),
     });
+  }
+
   const model = record.missingRights.find(
     (right) => right.subagent === null && right.model !== null,
   )?.model;
+
   if (model != null) {
     notes.push({
       icon: CircleMinus,
@@ -105,6 +119,7 @@ function cardNotes(t: LibraryTranslator, record: RecordSummary): CardNote[] {
       }),
     });
   }
+
   return notes;
 }
 
@@ -117,11 +132,13 @@ type LibraryCardProps = {
 /** One record of the library: a plugin's card, or the card of an agent, a deep agent or a skill. */
 export function LibraryCard({ record, showSource }: LibraryCardProps) {
   if (record.kind === 'plugin') return <PluginCard record={record} />;
+
   return <DefinitionCard record={record} showSource={showSource} />;
 }
 
 function CardNotes({ notes }: { notes: CardNote[] }) {
   if (notes.length === 0) return null;
+
   return (
     <ul className="flex flex-col gap-0.5">
       {notes.map(({ icon: Icon, text }) => (
@@ -134,6 +151,19 @@ function CardNotes({ notes }: { notes: CardNote[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Why the CLI of an agent or a plugin cannot start here. */
+function CliNote({ record }: { record: RecordSummary }) {
+  const executor = cliExecutorOfRecord(record);
+  return executor === null ? null : <CliReason executor={executor} />;
+}
+
+function CliReason({ executor }: { executor: CliExecutor }) {
+  const unavailable = useCliUnavailable()(executor);
+  return unavailable === null ? null : (
+    <CardNotes notes={[{ icon: CircleMinus, text: unavailable.reason }]} />
   );
 }
 
@@ -151,6 +181,7 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const name = builtinName(record, locale);
+
   // One's own record goes into a plugin the viewer leads; a plugin's record is copied to oneself first.
   const addable =
     useLedPlugins().length > 0 && record.mine && record.plugin === null;
@@ -167,10 +198,6 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
           pending={copy.pending}
           describedBy={copy.error === null ? undefined : errorId}
           addable={addable}
-          onUseInChat={() => {
-            if (canUseInChat(record))
-              inChat({ record: { id: record.id, kind: record.kind, name } });
-          }}
           onRefine={() =>
             inChat({ text: t('editor.header.refineTemplate', { name }) })
           }
@@ -183,6 +210,7 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
       }
     >
       <CardNotes notes={cardNotes(t, record)} />
+      <CliNote record={record} />
       {copy.error !== null && (
         <p
           id={errorId}
@@ -220,6 +248,7 @@ function PluginCard({ record }: { record: RecordSummary }) {
   const [deleting, setDeleting] = useState(false);
   const t = useTranslations('library');
   const name = builtinName(record, LanguageSchema.parse(useLocale()));
+
   const composition =
     record.composition === null ? '' : compositionText(t, record.composition);
 
@@ -253,6 +282,7 @@ function PluginCard({ record }: { record: RecordSummary }) {
         </p>
       )}
       <CardNotes notes={cardNotes(t, record)} />
+      <CliNote record={record} />
       <div className="mt-auto pt-1">
         <PluginSwitch plugin={record} />
       </div>
@@ -275,7 +305,6 @@ type RecordMenuProps = {
   describedBy: string | undefined;
   /** "Add to plugin": the viewer leads a plugin and the record is their own. */
   addable: boolean;
-  onUseInChat: () => void;
   /** "Refine in chat" of one's own deep agent. */
   onRefine: () => void;
   onOpen: () => void;
@@ -284,6 +313,23 @@ type RecordMenuProps = {
   onDelete: () => void;
   onOpenInPanel: () => void;
 };
+
+function UseInChatItem({
+  record,
+  name,
+}: Pick<RecordMenuProps, 'record' | 'name'>) {
+  const t = useTranslations('library');
+  const { use, unavailable } = useRecordInChat(record, name);
+  return (
+    <DropdownMenuItem
+      onClick={use}
+      disabled={unavailable !== null}
+      title={unavailable?.reason}
+    >
+      {t('row.useInChat')}
+    </DropdownMenuItem>
+  );
+}
 
 function RecordMenu({
   record,
@@ -303,11 +349,7 @@ function RecordMenu({
     <DropdownMenu>
       <MenuTrigger name={name} pending={pending} describedBy={describedBy} />
       <DropdownMenuContent align="end" className="w-auto min-w-45">
-        {canUseInChat(record) && (
-          <DropdownMenuItem onClick={on.onUseInChat}>
-            {t('row.useInChat')}
-          </DropdownMenuItem>
-        )}
+        {canUseInChat(record) && <UseInChatItem record={record} name={name} />}
         {refinable && (
           // The chat does not change a record others see.
           <DropdownMenuItem
@@ -324,7 +366,11 @@ function RecordMenu({
             {t('row.addToPlugin')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onClick={on.onCopy}>{t('row.copy')}</DropdownMenuItem>
+        {cliExecutorOfRecord(record) === null && (
+          <DropdownMenuItem onClick={on.onCopy}>
+            {t('row.copy')}
+          </DropdownMenuItem>
+        )}
         {record.mine && record.canDelete && (
           <DropdownMenuItem variant="destructive" onClick={on.onDelete}>
             {t('row.delete')}

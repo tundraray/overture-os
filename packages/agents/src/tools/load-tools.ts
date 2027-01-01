@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { descriptionLine } from '../start/chat-listing';
+import { descriptionLine } from '../start';
+
 import type { OutsideAgentTool } from './tool';
-import { type SessionTool, toolDefinitionOf } from './tool-registry';
+import { toolDefinitionOf, type SessionTool } from './tool-registry';
 
 /**
  * The own tool that loads the schemas of the step's deferred tools: its MCP tools and the tools registered as
@@ -19,6 +20,7 @@ const LoadToolsArgsSchema = z.object({
       'The names of the tools to load, as the lists of tools you may load give them',
     ),
 });
+
 type LoadToolsArgs = z.infer<typeof LoadToolsArgsSchema>;
 
 const DESCRIPTION = [
@@ -31,6 +33,7 @@ export function catalogueLine(tool: SessionTool): string {
   const firstLine = descriptionLine(
     tool.description.split('\n').find((line) => line.trim() !== '') ?? '',
   );
+
   const name = descriptionLine(tool.name);
   return firstLine === '' ? `- ${name}` : `- ${name} — ${firstLine}`;
 }
@@ -76,15 +79,19 @@ export const loadToolsTool: OutsideAgentTool<LoadToolsArgs> = {
     const opened: SessionTool[] = [];
     const listed: string[] = [];
     const notFound: string[] = [];
+
     for (const name of new Set(args.names)) {
       const tool = caller.candidates.find(
         (candidate) => candidate.name === name,
       );
+
       if (tool === undefined) notFound.push(name);
       else if (caller.ordinaryTools.has(name)) listed.push(name);
       else opened.push(tool);
     }
+
     const loaded = opened.map((tool) => tool.name);
+
     logger.info('tools loaded', {
       agentId: caller.agentId,
       rootId: caller.rootId,
@@ -96,6 +103,7 @@ export const loadToolsTool: OutsideAgentTool<LoadToolsArgs> = {
       notFound,
       durationMs: Date.now() - startedAt,
     });
+
     return {
       kind: 'done',
       outcome: 'success',

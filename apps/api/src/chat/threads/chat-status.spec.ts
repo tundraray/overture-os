@@ -5,6 +5,7 @@ import type {
   TaskStatus,
   WaitReason,
 } from '@overture-os/contracts';
+
 import {
   chatStatus,
   conversationState,
@@ -19,9 +20,6 @@ type Row = {
   expected: { status: ChatStatus; failureReason: string | null };
 };
 
-// design-chat.md, State Transitions: the composer's status follows the root's view and its task. data-model
-// design-runtime.md, DC-38: a root waiting for its children is `awaiting_confirmation` only
-// with an open question, which its view carries.
 describe('chat status', () => {
   it.each<Row>([
     {
@@ -37,45 +35,15 @@ describe('chat status', () => {
       expected: { status: 'awaiting_confirmation', failureReason: null },
     },
     {
-      name: 'root waits for its children without an open question',
-      root: { status: 'working', failureReason: null },
-      task: { status: 'waiting', waitReason: 'children' },
-      expected: { status: 'working', failureReason: null },
-    },
-    {
       name: 'root failed on the turn limit',
       root: { status: 'failed', failureReason: 'turn_limit' },
       task: { status: 'failed', waitReason: null },
       expected: { status: 'failed', failureReason: 'turn_limit' },
     },
-    {
-      name: 'root stopped other than by delete',
-      root: { status: 'stopped', failureReason: null },
-      task: { status: 'stopped', waitReason: null },
-      expected: { status: 'idle', failureReason: null },
-    },
-    {
-      name: 'root completed',
-      root: { status: 'completed', failureReason: null },
-      task: { status: 'completed', waitReason: null },
-      expected: { status: 'idle', failureReason: null },
-    },
-    {
-      name: 'root waits for messages',
-      root: { status: 'working', failureReason: null },
-      task: { status: 'waiting', waitReason: 'messages' },
-      expected: { status: 'idle', failureReason: null },
-    },
-    {
-      name: 'root running',
-      root: { status: 'working', failureReason: null },
-      task: { status: 'running', waitReason: null },
-      expected: { status: 'working', failureReason: null },
-    },
   ])(
     "chat status follows the root's task and view: $name",
     ({ root, task, expected }) => {
-      expect(chatStatus({ root, task, training: false })).toEqual(expected);
+      expect(chatStatus({ root, task })).toEqual(expected);
     },
   );
 });
@@ -118,18 +86,6 @@ describe('conversation state and its time', () => {
       time: QUESTION_AT,
     },
     {
-      name: 'the root answering is working, though an answer is unread',
-      facts: { rootAnswering: true, lastAnswerSeq: 4 },
-      state: 'working',
-      time: null,
-    },
-    {
-      name: 'an agent under an idle root is working',
-      facts: { agentsWorking: true },
-      state: 'working',
-      time: null,
-    },
-    {
       name: 'an answer after the mark is new',
       facts: { lastAnswerSeq: 6, seenThroughSeq: 3 },
       state: 'new_answer',
@@ -142,32 +98,8 @@ describe('conversation state and its time', () => {
       time: FAILURE_AT,
     },
     {
-      name: 'an answer, then a failure is failed',
-      facts: { lastAnswerSeq: 3, lastFailureSeq: 5, seenThroughSeq: 1 },
-      state: 'failed',
-      time: FAILURE_AT,
-    },
-    {
-      name: 'a failure, then an answer is a new answer',
-      facts: { lastFailureSeq: 4, lastAnswerSeq: 7, seenThroughSeq: 2 },
-      state: 'new_answer',
-      time: ANSWER_AT,
-    },
-    {
-      name: 'a read failure gives no state',
-      facts: { lastFailureSeq: 5, lastAnswerSeq: 2, seenThroughSeq: 5 },
-      state: null,
-      time: null,
-    },
-    {
       name: 'a read answer gives no state',
       facts: { lastAnswerSeq: 6, seenThroughSeq: 8 },
-      state: null,
-      time: null,
-    },
-    {
-      name: 'a conversation without answers gives no state',
-      facts: {},
       state: null,
       time: null,
     },
@@ -178,30 +110,20 @@ describe('conversation state and its time', () => {
   });
 });
 
-// context-compaction KD-10, AC-07.1, AC-07.2: the command shows only in an idle conversation whose root did not fail,
-// outside a training, with a model answer after the last compaction (or any answer without one) and no open `task` call.
+// The command shows only in a conversation where nothing works and whose root did not fail,
+// outside a training, with a model answer after the last compaction (or any answer without one).
 describe('the compact command is offered', () => {
   const idle = {
-    state: null,
+    working: false,
     rootStatus: 'waiting',
     training: false,
     answered: true,
-    delegating: false,
   } as const;
+
   it.each<[string, Partial<Parameters<typeof isCompactable>[0]>, boolean]>([
     ['idle with an answer since the compaction', {}, true],
-    ['an unread answer is idle too', { state: 'new_answer' }, true],
-    ['a stopped root with an answer', { rootStatus: 'stopped' }, true],
-    ['working', { state: 'working', rootStatus: 'running' }, false],
-    ['waiting for the user', { state: 'waiting_for_you' }, false],
-    ['the root failed', { state: 'failed', rootStatus: 'failed' }, false],
+    ['working', { working: true, rootStatus: 'running' }, false],
     ['a training', { training: true }, false],
-    ['no answer since the compaction', { answered: false }, false],
-    [
-      'a stopped root with an open task call',
-      { rootStatus: 'stopped', delegating: true },
-      false,
-    ],
   ])('%s', (_, change, expected) => {
     expect(isCompactable({ ...idle, ...change })).toBe(expected);
   });

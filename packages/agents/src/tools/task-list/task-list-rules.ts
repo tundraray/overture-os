@@ -1,8 +1,7 @@
 import {
-  type SessionTaskStatus,
   SessionTaskStatusSchema,
+  type SessionTaskStatus,
 } from '@overture-os/contracts';
-
 import type { SessionTask } from '@overture-os/db';
 
 const { pending } = SessionTaskStatusSchema.enum;
@@ -104,6 +103,7 @@ function update(
   const task = state.tasks.find(
     (candidate) => candidate.number === args.taskId,
   );
+
   if (task === undefined) {
     return {
       kind: 'refused',
@@ -128,12 +128,15 @@ function update(
       },
     };
   }
+
   const status = args.status ?? task.status;
   const fields = FIELDS.filter((field) => args[field] !== undefined);
+
   const parts = [
     ...(args.status === undefined ? [] : [`status ${task.status} → ${status}`]),
     ...fields,
   ];
+
   return {
     kind: 'change',
     written: [
@@ -162,7 +165,7 @@ function update(
 }
 
 /**
- * The rules of the session's task list (design-task-list.md KD-1, KD-3, Contract; pure-decision.md): a new task
+ * The rules of the session's task list: a new task
  * takes the number after the last one given, so no number comes back; `task_update` changes only the fields given,
  * an empty update changes nothing, and `deleted` takes the task out. The argument schemas checked the shape; the
  * only refusal left is a number not in the list, and then the list does not change.

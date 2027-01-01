@@ -1,17 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+
 import {
   DeepAgentContentSchema,
   isStartable,
-  pinnedRecordIds,
   LibraryRecordCardSchema,
+  pinnedRecordIds,
   type LibraryRecordCard,
   type RecordBody,
 } from '@overture-os/contracts';
-import { AgentsRepository } from '@overture-os/db';
-import { IdentityDirectory } from '../../identity/identity-directory';
-import { LibraryRecords } from '../records/library-records';
-import { LibrarySave } from '../records/library-save';
+
+import { IdentityDirectory } from '../../identity';
 import type {
   ChatChange,
   ChatContext,
@@ -27,7 +26,9 @@ import type {
   SaveRequest,
   SaveResult,
 } from '../library.types';
-import { isPersonalOf } from '../records/plugin-rules';
+import { LibraryRecords } from '../records/library-records';
+import { LibrarySave } from '../records/library-save';
+import { isPersonalOf, isSystem } from '../records/plugin-rules';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
 import { hasHolders } from '../records/record-view';
 import { decideDelete, type RefusedField } from '../records/save-rules';
@@ -45,8 +46,10 @@ function chatRefused(
 
 /** A refusal of the save rules, with the servers the request could choose from. */
 function chatRefusedBy(refused: Refused, request: SaveRequest): ChatRefusal {
-  if (refused.refusal === 'program_invalid')
+  if (refused.refusal === 'program_invalid') {
     throw new Error('a chat change saved an app, which the chat never does');
+  }
+
   return {
     ...chatRefused(refused.refusal, refused.field),
     allowedServers: request.servers,
@@ -70,12 +73,11 @@ const SYSTEM_CREATE_REFUSAL = chatRefused('admin_only', {
 });
 
 /**
- * The record a chat change may change (Invariant 4; plugins design-plugins.md; deep-agents KD-3): the user's own
+ * The record a chat change may change (Invariant 4): the user's own
  * record, and a system one for an administrator; missing or not seen is `not_found`, a system one for anyone else
- * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`
- * (design-library KD-10).
+ * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`.
  */
-export function chatScope<
+function chatScope<
   Target extends Parameters<typeof isPersonalOf>[0] &
     Parameters<typeof hasHolders>[0],
 >(
@@ -85,12 +87,14 @@ export function chatScope<
   },
 ): ChatRefusal | { readonly outcome: 'allowed'; readonly record: Target } {
   if (record === undefined) return chatRefused('not_found');
-  if (record.ownerId === null)
+  if (isSystem(record)) {
     return context.isAdmin
       ? { outcome: 'allowed', record }
       : chatRefused('admin_only');
+  }
   if (!isPersonalOf(record, context.viewer.id)) return chatRefused('read_only');
   if (hasHolders(record)) return chatRefused('shared');
+
   return { outcome: 'allowed', record };
 }
 
@@ -100,7 +104,7 @@ function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
 }
 
 /**
- * The record with the fields the chat never sets (KD-2; agent-guidance KD-5): the skill pairs of `previous`, and a
+ * The record with the fields the chat never sets: the skill pairs of `previous`, and a
  * deep agent's self-learning flag, scripts and procedures of `previous`; none, off and none on a create.
  */
 function withKeptFields(
@@ -108,17 +112,22 @@ function withKeptFields(
   previous: RecordBody | null,
 ): ChatRecordInput {
   const { body } = record;
+
   const skills =
     previous !== null && isStartable(previous) ? previous.content.skills : [];
-  if (body.kind === 'agent')
+
+  if (body.kind === 'agent') {
     return {
       ...record,
       body: { kind: 'agent', content: { ...body.content, skills } },
     };
+  }
+
   const { selfLearning, scripts, procedures } =
     previous?.kind === 'deep_agent'
       ? previous.content
       : { selfLearning: false, scripts: [], procedures: [] };
+
   return {
     ...record,
     body: {
@@ -132,17 +141,22 @@ function withKeptFields(
 function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   const { body } = record;
   if (body.kind !== 'deep_agent') return undefined;
+
   const issues =
     DeepAgentContentSchema.safeParse(body.content).error?.issues ?? [];
+
   // The tool's schema checked the rest of the content: any other issue here is a defect.
   const other = issues.find(({ path }) => {
     const keptScript = path[0] === 'scripts' && path[2] === 'owner';
     return path[0] !== 'procedures' && !keptScript;
   });
-  if (other !== undefined)
+
+  if (other !== undefined) {
     throw new Error(
       `Unexpected deep agent content issue at ${other.path.join('.')}`,
     );
+  }
+
   const [issue] = issues;
   if (issue === undefined) return undefined;
   if (issue.path[0] === 'procedures') {
@@ -151,6 +165,7 @@ function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
       values: [issue.message],
     });
   }
+
   const owner = body.content.scripts[Number(issue.path[1])]?.owner;
   return chatRefused('script_owner', {
     path: issue.path.join('.'),
@@ -158,7 +173,7 @@ function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   });
 }
 
-/** The content of a `library.record` card (design-library.md, Contract Definitions). */
+/** The content of a `library.record` card (Contract Definitions). */
 function libraryRecordCard(card: {
   readonly action: LibraryRecordCard['action'];
   readonly recordId: string;
@@ -200,6 +215,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
       }
     );
   }
+
   const { next } = card;
   return (
     next && {
@@ -211,7 +227,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
 }
 
 /**
- * The library for the record tools of the main chat (deep-agents KD-3): the records the chat may read,
+ * The library for the record tools of the main chat: the records the chat may read,
  * the check before the card and the save of an approved card. Rights and rules are those of the
  * user's save (`LibrarySave`).
  */
@@ -220,7 +236,6 @@ export class LibraryChatService {
   constructor(
     private readonly records: LibraryRecords,
     private readonly saving: LibrarySave,
-    private readonly repository: AgentsRepository,
     private readonly identity: IdentityDirectory,
   ) {}
 
@@ -228,7 +243,7 @@ export class LibraryChatService {
    * The facts a chat call is decided with, read outside any transaction: who the user is now, the
    * servers he may use and the models he may choose, and for an administrator the registry and the catalogue
    * a built-in record chooses from. The save runs in the step's transaction, which must not wait on other
-   * reads (design-access.md KD-4).
+   * reads.
    */
   async chatContext(
     userId: string,
@@ -239,9 +254,11 @@ export class LibraryChatService {
       this.records.allowedModelIds(userId),
       this.identity.rightsOf(userId),
     ]);
+
     const catalogueModels = isAdmin
-      ? await this.records.catalogueModelIds()
+      ? (await this.records.chatModels()).map((model) => model.id)
       : [];
+
     return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
 
@@ -264,7 +281,7 @@ export class LibraryChatService {
   }
 
   /**
-   * The check before the card (Flow 1): the rights to the record and the rules of its content, without a
+   * The check before the card: the rights to the record and the rules of its content, without a
    * write. The card names the record — on create the id chosen now — and the version the user sees.
    */
   async reviewChatChange(
@@ -274,15 +291,19 @@ export class LibraryChatService {
     if (change.action === 'create') {
       const { system } = change;
       if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
+
       const next = withKeptFields(change.record, null);
+
       const request = this.chatSaveRequest(
         context,
         null,
         next,
         system ? 'system' : 'user',
       );
+
       const check = await this.saving.checkSave(request);
       if (check.outcome === 'refused') return chatRefusedBy(check, request);
+
       return {
         outcome: 'card',
         card: libraryRecordCard({
@@ -294,13 +315,16 @@ export class LibraryChatService {
         }),
       };
     }
+
     const target = await this.chatTarget(context, change.recordId);
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;
+
     const { record: previous } = scope;
     if (change.action === 'delete') {
       const deletion = decideDelete(previous);
       if (deletion.kind === 'refused') return chatRefused(deletion.reason);
+
       return {
         outcome: 'card',
         card: libraryRecordCard({
@@ -312,17 +336,21 @@ export class LibraryChatService {
         }),
       };
     }
+
     const next = withKeptFields(change.record, previous.body);
     const ownerless = keptContentRefusal(next);
     if (ownerless !== undefined) return ownerless;
+
     const request = this.chatSaveRequest(
       context,
       previous,
       next,
       saveScopeOf(previous),
     );
+
     const check = await this.saving.checkSave(request);
     if (check.outcome === 'refused') return chatRefusedBy(check, request);
+
     return {
       outcome: 'card',
       card: libraryRecordCard({
@@ -339,7 +367,7 @@ export class LibraryChatService {
    * The save of an approved card in the step's transaction (Invariant 3): the same
    * checks run again on the version the card showed — another version is `version_conflict` — and the
    * record's version and its audit event are written at a savepoint of the step's transaction. The
-   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create (KD-2).
+   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create.
    */
   async saveChatChange(
     context: ChatContext,
@@ -347,55 +375,65 @@ export class LibraryChatService {
   ): Promise<ChatSaveResult> {
     const next = cardRecordOf(card);
     if (card.action === 'create') {
-      if (next === null)
+      if (next === null) {
         throw new Error(`create card of record ${card.recordId} has no record`);
+      }
+
       const { system } = card;
       if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
+
       const request = this.chatSaveRequest(
         context,
         null,
         withKeptFields(next, null),
         system ? 'system' : 'user',
       );
+
       return chatSaved(
         await this.saving.save({ ...request, newId: card.recordId }),
         request,
       );
     }
-    if (card.previous === null)
+    if (card.previous === null) {
       throw new Error(
         `${card.action} card of record ${card.recordId} has no previous version`,
       );
-    if (!(await this.repository.exists(card.recordId)))
-      return chatRefused('not_found');
+    }
+
     const target = await this.chatTarget(context, card.recordId);
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;
+
     const { record: current } = scope;
-    if (current.version !== card.previous.version)
+    if (current.version !== card.previous.version) {
       return chatRefused('version_conflict');
+    }
     if (card.action === 'delete') {
       await this.records.deleteChecked(context.viewer.id, current);
       return { outcome: 'saved', recordId: current.id, version: null };
     }
-    if (next === null)
+    if (next === null) {
       throw new Error(`edit card of record ${card.recordId} has no record`);
+    }
+
     const kept = withKeptFields(next, current.body);
     const ownerless = keptContentRefusal(kept);
     if (ownerless !== undefined) return ownerless;
+
     const request = this.chatSaveRequest(
       context,
       current,
       kept,
       saveScopeOf(current),
     );
+
     return chatSaved(await this.saving.save(request), request);
   }
 
   /**
    * The record a chat call names: one the user sees. Missing, not seen — another user's private record
    * among them — a skill, and an id that is not a UUID answer alike, so the chat learns nothing of a record it
-   * cannot see (agent-guidance KD-5).
+   * cannot see.
    */
   private async chatTarget(
     context: ChatContext,
@@ -422,12 +460,14 @@ export class LibraryChatService {
     const { kind, content } = record.body;
     const text = { name: record.name, description: record.description };
     const skills = pinnedRecordIds(content.skills);
+
     const body: SaveBody =
       kind === 'agent'
         ? { ...text, kind, content: { ...content, skills } }
         : { ...text, kind, content: { ...content, skills } };
+
     const target = previous && { id: previous.id, version: previous.version };
-    if (scope === 'system')
+    if (scope === 'system') {
       return {
         scope: 'system',
         author,
@@ -436,6 +476,8 @@ export class LibraryChatService {
         servers: context.servers.registryServers,
         models: context.catalogueModels,
       };
+    }
+
     return {
       scope: 'user',
       author,

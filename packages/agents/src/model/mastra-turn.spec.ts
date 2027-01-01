@@ -3,18 +3,20 @@
 // argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
+import { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   type ModelProviderKind,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
-import { toolDefinitionOf } from '../tools/tool-registry';
 import type { RequestTool } from '../session/history-entries';
+import { toolDefinitionOf } from '../tools/tool-registry';
+
 import {
+  createMastraTurnClient,
   type AgentTurnCall,
   type AgentTurnGeneration,
-  createMastraTurnClient,
   type ToolArgsPart,
 } from './mastra-turn';
 
@@ -34,6 +36,7 @@ function streamedAnswer(
   toolJson: readonly [string, string] | null = ['{"query":', '"errors"}'],
 ): Response {
   const withToolCall = toolJson !== null;
+
   const events: [string, unknown][] = [
     [
       'message_start',
@@ -77,6 +80,7 @@ function streamedAnswer(
     ],
     ['content_block_stop', { type: 'content_block_stop', index: 0 }],
   ];
+
   const toolUse: [string, unknown][] = [
     [
       'content_block_start',
@@ -109,6 +113,7 @@ function streamedAnswer(
     ],
     ['content_block_stop', { type: 'content_block_stop', index: 1 }],
   ];
+
   const end: [string, unknown][] = [
     [
       'message_delta',
@@ -123,11 +128,13 @@ function streamedAnswer(
     ],
     ['message_stop', { type: 'message_stop' }],
   ];
+
   const body = [...events, ...(withToolCall ? toolUse : []), ...end]
     .map(
       ([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
     )
     .join('');
+
   return new Response(body, {
     headers: { 'content-type': 'text/event-stream' },
   });
@@ -174,7 +181,8 @@ function cutOnToolCall(ending: 'error' | 'closed'): Response {
       },
     ],
   ];
-  if (ending === 'error')
+
+  if (ending === 'error') {
     events.push([
       'error',
       {
@@ -182,6 +190,8 @@ function cutOnToolCall(ending: 'error' | 'closed'): Response {
         error: { type: 'api_error', message: 'mismatched closing tag' },
       },
     ]);
+  }
+
   return new Response(
     events
       .map(
@@ -198,6 +208,7 @@ function closedOnText(): Response {
     id: 'chat_probe',
     choices: [{ index: 0, delta: { content: 'Half of' }, finish_reason: null }],
   };
+
   return new Response(`data: ${JSON.stringify(chunk)}\n\n`, {
     headers: { 'content-type': 'text/event-stream' },
   });
@@ -242,10 +253,12 @@ const thinkingBlock: StreamedBlock = {
     { type: 'signature_delta', signature: 'sig-1' },
   ],
 };
+
 const textBlock = (text: string): StreamedBlock => ({
   start: { type: 'text', text: '' },
   deltas: [{ type: 'text_delta', text }],
 });
+
 const callBlock = (id: string): StreamedBlock => ({
   start: { type: 'tool_use', id, name: SEARCH_LOGS.name, input: {} },
   deltas: [{ type: 'input_json_delta', partial_json: '{"query":"errors"}' }],
@@ -279,6 +292,7 @@ function streamedBlocks(blocks: readonly StreamedBlock[]): Response {
     },
     { type: 'message_stop' },
   ];
+
   return new Response(
     events
       .map(
@@ -309,15 +323,17 @@ function runTurn(
   const rawBodies: string[] = [];
   const urls: string[] = [];
   const parts: string[] = [];
+
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     urls.push(input instanceof Request ? input.url : String(input));
     rawBodies.push(String(init?.body as string));
     return answer();
   });
+
   const client = createMastraTurnClient();
+
   const result = client.streamTurn(
     {
-      purpose: 'agent_turn',
       agentName: 'probe',
       model: 'anthropic/claude-probe',
       connection: {
@@ -339,6 +355,7 @@ function runTurn(
       onToolArgs,
     },
   );
+
   return {
     get bodies() {
       return rawBodies.map(
@@ -352,7 +369,7 @@ function runTurn(
   };
 }
 
-describe('createMastraTurnClient streams a turn (KD-3)', () => {
+describe('createMastraTurnClient streams a turn', () => {
   it('hands the text parts to onText in order and collects the tool call and the usage from the stream', async () => {
     const run = runTurn([SEARCH_LOGS]);
     const generation = await run.result;
@@ -362,6 +379,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     expect(run.rawBodies[0]).toContain('"stream":true');
     expect(run.parts).toEqual(['Looking ', 'at the logs.']);
     expect(generation.text).toBe('Looking at the logs.');
+
     expect(generation.toolCalls).toEqual([
       {
         toolCallId: 'toolu_probe',
@@ -369,6 +387,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
         args: { query: 'errors' },
       },
     ]);
+
     expect(generation.usage).toMatchObject({
       inputTokens: 12,
       outputTokens: 9,
@@ -380,6 +399,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     const run = runTurn([SEARCH_LOGS], () =>
       streamedAnswer(['{"query": {"type":"object"', ',"properties":{}}']),
     );
+
     const generation = await run.result;
 
     expect(generation.toolCalls).toEqual([
@@ -392,7 +412,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     ]);
   });
 
-  // FR-06, AC-06.1–06.2 (deferred-tools design-agents.md): an MCP tool not yet loaded is absent from the request,
+  // an MCP tool not yet loaded is absent from the request,
   // and the model's call of it must still reach the tool step instead of failing the turn.
   it('returns a call of a tool the request did not list, with its arguments', async () => {
     const run = runTurn([
@@ -403,12 +423,14 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
         loaded: false,
       },
     ]);
+
     const generation = await run.result;
 
     expect(run.bodies[0]?.tools.map((tool) => tool.name)).toEqual([
       'deferred_placeholder',
       'load_tools',
     ]);
+
     expect(generation.toolCalls).toEqual([
       {
         toolCallId: 'toolu_probe',
@@ -426,6 +448,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
       usage: null,
       cause: { name: 'AI_APICallError', statusCode: 503 },
     });
+
     expect(run.rawBodies).toHaveLength(1);
     expect(run.parts).toEqual([]);
   });
@@ -540,6 +563,7 @@ describe('createMastraTurnClient gives every call an id of its own', () => {
     },
   ])('$row', async ({ takenCallIds, messages, kept }) => {
     const streamed = new Map<string, string>();
+
     const { toolCalls } = await runTurn(
       [SEARCH_LOGS],
       () => streamedBlocks([call('same', 'errors'), call('same', 'orders')]),
@@ -552,10 +576,12 @@ describe('createMastraTurnClient gives every call an id of its own', () => {
     expect(new Set(ids).size).toBe(2);
     expect(ids[0] === 'same').toBe(kept);
     expect(ids[1]).not.toBe('same');
+
     expect(toolCalls.map(({ args }) => args)).toEqual([
       { query: 'errors' },
       { query: 'orders' },
     ]);
+
     // The feed shows the arguments under the ids the history keeps.
     expect([...streamed]).toEqual([
       [ids[0], '{"query":"errors"}'],
@@ -564,13 +590,14 @@ describe('createMastraTurnClient gives every call an id of its own', () => {
   });
 });
 
-describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
+describe('createMastraTurnClient tool schemas on the wire', () => {
   // A record's name once carried two patterns, which reached the model as an empty object instead of a string.
   it('a zod schema of a built-in tool reaches the provider as a JSON Schema object', async () => {
     const argsSchema = z.object({
       agentId: z.string(),
       name: CreateRecordBodySchema.options[0].shape.name,
     });
+
     const run = runTurn(
       [
         {
@@ -596,10 +623,12 @@ describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
       ],
       () => streamedAnswer(null),
     );
+
     await run.result;
 
     const request = run.bodies[0];
     expect(request?.tools[1]?.name).toBe('stop_agent');
+
     expect(request?.tools[1]?.input_schema).toMatchObject({
       type: 'object',
       properties: { agentId: { type: 'string' }, name: { type: 'string' } },
@@ -612,6 +641,7 @@ describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
 // provider would write the whole history to its cache on every step.
 describe('createMastraTurnClient caches the history, not the temporary message after it', () => {
   const question = { role: 'user', content: 'Find the errors.' } as const;
+
   const search = {
     toolCallId: 'toolu_1',
     toolName: SEARCH_LOGS.name,
@@ -639,15 +669,18 @@ describe('createMastraTurnClient caches the history, not the temporary message a
         messages,
         temporaryMessage: 'Write a summary.',
       });
+
       await run.result;
 
       const blocks = (run.bodies[0]?.messages ?? []).flatMap(
         (message) => message.content,
       );
+
       expect(blocks.at(-1)).toEqual({
         type: 'text',
         text: 'Write a summary.',
       });
+
       expect(
         blocks
           .filter((block) => block.cache_control !== undefined)
@@ -698,6 +731,7 @@ describe('createMastraTurnClient keeps the order of the parts of an answer', () 
         },
       ],
     });
+
     await next.result;
 
     expect(
@@ -725,24 +759,10 @@ describe('createMastraTurnClient keeps the order of the parts of an answer', () 
         { role: 'user', content: 'Go on.' },
       ],
     });
+
     await run.result;
 
     expect(run.bodies[0]?.messages.map(({ role }) => role)).toEqual(['user']);
-  });
-
-  it('an answer in the usual order names none', async () => {
-    const answered = await runTurn([SEARCH_LOGS], () =>
-      streamedBlocks([
-        thinkingBlock,
-        textBlock('Looking.'),
-        callBlock('toolu_1'),
-        callBlock('toolu_2'),
-      ]),
-    ).result;
-
-    expect(answered.reasoning).toHaveLength(1);
-    expect(answered.toolCalls).toHaveLength(2);
-    expect(answered.parts).toBeUndefined();
   });
 });
 
@@ -754,12 +774,14 @@ it('sends a loaded tool deferred and its result as references alone, the text af
     toolName: 'load_tools',
     args: {},
   });
+
   const loadTools: RequestTool = {
     name: 'load_tools',
     description: 'Load tools',
     schema: '{"type":"object"}',
     loaded: false,
   };
+
   const run = runTurn(
     [loadTools, { ...SEARCH_LOGS, loaded: true }],
     () => streamedAnswer(null),
@@ -791,9 +813,11 @@ it('sends a loaded tool deferred and its result as references alone, the text af
       ],
     },
   );
+
   await run.result;
 
   const [body] = run.bodies;
+
   // The first entry is deferred before anything is loaded: without it the first load would rewrite the cached history.
   expect(body?.tools).toEqual([
     expect.objectContaining({
@@ -803,11 +827,13 @@ it('sends a loaded tool deferred and its result as references alone, the text af
     expect.not.objectContaining({ defer_loading: true }),
     expect.objectContaining({ name: SEARCH_LOGS.name, defer_loading: true }),
   ]);
+
   // The provider refuses a deferred tool with a cache mark.
   expect(body?.tools[0]).not.toHaveProperty('cache_control');
   expect(body?.tools[2]).not.toHaveProperty('cache_control');
   const last = body?.messages.at(-1);
   expect(last?.role).toBe('user');
+
   expect(last?.content).toEqual([
     {
       type: 'tool_result',

@@ -4,20 +4,21 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import type { AgentPageView } from '@overture-os/contracts';
-import type { ThreadsApiClient } from '@overture-os/client';
 import {
   agentPageView,
-  fixtureTime,
   fixtureId,
+  fixtureTime,
 } from '@overture-os/contracts/testing';
-import { createFeedStore } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
-import { createAnnouncerStore } from '../../../announcer-store';
-import { FeedProvider } from '../feed/feed-context';
-import { Thread } from '../thread/thread.aui';
-import type { ThreadComponents } from '../thread/thread-context';
+
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
+import { FeedProvider } from '../feed/feed-context';
+import type { ThreadComponents } from '../thread/thread-context';
+import { Thread } from '../thread/thread.aui';
 
 const AGENT_ID = fixtureId(1);
 
@@ -41,10 +42,10 @@ const TEST_RUN: AgentPageView['training'] = {
   trainingId: AGENT_ID,
   isRoot: true,
   testRun: true,
-  run: null,
+  status: 'stopped',
+  checks: [],
   closedReason: null,
   agentName: null,
-  round: null,
 };
 
 function Page({ components }: { components: ThreadComponents | undefined }) {
@@ -52,6 +53,7 @@ function Page({ components }: { components: ThreadComponents | undefined }) {
     { run: () => Promise.resolve({ content: [] }) },
     { initialMessages: STOPPED },
   );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <TooltipProvider>
@@ -82,6 +84,7 @@ describe('"Continue" under the user\'s own stop', () => {
       agent: { agentId: AGENT_ID, status: 'stopped' },
       training,
     });
+
     const feed = createFeedStore({
       source: { kind: 'agent', agentId: AGENT_ID },
       // The page's only call here: the read of the view.
@@ -91,7 +94,9 @@ describe('"Continue" under the user\'s own stop', () => {
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     await feed.load();
+
     render(
       <ShellServicesProvider>
         <FeedProvider feed={feed}>
@@ -101,6 +106,7 @@ describe('"Continue" under the user\'s own stop', () => {
     );
 
     expect(screen.getByText('Stopped by you')).toBeInTheDocument();
+
     expect(screen.queryAllByRole('button', { name: 'Continue' })).toHaveLength(
       offered ? 1 : 0,
     );

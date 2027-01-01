@@ -1,6 +1,5 @@
 'use client';
 
-import { useId, useRef, type RefObject } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,8 +7,10 @@ import {
   MessageSquarePlus,
   Trash2,
 } from 'lucide-react';
+import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,9 +21,9 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from '../../dropdown-menu';
+} from '../../elements';
+
 import type { BlockEditor } from './block-editor';
-import { useCommentAction } from './comment-action';
 import {
   BLOCK_KIND_NAMES,
   isVerbatimKind,
@@ -32,6 +33,7 @@ import {
   type TextKind,
 } from './block-kinds';
 import type { BlockMenuState, Blocks } from './blocks';
+import { useCommentAction } from './comment-action';
 
 /** The menu of the block with the field, at its handle; closed, it gives focus back to the text. */
 export function BlockMenu({
@@ -51,8 +53,10 @@ export function BlockMenu({
       open={menuOpen}
       onOpenChange={(open) => {
         if (open || menu === null) return;
+
         blocks.closeMenu();
         if (insertBelow.current) menus.openInsert(menu.pos);
+
         insertBelow.current = false;
       }}
     >
@@ -114,6 +118,7 @@ function CommentItem({
   const action = useCommentAction();
   const node = view.state.doc.nodeAt(pos);
   if (action === null || node === null) return null;
+
   return (
     <DropdownMenuItem
       disabled={action.blocked !== null || node.textContent.trim() === ''}
@@ -145,28 +150,37 @@ function OwnItems({
 }) {
   const t = useTranslations('agents.documents.editor.blocks');
   if (kind === 'divider') return null;
-  return (
-    <>
-      {isVerbatimKind(kind) ? (
+
+  const kindItems = (): ReactNode => {
+    if (isVerbatimKind(kind)) {
+      return (
         <p
           id={noteId}
           className="text-muted-foreground px-2 py-1.5 text-caption"
         >
           {t('agentChanges')}
         </p>
-      ) : kind === 'table' ? (
-        TABLE_EDITS.map((edit) => (
-          <DropdownMenuItem
-            key={edit}
-            disabled={!tableEdits.includes(edit)}
-            onClick={() => blocks.editTable(edit)}
-          >
-            {t(edit)}
-          </DropdownMenuItem>
-        ))
-      ) : (
-        <KindMenu kind={kind} onPick={blocks.turnInto} />
-      )}
+      );
+    }
+
+    if (kind === 'table') {
+      return TABLE_EDITS.map((edit) => (
+        <DropdownMenuItem
+          key={edit}
+          disabled={!tableEdits.includes(edit)}
+          onClick={() => blocks.editTable(edit)}
+        >
+          {t(edit)}
+        </DropdownMenuItem>
+      ));
+    }
+
+    return <KindMenu kind={kind} onPick={blocks.turnInto} />;
+  };
+
+  return (
+    <>
+      {kindItems()}
       <DropdownMenuSeparator />
     </>
   );

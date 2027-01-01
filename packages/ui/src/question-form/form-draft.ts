@@ -14,7 +14,7 @@ import {
 
 /**
  * What the user marked on a `choice` step: the chosen labels, whether "Other" is chosen, and the text of its field —
- * kept while "Other" is not chosen, but then not sent (question-card.md, «"Другое" не выбрано»).
+ * kept while "Other" is not chosen, but then not sent.
  */
 export type ChoiceDraft = {
   readonly selected: readonly string[];
@@ -40,7 +40,7 @@ export const EMPTY_CHOICE: ChoiceDraft = {
   otherText: '',
 };
 
-/** A field's draft before the user touches it: its default as a value, not a placeholder (question-card.md, part 12). */
+/** A field's draft before the user touches it: its default as a value, not a placeholder. */
 function initialField(field: FormField): FieldDraft {
   switch (field.kind) {
     case 'text':
@@ -56,7 +56,7 @@ function initialField(field: FormField): FieldDraft {
   }
 }
 
-/** The first draft of a form: only the defaults are marked (question-card.md, States «Ждёт»). */
+/** The first draft of a form: only the defaults are marked. */
 export function initialDraft(form: Form): FormDraft {
   return {
     choices: {},
@@ -78,15 +78,19 @@ function fieldValue(
 ): FormValue {
   if (draft === undefined) return null;
   if (field.kind === 'number' && typeof draft === 'string')
-    // Text that is not a number goes as it is and fails the check.
+  // Text that is not a number goes as it is and fails the check.
+  {
     return draft.trim() === '' ? null : (typedNumber(draft) ?? draft);
+  }
   if (typeof draft === 'string' || typeof draft === 'boolean') return draft;
+
   return [...draft];
 }
 
 /** The chosen labels of a step in the options' order; on a one-answer step "Other" replaces the option. */
 function choiceValue(step: ChoiceStep, draft: ChoiceDraft): string[] {
   if (!step.multiSelect && otherText(draft) !== null) return [];
+
   return step.options
     .map((option) => option.label)
     .filter((label) => draft.selected.includes(label));
@@ -100,24 +104,29 @@ function otherText(draft: ChoiceDraft): string | null {
 }
 
 /**
- * The «Ответы формы» of a draft (chat-forms KD-1): a value by id for each answered step and field, the text under
+ * The «Ответы формы» of a draft: a value by id for each answered step and field, the text under
  * "Other" by the id of its step. Steps and fields without an answer are absent.
  */
 export function formAnswers(form: Form, draft: FormDraft): FormAnswers {
   const values: Record<string, FormValue> = {};
   const other: Record<string, string> = {};
+
   for (const step of form.steps) {
     if (step.kind !== 'choice') continue;
+
     const choice = draft.choices[step.id] ?? EMPTY_CHOICE;
     const labels = choiceValue(step, choice);
     if (labels.length > 0) values[step.id] = labels;
+
     const own = otherText(choice);
     if (own !== null) other[step.id] = own;
   }
+
   for (const field of formFields(form)) {
     const value = fieldValue(field, draft.fields[field.id]);
     if (!isFormValueEmpty(value)) values[field.id] = value;
   }
+
   return { values, other };
 }
 
@@ -138,7 +147,7 @@ export function isStepAnswered(step: FormStep, answers: FormAnswers): boolean {
 /** A violation of the shared check with the index of the step it belongs to. */
 export type StepViolation = FormViolation & { readonly step: number };
 
-/** The violations of the whole form (KD-2), each with the index of the step it belongs to, in the steps' order. */
+/** The violations of the whole form, each with the index of the step it belongs to, in the steps' order. */
 export function draftViolations(
   form: Form,
   answers: FormAnswers,
@@ -148,6 +157,7 @@ export function draftViolations(
       stepIds(step).map((id) => [id, index] as const),
     ),
   );
+
   return formViolations(form, answers)
     .flatMap((violation) => {
       const step = stepOf.get(violation.id);

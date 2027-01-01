@@ -1,19 +1,25 @@
 import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { runtimeModelCalls, runtimeTasks } from '../schema';
 
-export type NewRuntimeModelCallRow = Pick<
-  typeof runtimeModelCalls.$inferInsert,
-  | 'callId'
-  | 'ownerId'
-  | 'taskId'
-  | 'model'
-  | 'inputTokens'
-  | 'outputTokens'
-  | 'cacheReadTokens'
-  | 'cacheWriteTokens'
-  | 'costUsd'
-  | 'calledAt'
+import { runTree } from './run-tree';
+
+export type NewRuntimeModelCallRow = Required<
+  Pick<
+    typeof runtimeModelCalls.$inferInsert,
+    | 'callId'
+    | 'ownerId'
+    | 'taskId'
+    | 'model'
+    | 'inputTokens'
+    | 'outputTokens'
+    | 'cacheReadTokens'
+    | 'cacheWriteTokens'
+    | 'costUsd'
+    | 'purpose'
+    | 'calledAt'
+  >
 >;
 
 /** A call of a task as a run's profile reads it; `inputTokens` already holds the cache tokens. */
@@ -26,6 +32,16 @@ export type ModelCallRow = Pick<
   | 'cacheWriteTokens'
   | 'costUsd'
 > & { readonly taskId: string };
+
+/** The calls a task made on one model for one purpose. */
+export interface TaskSpendRow {
+  readonly taskId: string;
+  readonly purpose: string;
+  readonly model: string;
+  readonly costUsd: number;
+  /** The calls that spent tokens at no price: the catalogue had none, so their cost is unknown. */
+  readonly unpriced: number;
+}
 
 /** Calls with `called_at` in `[from, to)`. */
 export interface CalledWindow {
@@ -44,19 +60,16 @@ export class RuntimeModelCallsRepository {
     await this.db.client.insert(runtimeModelCalls).values(call);
   }
 
-  /** Cost and number of the owner's calls in the window; an empty window gives zeros. */
-  async sumOwned(
-    ownerId: string,
-    window: CalledWindow,
-  ): Promise<{ costUsd: string; calls: number } | undefined> {
+  /** Cost of the owner's calls in the window; an empty window gives zero. */
+  async sumOwned(ownerId: string, window: CalledWindow): Promise<string> {
     const [row] = await this.db.client
       .select({
         costUsd: sql<string>`coalesce(sum(${runtimeModelCalls.costUsd}), 0)`,
-        calls: sql<number>`count(*)::int`,
       })
       .from(runtimeModelCalls)
       .where(ownedIn(ownerId, window));
-    return row;
+
+    return row!.costUsd;
   }
 
   /** Cost of the owner's calls in the window by model; a model with no call in it is absent. */
@@ -86,12 +99,14 @@ export class RuntimeModelCallsRepository {
         eq(runtimeTasks.taskId, runtimeModelCalls.taskId),
       )
       .where(eq(runtimeTasks.rootId, rootId));
+
     return row!.costUsd;
   }
 
   /** The calls of the given tasks in call order: their model, tokens and cost. */
   listTasks(taskIds: readonly string[]): Promise<ModelCallRow[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
+
     return this.db.client
       .select({
         taskId: sql<string>`${runtimeModelCalls.taskId}`,
@@ -107,41 +122,48 @@ export class RuntimeModelCallsRepository {
       .orderBy(asc(runtimeModelCalls.calledAt));
   }
 
-  /** Cost of the calls of each run with the subtree of its subagents; a run with no call is absent. */
+  /** Cost of the calls of each run with the subtree of its subagents, by run; a run with no call costs zero. */
   async sumRuns(
     runIds: readonly string[],
-  ): Promise<{ runId: string; costUsd: string }[]> {
-    if (runIds.length === 0) return [];
-    const ids = sql.join(
-      runIds.map((id) => sql`${id}::uuid`),
-      sql`, `,
-    );
+  ): Promise<ReadonlyMap<string, number>> {
+    const costs = new Map(runIds.map((id) => [id, 0]));
+    if (runIds.length === 0) return costs;
+
     const result = await this.db.client.execute<{
       runId: string;
       costUsd: string;
     }>(sql`
-      with recursive tree (task_id, run_id) as (
-        select task_id, task_id from ${runtimeTasks} where task_id in (${ids})
-        union all
-        select child.task_id, tree.run_id
-        from ${runtimeTasks} child join tree on child.parent_id = tree.task_id
-      )
+      ${runTree(runIds)}
       select tree.run_id as "runId", sum(${runtimeModelCalls.costUsd})::text as "costUsd"
       from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
       group by tree.run_id`);
-    return result.rows;
+
+    for (const { runId, costUsd } of result.rows) {
+      costs.set(runId, Number(costUsd));
+    }
+
+    return costs;
   }
 
-  /** Cost of the calls of the given tasks; none gives zero. */
-  async sumTasks(taskIds: readonly string[]): Promise<string> {
-    if (taskIds.length === 0) return '0';
-    const [row] = await this.db.client
+  /** The calls of the given tasks by task, purpose and model. */
+  async sumByPurpose(taskIds: readonly string[]): Promise<TaskSpendRow[]> {
+    if (taskIds.length === 0) return [];
+
+    return this.db.client
       .select({
-        costUsd: sql<string>`coalesce(sum(${runtimeModelCalls.costUsd}), 0)`,
+        taskId: sql<string>`${runtimeModelCalls.taskId}`,
+        purpose: runtimeModelCalls.purpose,
+        model: runtimeModelCalls.model,
+        costUsd: sql`sum(${runtimeModelCalls.costUsd})`.mapWith(Number),
+        unpriced: sql<number>`(count(*) filter (where ${runtimeModelCalls.costUsd} = 0 and ${runtimeModelCalls.inputTokens} + ${runtimeModelCalls.outputTokens} > 0))::int`,
       })
       .from(runtimeModelCalls)
-      .where(inArray(runtimeModelCalls.taskId, [...taskIds]));
-    return row!.costUsd;
+      .where(inArray(runtimeModelCalls.taskId, [...taskIds]))
+      .groupBy(
+        runtimeModelCalls.taskId,
+        runtimeModelCalls.purpose,
+        runtimeModelCalls.model,
+      );
   }
 }
 

@@ -262,7 +262,7 @@ flowchart TB
     class e9 w8
 ```
 
-- `AgentStepHandler` — это класс агента (`BaseAgent` и его наследники в `packages/agents/src/agent/` и `deep/`). `AgentFactory` на каждом шаге строит объект класса по типу задачи, и объект живёт один шаг ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). В начале шага объект входит в свою сессию по id задачи и восстанавливает контекст из строки сессии и журнала, выбирает вид шага по правилу ниже и возвращает runtime итог с записями истории. Права, инструменты сессии и список записей он тоже читает в начале шага.
+- `AgentStepHandler` — это класс агента (`BaseAgent` и его наследники в `packages/agents/src/agents/`). `AgentFactory` на каждом шаге строит объект класса по типу задачи, и объект живёт один шаг ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). В начале шага объект входит в свою сессию по id задачи и восстанавливает контекст из строки сессии и журнала, выбирает вид шага по правилу ниже и возвращает runtime итог с записями истории. Права, инструменты сессии и список записей он тоже читает в начале шага.
 - `ModelClient` превращает историю в сообщения провайдера, оборачивает данные инструментов, детей и родителя в конверт `<data>`, принимает вердикт `AccessGate.model` от шага, вызывает модель через Mastra и пишет строку журнала токенов через `ledger.record` (KD-6).
 - `ToolRunner` проверяет вызов (инструмент в наборе, право на пару «сервер — инструмент» у `AccessGate`, аргументы встроенного инструмента), решает, нужно ли подтверждение, и исполняет его: MCP, `run_code`, `list_agents` и `stop_agent` — вне транзакции, `start_agent` и `message_agent` — в транзакции итога шага через `effects`.
 - `McpClient` на каждый вызов открывает соединение Streamable HTTP с токеном вызова и закрывает его после ответа; список инструментов сервера лежит в реестре в базе ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-2, KD-3).
@@ -712,11 +712,11 @@ sequenceDiagram
     AG-->>C: список остановленных агентов
     RT->>AG: сигнал stopped шагам в работе
     Note over AG: вызовы модели и MCP отменены, итоги шагов отвергнуты
-    C->>AG: history остановленного агента
+    C->>AG: window остановленного агента
     AG-->>C: записи, закрытые вызовы и событие stopped
 ```
 
-**Outcome:** агент и все его незаконченные потомки остановлены одной командой runtime; новых вызовов модели и инструментов у них нет; родитель каждого получил уведомление со статусом. `agents` в этой операции ничего не пишет. Для остановленного агента `history` добавляет к сохранённым записям его открытые вызовы как закрытые и событие `stopped` — `stopped_with_parent`, если родителя остановила та же команда (у них одно время конца). Первый шаг после продолжения записывает эти записи в историю по-настоящему.
+**Outcome:** агент и все его незаконченные потомки остановлены одной командой runtime; новых вызовов модели и инструментов у них нет; родитель каждого получил уведомление со статусом. `agents` в этой операции ничего не пишет. Для остановленного агента `window` добавляет к сохранённым записям его открытые вызовы как закрытые и событие `stopped` — `stopped_with_parent`, если родителя остановила та же команда (у них одно время конца). Первый шаг после продолжения записывает эти записи в историю по-настоящему.
 
 **Failure handling:**
 
@@ -757,19 +757,19 @@ sequenceDiagram
 - **`start({ agentId?, ownerId, prompt, description, record? })`** — создаёт корень беседы из встроенной записи `chat`: задачу и сессию одной транзакцией. Детей создаёт только помощник запуска в транзакции итога шага. Возвращает `agentId`. Ошибки: `START_REFUSED` с причиной и моделью ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)), `TASK_EXISTS` runtime для занятого `agentId`.
 - **`send({ agentId, ownerId, text, record? })`** — сообщение сотрудника, вид `user_message`, с `revive`; `record` — чип сообщения. Возвращает `messageId`. Ошибки: `AGENT_NOT_FOUND`, `PAYLOAD_TOO_LARGE`.
 - **`interrupt({ agentId, ownerId })`** — прерывание по KD-3; у агента, который ждёт ответа сотрудника на свой запрос, это остановка с поддеревом и закрытие запроса без ответа. Возвращает `interrupted` или `not_active`.
-- **`stop({ agentId, ownerId })`** — `tasks.stop` и ничего больше. Возвращает список остановленных `agentId`, пустой для законченного агента. Закрытые вызовы и событие остановки показывает `history` (Flow 7).
+- **`stop({ agentId, ownerId })`** — `tasks.stop` и ничего больше. Возвращает список остановленных `agentId`, пустой для законченного агента. Закрытые вызовы и событие остановки показывает `window` (Flow 7).
 - **`restart({ agentId, ownerId })`** — запуск с нуля законченного агента: новый агент с тем же заданием и родителем на версии, которую заново выбирает процедура старта (AC-09.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2). Возвращает новый `agentId`. Ошибки: `AGENT_NOT_FOUND`, `NOT_FINISHED`, `START_REFUSED`, `PARENT_FINISHED`.
 - **`get(agentId, ownerId)`** — `AgentView`.
 - **`list(rootId, ownerId)`** — все агенты дерева как `AgentView` в порядке создания; корень дерева тоже в списке.
-- **`history({ agentId, ownerId, afterSeq?, limit })`** — записи истории с номером больше `afterSeq` по порядку, не больше `limit` (до 500); у остановленного агента — с выведенными записями остановки (Flow 7).
+- **`window({ agentId, ownerId, beforeSeq?, afterSeq?, limit })`** — окно истории по порядку, не больше `limit` (до 500) записей: страница после `afterSeq`, записи перед `beforeSeq` или, без обоих, последние. Возвращает `entries` и `hasOlder`; у остановленного агента — с выведенными записями остановки (Flow 7).
 - **`historyTree(agentId, rootId, ownerId)`** один раз читает дерево владельца и возвращает агентов дерева (`agents`), фоновые скрипты выбранного агента (`scripts`) и запросы подтверждения всего дерева в любом статусе (`confirmations`). Каждый запрос содержит `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Источником служат задачи-вопросы `runtime.question` дерева. Вход задачи хранит запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
 - **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Решение — ответ на вопрос через `tasks.answer`. Возвращает `resolved` или `already_resolved`; ошибки `TASK_NOT_FOUND` runtime (вопроса нет, он чужой или удалён), `INVALID_ARGUMENTS`.
-- Операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
+- Операции корневой сессии `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `updateRoot`) описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
 
 **AgentView**
 
 - `agentId`, `parentId`, `rootId`, `depth`, `description`, `model`, `createdAt`, `finishedAt`.
-- `name`, `origin` и `firstRun` — имя запуска, запись, с которой он стартовал, и признак первого запуска этой записи ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)).
+- `name` и `origin` — имя запуска и запись, с которой он стартовал ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)).
 - `status` — `working`, `awaiting_confirmation`, `interrupted`, `completed`, `failed`, `stopped` (метки MC-3, отображение — в State Transitions).
 - `failureReason` — при `failed`: значение `AgentFailureReasonSchema` (`turn_limit`, `model_error`, `empty_answer` — [пустой ответ модели](../agent-harness/design-core.md#kd-9-пустой-ответ-модели--сбой-empty_answer-а-не-конец-хода), `answer_limit` — [предел ответа исчерпан до первого текста или вызова](../agent-harness/design-core.md#kd-3-обрезку-видит-modelclient-по-причине-завершения-сабагент-пишет-отчёт-заново-а-беседа-продолжает-ответ), причины провайдера `provider_*` и отказы `AccessGate`) или причина runtime (`handler_error`, `step_timeout`, `recovery_exhausted`, `invalid_step_result`).
 - `forkedFrom` — при ответвлении: `agentId` родителя и `throughSeq`; историю до этого номера читают у родителя.
@@ -785,7 +785,7 @@ sequenceDiagram
 - `event` — `interrupted`, `stopped`, `stopped_with_parent`, `continued`, `failed` с причиной, `compacted`, `compaction_failed`, `forked`; у каждого события обязательное поле `model` — модель упавшего вызова у `failed`; у `failed` сбоя, который записал runtime, и у остальных событий — `null` ([turn-context design-server.md, KD-8](../turn-context/design-server.md#kd-8-событие-истории-называет-модель-вызова-и-блок-ошибки-берёт-её-из-события-failed)).
 - `compaction` — сводка и номер последней записи, которую она заменяет для модели.
 
-Исходы вызова (`ToolOutcome`): `success`, `empty`, `tool_error`, `transport_failure`, `refused`, `rejected`, `interrupted`, `unknown`, `auth_required` (у сервера с личным OAuth нет аккаунта сотрудника или токен отвергнут — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-5). Каждый вызов в `model_answer` несёт состояние: открытый — `requested`, `awaiting_confirmation` или `sending`, закрытый — `done`. `history` выводит состояние из записей вызова, а сами записи `tool_confirmation`, `tool_decision` и `tool_sent` в страницы не попадают.
+Исходы вызова (`ToolOutcome`): `success`, `empty`, `tool_error`, `transport_failure`, `refused`, `rejected`, `interrupted`, `unknown`, `auth_required` (у сервера с личным OAuth нет аккаунта сотрудника или токен отвергнут — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-5). Каждый вызов в `model_answer` несёт состояние: открытый — `requested`, `awaiting_confirmation` или `sending`, закрытый — `done`. `window` выводит состояние из записей вызова, а сами записи `tool_confirmation`, `tool_decision` и `tool_sent` в страницы не попадают.
 
 **Сообщения и события**
 
@@ -836,10 +836,10 @@ erDiagram
 ```
 
 - `conversations` — одна строка на агента; ключ — id задачи runtime с внешним ключом и каскадом. Строка ссылается на родителя и на версию агента, с которой стартовал запуск (`agent_version_id`); здесь же имя запуска, описание, модель, ссылка ответвления, счётчик ходов и отметка «прерван». Корень — беседа без родителя, и только у него есть заголовок и время последнего изменения. Корень, глубину, статус и отметку удаления `deleted_at` хранит `runtime_tasks`.
-- Удалённая беседа — дерево задач с отметкой `deleted_at`, которую `deleteRoot` ставит в runtime. Беседы и записи вызовов — аудит и переживают удаление, а id удалённой беседы не становится беседой снова ([design-chat.md](./design-chat.md), KD-1). Операции корня и список бесед владельца видят только неудалённые корни; частичный индекс списка `conversations_owner_page_idx` построен по корням. Беседы удалённых деревьев по-прежнему считаются в признаке `firstRun` и в числе запусков записи, по которому упорядочен список записей чата.
+- Удалённая беседа — дерево задач с отметкой `deleted_at`, которую `deleteRoot` ставит в runtime. Беседы и записи вызовов — аудит и переживают удаление, а id удалённой беседы не становится беседой снова ([design-chat.md](./design-chat.md), KD-1). Операции корня и список бесед владельца видят только неудалённые корни; частичный индекс списка `conversations_owner_page_idx` построен по корням. Беседы удалённых деревьев по-прежнему считаются в числе запусков записи, по которому упорядочен список записей чата.
 - `messages` — история: номер растёт в пределах беседы, записи только дописываются, ни одна не меняется. У `model_answer` ссылка на строку журнала токенов без внешнего ключа и вызовы ответа — `callId`, инструмент, сервер, аргументы; место в списке — позиция вызова.
-- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение, его пишет и запуск кода любого класса; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида у вызова не больше одной записи: это держит частичный уникальный индекс `messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
-- `callId` записи вызова и время конца `tool_result` лежат в своих столбцах, поэтому вызовы читают из истории запросом, не разбирая содержимое записей: так считают число вызовов в отчёте ребёнка и строят страницы `history`. Шаг читает историю один раз, начиная со сводки последнего сжатия. Записи вызова — аудит вызова; сотрудник — владелец задачи.
+- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение, его пишет и запуск кода любого класса; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида у вызова не больше одной записи, только после карточки входа у него бывает вторая `tool_confirmation` и второй `tool_sent` ([personal-assistant design-core.md](../personal-assistant/design-core.md), KD-12): это держит частичный уникальный индекс `messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
+- `callId` записи вызова и время конца `tool_result` лежат в своих столбцах, поэтому вызовы читают из истории запросом, не разбирая содержимое записей: так считают число вызовов в отчёте ребёнка и строят окна `window`. Шаг читает историю один раз, начиная со сводки последнего сжатия. Записи вызова — аудит вызова; сотрудник — владелец задачи.
 - Запрос подтверждения — задача-вопрос `runtime.question` в runtime ([design-runtime.md](./design-runtime.md#contract-definitions)).
 - `tool_results` и `code_calls` — [design-code-execution.md](../code-execution/design-code-execution.md) (KD-5, KD-6), `mcp_servers` и `mcp_accounts` — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md) (KD-1), `model_providers` — [model-providers/design-core.md](../model-providers/design-core.md) (KD-1).
 
@@ -882,6 +882,8 @@ stateDiagram-v2
     req --> done: tool_result
     req --> conf: tool_confirmation
     conf --> send: tool_decision и tool_sent
+    send --> conf: tool_confirmation карточки входа
+    conf --> send: вход и второй tool_sent
     conf --> done: tool_result, отклонено или остановка
     send --> done: tool_result, в том числе unknown
 ```
@@ -927,7 +929,7 @@ stateDiagram-v2
 - **UC-E2: Остановка с потомками** — covers AC-08.3, AC-08.4, AC-06.3
   - Given: агент с ребёнком и внуком, у ребёнка открыт запрос подтверждения.
   - When: агента останавливают.
-  - Then: все трое `stopped`, вызов ребёнка «прервано», в `history` у агента событие `stopped`, у ребёнка и внука — `stopped_with_parent`; после этого сценарий модели не получил вызовов; родитель агента получил уведомление со статусом `stopped`.
+  - Then: все трое `stopped`, вызов ребёнка «прервано», в `window` у агента событие `stopped`, у ребёнка и внука — `stopped_with_parent`; после этого сценарий модели не получил вызовов; родитель агента получил уведомление со статусом `stopped`.
 - **UC-E3: Предел ходов** — covers AC-03.2
   - Given: запись агента с `maxTurns` 2, сценарий всегда просит инструмент.
   - When: агент работает.
@@ -946,7 +948,7 @@ stateDiagram-v2
   - Then: читающий вызов исполнен ровно один раз и записан один раз; сообщение в истории один раз; изменяющий — «исход неизвестен», в журнале фикстуры не больше одного его вызова; агент сдал отчёт.
 - **UC-E7: Чужой агент** — covers AC-13.3, NFR-06
   - Given: агент сотрудника А.
-  - When: от имени Б вызывают `get`, `history`, `send`, `interrupt`, `stop`, `restart`, `resolveConfirmation`.
+  - When: от имени Б вызывают `get`, `window`, `send`, `interrupt`, `stop`, `restart`, `resolveConfirmation`.
   - Then: каждый ответ `AGENT_NOT_FOUND` или `DECISION_NOT_FOUND`, ничего не изменилось.
 - **UC-E8: Выбор модели** — covers AC-04.1, AC-04.2, AC-04.3, AC-13.2, DC-2
   - Given: процедура старта; строки: запись с моделью, запись без модели, запись с моделью, которую сотруднику не разрешили.
@@ -963,7 +965,7 @@ stateDiagram-v2
 - **UC-E11: Сжатие** — covers AC-27.1
   - Given: сценарий отчитывается о входных токенах выше порога сжатия модели агента.
   - When: агент делает следующий ход.
-  - Then: в истории запись сводки и событие `compacted`; следующий вызов модели получает сводку вместо старых записей; `history` по-прежнему отдаёт все записи.
+  - Then: в истории запись сводки и событие `compacted`; следующий вызов модели получает сводку вместо старых записей; `window` по-прежнему отдаёт и записи до сводки.
 
 ## Security Considerations
 
@@ -1008,3 +1010,7 @@ stateDiagram-v2
 | 1.20 | 2026-12-24 | `ViewOperations.listTrees`: агенты нескольких деревьев одним вызовом |
 | 1.21 | 2026-12-25 | Среди причин `failureReason` — `answer_limit` |
 | 1.22 | 2026-12-26 | По коду: агентов отдаёт только `ViewOperations.list` одного дерева (Contract Definitions) |
+| 1.23 | 2026-12-30 | После карточки входа у вызова бывает вторая `tool_confirmation` и второй `tool_sent` (Data Model, состояния вызова; personal-assistant design-core, KD-12) |
+| 1.24 | 2026-12-30 | Запросы корней — `rootOwner`, `roots`, `updateRoot` |
+| 1.25 | 2026-12-31 | По коду: историю читает `ViewOperations.window` |
+| 1.26 | 2026-12-31 | По коду: состав `AgentView` и счёт по удалённым деревьям |

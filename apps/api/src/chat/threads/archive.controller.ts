@@ -1,21 +1,24 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
+
 import {
-  type ArchiveResponse,
   PageQuerySchema,
+  type ArchiveResponse,
   type PageQuery,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { ConversationsService } from './conversations.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
-} from '../../common/route-logging.interceptor';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+
+import { ConversationsService } from './conversations.service';
 
 /**
- * GET /api/archive (history-organisation design-server.md, KD-3): the archived conversations of the user of the
+ * GET /api/archive: the archived conversations of the user of the
  * session. Its own controller: under `threads` the path would fall into `:threadId`.
  */
 @Controller('archive')

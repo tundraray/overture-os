@@ -1,10 +1,4 @@
 import {
-  LanguageSchema,
-  NotificationLevelSchema,
-  ThemeIdSchema,
-  UserStatusSchema,
-} from '@overture-os/contracts';
-import {
   boolean,
   check,
   text,
@@ -12,13 +6,21 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import {
+  LanguageSchema,
+  NotificationLevelSchema,
+  ThemeIdSchema,
+  UserStatusSchema,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 
 export const identityUsers = app.table(
   'identity_users',
   {
-    /** Issued by the server, never taken from a provider (Invariant 3). */
+    /** Issued by the server, never taken from a provider. */
     id: uuid('id').primaryKey().defaultRandom(),
     email: externalText('email').notNull(),
     /** Empty string when there is no name. */
@@ -31,27 +33,37 @@ export const identityUsers = app.table(
     /** Personal admin right, besides admin roles. */
     isAdmin: boolean('is_admin').notNull().default(false),
     lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
-    /** The chosen interface language; null while the user has not chosen one (i18n KD-4). */
+    /** The chosen interface language; null while the user has not chosen one. */
     language: text('language'),
-    /** The user's own colour theme; null — as in the organisation (theming design-preference.md, KD-1). */
+    /** The user's own colour theme; null — as in the organisation. */
     theme: text('theme'),
-    /** The user's default notification level (live-feed design-server.md, KD-7). */
+    /** The user's default notification level. */
     notificationLevel: text('notification_level')
       .notNull()
       .default(NotificationLevelSchema.enum.all),
-    /** The user's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
+    /** The user's personal instruction, read by every step of their tasks; empty — none. */
     instructions: externalText('instructions').notNull().default(''),
-    /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
+    /** The browser's IANA time zone; null until the web reports it. Checked on write. */
     timeZone: text('time_zone'),
-    /** Id of the newest "What's new" entry the user has seen; null until the window was opened (news-and-tour KD-1). */
+    /** Id of the newest "What's new" entry the user has seen; null until the window was opened. */
     newsSeenId: text('news_seen_id'),
-    /** When the user finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
+    /** When the user finished or skipped the first-run tour; null — not yet. */
     tourDoneAt: timestamp('tour_done_at', { withTimezone: true }),
+    /**
+     * Id of the user's permanent assistant conversation. No foreign key: the id is issued before its row, the
+     * conversation appears with the first message.
+     */
+    assistantThreadId: uuid('assistant_thread_id').notNull().defaultRandom(),
+    /** The name the user gave the assistant; null — the default one in the language of the interface. */
+    assistantName: externalText('assistant_name'),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('identity_users_email_idx').on(t.email),
     uniqueIndex('identity_users_login_idx').on(t.login),
+    uniqueIndex('identity_users_assistant_thread_id_idx').on(
+      t.assistantThreadId,
+    ),
     check(
       'identity_users_status_check',
       isOneOf(t.status, UserStatusSchema.options),

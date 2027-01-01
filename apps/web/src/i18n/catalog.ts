@@ -1,9 +1,10 @@
 import { uiMessages } from '@overture-os/ui';
+
+import type { Locale } from './pick-locale';
 import enLogin from './translations/en/login.json';
 import enPages from './translations/en/pages.json';
 import ruLogin from './translations/ru/login.json';
 import ruPages from './translations/ru/pages.json';
-import type { Locale } from './pick-locale';
 
 /**
  * Every text of every language, for the server only: a browser module takes only types from here, since `LocaleRoot`
@@ -28,16 +29,19 @@ const ru: Messages = {
 
 type MessageTree = { [key: string]: string | MessageTree };
 
-/** `over` laid on `base`, key by key, so a text missing from `over` shows from `base` (NFR-02). */
+/** `over` laid on `base`, key by key, so a text missing from `over` shows from `base`. */
 function overlay(base: MessageTree, over: MessageTree): MessageTree {
   const result: MessageTree = { ...base };
+
   for (const [key, value] of Object.entries(over)) {
     const under = base[key];
+
     result[key] =
       typeof value === 'object' && typeof under === 'object'
         ? overlay(under, value)
         : value;
   }
+
   return result;
 }
 

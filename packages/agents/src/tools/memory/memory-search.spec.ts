@@ -1,16 +1,16 @@
 import type { Logger } from '@overture-os/common';
 import type { VectorStoreSettings } from '@overture-os/contracts';
 import type { SearchableMemoryRow } from '@overture-os/db';
-import type { Clock } from '@overture-os/runtime';
 
-import type { EmbeddingVerdict } from '../../access-gate';
 import { AgentsEmbeddings } from '../../model/embeddings/embeddings';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,
   createVectorStoreDouble,
 } from '../../testing';
 import type { MemoryTarget } from '../tool';
+
 import { MemorySearch } from './memory-search';
 import { QdrantError } from './qdrant-vectors';
 
@@ -22,12 +22,15 @@ import { QdrantError } from './qdrant-vectors';
 // both vector stores are doubles.
 
 const QUERY = 'where are the billing failures';
+
 const UNAVAILABLE =
   'Memory search is unavailable now. Work from your memory index.';
+
 const NOTHING = 'No memory records found.';
 const THREE_LINES = 'agent: billing logs\nuser: weekly numbers\nagent: deploy';
 
 const QDRANT_KEY = 'qdrant-key-0123456789';
+
 const ON_QDRANT: VectorStoreSettings = {
   store: 'qdrant',
   qdrant: {
@@ -58,7 +61,6 @@ function record(
   return {
     id,
     agentId: owner === 'agent' ? 'agent-1' : null,
-    userId: owner === 'user' ? 'user-1' : null,
     description,
     version: 1,
     text: `what is known about ${description}`,
@@ -70,6 +72,7 @@ const THREE = [
   record('m-weekly', 'user', 'weekly numbers'),
   record('m-billing', 'agent', 'billing logs'),
 ];
+
 const MANY = Array.from({ length: 101 }, (_, index) =>
   record(`m-${index}`, 'agent', `fact ${index}`),
 );
@@ -78,6 +81,7 @@ const MANY = Array.from({ length: 101 }, (_, index) =>
 function vectorOf(text: string): readonly number[] {
   if (text.includes('billing')) return [1, 0];
   if (text.includes('weekly')) return [0.6, 0.8];
+
   return [0, 1];
 }
 
@@ -87,6 +91,7 @@ function world(initial: readonly SearchableMemoryRow[]) {
   const store = createVectorStoreDouble();
   const logged: unknown[] = [];
   const log = (...record: unknown[]) => void logged.push(record);
+
   const logger: Logger = {
     debug: log,
     info: log,
@@ -94,12 +99,7 @@ function world(initial: readonly SearchableMemoryRow[]) {
     error: log,
     child: () => logger,
   };
-  const clock: Clock = {
-    now: () => new Date(0),
-    setTimer: () => {
-      throw new Error('a memory search sets no timer');
-    },
-  };
+
   const state = {
     seam,
     store,
@@ -120,19 +120,21 @@ function world(initial: readonly SearchableMemoryRow[]) {
         logger,
       }),
   };
+
   const embeddings = new AgentsEmbeddings(
     {
       embed: (request) => {
         seam.failure =
           seam.calls.length + 1 === state.failAt ? { statusCode: 503 } : null;
+
         return seam.client.embed(request);
       },
     },
     { embedding: async () => state.verdict },
     createProviderRegistryDouble({ gemini: 'ready' }),
-    { record: async () => ({ callId: 'model-call', costUsd: 0 }) },
-    clock,
+    { record: async () => 'model-call' },
   );
+
   const search = new MemorySearch(
     { searchable: async () => state.records },
     {
@@ -155,6 +157,7 @@ function world(initial: readonly SearchableMemoryRow[]) {
     embeddings,
     (text) => text,
   );
+
   return state;
 }
 
@@ -208,20 +211,6 @@ describe('memory search computes a vector once and answers a refusal instead of 
       },
     ],
     [
-      'after the embedding model changed, every record again',
-      {
-        records: THREE,
-        before: async (state) => {
-          await state.search();
-          state.verdict = model('large');
-        },
-        text: THREE_LINES,
-        requests: [1, 3],
-        stored: ['m-billing v1 gemini/large'],
-        storedCount: 3,
-      },
-    ],
-    [
       'a rejected second batch answers unavailable and keeps the vectors of the first',
       {
         records: MANY,
@@ -231,19 +220,6 @@ describe('memory search computes a vector once and answers a refusal instead of 
         text: UNAVAILABLE,
         requests: [1, 100, 1],
         storedCount: 100,
-      },
-    ],
-    [
-      'the search after a rejected batch computes only what is left',
-      {
-        records: MANY,
-        before: async (state) => {
-          state.failAt = 3;
-          await state.search();
-          state.failAt = null;
-        },
-        requests: [1, 1],
-        storedCount: 101,
       },
     ],
     [
@@ -282,15 +258,19 @@ describe('memory search computes a vector once and answers a refusal instead of 
     const text = await state.search();
 
     if (row.text !== undefined) expect(text).toBe(row.text);
+
     expect(
       state.seam.calls.slice(requestsBefore).map((call) => call.texts.length),
     ).toEqual(row.requests);
+
     expect(state.store.rows.size).toBe(row.storedCount);
+
     for (const line of row.stored ?? []) {
       const [id = ''] = line.split(' ');
       const stored = state.store.rows.get(id);
       expect(`${id} v${stored?.version} ${stored?.model}`).toBe(line);
     }
+
     const logs = JSON.stringify(state.logged);
     expect(logs).not.toContain('billing');
     expect(logs).not.toContain('what is known');

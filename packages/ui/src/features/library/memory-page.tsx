@@ -1,58 +1,61 @@
 'use client';
 
-import { buttonVariants } from '../../button';
-import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
-import { MemoryTable } from '../../memory-table';
-import { PageContainer } from '../../page-container';
-import { ShellLink } from '../../shell-link';
-import { isHiddenFromViewer } from './library-errors';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { RecordSkeleton } from './record-skeleton';
-import { useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
-import { RecordPlaceholder } from '../../record-placeholder';
-import { useLogger } from '../../app-platform';
-import { useReadErrors } from '../../read-errors';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useResource } from '../../use-resource';
+
 import {
   adminRecordPath,
-  libraryPath,
-  recordPath,
+  LIBRARY_PATH,
   libraryApi,
+  recordPath,
   systemLibraryApi,
 } from '@overture-os/client';
+import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
+
+import { buttonVariants, PageContainer } from '../../elements';
+import { builtinName, useResource } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useReloadOnReconnect,
+} from '../../lib/shell';
+import {
+  MemoryTable,
+  PageHeader,
+  RecordPlaceholder,
+  ShellLink,
+  ThreadNotice,
+} from '../../shared';
+
+import { isHiddenFromViewer } from './library-errors';
+import { RecordSkeleton } from './record-skeleton';
 
 export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 
 /**
- * UXRD ME-01: a deep agent's memory in the library and in the panel. The record and the memory are read in
+ * a deep agent's memory in the library and in the panel. The record and the memory are read in
  * parallel on open (read-on-open). A 404 of either read, the memory's 403 `MEMORY_FORBIDDEN` or an agent at this
- * address is the place's "Not found" (ME-04), which names nothing; until the memory has answered nothing of the
+ * address is the place's "Not found", which names nothing; until the memory has answered nothing of the
  * record is drawn, so a closed memory never shows its deep agent's name first.
  */
 export function MemoryPage({ id, variant }: MemoryPageProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
-  const readErrors = useReadErrors();
+
   const record = useResource(
     () =>
       variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
-    readErrors,
   );
+
   const memory = useResource(
     () => libraryApi.memory(id),
     `memory:${id}`,
     'library',
-    readErrors,
   );
+
   useReloadOnReconnect(record);
   useReloadOnReconnect(memory);
   // The memory's first answer, kept so that a retry of a failed read keeps the header on screen.
@@ -96,6 +99,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   }
 
   const title = t('memory.title', { name: builtinName(record.data, locale) });
+
   const content = (
     <>
       {memory.data?.selfLearning === false && (
@@ -118,18 +122,21 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
       />
     </>
   );
+
   const page = (
     <>
       <MemoryHeader record={record.data} title={title} variant={variant} />
       <div className="flex min-w-0 flex-col gap-4">{content}</div>
     </>
   );
+
   // The panel's container holds its screens; the library page has its own narrow one.
   if (variant === 'panel') return page;
+
   return <PageContainer variant="narrow">{page}</PageContainer>;
 }
 
-/** MC-2: the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
+/** the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
 function MemoryHeader({
   record,
   title,
@@ -140,11 +147,8 @@ function MemoryHeader({
   variant: MemoryPageProps['variant'];
 }) {
   const titles = useAdminTitles();
-  const logger = useLogger();
   const t = useTranslations('library');
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   const library = variant === 'library';
   return (
@@ -152,7 +156,7 @@ function MemoryHeader({
       title={title}
       parents={[
         library
-          ? { title: t('screen.title'), href: libraryPath() }
+          ? { title: t('screen.title'), href: LIBRARY_PATH }
           : titles.parent('library'),
       ]}
       area={library ? undefined : titles.panel}

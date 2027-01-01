@@ -12,7 +12,7 @@ import {
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 
-/** The fields of an update body that belong to each purpose (model-catalogue design-catalogue.md, `PATCH /api/admin/models/:id`). */
+/** The fields of an update body that belong to each purpose. */
 const FIELDS_OF: Readonly<
   Record<ModelPurpose, readonly (keyof UpdateCatalogModelBody)[]>
 > = {
@@ -38,12 +38,12 @@ const UPDATE_FIELDS: readonly (keyof UpdateCatalogModelBody)[] = [
 ];
 
 /**
- * A model of POST /api/admin/models as the catalogue keeps it (model-catalogue KD-1, AC-03.4, AC-04.6): enabled and
+ * A model of POST /api/admin/models as the catalogue keeps it: enabled and
  * not main; a chat model calls tools, reads no PDF and does not reason unless the body says so, its levels ascending.
  */
 export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
   const provider = modelProvider(body.id);
-  if (body.purpose === 'embedding')
+  if (body.purpose === 'embedding') {
     return {
       id: body.id,
       name: body.name,
@@ -53,6 +53,8 @@ export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
       enabled: true,
       provider,
     };
+  }
+
   return {
     id: body.id,
     name: body.name,
@@ -86,21 +88,24 @@ export type ModelAdditionResult =
   | { readonly kind: 'invalid'; readonly reason: ModelProviderInvalidReason };
 
 /**
- * Whether a model may join the catalogue (model-providers design-core.md): its provider is registered
- * (AC-05.3), and an embedding model's provider kind serves embeddings (AC-05.2). `providerKind` is the kind
+ * Whether a model may join the catalogue: its provider is registered, and an embedding model's provider kind serves
+ * embeddings. `providerKind` is the kind
  * of the provider named by the first part of the id, `null` when none is registered.
  */
 export function modelAdditionRule(input: {
   readonly purpose: CreateCatalogModelBody['purpose'];
   readonly providerKind: ModelProviderKind | null;
 }): ModelAdditionResult {
-  if (input.providerKind === null)
+  if (input.providerKind === null) {
     return { kind: 'invalid', reason: 'provider_unknown' };
+  }
   if (
     input.purpose === 'embedding' &&
     !PROVIDER_KINDS[input.providerKind].embeddings
-  )
+  ) {
     return { kind: 'invalid', reason: 'embeddings_not_supported' };
+  }
+
   return { kind: 'ok' };
 }
 
@@ -122,25 +127,30 @@ export type ModelDefaultsResult =
     };
 
 /**
- * Whether the chosen default models may stand (AC-06.2, Invariants 3, 4): each is in the catalogue and of
- * its purpose, and the chat model calls tools (model-catalogue KD-5); whether it is enabled is not looked at. The first wrong choice is the answer; a `null` value is not a choice and is not passed.
+ * Whether the chosen default models may stand (Invariants 3, 4): each is in the catalogue and of
+ * its purpose, and the chat model calls tools; whether it is enabled is not looked at. The first wrong choice is the
+ * answer; a `null` value is not a choice and is not passed.
  */
 export function modelDefaultsRule(
   choices: readonly DefaultChoice[],
 ): ModelDefaultsResult {
   for (const { purpose, model, catalogued } of choices) {
-    if (catalogued === undefined)
+    if (catalogued === undefined) {
       return { kind: 'invalid', reason: 'model_unknown', model };
-    if (catalogued.purpose !== purpose)
+    }
+    if (catalogued.purpose !== purpose) {
       return {
         kind: 'invalid',
         reason: purpose === 'chat' ? 'not_chat' : 'not_embedding',
         model,
       };
-    // A disabled model may stay the default (AC-04.2); one without tool calling may not become it (KD-5).
-    if (catalogued.purpose === 'chat' && !catalogued.toolCalling)
+    }
+    // A disabled model may stay the default; one without tool calling may not become it.
+    if (catalogued.purpose === 'chat' && !catalogued.toolCalling) {
       return { kind: 'invalid', reason: 'tools_not_supported', model };
+    }
   }
+
   return { kind: 'ok' };
 }
 
@@ -164,8 +174,9 @@ export function modelUpdateRule(
     (field) =>
       change[field] !== undefined && !FIELDS_OF[before.purpose].includes(field),
   );
+
   if (foreignFields.length > 0) return { kind: 'invalid', foreignFields };
-  if (before.purpose === 'embedding')
+  if (before.purpose === 'embedding') {
     return {
       kind: 'ok',
       after: {
@@ -175,6 +186,8 @@ export function modelUpdateRule(
         enabled: change.enabled ?? before.enabled,
       },
     };
+  }
+
   return {
     kind: 'ok',
     after: {

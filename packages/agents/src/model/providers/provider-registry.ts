@@ -1,35 +1,36 @@
-import { type Logger, maskSecrets, rememberSecret } from '@overture-os/common';
-import {
-  type CreateModelProviderBody,
-  MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
-  type ModelProviderCheck,
-  type ModelProviderKind,
-  ModelProviderKindSchema,
-  type ModelProviderView,
-  modelProvider,
-  type ProviderReadiness,
-  type ProviderRefusalReason,
-  providerRefusalReason,
-  type UpdateModelProviderBody,
-  ModelProviderErrorCode,
-} from '@overture-os/contracts';
-import {
-  ModelProvidersRepository,
-  Db,
-  type ModelProviderRow,
-} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { SECRET_MARK } from '../../access-gate';
-import { AGENTS_LOGGER } from '../../agents.tokens';
-import { PROVIDER_KINDS } from './provider-kinds';
-import { providerReadiness, providerState } from './provider-readiness';
+import { maskSecrets, rememberSecret, type Logger } from '@overture-os/common';
+import {
+  MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
+  modelProvider,
+  ModelProviderErrorCode,
+  ModelProviderKindSchema,
+  providerRefusalReason,
+  type CreateModelProviderBody,
+  type ModelProviderCheck,
+  type ModelProviderKind,
+  type ModelProviderView,
+  type ProviderReadiness,
+  type ProviderRefusalReason,
+  type UpdateModelProviderBody,
+} from '@overture-os/contracts';
+import {
+  Db,
+  ModelProvidersRepository,
+  type ModelProviderRow,
+} from '@overture-os/db';
+
+import { AGENTS_LOGGER, SECRET_MARK } from '../../shared';
+
 import { providerAdapter } from './adapters';
 import {
-  type ListedModel,
   newestFirst,
+  type ListedModel,
   type ProviderModelView,
 } from './model-list';
+import { PROVIDER_KINDS } from './provider-kinds';
+import { providerReadiness, providerState } from './provider-readiness';
 
 export type { ProviderModelView } from './model-list';
 
@@ -62,7 +63,7 @@ export type RegistryModelsLoad =
   | { readonly result: 'works'; readonly models: ProviderModelView[] }
   | CheckRefusal;
 
-/** What one request to the provider needs, read from its row on every call (KD-1). */
+/** What one request to the provider needs, read from its row on every call. */
 export interface ProviderConnection {
   readonly name: string;
   readonly kind: ModelProviderKind;
@@ -72,22 +73,10 @@ export interface ProviderConnection {
   readonly enabled: boolean;
 }
 
-/** The connection of a ready provider, else why it refuses a call (KD-2). */
+/** The connection of a ready provider, else why it refuses a call. */
 export type ReadyConnection =
   | { readonly kind: 'ready'; readonly connection: ProviderConnection }
   | { readonly kind: 'refused'; readonly reason: ProviderRefusalReason };
-
-/** The connection as a call takes it: `null` — the provider is not registered. */
-export function readyConnectionOf(
-  connection: ProviderConnection | null,
-): ReadyConnection {
-  if (connection === null)
-    return { kind: 'refused', reason: 'provider_missing' };
-  const reason = providerRefusalReason(providerState(connection));
-  return reason === null
-    ? { kind: 'ready', connection }
-    : { kind: 'refused', reason };
-}
 
 function kindOf(row: ModelProviderRow): ModelProviderKind {
   return ModelProviderKindSchema.parse(row.kind);
@@ -97,6 +86,7 @@ function kindOf(row: ModelProviderRow): ModelProviderKind {
 function remembered<T extends ModelProviderRow | undefined>(row: T): T {
   const key = row?.apiKey;
   if (typeof key === 'string') rememberSecret(key);
+
   return row;
 }
 
@@ -111,7 +101,7 @@ function connectionOf(row: ModelProviderRow): ProviderConnection {
   };
 }
 
-/** The provider for the admin: whether a key is set and its last four characters, never its value (DC-2). */
+/** The provider for the admin: whether a key is set and its last four characters, never its value. */
 function viewOf(row: ModelProviderRow): ProviderRegistryView {
   const connection = connectionOf(row);
   return {
@@ -141,9 +131,9 @@ function auditStateOf(
 }
 
 /**
- * The model provider registry for the controllers of `apps/api` and the package's own calls (ADR-0019,
- * design-core.md, Contract). The key is write-only: no result carries its value, and a
- * key read or accepted goes to the secret memory before any log (KD-7). The registry writes no audit.
+ * The model provider registry for the controllers of `apps/api` and the package's own calls. The key is write-only:
+ * no result carries its value, and a
+ * key read or accepted goes to the secret memory before any log. The registry writes no audit.
  */
 
 @Injectable()
@@ -167,12 +157,15 @@ export class AgentsProviders {
   /** The provider is created enabled. */
   async create(input: CreateModelProviderBody): Promise<ModelProviderWrite> {
     if (input.apiKey !== undefined) rememberSecret(input.apiKey);
+
     const fields = {
       provider: input.name,
       kind: input.kind,
       changed: Object.keys(input),
     };
+
     const startedAt = Date.now();
+
     const row = remembered(
       await this.providerRows.insert({
         name: input.name,
@@ -181,12 +174,15 @@ export class AgentsProviders {
         apiKey: input.apiKey ?? null,
       }),
     );
+
     if (row === undefined) throw providerNameTaken(input.name);
+
     this.logger.info('model provider creation done', {
       ...fields,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       view: viewOf(row),
       before: null,
@@ -200,24 +196,31 @@ export class AgentsProviders {
     patch: UpdateModelProviderBody,
   ): Promise<ModelProviderWrite> {
     if (typeof patch.apiKey === 'string') rememberSecret(patch.apiKey);
+
     const fields = { provider: name, changed: Object.keys(patch) };
     const startedAt = Date.now();
+
     const change = await this.db.transaction(async () =>
       this.providerRows.update(name, patch),
     );
+
     if (change === undefined) throw providerNotFound(name);
+
     const keyChanged = patch.apiKey !== undefined;
+
     const write = {
       view: viewOf(remembered(change.after)),
       before: auditStateOf(remembered(change.before), keyChanged),
       after: auditStateOf(change.after, keyChanged),
     };
+
     this.logger.info('model provider update done', {
       ...fields,
       kind: write.after.kind,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return write;
   }
 
@@ -226,13 +229,16 @@ export class AgentsProviders {
     const startedAt = Date.now();
     const row = remembered(await this.providerRows.delete(name));
     if (row === undefined) throw providerNotFound(name);
+
     const removal = { before: auditStateOf(row, false), after: null };
+
     this.logger.info('model provider removal done', {
       provider: name,
       kind: removal.before.kind,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return removal;
   }
 
@@ -241,9 +247,11 @@ export class AgentsProviders {
     names: readonly string[],
   ): Promise<ReadonlyMap<string, ModelProviderKind | null>> {
     const rows = await this.providerRows.findMany(names);
+
     const byName = new Map(
       rows.map((row) => [row.name, kindOf(remembered(row))]),
     );
+
     return new Map(names.map((name) => [name, byName.get(name) ?? null]));
   }
 
@@ -252,9 +260,11 @@ export class AgentsProviders {
     names: readonly string[],
   ): Promise<ReadonlyMap<string, ProviderReadiness>> {
     const rows = await this.providerRows.findMany(names);
+
     const byName = new Map(
       rows.map((row) => [row.name, connectionOf(remembered(row))]),
     );
+
     return new Map(
       names.map((name) => [name, providerReadiness(byName.get(name) ?? null)]),
     );
@@ -263,13 +273,22 @@ export class AgentsProviders {
   /** The connection of the model's provider with its key when the provider is ready, else why it refuses the call. */
   async readyConnection(model: string): Promise<ReadyConnection> {
     const row = remembered(await this.providerRows.find(modelProvider(model)));
-    return readyConnectionOf(row === undefined ? null : connectionOf(row));
+    if (row === undefined) {
+      return { kind: 'refused', reason: 'provider_missing' };
+    }
+
+    const connection = connectionOf(row);
+    const reason = providerRefusalReason(providerState(connection));
+    return reason === null
+      ? { kind: 'ready', connection }
+      : { kind: 'refused', reason };
   }
 
-  /** One request with the stored address and key; no ledger row, no audit (FR-15). */
+  /** One request with the stored address and key; no ledger row, no audit. */
   async check(name: string): Promise<ModelProviderCheck> {
     const startedAt = Date.now();
     const check = await checkProvider(connectionOf(await this.rowOf(name)));
+
     this.logger.info('model provider check done', {
       provider: name,
       result: check.result,
@@ -277,16 +296,18 @@ export class AgentsProviders {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return check;
   }
 
   /**
    * The provider's model list with the stored address and key, all pages under the check's one timeout; nothing
-   * is stored (model-catalogue KD-2, AC-01.6). One log record: provider, result, number of models, duration.
+   * is stored. One log record: provider, result, number of models, duration.
    */
   async loadModels(name: string): Promise<RegistryModelsLoad> {
     const startedAt = Date.now();
     const load = await loadProviderModels(connectionOf(await this.rowOf(name)));
+
     this.logger.info('model provider models load done', {
       provider: name,
       result: load.result,
@@ -294,17 +315,19 @@ export class AgentsProviders {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return load;
   }
 
   private async rowOf(name: string): Promise<ModelProviderRow> {
     const row = remembered(await this.providerRows.find(name));
     if (row === undefined) throw providerNotFound(name);
+
     return row;
   }
 }
 
-/** No answer within this time is «the address is unreachable» (DC-12). */
+/** No answer within this time is «the address is unreachable». */
 const CHECK_TIMEOUT_MS = 10_000;
 
 const UNAUTHORIZED = 401;
@@ -344,21 +367,23 @@ function unreachableOf(error: unknown): CheckRefusal {
 }
 
 /**
- * Checks the connection with one request of its kind on the stored address and key (FR-15, AC-15.1): 2xx is
+ * Checks the connection with one request of its kind on the stored address and key: 2xx is
  * `works`, 401 and 403 `key_rejected`; any other status, a network error or no answer in 10 seconds is
  * `unreachable`. It writes neither a ledger row nor an audit entry, and logs nothing — the request headers
  * carry the key; the caller logs the result.
  */
-export async function checkProvider(
+async function checkProvider(
   connection: ProviderConnection,
 ): Promise<ModelProviderCheck> {
   const request = providerAdapter(connection.kind).checkRequest(connection);
+
   try {
     const response = await fetch(request.url, {
       method: 'GET',
       headers: request.headers,
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
+
     return response.ok
       ? { result: 'works', message: null }
       : await refusalOf(response);
@@ -376,48 +401,55 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * Loads the provider's model list (model-catalogue KD-2, Flow 1): the check's request with the page parameters of
- * the kind, page after page while the provider gives a cursor, all under one timeout of the check (NFR-02). A
+ * Loads the provider's model list: the check's request with the page parameters of
+ * the kind, page after page while the provider gives a cursor, all under one timeout of the check. A
  * refusal, a network error and the timeout are laid out as by `checkProvider`; a 2xx body that is not a model list
  * of the kind is `unreachable`. Newest first when the provider dates its models. It logs nothing: the requests
  * carry the key.
  */
-export async function loadProviderModels(
+async function loadProviderModels(
   connection: ProviderConnection,
 ): Promise<RegistryModelsLoad> {
   const adapter = providerAdapter(connection.kind);
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   const listed: ListedModel[] = [];
   let cursor: string | null = null;
+
   try {
     do {
       const request = adapter.modelsPageRequest(connection, cursor);
+
       const response = await fetch(request.url, {
         method: 'GET',
         headers: request.headers,
         signal,
       });
+
       if (!response.ok) return await refusalOf(response);
+
       const page = adapter.readModelsPage(
         parsedJson(await response.text()),
         connection.name,
       );
+
       if (page === null) {
         return {
           result: 'unreachable',
           message: `${response.status} the answer is not a list of models`,
         };
       }
+
       listed.push(...page.models);
       cursor = page.next;
     } while (cursor !== null);
   } catch (error) {
     return unreachableOf(error);
   }
+
   return { result: 'works', models: newestFirst(listed) };
 }
 
-/** An expected refusal of a registry operation (design-core.md, Error handling); the admin service maps `code` to its status. */
+/** An expected refusal of a registry operation (Error handling); the admin service maps `code` to its status. */
 export class ModelProviderError extends Error {
   override readonly name = 'ModelProviderError';
 

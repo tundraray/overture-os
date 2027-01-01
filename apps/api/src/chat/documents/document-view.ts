@@ -1,17 +1,14 @@
 import {
+  DocumentVersionKindSchema,
   type Document,
   type DocumentSummary,
   type DocumentVersionSummary,
-  DocumentVersionKindSchema,
 } from '@overture-os/contracts';
 import type { DocumentsRepository } from '@overture-os/db';
 import { isFinished } from '@overture-os/runtime';
-import { personName } from '../../common/person-name';
-import {
-  type DocumentItem,
-  liveThreadId,
-  type Opened,
-} from '../../space/item-access';
+
+import { personName } from '../../common';
+import { liveThreadId, type DocumentItem, type Opened } from '../../space';
 
 type TreeDocumentRow = Awaited<
   ReturnType<DocumentsRepository['listInTree']>
@@ -28,7 +25,6 @@ export function toDocumentSummary(
   const { proposalWriter, proposalAt, proposalBase } = row;
   return {
     id: row.id,
-    agentId: row.conversationId,
     title: row.title,
     description: row.description,
     report: row.report,
@@ -59,8 +55,11 @@ export function toDocument(
   { access, item }: Opened<DocumentItem>,
   readOnly: boolean,
 ): Document {
-  const { agentId, version, writer, person, proposal, ...shown } =
-    toDocumentSummary(item, item.rootId);
+  const { version, writer, person, proposal, ...shown } = toDocumentSummary(
+    item,
+    item.rootId,
+  );
+
   const reader = {
     ...shown,
     text: item.text,
@@ -69,12 +68,15 @@ export function toDocument(
       name: personName(item.ownerName, item.ownerEmail),
     },
   };
-  if (access === 'view' || access === 'comment')
+
+  if (access === 'view' || access === 'comment') {
     return {
       ...reader,
       access,
       writing: shown.writing && proposal === null && writer !== null,
     };
+  }
+
   const editor = {
     ...reader,
     version,
@@ -83,11 +85,12 @@ export function toDocument(
     proposal,
     proposalText: item.proposalText,
   };
+
   if (access === 'edit') return { ...editor, access };
+
   return {
     ...editor,
     access,
-    agentId: item.rootSeen ? agentId : null,
     threadId: liveThreadId(item),
     readOnly,
   };

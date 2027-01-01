@@ -1,15 +1,18 @@
-import { type ChildProcess, fork } from 'node:child_process';
+import { fork, type ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
+import { Module, type DynamicModule } from '@nestjs/common';
 
 import { LOGGER, type Logger } from '@overture-os/common';
 import { DbModule } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
-import { type DynamicModule, Module } from '@nestjs/common';
 
 import type { RuntimeConfig } from './runtime-config';
 import { RuntimeModule } from './runtime.module';
+
+export type { ModelCallRecord } from './ledger/token-ledger';
+export { RuntimeWorkers } from './workers/runtime-workers';
 
 /**
  * Test support of the suites that build a runtime (`@overture-os/runtime/testing`): the Nest modules of a test
@@ -60,6 +63,7 @@ export function serveHarness(
 ): void {
   process.on('message', (message: HarnessMessage) => {
     if (message.kind !== 'stop') return;
+
     app.close().then(
       () => process.exit(0),
       (error: unknown) => {
@@ -68,19 +72,20 @@ export function serveHarness(
       },
     );
   });
+
   if (!process.send) throw new Error('The child process has no IPC channel');
+
   const ready: ChildMessage = { kind: 'ready' };
   process.send(ready);
 }
 
 /**
- * Runtime settings of the kill matrix: a short sweeper period so a lost step comes back within
- * seconds, fast polling.
+ * Runtime settings of a child: a short sweeper period so a lost step comes back within seconds,
+ * fast polling.
  */
-const KILL_MATRIX_SETTINGS: Readonly<Record<string, string>> = {
+const CHILD_SETTINGS: Readonly<Record<string, string>> = {
   RUNTIME_CONCURRENCY: '4',
   RUNTIME_POLL_MS: '50',
-  RUNTIME_NOTIFY: 'on',
   RUNTIME_REAPER_MS: '200',
   RUNTIME_MAX_RECOVERIES: '3',
   DB_POOL_MAX: '4',
@@ -100,7 +105,7 @@ export interface TestChildOptions {
   readonly cwd: string;
   /** Node options of the child: the `tsx` loader of the calling package, and its own flags. */
   readonly execArgv: readonly string[];
-  /** Variables over the process environment and {@link KILL_MATRIX_SETTINGS}. */
+  /** Variables over the process environment and {@link CHILD_SETTINGS}. */
   readonly env: Readonly<Record<string, string>>;
 }
 
@@ -119,27 +124,29 @@ export class TestChild {
 
   constructor(options: TestChildOptions) {
     this.name = options.name;
+
     this.process = fork(options.entry, [], {
       cwd: options.cwd,
       execArgv: [...options.execArgv],
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: {
         ...process.env,
-        ...KILL_MATRIX_SETTINGS,
+        ...CHILD_SETTINGS,
         DATABASE_URL: databaseUrl(),
         NODE_ENV: 'test',
         // Whatever the environment says: the child is a worker.
         RUNTIME_WORKERS: 'on',
-        // Empty means unset, also over a value inherited from the environment.
-        RUNTIME_CRASH_AT: '',
         ...options.env,
       },
     });
+
     if (this.process.stdout) this.read(this.process.stdout);
     if (this.process.stderr) this.read(this.process.stderr);
+
     this.process.on('message', (message: ChildMessage) => {
       if (message.kind === 'ready') this.readyValue = true;
     });
+
     this.exited = new Promise((resolve) => {
       this.process.on('exit', (code) => resolve(code));
     });
@@ -149,13 +156,16 @@ export class TestChild {
   private read(stream: Readable): void {
     const decoder = new StringDecoder('utf8');
     let pending = '';
+
     stream.on('data', (chunk: Buffer) => {
       const lines = (pending + decoder.write(chunk)).split('\n');
       pending = lines.pop() ?? '';
+
       for (const line of lines) {
         this.tail.push(line);
         this.line(line);
       }
+
       this.tail.splice(0, Math.max(this.tail.length - OUTPUT_TAIL_LINES, 0));
     });
   }
@@ -184,36 +194,18 @@ export class TestChild {
     options: { what: string; timeoutMs: number },
   ): Promise<number> {
     const startedAt = Date.now();
+
     for (;;) {
       if (await condition()) return Date.now() - startedAt;
-      if (!this.running)
+      if (!this.running) {
         throw this.failure(`exited while waiting for ${options.what}`);
+      }
       if (Date.now() - startedAt > options.timeoutMs) {
         throw this.failure(
           `did not reach ${options.what} within ${options.timeoutMs} ms`,
         );
       }
-      await delay(POLL_MS);
-    }
-  }
 
-  /**
-   * Polls until `condition` holds or the child exits, whichever comes first; fails after
-   * `timeoutMs`. For the rows where either end is expected.
-   */
-  async untilOrExit(
-    condition: () => Promise<boolean>,
-    options: { what: string; timeoutMs: number },
-  ): Promise<'condition' | 'exited'> {
-    const startedAt = Date.now();
-    for (;;) {
-      if (await condition()) return 'condition';
-      if (!this.running) return 'exited';
-      if (Date.now() - startedAt > options.timeoutMs) {
-        throw this.failure(
-          `did not reach ${options.what} within ${options.timeoutMs} ms`,
-        );
-      }
       await delay(POLL_MS);
     }
   }
@@ -221,18 +213,23 @@ export class TestChild {
   /** Stops the child over IPC (steps in flight get `shutdown`) and waits for exit 0. */
   async stop(): Promise<void> {
     if (!this.running) return;
+
     const message: HarnessMessage = { kind: 'stop' };
     this.process.send(message);
+
     const code = await within(this.exited, STOP_MS, () =>
       this.failure(`did not stop within ${STOP_MS} ms`),
     );
-    if (code !== 0)
+
+    if (code !== 0) {
       throw this.failure(`stopped with exit code ${String(code)}`);
+    }
   }
 
   /** Kills the process outright, as a server that dies without shutdown, and waits for its end. */
   async kill(): Promise<void> {
     if (this.running) this.process.kill('SIGKILL');
+
     await this.exited;
   }
 
@@ -244,17 +241,19 @@ export class TestChild {
 }
 
 /** `promise`, or the error of `onTimeout` after `ms`. */
-export async function within<T>(
+async function within<T>(
   promise: Promise<T>,
   ms: number,
   onTimeout: () => Error,
 ): Promise<T> {
   const controller = new AbortController();
+
   const timeout = delay(ms, undefined, { signal: controller.signal }).then(
     () => {
       throw onTimeout();
     },
   );
+
   try {
     return await Promise.race([promise, timeout]);
   } finally {

@@ -1,19 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  CHAT_TASK_TYPE,
-  type FileKind,
+  CONVERSATION_TASK_TYPES,
   FileKindSchema,
-  type FileSummary,
   parseSettingsValue,
+  type FileKind,
+  type FileSummary,
   type ThreadFile,
 } from '@overture-os/contracts';
 import {
   FilesRepository,
-  type NewFileRow,
   SettingsRepository,
+  type NewFileRow,
 } from '@overture-os/db';
-import { History, type NewHistoryEntry } from '../session/history';
-import { Sessions } from '../session/sessions';
+
+import { History, Sessions, type NewHistoryEntry } from '../session';
+
 import { agentFiles, givenFiles } from './agent-files';
 import {
   exceedsFileLimit,
@@ -36,7 +38,7 @@ export interface FileUpload {
 }
 
 /**
- * A file of an export file the import writes (history-organisation KD-6): its new id, chosen before the transaction so
+ * A file of an export file the import writes: its new id, chosen before the transaction so
  * the entries can refer to it; `addedBy` — the new root when an agent saved it; `declaredType` — the type the export
  * file names, taken only where the bytes decide nothing, as an upload's declared type.
  */
@@ -61,7 +63,7 @@ export interface FileSave {
 }
 
 /**
- * Bytes an agent's call brought, saved as a file (chat-elements KD-3): `baseName` gets the extension of the type the
+ * Bytes an agent's call brought, saved as a file: `baseName` gets the extension of the type the
  * bytes' signature names; `declaredType` — the type the source named, taken only where the bytes decide nothing.
  */
 export interface BytesSave {
@@ -97,19 +99,23 @@ const summaryOf = (row: {
   size: row.size,
 });
 
-/** Who saved a file of the list: the agent's conversation, its run name and whether it is a chat; null for an upload. */
+/** Who saved a file of the list: the agent's conversation, its run name and whether it is the main agent; null for an upload. */
 function addedByOf(row: {
   addedBy: string | null;
   addedByName: string | null;
   addedByType: string | null;
 }): ThreadFile['addedBy'] {
   if (row.addedBy === null) return null;
-  if (row.addedByName === null)
+  if (row.addedByName === null) {
     throw new Error(`conversation ${row.addedBy} of a saved file is missing`);
+  }
+
   return {
     agentId: row.addedBy,
     name: row.addedByName,
-    chat: row.addedByType === CHAT_TASK_TYPE,
+    chat:
+      row.addedByType !== null &&
+      CONVERSATION_TASK_TYPES.includes(row.addedByType),
   };
 }
 
@@ -126,7 +132,7 @@ function threadFileOf(
 }
 
 /**
- * The one service of conversation files (conversation-files design-server.md, KD-1, KD-3, KD-4): the write with its
+ * The one service of conversation files: the write with its
  * kind and the limit of `file_settings`, read on every write, and the files of a conversation tree. It opens no
  * transaction; routes call it as is, tools in the step's commit.
  */
@@ -165,10 +171,11 @@ export class ConversationFiles {
       size: bytes.byteLength,
       bytes,
     });
+
     return summaryOf(row);
   }
 
-  /** Writes a file of an export file: its kind and type by the bytes, as an upload's (KD-6). */
+  /** Writes a file of an export file: its kind and type by the bytes, as an upload's. */
   async importFile({ bytes, declaredType, ...row }: FileImport): Promise<void> {
     await this.rows.insert({
       ...row,
@@ -179,7 +186,7 @@ export class ConversationFiles {
   }
 
   /**
-   * Writes a text an agent saves (KD-5, AC-04.1–AC-04.4): its UTF-8 bytes against the limit read now, kind `text`,
+   * Writes a text an agent saves: its UTF-8 bytes against the limit read now, kind `text`,
    * media type by the name's extension; a second save under the same name is a second file.
    */
   save({ ownerId, agentId, name, content }: FileSave): Promise<FileWrite> {
@@ -193,7 +200,7 @@ export class ConversationFiles {
   }
 
   /**
-   * Writes bytes an agent's call brought (chat-elements KD-3, NFR-02): against the limit read now, kind and type by the
+   * Writes bytes an agent's call brought: against the limit read now, kind and type by the
    * bytes, as an upload's, named by `signedFileName`.
    */
   saveBytes({
@@ -228,6 +235,7 @@ export class ConversationFiles {
   }): Promise<FileWrite> {
     const limitMb = await this.maxFileMb();
     if (exceedsFileLimit(bytes, limitMb)) return { kind: 'too_large', limitMb };
+
     const row = await this.rows.insert({
       ownerId,
       addedBy: agentId,
@@ -236,27 +244,32 @@ export class ConversationFiles {
       size: bytes.byteLength,
       bytes,
     });
+
     return { kind: 'written', file: summaryOf(row) };
   }
 
   /**
-   * The agent's files (KD-2): those its whole history refers to and, for a fork subagent, those of its parent's
+   * The agent's files: those its whole history refers to and, for a fork subagent, those of its parent's
    * entries through the fork point; read now, so a file saved by an earlier step is among them.
    */
   async ofAgent(agentId: string): Promise<FileSummary[]> {
     const session = await this.sessions.get(agentId);
-    if (session === undefined)
+    if (session === undefined) {
       throw new Error(`Agent ${agentId} has no session`);
+    }
+
     const { parentId, forkedThroughSeq } = session;
+
     const inherited =
       parentId === null || forkedThroughSeq === null
         ? []
         : await this.history.through(parentId, forkedThroughSeq);
-    return agentFiles({ own: await this.history.after(agentId, 0), inherited });
+
+    return agentFiles({ own: await this.history.all(agentId), inherited });
   }
 
   /**
-   * The summaries of the files a start hands a child (KD-6, DC-11), checked against the caller's files;
+   * The summaries of the files a start hands a child, checked against the caller's files;
    * `undefined` when any is not among them. No history is read for a call without files.
    */
   async givenBy(
@@ -264,6 +277,7 @@ export class ConversationFiles {
     ids: readonly string[],
   ): Promise<FileSummary[] | undefined> {
     if (ids.length === 0) return [];
+
     return givenFiles(await this.ofAgent(agentId), ids);
   }
 
@@ -281,17 +295,19 @@ export class ConversationFiles {
     const unwritten = agentFiles({ own: delivered, inherited: [] });
     const ids = new Set([...written, ...unwritten].map((file) => file.id));
     if (ids.size === 0) return [];
+
     const rows = await this.rows.listInTree(
       rootId,
       ownerId,
       unwritten.map((file) => file.id),
     );
+
     return rows.filter((row) => ids.has(row.id)).map(threadFileOf);
   }
 
   /**
    * The text of a file among `visible`, the agent's files (`ofAgent`), whose task belongs to `ownerId` (Invariant 2):
-   * another's, a missing and an unreferenced id read alike, as `not_found` (AC-03.4).
+   * another's, a missing and an unreferenced id read alike, as `not_found`.
    */
   async agentText(
     visible: readonly FileSummary[],
@@ -301,6 +317,7 @@ export class ConversationFiles {
     const known = visible.some((file) => file.id === fileId);
     const row = known ? await this.rows.find(fileId, ownerId) : undefined;
     if (row === undefined) return { kind: 'not_found' };
+
     const file = summaryOf(row);
     return file.kind === 'text'
       ? { kind: 'text', file, text: row.bytes.toString('utf8') }
@@ -316,13 +333,14 @@ export class ConversationFiles {
     ids: readonly string[],
   ): Promise<FileSummary[] | undefined> {
     if (ids.length === 0) return [];
+
     return givenFiles(
       (await this.rows.findOwned(ids, ownerId)).map(summaryOf),
       ids,
     );
   }
 
-  /** The bytes of the owner's file for a model call (KD-4) and for a download; `undefined` when it is missing or another's. */
+  /** The bytes of the owner's file for a model call and for a download; `undefined` when it is missing or another's. */
   async bytesOf(fileId: string, ownerId: string): Promise<Buffer | undefined> {
     return (await this.rows.find(fileId, ownerId))?.bytes;
   }

@@ -1,15 +1,32 @@
 'use client';
 
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { PlusIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useId, useRef, useState } from 'react';
+
 import { audienceApi } from '@overture-os/client';
+import type {
+  BuiltinRoleKind,
+  RoleLevel,
+  RoleSummary,
+  ServerAccess,
+} from '@overture-os/contracts';
 import {
+  builtinRoleName,
   Button,
-  Input,
+  CAPTION,
+  Checkbox,
   cn,
+  DataTable,
+  foldForMatch,
+  Input,
+  Label,
+  LoadError,
   Popover,
   PopoverContent,
-  Checkbox,
-  builtinRoleName,
-  Label,
+  sameSet,
+  ShellLink,
   Table,
   TableBody,
   TableCell,
@@ -17,35 +34,23 @@ import {
   TableHeader,
   TableRow,
   type Resource,
-  CAPTION,
-  DataTable,
-  LoadError,
-  ShellLink,
 } from '@overture-os/ui';
-import { useId, useRef, useState } from 'react';
-import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { PlusIcon } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import type {
-  BuiltinRoleKind,
-  RoleLevel,
-  RoleSummary,
-  ServerAccess,
-} from '@overture-os/contracts';
 
-import { useResource } from '@/hooks/use-resource';
+import { ClearableSearch } from '@/components/clearable-search';
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { ChangedDot, LevelSelect, LevelTotal } from '../levels/level-select';
+import { LEVEL_HEAD, SERVER_ROLES_TABLE } from '../levels/level-table';
+import { NoMatchesRow } from '../levels/no-matches-row';
 import {
   NO_ROLE_LEVEL,
   ROLE_LEVELS,
   roleGives,
   rolePickStart,
-  samePicked,
 } from '../levels/role-coverage';
-import { LEVEL_HEAD, SERVER_ROLES_TABLE } from '../levels/level-table';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
+  sentMarks,
   useLevelDraft,
   type DraftRow,
   type LevelDraft,
@@ -72,9 +77,8 @@ export type ServerAccessState = {
 };
 
 /**
- * The roles' levels on one server and their draft, owned by the server's page so switching tabs keeps unsaved
- * changes (access-levels KD-7). The role list gives the "Super administrator" row and the roles to add
- * (access-levels «ServerAccess»).
+ * The roles' levels on one server and their draft, owned by the server's page so switching tabs keeps unsaved changes.
+ * The role list gives the "Super administrator" row and the roles to add.
  */
 export function useServerAccess(server: string): ServerAccessState {
   const read = useResource(async (): Promise<AccessRead> => {
@@ -82,8 +86,10 @@ export function useServerAccess(server: string): ServerAccessState {
       adminApi.servers.access(server),
       audienceApi.roles(),
     ]);
+
     return { access, roles };
   }, `server-access:${server}`);
+
   const { shown, draft } = useLevelDraft<
     ServerAccess,
     RoleLevel,
@@ -92,20 +98,20 @@ export function useServerAccess(server: string): ServerAccessState {
     read: read.data?.access,
     rowsOf,
     blank: NO_ROLE_LEVEL,
-    sameMarks: samePicked,
+    sameMarks: sameSet,
     startPick: (_role, from, access) =>
       rolePickStart(access?.tools ?? null, from.level),
     save: (changed) =>
       adminApi.servers.saveAccess(server, {
-        // Marks of a level left behind stay in the draft's memory; only `pick` sends them.
         roles: changed.map(({ key, value }) => ({
           roleId: key,
           level: value.level,
-          picked: value.level === 'pick' ? [...value.marks] : [],
+          picked: sentMarks(value),
         })),
       }),
     logEvent: 'admin: server access',
   });
+
   return { read, access: shown, draft };
 }
 
@@ -120,9 +126,9 @@ type AccessRole = {
 const table = SERVER_ROLES_TABLE;
 
 /**
- * UXRD ST-02: access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
- * then "All users" when it has access, then the other roles with access by name; "Give roles access" adds roles
- * at "Read only", and the save bar sends the changed roles only (UXRD KD-11).
+ * The server's roles: "Super administrator" first with "All" and no choice, then "All users" when it has access, then
+ * the other roles with access by name; "Give roles access" adds roles at "Read only", and the save bar sends the
+ * changed roles only.
  */
 export function ServerAccessTab({
   server,
@@ -139,10 +145,12 @@ export function ServerAccessTab({
   const [query, setQuery] = useState('');
   const caption = t('caption', { server });
 
-  if (read.status === 'error' && access === undefined)
+  if (read.status === 'error' && access === undefined) {
     return <LoadError message={t('loadFailed')} onRetry={read.reload} />;
+  }
+
   const roles = read.data?.roles;
-  if (access === undefined || roles === undefined)
+  if (access === undefined || roles === undefined) {
     return (
       <DataTable
         caption={caption}
@@ -154,12 +162,16 @@ export function ServerAccessTab({
         state={{ status: 'loading' }}
       />
     );
+  }
 
   const saving = draft.status === 'saving';
+
   const nameOf = (role: AccessRole): string =>
     builtinRoleName(role.name, locale);
+
   const superAdmin = roles.find((role) => role.builtinKind === 'super_admin');
   const savedIds = new Set(access.roles.map((role) => role.id));
+
   // A role stays while it has access or a change: one moved to "None" keeps its row with the dot until the save.
   const rows: AccessRole[] = [
     ...access.roles,
@@ -175,14 +187,18 @@ export function ServerAccessTab({
         Number(a.builtinKind === 'everyone') ||
       nameOf(a).localeCompare(nameOf(b), locale),
   );
+
   const shownIds = new Set(rows.map((role) => role.id));
+
   const addable = roles.filter(
     (role) => role.builtinKind !== 'super_admin' && !shownIds.has(role.id),
   );
 
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
+
   const found = (role: AccessRole): boolean =>
-    nameOf(role).toLocaleLowerCase().includes(needle);
+    foldForMatch(nameOf(role)).includes(needle);
+
   const visible = rows.filter(found);
   const superAdminShown = superAdmin !== undefined && found(superAdmin);
 
@@ -195,21 +211,13 @@ export function ServerAccessTab({
         {t('description', { server })}
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Input
+        <ClearableSearch
           ref={searchRef}
-          type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && query !== '') {
-              event.stopPropagation();
-              setQuery('');
-            }
-          }}
-          aria-label={t('search')}
-          placeholder={t('search')}
+          onChange={setQuery}
+          label={t('search')}
           disabled={saving}
-          className="text-ui md:w-72"
+          className="md:w-72"
         />
         <GrantRoles
           roles={addable.map((role) => ({ id: role.id, name: nameOf(role) }))}
@@ -322,24 +330,12 @@ export function ServerAccessTab({
             </TableRow>
           )}
           {needle !== '' && visible.length === 0 && !superAdminShown && (
-            <TableRow className={cn(table.pickerRow, 'hover:bg-transparent')}>
-              <TableCell
-                colSpan={4}
-                className={cn(table.pickerCell, 'px-3 py-3')}
-              >
-                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
-                  {t('noMatches')}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setQuery('')}
-                  >
-                    {tLevels('resetFilter')}
-                  </Button>
-                </span>
-              </TableCell>
-            </TableRow>
+            <NoMatchesRow
+              table={table}
+              colSpan={4}
+              text={t('noMatches')}
+              onReset={() => setQuery('')}
+            />
           )}
         </TableBody>
       </Table>
@@ -358,7 +354,7 @@ export function ServerAccessTab({
   );
 }
 
-/** Part 3 first cell of the server's roles: the role's name and, under it, who it reaches. */
+/** The first cell of the server's roles: the role's name and, under it, who it reaches. */
 function RoleName({
   role,
   name,
@@ -389,8 +385,8 @@ function RoleName({
 }
 
 /**
- * "Give roles access": a popover with the search and a checkbox per role that has "None" here; "Add ({n})" puts
- * them in the table at "Read only". With every role already shown the button is `aria-disabled` with MC-39.
+ * "Give roles access": a popover with the search and a checkbox per role that has "None" here; "Add ({n})" puts them in
+ * the table at "Read only". With every role already shown the button is `aria-disabled` with the reason.
  */
 function GrantRoles({
   roles,
@@ -407,15 +403,19 @@ function GrantRoles({
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const none = roles.length === 0;
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = foldForMatch(query.trim());
+
   const shown = roles.filter((role) =>
-    role.name.toLocaleLowerCase().includes(needle),
+    foldForMatch(role.name).includes(needle),
   );
+
   const picked = roles.filter((role) => checked.has(role.id));
 
   const changeOpen = (next: boolean): void => {
     if (next && (none || disabled)) return;
+
     setOpen(next);
+
     if (!next) {
       setQuery('');
       setChecked(new Set());
@@ -471,6 +471,7 @@ function GrantRoles({
                       const next = new Set(current);
                       if (on) next.add(role.id);
                       else next.delete(role.id);
+
                       return next;
                     })
                   }

@@ -16,7 +16,7 @@ export interface GrantHolder {
   readonly id: string;
 }
 
-/** The target of a stored grant row, `server_read` included (access-levels KD-1). */
+/** The target of a stored grant row, `server_read` included. */
 export type GrantRowTarget =
   | { readonly kind: 'server'; readonly server: string }
   | { readonly kind: 'server_read'; readonly server: string }
@@ -46,13 +46,17 @@ function targetOf(
   row: Pick<AccessGrantRow, 'targetKind' | 'server' | 'tool' | 'model'>,
 ): GrantRowTarget {
   const kind = row.targetKind as GrantTargetKind;
-  if (kind === 'server' && row.server !== null)
+  if (kind === 'server' && row.server !== null) {
     return { kind, server: row.server };
-  if (kind === 'server_read' && row.server !== null)
+  }
+  if (kind === 'server_read' && row.server !== null) {
     return { kind, server: row.server };
-  if (kind === 'tool' && row.server !== null && row.tool !== null)
+  }
+  if (kind === 'tool' && row.server !== null && row.tool !== null) {
     return { kind, server: row.server, tool: row.tool };
+  }
   if (kind === 'model' && row.model !== null) return { kind, model: row.model };
+
   throw new Error(`access_grants row has a broken ${row.targetKind} target`);
 }
 
@@ -60,6 +64,7 @@ function targetOf(
 function holderOf(row: Pick<AccessGrantRow, 'roleId' | 'userId'>): GrantHolder {
   if (row.roleId !== null) return { kind: 'role', id: row.roleId };
   if (row.userId !== null) return { kind: 'user', id: row.userId };
+
   throw new Error('access_grants row has a broken holder');
 }
 
@@ -76,15 +81,17 @@ export function toGrantRow(row: AccessGrantRow): GrantRow {
 
 /**
  * The grant as the admin sees it, but for the role's name: the model with its catalogue name.
- * `/api/admin/grants` shows only model rows (access-levels KD-6); the service passes no other.
+ * `/api/admin/grants` shows only model rows; the service passes no other.
  */
 export function toStoredGrant({
   grant,
   modelName,
 }: AccessGrantWithModelName): StoredGrant {
   const target = targetOf(grant);
-  if (target.kind !== 'model')
+  if (target.kind !== 'model') {
     throw new Error(`grant ${grant.id} is a ${target.kind} level row`);
+  }
+
   return {
     id: grant.id,
     holder: holderOf(grant),

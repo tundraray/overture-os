@@ -8,7 +8,6 @@
     "hours": "{hours} h",
     "hoursMinutes": "{hours} h {minutes} min"
   },
-  "usdUnderCent": "< {amount}",
   "fileSize": {
     "bytes": "{size} B",
     "kilobytes": "{size} KB",
@@ -20,8 +19,14 @@
   "defaultModel": "Default model",
   "defaultModelUnset": "Default model — not chosen",
   "defaultModelNamed": "Default model · {model}",
-  "todayAt": "today, {time}",
-  "tomorrowAt": "tomorrow, {time}",
+  "todayAt": "today at {time}",
+  "tomorrowAt": "tomorrow at {time}",
   "sourceCount": "{count, plural, one {# source} other {# sources}}",
-  "callCount": "{count, plural, one {# call} other {# calls}}"
+  "callCount": "{count, plural, one {# call} other {# calls}}",
+  "ago": {
+    "now": "just now",
+    "minutes": "{count, plural, one {# minute ago} other {# minutes ago}}",
+    "hours": "{count, plural, one {# hour ago} other {# hours ago}}",
+    "yesterday": "yesterday"
+  }
 }

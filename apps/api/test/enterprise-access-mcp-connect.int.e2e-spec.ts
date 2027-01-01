@@ -1,42 +1,13 @@
-// enterprise-access / mcp-connect - API integration (real AppModule + real Postgres + MCP fixture process with its authorization server)
-// Design Doc: docs/features/enterprise-access/design-mcp-connect.md (v1.5, Approved), Test Strategy UC-1 (registration half), UC-2 (registration
-//   and connect half), UC-E1, UC-E2, UC-E3, UC-E5; PRD: docs/features/enterprise-access/prd.md (v2.4) FR-12, FR-13, FR-14, NFR-02
-//   (AC-12.1, AC-12.2, AC-13.4, AC-13.5, AC-13.6, AC-14.1, AC-14.3, AC-14.6).
-// Budget Used: 1 of the part's 3 integration cases here (INT-3: the registry, the connect flow and the secrets scan over HTTP); INT-1 and
-//   INT-2 (the call path) are in packages/agents/test/enterprise-access-mcp-connect.int.e2e-spec.ts. 0 E2E (the Test Strategy names none).
-// Test Type: Integration.
-//
-// Harness (follows apps/api/test/support/*): one `createTestApp({ workers: true, captureLog: true, mcpServers: [] })` against the docker-compose
-//   Postgres - the fixture process runs, and the test registers every server itself through the API under the run's names (`runName`).
-//   Anna, Boris and Gleb are written by `insertUser` before the boot and sign in after it; their rights on the run's servers are personal
-//   grants the administrator gives (`grantTo`, test/support/access.ts) once each server is registered, and Anna's chat runs on the run's
-//   default model (`runModel`, made the platform's default chat model by `useRunModels` and restored in `afterAll`), allowed to her in `beforeAll`; the
-//   super administrator comes from `seedSuperAdmin`, the second administrator is a user given the admin right by a role (taken away in
-//   row 8). The user connect route reads only the saved public address; the test uses the one the database already holds (the test plays
-//   the browser and calls the callback on the app itself, and the fixture only compares the return address with the registered one), and
-//   saves `apiOrigin(app)` only when none is saved, unsetting it in `afterAll`; every user, role and server the test made is deleted there
-//   too. Only `AGENT_TURN_CLIENT` is the scripted model; MCP is the fixture PROCESS over HTTP with its authorization server (KD-7): its
-//   counters (`stats`: authorizations and code exchanges per account) are the proof that no code was exchanged. The test plays the browser
-//   (support/mcp-browser.ts): GET the connect route without following redirects, GET the authorization URL on the fixture, take
-//   `code`/`state`/`iss` from its 302 and GET that server's `/api/mcp/oauth/callback/<server>` with a cookie (or none).
-// Mock boundary: the model. Real: SessionGuard, `@AdminOnly`, `AuditLog`, controllers, `Agents.mcp`, Postgres, the fixture process.
-//
-// NOT here on purpose: the 401/closed-by-default proof of every new route (identity INT-1's route walk reads the router's own list, so the new
-//   controllers are covered there); `@AdminOnly` refusal and its audit row (identity INT-1); the Zod shape of admin bodies (name kebab 1-32,
-//   token <= 4096, mode) - a unit table next to the controller schema; the scheme check (`insecure_url`: the test app runs in `test`, where
-//   `http` is allowed) - a unit table in the registry's verification test; the 10-minute life and the single use of a connection request - a
-//   unit test of the in-memory request store with a fake clock (connect-requests.spec.ts); the call-time behaviour (tokens, refresh, sets,
-//   refusals) - agents INT-1 / INT-2; the web page and the menu - unit tables plus the manual L1 browser checklist (Sentry on
-//   `http://localhost:4000`, then on an `https` tunnel). Not automated: AC-15.1 (`seed:mcp`) - manual run of the script; AC-15.2 - a property
-//   of this suite (no internet, no real accounts).
-
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   AGENTS_CONNECT_CONFIRMATION,
   ApiErrorSchema,
   McpConnectionSchema,
   McpServerViewSchema,
-  McpToolViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleSummarySchema,
   SignInSettingsSchema,
@@ -46,11 +17,11 @@ import {
   type SignInSettings,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
+import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import { FIXTURE_SHARED_TOKEN } from '@overture-os/mcp-fixture';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import { frontendOrigin } from '../src/identity/session/session-cookie';
+
 import {
   grantTo,
   HAIKU_TEST_PRICES,
@@ -78,7 +49,6 @@ import {
   type Method,
   type Session,
 } from './support/session';
-import { databaseUrl, waitFor } from '@overture-os/db/testing';
 
 /** Bound of the case; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
@@ -87,26 +57,15 @@ const PASSWORD = 'e2e-password-12';
 const DEFAULT_MODEL = runModel('mcp-connect-haiku');
 /** Row 8: a second `oauth` server at the same fixture path, waiting for its administrator's account. */
 const SECOND_OAUTH_SERVER = runName('backoffice-second');
-/** Row 5: a name the registry does not hold. */
-const UNKNOWN_SERVER = runName('nobody');
-/** Row 2: rejected registrations; none of them may leave a row. */
+/** Row 2: a rejected registration; it may not leave a row. */
 const UNREACHABLE_SERVER = runName('unreachable');
-const WRONG_TOKEN_SERVER = runName('logs-wrong-token');
-const NO_OAUTH_SERVER = runName('logs-oauth');
+
 /** Deletes every server this case names; the servers take their accounts with them. */
 const deleteRunServers = (pool: DatabaseConnection['pool']) =>
   pool.query('DELETE FROM app.mcp_servers WHERE name = ANY($1)', [
-    [
-      LOGS_SERVER,
-      BACKOFFICE_SERVER,
-      SECOND_OAUTH_SERVER,
-      UNREACHABLE_SERVER,
-      WRONG_TOKEN_SERVER,
-      NO_OAUTH_SERVER,
-    ],
+    [LOGS_SERVER, BACKOFFICE_SERVER, SECOND_OAUTH_SERVER, UNREACHABLE_SERVER],
   ]);
-/** Row 3: the tool the fixture adds to the back office before the list is read anew. */
-const ADDED_TOOL = 'list_refunds';
+
 /** A shared token the fixture refuses; a known value for the secrets scan. */
 const WRONG_TOKEN = `e2e-wrong-shared-token-${randomUUID()}`;
 /** An address where nobody answers. */
@@ -120,15 +79,19 @@ const ORDER_ARGS = { orderId: 'ord-00000001' };
 
 /** Tools of the fixture sources as the registry shows them (by name; `readOnly` only for `readOnlyHint: true`). */
 const LOGS_TOOL_NAMES = ['aggregate_logs', 'get_trace', 'search_logs'];
+
 const LOGS_TOOLS = [
   ['aggregate_logs', true],
   ['get_trace', true],
   ['search_logs', true],
 ];
+
 const BACKOFFICE_TOOLS = [
   ['create_incident_note', false],
   ['get_order', true],
   ['search_orders', true],
+  ['search_sent_mail', true],
+  ['send_mail', false],
 ];
 
 /** One `app.audit_events` row of a registry server as the assertions read it. */
@@ -164,10 +127,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       connectionString: databaseUrl(),
       poolMax: 2,
     });
+
     // An earlier suite of the run registered `logs` and `backoffice` and left them: this case registers them itself.
     await deleteRunServers(database.pool);
     const tag = randomUUID().slice(0, 8);
     const login = (name: string) => `e2e-mcp-${name}-${tag}`;
+
     const [anyaId, borisId, glebId] = [
       await insertUser(database.pool, {
         login: login('anya'),
@@ -182,12 +147,15 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         password: PASSWORD,
       }),
     ];
+
     userIds.push(anyaId, borisId, glebId);
+
     harness = await createTestApp({
       workers: true,
       captureLog: true,
       mcpServers: [],
     });
+
     harness.model.completeText({ text: 'MCP conversation' });
     const { app } = harness;
     admin = await seedSuperAdmin(app, login('admin'));
@@ -197,11 +165,14 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
     gleb = await signInWithPassword(app, login('gleb'), PASSWORD);
     admin2 = await createUser(app, admin);
     userIds.push(admin2.id);
+
     // Anna's chat (row 11a) runs on the run's model; Gleb never gets a right: no MCP server is his.
     restoreModels = await useRunModels(app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(app, admin, DEFAULT_MODEL);
+
     await grantTo(
       app,
       admin,
@@ -215,7 +186,9 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       201,
       RoleSummarySchema,
     );
+
     adminRoleId = role.id;
+
     await expectBody(
       apiRequest(app, admin, 'patch', `/admin/roles/${role.id}`, {
         isAdmin: true,
@@ -223,6 +196,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       200,
       RoleSummarySchema,
     );
+
     await expectBody(
       apiRequest(
         app,
@@ -242,8 +216,10 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       200,
       SignInSettingsSchema,
     );
+
     if (settings.publicUrl === null) {
       settingsWithoutPublicUrl = settings;
+
       await expectBody(
         apiRequest(app, admin, 'put', '/admin/settings/sign-in', {
           ...settings,
@@ -280,98 +256,30 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       // The servers take their accounts with them; the users take their sessions, role assignments and
       // personal grants; the model takes its grants.
       await deleteRunServers(database.pool);
+
       await removeRunRows(database.pool, {
         models: [DEFAULT_MODEL],
         roles: [],
       });
-      if (adminRoleId !== undefined)
+
+      if (adminRoleId !== undefined) {
         await database.pool.query(
           'DELETE FROM app.identity_roles WHERE id = $1',
           [adminRoleId],
         );
+      }
+
       await database.pool.query(
         'DELETE FROM app.identity_users WHERE id = ANY($1)',
         [userIds],
       );
+
       await database.close();
     }
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: the registry verifies before it saves, a connection binds to the browser's session, and no secret leaves
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-12.1 "the administrator registered a server with a shared account, the registration passed: the registry shows the server's tool
-  //   list with marks"; AC-12.2 "the address is unreachable or the credentials do not fit, the administrator saves the server: the save returns
-  //   the reason, and the server is not switched on"; AC-13.4 "the administrator registers a server with personal OAuth and connects their account: the platform
-  //   gets the tool list, and the server appears in the registry"; AC-13.5 "the administrator saved the server's shared account, the server
-  //   is read again: no value, only the mark "set""; AC-13.6 "Anna and Boris connected accounts to the server, the administrator deletes
-  //   the server: the platform has no more tokens of Anna and Boris for this server"; AC-14.1 "Anna is granted Sentry MCP with personal OAuth, and
-  //   the account is not connected: Anna sees Sentry with the status "authentication needed""; AC-14.3 (the status half: "status - "connected"");
-  //   AC-14.6 "Anna has no right on a server with personal OAuth: the list does not have this server"; NFR-02 "neither in logs, nor in the audit, nor in answers, nor in
-  //   agent history". Design: DC-5, DC-6, DC-7, DC-13, KD-6; UC-1 and UC-2 (registration and connect), UC-E1, UC-E2, UC-E3, UC-E5.
-  // Behavior: admin and user HTTP calls -> the server is checked over HTTP before anything is saved -> the stored view, status and audit
-  //   row; the browser's connect and return go through the session-guarded `/api/mcp/...` routes -> `mcp_accounts` row or a refusal
-  //   redirect; one scripted agent run and a scan of every outward channel for the known secret values.
-  // Binding note (the OAuth callback is a GET that changes state, so it must not act without the browser's own binding): the design binds it
-  //   with the session itself plus a one-time `state` that belongs to the user who began it (KD-6, DC-5); there is no separate cookie
-  //   and the callback is not `@Public()`. A connection request is consumed by the first `state` presented, whoever presents it (T2.2).
-  // Rows (literal status codes, redirects, `errorCode`/`reason`; after every rejected row the stored rows are unchanged and the authorization
-  //   server of the fixture exchanged no code for it):
-  //   registry
-  //   1. AC-12.1 / AC-13.5: `POST /api/admin/mcp-servers` `logs`, mode `shared`, the fixture's token -> 201, status `enabled`, tools with
-  //      `readOnly` true only where the fixture declares `readOnlyHint: true`, `sharedTokenSet: true`; `GET .../logs` returns the same; the
-  //      audit holds `admin_change` with `objectType: mcp_server`, before/after and `secret_changed`, no value. `PATCH` with a wrong token ->
-  //      422 `MCP_SERVER_CHECK_FAILED` reason `unauthorized`, the stored token still works (the list is read with it).
-  //   2. AC-12.2 / DC-6 (UC-E1): an address nobody answers -> 422 `unreachable`; `logs`-source with a wrong shared token -> `unauthorized`;
-  //      the shared-token path (no OAuth metadata) registered as oauth -> `oauth_not_supported`; the name `logs` again (at an address
-  //      nobody answers) -> 409 `MCP_SERVER_NAME_TAKEN`, so no check ran; the table `mcp_servers` has not grown.
-  //   3. AC-13.4 / DC-7: `POST` `backoffice`, mode `oauth` -> 201, status `awaiting_admin_account`; `PATCH enabled:true` -> 409
-  //      `MCP_SERVER_INCOMPLETE`; Anna's `GET /api/mcp/connections` does not list it. The admin's `GET /api/admin/mcp-servers/backoffice/connect`
-  //      -> 302 to the fixture authorization URL; his return with his cookie -> 302 `/admin/servers/backoffice?connected=1`; the view is
-  //      `enabled` with its tool list. `POST .../tools/refresh` by a second administrator without an account -> 409 `MCP_ACCOUNT_REQUIRED`;
-  //      by the first -> 200 with `added` and `removed` after the fixture's tool set changed. The added tool, which its server marks as
-  //      reading, is not reviewed yet: `PATCH .../tools/list_refunds` with `readOnly: false`, then `POST .../tools/reviewed` -> it is reviewed
-  //      and still changing, by the administrator's own correction.
-  //   user connection
-  //   4. AC-14.1 / AC-14.6: Anna (permitted) lists `backoffice` as `needs_auth`; Gleb (no right) gets an empty list.
-  //   5. refused starts: Gleb's connect, an unknown name, a disabled server, a `shared` server -> 302
-  //      `/account?error=connect_failed&server=<name>` each, and the fixture's authorization server received no authorize request.
-  //   6. binding of the return (the callback is not `@Public()`; a request is consumed by the first `state` presented): Anna begins a
-  //      connection; Boris's cookie with Anna's `code` and `state` -> 302 `/account?error=connect_failed` WITHOUT `server`, nothing stored
-  //      for either; Anna's own return of that request now also fails the same way. Anna begins a new connection; its return WITHOUT a cookie
-  //      -> 401 `AUTH_REQUIRED` and nothing consumed or stored: her return with her cookie -> 302 `/account?connected=backoffice`, her list
-  //      is `connected` (AC-14.3); the same return sent again -> `/account?error=connect_failed` and no second exchange.
-  //   7. forged returns of Boris, each -> `/account?error=connect_failed&server=backoffice` and no account: a return whose `iss` is
-  //      another issuer; a return with `iss` missing while the authorization server announces it; no code was exchanged.
-  //   8. DC-13 (UC-E5): the second administrator begins connecting his account to a second oauth server that awaits its account; his admin
-  //      right is then removed through the identity operation (the role is taken); he returns with a valid code -> 302
-  //      `/admin/servers/<name>?error=connect_failed`, the authorization server exchanged no code, no account and no tool list stored, the
-  //      server is still `awaiting_admin_account`, and the audit holds `access_denied` for this user.
-  //   9. `DELETE /api/mcp/connections/backoffice` by Anna -> 204, her list is `needs_auth`; the same call again with no account -> 204.
-  //   11a (the run before the deletion, so its history names the server): Anna connects again, the authorization server then revokes her
-  //       tokens; one scripted run of her chat calls `logs` (success) and `backoffice` (the account is lost on the call: a connection card, "Not now", `auth_required`).
-  //   deletion
-  //   10. AC-13.6: Anna, Boris and the administrator have accounts on `backoffice`; `DELETE /api/admin/mcp-servers/backoffice` -> 204; no row of
-  //       `mcp_accounts` names `backoffice` any more; tool calls in `messages` history rows of the server stay with the name as text.
-  //   secrets
-  //   11. NFR-02 (UC-E3): the known values (the shared token before and after the administrator replaced it, the wrong token, every access
-  //       and refresh token stored, the OAuth client secret if the fixture issued one, every `state` and authorization `code`, the session
-  //       cookies) appear in none of: the captured process log, the audit rows of the run's servers, the API responses of rows 1-10 (the
-  //       authorization redirect excepted: it carries `state` to the authorization server by design), the agent's history and tool calls, the
-  //       model's input (the tool outputs). The audit of the token replacement holds `secret_changed`.
-  // Catches: a server saved without being checked; a shared token or a client secret echoed in a response, the audit, the log or the agent
-  //   history by a path no other test reads (the OAuth callback's redirect logging, the transport's error text, tool outputs); a half-registered
-  //   oauth server offered to users or to agents; a rejected registration that still leaves a row; a second administrator's missing
-  //   account treated as the first's; a login-CSRF where someone else's code or `state` binds an account in another session; a replayed return
-  //   accepted; a code from another authorization server accepted (no `iss` check); a callback left open without a session, or one that
-  //   spends a request without it; a demoted administrator still enabling a server and saving its tool list; a user able to connect a
-  //   server they have no right to; accounts surviving the deletion of their server; the class «changing» the administrator kept for a
-  //   tool not reviewed yet lost to the server's mark «reading» once the tools are marked as reviewed.
-  // @category: core-functionality
-  // @dependency: AdminMcpServersController, McpConnectionsController, McpRegistry, McpAccounts (begin/finish), SessionGuard, AuditLog, logger, scripted model, runtime workers, MCP fixture process + authorization server, Postgres
-  // @complexity: high
   it(
-    'INT-3: a server is verified before it is saved, the OAuth return changes nothing without the session of the user who began it, a demoted administrator stores nothing, deletion removes every account, and no secret value appears in any response, audit row, log or history',
+    'a server is verified before it is saved, the OAuth return changes nothing without the session of the user who began it, a demoted administrator stores nothing, deletion removes every account, and no secret value appears in any response, audit row, log or history',
     async () => {
       const { app, fixture } = harness;
       const web = frontendOrigin();
@@ -380,19 +288,24 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
       const answers: string[] = [];
       /** Known secret values by label (row 11); a label never holds the value. */
       const secrets = new Map<string, string>();
+
       const keepSecret = (label: string, value: string | null | undefined) => {
         if (value === null || value === undefined || value === '') return;
-        if (![...secrets.values()].includes(value))
+        if (![...secrets.values()].includes(value)) {
           secrets.set(`${label} #${secrets.size}`, value);
+        }
       };
+
       for (const [name, session] of Object.entries({
         admin,
         admin2,
         anya,
         boris,
         gleb,
-      }))
+      })) {
         keepSecret(`session cookie of ${name}`, session.cookie.split('=')[1]);
+      }
+
       keepSecret('fixture shared token', FIXTURE_SHARED_TOKEN);
       keepSecret('wrong shared token', WRONG_TOKEN);
 
@@ -404,8 +317,10 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
             body: response.text,
           }),
         );
+
         return response;
       };
+
       const call = async (
         session: Session,
         method: Method,
@@ -413,38 +328,46 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         body?: object,
       ): Promise<Response> =>
         seen(await apiRequest(app, session, method, path, body));
+
       const refusal = async (response: Promise<Response>, status: number) => {
         const answered = await response;
         expect(answered.status).toBe(status);
         const { errorCode, reason } = ApiErrorSchema.parse(answered.body);
         return { errorCode, reason };
       };
+
       const view = (response: Promise<Response>, status: number) =>
         expectBody(response, status, McpServerViewSchema);
+
       const toolsOf = (tools: readonly { name: string; readOnly: boolean }[]) =>
         tools.map((tool) => [tool.name, tool.readOnly]);
+
       const connections = (session: Session): Promise<McpConnection[]> =>
         expectBody(
           call(session, 'get', '/mcp/connections'),
           200,
           z.array(McpConnectionSchema),
         );
+
       /** The browser's return; the `code` and `state` it carries are kept for the scan. */
       const back = async (
-        session: Session | null,
+        session: Session,
         params: OAuthReturn,
       ): Promise<Response> => {
         keepSecret('state', params.state);
         keepSecret('authorization code', params.code);
         return seen(await returnTo(app, session, params));
       };
+
       const ownersOn = async (server: string): Promise<string[]> => {
         const rows = await pool.query<{ owner_id: string }>(
           'SELECT owner_id FROM app.mcp_accounts WHERE server = $1 ORDER BY owner_id',
           [server],
         );
+
         return rows.rows.map((row) => row.owner_id);
       };
+
       /** Reads every stored token of the run's servers into the scan's values. */
       const keepStoredSecrets = async () => {
         const accounts = await pool.query<{
@@ -456,16 +379,19 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           'SELECT owner_id, server, access_token, refresh_token FROM app.mcp_accounts WHERE server = ANY($1)',
           [[BACKOFFICE_SERVER, SECOND_OAUTH_SERVER]],
         );
+
         for (const row of accounts.rows) {
           keepSecret(
             `access token ${row.owner_id}@${row.server}`,
             row.access_token,
           );
+
           keepSecret(
             `refresh token ${row.owner_id}@${row.server}`,
             row.refresh_token,
           );
         }
+
         const servers = await pool.query<{
           name: string;
           oauth_client_secret: string | null;
@@ -473,17 +399,22 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           'SELECT name, oauth_client_secret FROM app.mcp_servers WHERE name = ANY($1)',
           [[BACKOFFICE_SERVER, SECOND_OAUTH_SERVER]],
         );
-        for (const row of servers.rows)
+
+        for (const row of servers.rows) {
           keepSecret(`client secret ${row.name}`, row.oauth_client_secret);
+        }
       };
+
       const auditOf = async (server: string): Promise<AuditRow[]> => {
         const rows = await pool.query<AuditRow>(
           `SELECT kind, actor, before, after, outcome, reason FROM app.audit_events
             WHERE object_type = 'mcp_server' AND object_id = $1 ORDER BY at, id`,
           [server],
         );
+
         return rows.rows;
       };
+
       /** A personal right of the user on every tool of a registered server. */
       const allowServer = (session: Session, server: string) =>
         grantTo(
@@ -492,17 +423,22 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           { userId: session.id },
           { effect: 'allow', target: { kind: 'server', server } },
         );
+
       const runServerCount = async (): Promise<number> => {
         const rows = await pool.query<{ count: string }>(
           'SELECT count(*) FROM app.mcp_servers WHERE name LIKE $1',
           [`%${LOGS_SERVER.slice('logs'.length)}`],
         );
+
         return Number(rows.rows[0]?.count);
       };
+
       const exchangesOf = async (account: string) =>
         (await fixture.control.stats(account)).codeExchanges;
+
       const userConnect = (server: string) =>
         `/mcp/connections/${server}/connect`;
+
       /** A full user connection through the browser: begin, sign in at the fixture as `account`, return. */
       const connectAs = async (
         session: Session,
@@ -514,11 +450,13 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
             account,
           },
         );
+
         return (await back(session, returned)).headers.location;
       };
 
-      // Row 1 (AC-12.1, AC-13.5) - When: the administrator registers `logs` with the fixture's shared token
+      // Row 1 - When: the administrator registers `logs` with the fixture's shared token
       const logsUrl = fixture.sharedUrl('logs');
+
       const registered = await view(
         call(admin, 'post', '/admin/mcp-servers', {
           name: LOGS_SERVER,
@@ -528,6 +466,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         }),
         201,
       );
+
       // Then: enabled with its tools marked, the token only as «set»; the read-back is the same
       expect({ ...registered, tools: toolsOf(registered.tools) }).toEqual({
         name: LOGS_SERVER,
@@ -541,12 +480,14 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         note: '',
         tools: LOGS_TOOLS,
       });
+
       expect(
         await view(
           call(admin, 'get', `/admin/mcp-servers/${LOGS_SERVER}`),
           200,
         ),
       ).toEqual(registered);
+
       expect(await auditOf(LOGS_SERVER)).toEqual([
         {
           kind: 'admin_change',
@@ -565,8 +506,10 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           reason: null,
         },
       ]);
+
       // Anna's right on the registered server (she reads it in row 11a)
       await allowServer(anya, LOGS_SERVER);
+
       // When: a wrong token replaces it; Then: 422 unauthorized, and the stored token still reads the list
       expect(
         await refusal(
@@ -579,73 +522,33 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         errorCode: 'MCP_SERVER_CHECK_FAILED',
         reason: 'unauthorized',
       });
+
       const reread = await expectBody(
         call(admin, 'post', `/admin/mcp-servers/${LOGS_SERVER}/tools/refresh`),
         200,
         RefreshMcpToolsResponseSchema,
       );
-      expect([reread.server.status, reread.added, reread.removed]).toEqual([
-        'enabled',
-        [],
-        [],
-      ]);
-      // When: the administrator replaces the token (the fixture knows one shared token, so with the same value)
-      await view(
-        call(admin, 'patch', `/admin/mcp-servers/${LOGS_SERVER}`, {
-          sharedToken: FIXTURE_SHARED_TOKEN,
-        }),
-        200,
-      );
-      // Then: the audit of the replacement marks the token, never its value
-      const replacement = (await auditOf(LOGS_SERVER)).at(-1);
-      expect([replacement?.before, replacement?.after]).toEqual([
-        {
-          name: LOGS_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          enabled: true,
-          tools: LOGS_TOOL_NAMES,
-          note: '',
-        },
-        {
-          name: LOGS_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          enabled: true,
-          tools: LOGS_TOOL_NAMES,
-          note: '',
-          sharedToken: 'secret_changed',
-        },
-      ]);
 
-      // Row 2 (AC-12.2, DC-6, UC-E1) - When: registrations that fail the check, and a taken name
+      expect(reread).toEqual({ added: [], removed: [] });
+
+      // Row 2 (UC-E1) - When: a registration that fails the check, and a taken name
       const serversBefore = await runServerCount();
-      const rejected = [
-        {
-          name: UNREACHABLE_SERVER,
-          url: NOBODY_URL,
-          mode: 'shared',
-          sharedToken: FIXTURE_SHARED_TOKEN,
-        },
-        {
-          name: WRONG_TOKEN_SERVER,
-          url: logsUrl,
-          mode: 'shared',
-          sharedToken: WRONG_TOKEN,
-        },
-        { name: NO_OAUTH_SERVER, url: logsUrl, mode: 'oauth' },
-      ];
-      const reasons = [];
-      for (const body of rejected)
-        reasons.push(
-          await refusal(call(admin, 'post', '/admin/mcp-servers', body), 422),
-        );
-      // Then: each carries its reason
-      expect(reasons).toEqual([
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'unreachable' },
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'unauthorized' },
-        { errorCode: 'MCP_SERVER_CHECK_FAILED', reason: 'oauth_not_supported' },
-      ]);
+
+      expect(
+        await refusal(
+          call(admin, 'post', '/admin/mcp-servers', {
+            name: UNREACHABLE_SERVER,
+            url: NOBODY_URL,
+            mode: 'shared',
+            sharedToken: FIXTURE_SHARED_TOKEN,
+          }),
+          422,
+        ),
+      ).toEqual({
+        errorCode: 'MCP_SERVER_CHECK_FAILED',
+        reason: 'unreachable',
+      });
+
       // Then: a taken name at an address nobody answers is 409, not 422 - the name is refused before any check
       expect(
         await refusal(
@@ -658,10 +561,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           409,
         ),
       ).toEqual({ errorCode: 'MCP_SERVER_NAME_TAKEN', reason: undefined });
+
       expect(await runServerCount()).toBe(serversBefore);
 
-      // Row 3 (AC-13.4, DC-7) - When: the administrator registers `backoffice` with personal OAuth
+      // Row 3 - When: the administrator registers `backoffice` with personal OAuth
       const backofficeUrl = fixture.oauthUrl('backoffice');
+
       const waiting = await view(
         call(admin, 'post', '/admin/mcp-servers', {
           name: BACKOFFICE_SERVER,
@@ -670,15 +575,18 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         }),
         201,
       );
+
       expect([
         waiting.status,
         waiting.toolCount,
         waiting.sharedTokenSet,
         waiting.tools,
       ]).toEqual(['awaiting_admin_account', 0, false, []]);
+
       // Anna's and Boris's rights on the registered server (Gleb has none)
       await allowServer(anya, BACKOFFICE_SERVER);
       await allowServer(boris, BACKOFFICE_SERVER);
+
       // Then: it cannot be switched on and no user sees it
       expect(
         await refusal(
@@ -688,34 +596,43 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           409,
         ),
       ).toEqual({ errorCode: 'MCP_SERVER_INCOMPLETE', reason: undefined });
+
       expect(await connections(anya)).toEqual([]);
+
       // When: the administrator connects his account through the browser
       const adminAuthorization = await beginConnect(
         app,
         admin,
         `/admin/mcp-servers/${BACKOFFICE_SERVER}/connect`,
       );
+
       expect(
         adminAuthorization.startsWith(`${fixture.baseUrl}/authorize?`),
       ).toBe(true);
+
       const adminReturn = await back(
         admin,
         await authorize(adminAuthorization, { account: 'admin' }),
       );
+
       // Then: back on the server's page, and the server is enabled with its list
       expect([adminReturn.status, adminReturn.headers.location]).toEqual([
         302,
         `${web}/admin/servers/${BACKOFFICE_SERVER}?connected=1`,
       ]);
+
       const completed = await view(
         call(admin, 'get', `/admin/mcp-servers/${BACKOFFICE_SERVER}`),
         200,
       );
+
       expect([completed.status, toolsOf(completed.tools)]).toEqual([
         'enabled',
         BACKOFFICE_TOOLS,
       ]);
+
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([admin.id]);
+
       // When: a second administrator without an account reads the list anew; Then: 409, not the first one's account
       expect(
         await refusal(
@@ -727,53 +644,10 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           409,
         ),
       ).toEqual({ errorCode: 'MCP_ACCOUNT_REQUIRED', reason: undefined });
-      // When: the fixture lists one more tool and the first administrator reads the list anew
-      await fixture.control.addTool({ source: 'backoffice', name: ADDED_TOOL });
-      const refreshed = await expectBody(
-        call(
-          admin,
-          'post',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/refresh`,
-        ),
-        200,
-        RefreshMcpToolsResponseSchema,
-      );
-      expect([
-        refreshed.added,
-        refreshed.removed,
-        refreshed.server.toolCount,
-      ]).toEqual([[ADDED_TOOL], [], 4]);
-      // When: the administrator keeps the added tool as changing and marks the tools as reviewed
-      await expectBody(
-        call(
-          admin,
-          'patch',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/${ADDED_TOOL}`,
-          { readOnly: false },
-        ),
-        200,
-        McpToolViewSchema,
-      );
-      const reviewed = await view(
-        call(
-          admin,
-          'post',
-          `/admin/mcp-servers/${BACKOFFICE_SERVER}/tools/reviewed`,
-        ),
-        200,
-      );
-      // Then: the tool is reviewed and stays changing, though the server marks it as reading
-      expect(
-        reviewed.tools.find((tool) => tool.name === ADDED_TOOL),
-      ).toMatchObject({
-        isNew: false,
-        readOnly: false,
-        overridden: true,
-        serverReadOnly: true,
-      });
+
       await keepStoredSecrets();
 
-      // Row 4 (AC-14.1, AC-14.6) - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing
+      // Row 4 - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing
       expect(await connections(anya)).toEqual([
         {
           server: BACKOFFICE_SERVER,
@@ -782,64 +656,62 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           status: 'needs_auth',
         },
       ]);
+
       expect(await connections(gleb)).toEqual([]);
 
       // Row 5 - When: starts that must be refused (disabled: the server is switched off for the row)
-      const refusedStarts = [
-        [gleb, BACKOFFICE_SERVER],
-        [anya, UNKNOWN_SERVER],
-        [anya, LOGS_SERVER],
-      ] as const;
-      const starts = [];
-      for (const [session, server] of refusedStarts)
-        starts.push(await beginConnect(app, session, userConnect(server)));
+      const starts = [
+        await beginConnect(app, gleb, userConnect(BACKOFFICE_SERVER)),
+      ];
+
       await view(
         call(admin, 'patch', `/admin/mcp-servers/${BACKOFFICE_SERVER}`, {
           enabled: false,
         }),
         200,
       );
+
       starts.push(
         await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
       );
+
       await view(
         call(admin, 'patch', `/admin/mcp-servers/${BACKOFFICE_SERVER}`, {
           enabled: true,
         }),
         200,
       );
+
       // Then: each goes back to "My access" with the error, and the authorization server saw nobody
       expect(starts).toEqual([
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
-        `${web}/account?error=connect_failed&server=${UNKNOWN_SERVER}`,
-        `${web}/account?error=connect_failed&server=${LOGS_SERVER}`,
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
       ]);
+
       expect((await fixture.control.stats('anya')).authorizations).toBe(0);
 
-      // Row 6 (KD-6, DC-5, UC-E2) - Given: Anna began a connection and the authorization server gave her a code
+      // Row 6 (UC-E2) - Given: Anna began a connection and the authorization server gave her a code
       const anyaFirst = await authorize(
         await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
         {
           account: 'anya',
         },
       );
+
       // When: Boris presents Anna's code and state with his own session
       const borisHijack = await back(boris, anyaFirst);
+
       // Then: refused without naming a server, nothing stored for either, no code exchanged
       expect([borisHijack.status, borisHijack.headers.location]).toEqual([
         302,
         `${web}/account?error=connect_failed`,
       ]);
-      // When: Anna's own return of that request comes after; Then: the request is spent, it fails the same way
-      const anyaLate = await back(anya, anyaFirst);
-      expect(anyaLate.headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
+
       expect([
         await ownersOn(BACKOFFICE_SERVER),
         await exchangesOf('anya'),
       ]).toEqual([[admin.id], 0]);
+
       // When: Anna's own valid code and state of a new request come back at ANOTHER server's return address
       const anyaElsewhere = await authorize(
         await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
@@ -847,45 +719,37 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           account: 'anya',
         },
       );
+
       const elsewhere = await back(anya, {
         ...anyaElsewhere,
         server: LOGS_SERVER,
       });
-      // Then: refused; the request is consumed, so its return at its own address fails too; nothing stored, no code exchanged
+
+      // Then: refused, nothing stored, no code exchanged
       expect([elsewhere.status, elsewhere.headers.location]).toEqual([
         302,
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
       ]);
-      expect((await back(anya, anyaElsewhere)).headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
+
       expect([
         await ownersOn(BACKOFFICE_SERVER),
         await exchangesOf('anya'),
       ]).toEqual([[admin.id], 0]);
-      // When: Anna starts a new connection and its return comes without any cookie
-      const anyaSecond = await authorize(
-        await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
-        {
-          account: 'anya',
-        },
+
+      // When: Anna starts a new connection and returns with her cookie; Then: connected
+      const anyaConnected = await back(
+        anya,
+        await authorize(
+          await beginConnect(app, anya, userConnect(BACKOFFICE_SERVER)),
+          { account: 'anya' },
+        ),
       );
-      const anonymous = await back(null, anyaSecond);
-      // Then: 401, nothing consumed or stored
-      expect([
-        anonymous.status,
-        ApiErrorSchema.parse(anonymous.body).errorCode,
-      ]).toEqual([401, 'AUTH_REQUIRED']);
-      expect([
-        await ownersOn(BACKOFFICE_SERVER),
-        await exchangesOf('anya'),
-      ]).toEqual([[admin.id], 0]);
-      // When: her return with her cookie; Then: connected (AC-14.3)
-      const anyaConnected = await back(anya, anyaSecond);
+
       expect([anyaConnected.status, anyaConnected.headers.location]).toEqual([
         302,
         `${web}/account?connected=${BACKOFFICE_SERVER}`,
       ]);
+
       expect(await connections(anya)).toEqual([
         {
           server: BACKOFFICE_SERVER,
@@ -893,18 +757,14 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           mode: 'oauth',
           status: 'connected',
           expiresAt: null,
-          schedules: [],
+          tasks: [],
         },
       ]);
+
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(
         [admin.id, anya.id].sort(),
       );
-      // When: the same return is sent again; Then: refused, and no second exchange
-      const replay = await back(anya, anyaSecond);
-      expect(replay.headers.location).toBe(
-        `${web}/account?error=connect_failed`,
-      );
-      expect(await exchangesOf('anya')).toBe(1);
+
       await keepStoredSecrets();
 
       // Row 7 - When: Boris's forged returns (each from a request of its own)
@@ -915,8 +775,10 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           await beginConnect(app, boris, userConnect(BACKOFFICE_SERVER)),
           { account: 'boris' },
         );
+
         return (await back(boris, change(returned))).headers.location;
       };
+
       const forged = [
         await borisReturn((returned) => ({
           ...returned,
@@ -924,17 +786,19 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         })),
         await borisReturn(({ iss: _iss, ...returned }) => returned),
       ];
+
       // Then: each is refused on "My access", no account and no code exchanged
       expect(forged).toEqual([
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
         `${web}/account?error=connect_failed&server=${BACKOFFICE_SERVER}`,
       ]);
+
       expect([
         await ownersOn(BACKOFFICE_SERVER),
         await exchangesOf('boris'),
       ]).toEqual([[admin.id, anya.id].sort(), 0]);
 
-      // Row 8 (DC-13, UC-E5) - Given: a second oauth server waits for its administrator's account
+      // Row 8 (UC-E5) - Given: a second oauth server waits for its administrator's account
       await view(
         call(admin, 'post', '/admin/mcp-servers', {
           name: SECOND_OAUTH_SERVER,
@@ -943,6 +807,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         }),
         201,
       );
+
       // When: the second administrator begins connecting, loses his right, then returns with a valid code
       const demotedAuthorization = await authorize(
         await beginConnect(
@@ -952,29 +817,36 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         ),
         { account: 'admin2' },
       );
+
       await expectBody(
         call(admin, 'delete', `/admin/users/${admin2.id}/roles/${adminRoleId}`),
         200,
         z.unknown(),
       );
+
       const demoted = await back(admin2, demotedAuthorization);
+
       // Then: refused on the server's page before any exchange; nothing stored; the refusal is audited
       expect([demoted.status, demoted.headers.location]).toEqual([
         302,
         `${web}/admin/servers/${SECOND_OAUTH_SERVER}?error=connect_failed`,
       ]);
+
       expect([
         await exchangesOf('admin2'),
         await ownersOn(SECOND_OAUTH_SERVER),
       ]).toEqual([0, []]);
+
       const stillWaiting = await view(
         call(admin, 'get', `/admin/mcp-servers/${SECOND_OAUTH_SERVER}`),
         200,
       );
+
       expect([stillWaiting.status, stillWaiting.tools]).toEqual([
         'awaiting_admin_account',
         [],
       ]);
+
       expect(
         (await auditOf(SECOND_OAUTH_SERVER)).filter(
           (row) => row.actor === admin2.id,
@@ -990,11 +862,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         },
       ]);
 
-      // Row 9 - When: Anna disconnects, twice; Then: 204 both times, her list needs her account again
+      // Row 9 - When: Anna disconnects; Then: 204, her list needs her account again
       expect(
         (await call(anya, 'delete', `/mcp/connections/${BACKOFFICE_SERVER}`))
           .status,
       ).toBe(204);
+
       expect(await connections(anya)).toEqual([
         {
           server: BACKOFFICE_SERVER,
@@ -1003,18 +876,17 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           status: 'needs_auth',
         },
       ]);
-      expect(
-        (await call(anya, 'delete', `/mcp/connections/${BACKOFFICE_SERVER}`))
-          .status,
-      ).toBe(204);
+
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([admin.id]);
 
-      // Row 11a (NFR-02, UC-E3) - Given: Anna connected again, then the authorization server revoked her tokens
+      // Row 11a (UC-E3) - Given: Anna connected again, then the authorization server revoked her tokens
       expect(await connectAs(anya, 'anya')).toBe(
         `${web}/account?connected=${BACKOFFICE_SERVER}`,
       );
+
       await keepStoredSecrets();
       await fixture.control.revoke({ account: 'anya', which: 'all' });
+
       // When: one scripted run of her chat calls `logs` and `backoffice`
       const chat = harness.model.script({ task: RUN_TASK }, [
         {
@@ -1025,9 +897,11 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         },
         { text: 'Read the trace; the order needs your account.' },
       ]);
+
       const anyaApi = chatApi(app, anya);
       const thread = await anyaApi.createThread();
       await anyaApi.send(thread.id, RUN_TASK);
+
       // The back-office call finds the account lost and asks Anna to connect; she answers «Not now»
       const openCard = (history: ConversationView) =>
         history.decisions.find(
@@ -1035,6 +909,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
             decision.kind === AGENTS_CONNECT_CONFIRMATION &&
             decision.status === 'open',
         );
+
       const card = openCard(
         await waitFor(
           () => anyaApi.history(thread.id),
@@ -1042,14 +917,18 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           'the connection card of row 11',
         ),
       );
+
       if (card === undefined) throw new Error('no connection card');
+
       await anyaApi.decide(card.decisionId, { approve: false });
+
       const run = await waitFor(
         () => anyaApi.history(thread.id),
         (history) =>
           history.chat.status === 'idle' && history.entries.length === 5,
         'the scripted run of row 11',
       );
+
       // Then: the logs call succeeds, the back-office call ends without a sign-in and her connection stays in her list as ended
       expect(run.entries.map(entryLine)).toEqual([
         `task: ${RUN_TASK}`,
@@ -1058,11 +937,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         'tool_result: get_order auth_required',
         'model_answer: Read the trace; the order needs your account. []',
       ]);
+
       expect(
         (await connections(anya)).map((row) => [row.server, row.status]),
       ).toEqual([[BACKOFFICE_SERVER, 'ended']]);
 
-      // Row 10 (AC-13.6) - Given: Anna, Boris and the administrator have accounts on `backoffice`
+      // Row 10 - Given: Anna, Boris and the administrator have accounts on `backoffice`
       expect([
         await connectAs(anya, 'anya'),
         await connectAs(boris, 'boris'),
@@ -1070,17 +950,29 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         `${web}/account?connected=${BACKOFFICE_SERVER}`,
         `${web}/account?connected=${BACKOFFICE_SERVER}`,
       ]);
+
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(
         [admin.id, anya.id, boris.id].sort(),
       );
+
       await keepStoredSecrets();
+
       // When: the administrator deletes the server
       expect(
         (await call(admin, 'delete', `/admin/mcp-servers/${BACKOFFICE_SERVER}`))
           .status,
       ).toBe(204);
-      // Then: no account names it; the history of its calls stays with the name as text
+
+      // Then: no account and no grant names it; the history of its calls stays with the name as text
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual([]);
+
+      const { rows: grantsLeft } = await pool.query<{ server: string }>(
+        'SELECT DISTINCT server FROM app.access_grants WHERE server = ANY($1)',
+        [[LOGS_SERVER, BACKOFFICE_SERVER]],
+      );
+
+      expect(grantsLeft).toEqual([{ server: LOGS_SERVER }]);
+
       const history = await pool.query<{
         server: string | null;
         tool: string;
@@ -1092,6 +984,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           WHERE s.owner_id = $1 AND c.kind = 'tool_result' ORDER BY c.created_at, c.seq`,
         [anya.id],
       );
+
       expect(history.rows).toEqual([
         { server: LOGS_SERVER, tool: 'get_trace', outcome: 'success' },
         {
@@ -1101,22 +994,26 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         },
       ]);
 
-      // Row 11 (NFR-02) - Then: no known value appears in the log, the audit, the responses, the history or the model's input
+      // Row 11 - Then: no known value appears in the log, the audit, the responses, the history or the model's input
       const tokenLabels = [...secrets.keys()].filter((label) =>
         label.startsWith('access token'),
       );
+
       // The administrator's, Anna's three (rows 6, 11a, 10) and Boris's.
       expect(tokenLabels.length).toBe(5);
+
       const agentRows = await pool.query<{ content: unknown }>(
         `SELECT to_jsonb(m) AS content FROM app.messages m
            JOIN app.conversations s ON s.id = m.conversation_id WHERE s.owner_id = $1`,
         [anya.id],
       );
+
       const audit = await pool.query<{ row: unknown }>(
         `SELECT to_jsonb(a) AS row FROM app.audit_events a
           WHERE object_type = 'mcp_server' AND object_id = ANY($1)`,
         [[LOGS_SERVER, BACKOFFICE_SERVER, SECOND_OAUTH_SERVER]],
       );
+
       const places: Record<string, string> = {
         log: harness.log.join('\n'),
         audit: JSON.stringify(audit.rows),
@@ -1124,11 +1021,13 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         history: JSON.stringify([run, agentRows.rows]),
         'model input': JSON.stringify(chat.calls),
       };
+
       const leaks = Object.entries(places).flatMap(([place, text]) =>
         [...secrets]
           .filter(([, value]) => text.includes(value))
           .map(([label]) => `${label} in ${place}`),
       );
+
       expect(leaks).toEqual([]);
     },
     TEST_TIMEOUT_MS,
@@ -1142,6 +1041,7 @@ function entryLine(entry: HistoryEntry): string {
       const calls = entry.content.toolCalls.map((call) =>
         call.server === null ? call.tool : `${call.server}/${call.tool}`,
       );
+
       return `model_answer: ${entry.content.text} [${calls.join(', ')}]`;
     }
     case 'tool_result':

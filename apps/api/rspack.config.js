@@ -29,6 +29,7 @@ export default (defaults, rspack) => ({
         /^[.#]/.test(request) ||
         path.isAbsolute(request) ||
         request.startsWith('@overture-os/');
+
       // `module-import` keeps a static import static and a dynamic `import()` lazy.
       return bundled ? callback() : callback(null, `module-import ${request}`);
     },

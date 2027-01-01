@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
+
 import { watchOtherUser } from './other-user-watch';
 
 const stops: (() => void)[] = [];
@@ -9,6 +10,7 @@ function openTab() {
   const currentUser = createStore<{ user: { id: string } | null }>(() => ({
     user: null,
   }));
+
   const onOtherUser = vi.fn();
   stops.push(watchOtherUser({ currentUser, onOtherUser }));
   return {

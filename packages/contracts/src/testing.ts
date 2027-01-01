@@ -1,46 +1,49 @@
 import {
-  AGENTS_TOOL_CONFIRMATION,
+  AgentContentSchema,
+  AgentNodeSchema,
   AgentPageViewSchema,
+  AGENTS_TOOL_CONFIRMATION,
   AgentViewSchema,
+  BackgroundScriptSchema,
   CatalogModelSchema,
   ConfirmationSchema,
   ConversationMatchSchema,
   ConversationSearchResponseSchema,
   ConversationViewSchema,
   CurrentUserSchema,
+  DeepAgentContentSchema,
   HistoryEntrySchema,
-  ModelProviderViewSchema,
-  ThreadSummarySchema,
+  LIBRARY_RECORD_CONFIRMATION,
+  LibraryRecordCardSchema,
   modelProvider,
+  ModelProviderViewSchema,
+  PendingMessageSchema,
+  RecordSummarySchema,
+  ThreadListResponseSchema,
+  ThreadSummarySchema,
+  type AgentContent,
+  type AgentNode,
   type AgentPageView,
   type AgentView,
+  type BackgroundScript,
   type CatalogModel,
   type Confirmation,
   type ConversationMatch,
   type ConversationSearchResponse,
   type ConversationView,
   type CurrentUser,
+  type DeepAgentContent,
+  type FileSummary,
   type HistoryEntry,
+  type LibraryRecordCard,
+  type McpConnection,
+  type ModelPrice,
   type ModelProviderView,
   type MyModel,
-  type ThreadSummary,
-  ThreadListResponseSchema,
-  AgentNodeSchema,
-  PendingMessageSchema,
-  LibraryRecordCardSchema,
-  LIBRARY_RECORD_CONFIRMATION,
-  BackgroundScriptSchema,
-  AgentContentSchema,
-  type ThreadListResponse,
-  type AgentNode,
   type PendingMessage,
-  type LibraryRecordCard,
-  type BackgroundScript,
-  type AgentContent,
-  DeepAgentContentSchema,
-  RecordSummarySchema,
-  type DeepAgentContent,
   type RecordSummary,
+  type ThreadListResponse,
+  type ThreadSummary,
 } from './index';
 
 // Each fixture passes its schema; times derive from FIXTURE_TIME.
@@ -88,7 +91,6 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     hasPassword: true,
     language: null,
     trainOwn: false,
-    trainingCapUsd: 2,
     managePlugins: false,
     notificationLevel: 'all',
     theme: null,
@@ -99,6 +101,10 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     createdAt: '2100-01-01T00:00:00.000Z',
     newsSeenId: null,
     tourDone: true,
+    assistant: {
+      threadId: '00000000-0000-4000-8000-0000000000a5',
+      name: null,
+    },
     ...overrides,
   });
 }
@@ -108,7 +114,7 @@ const FIXTURE_MODEL = 'claude-haiku-4-5';
 const FIXTURE_RECORD_MODEL = 'anthropic/claude-haiku-4-5';
 
 /** An agent as the API returns it: a working child of the root `root` in thread `t1`. */
-export function agentView(
+function agentView(
   overrides: Partial<AgentView> & Pick<AgentView, 'agentId'>,
 ): AgentView {
   return AgentViewSchema.parse({
@@ -117,7 +123,6 @@ export function agentView(
     depth: 1,
     name: 'researcher',
     origin: null,
-    firstRun: false,
     description: 'Agent',
     model: FIXTURE_MODEL,
     status: 'working',
@@ -137,7 +142,8 @@ type FixtureEntryKind =
   | 'child_report'
   | 'model_answer'
   | 'tool_result'
-  | 'event';
+  | 'event'
+  | 'notice';
 
 type EntryContent<K extends FixtureEntryKind> = Extract<
   HistoryEntry,
@@ -148,7 +154,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   task: {
     text: 'Task',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -156,7 +161,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   user_message: {
     text: 'Message',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -194,6 +198,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     sources: [],
   },
   event: { event: 'interrupted', reason: null, model: null },
+  notice: { text: 'Notice' },
 };
 
 /** A history entry of `kind` at `seq`, stamped `seq` seconds after FIXTURE_TIME; `content` overrides the defaults. */
@@ -235,6 +240,8 @@ export function agentPageView(
     children: [],
     scripts: [],
     training: null,
+    cli: null,
+    delayed: [],
     ...rest,
   });
 }
@@ -254,6 +261,7 @@ export function threadSummary(
     pinned: false,
     sectionId: null,
     archivedAt: null,
+    executor: null,
     ...overrides,
   });
 }
@@ -279,6 +287,7 @@ export function conversationView(
       waitReason: null,
       contextTokens: null,
       compactionThreshold: 180_000,
+      cli: null,
       costUsd: 0,
     },
     entries: [],
@@ -295,6 +304,7 @@ export function conversationView(
       ...(overrides.entries ?? []).map((entry) => entry.seq),
     ),
     trackerTask: null,
+    trackerTasks: [],
     unavailableMentions: [],
     starredSeqs: [],
     delayed: [],
@@ -347,9 +357,7 @@ export function confirmation(overrides: CardOverrides): Confirmation {
 /** What a chat model added without capabilities shows in "My access". */
 export const PLAIN_MY_MODEL = {
   reasoningLevels: [],
-  vision: false,
   toolCalling: true,
-  contextWindowTokens: null,
   description: null,
   main: false,
 } satisfies Partial<MyModel>;
@@ -428,6 +436,7 @@ export function threadList(
     sections: [],
     nextCursor,
     counts: null,
+    assistant: null,
   });
 }
 
@@ -454,7 +463,7 @@ export function pendingMessage(
 }
 
 /**
- * An open record card of the chat (`library.record`, deep-agents DA-11): the conversation's root `root` asks to
+ * An open record card of the chat: the conversation's root `root` asks to
  * `{action}_record`; the arguments are the record's id and the definition after the change, as the model wrote them.
  */
 export function recordConfirmation(
@@ -462,8 +471,10 @@ export function recordConfirmation(
   overrides: CardOverrides,
 ): Confirmation {
   const content = LibraryRecordCardSchema.parse(card);
+
   const recordId =
     content.action === 'create' ? {} : { recordId: content.recordId };
+
   return confirmation({
     agentId: 'root',
     description: 'Chat',
@@ -547,7 +558,7 @@ export function recordSummary(
     offerInChat: false,
     builtinKey: null,
     mine: true,
-    author: { id: fixtureId(1), name: 'Anna Smith', disabled: false },
+    author: { id: fixtureId(1), name: 'Anna Smith' },
     audience: { roles: [] },
     plugin: null,
     enabled: null,
@@ -558,4 +569,46 @@ export function recordSummary(
     canDelete: true,
     ...overrides,
   });
+}
+
+/** Prices of a cheap chat model, per million tokens. */
+export const FIXTURE_PRICES = {
+  inputUsdPerMTok: 1,
+  outputUsdPerMTok: 5,
+  cacheWriteUsdPerMTok: 1.25,
+  cacheReadUsdPerMTok: 0.1,
+};
+
+/** `FIXTURE_PRICES` as a model's price with no long-context rates. */
+export const FIXTURE_PRICE: ModelPrice = {
+  prices: FIXTURE_PRICES,
+  longContext: null,
+};
+
+/** `FIXTURE_PRICES` as typed into the model form, with either decimal mark. */
+export const FIXTURE_TYPED_PRICES = {
+  inputUsdPerMTok: '1',
+  outputUsdPerMTok: '5',
+  cacheWriteUsdPerMTok: '1,25',
+  cacheReadUsdPerMTok: '0,1',
+};
+
+export const SENTRY_CONNECTION: McpConnection = {
+  server: 'sentry',
+  url: 'https://mcp.sentry.dev/mcp',
+  mode: 'oauth',
+  status: 'needs_auth',
+};
+
+export const JIRA_CONNECTION: McpConnection = {
+  server: 'jira',
+  url: 'https://jira.example.com/mcp',
+  mode: 'oauth',
+  status: 'connected',
+  expiresAt: null,
+  tasks: [],
+};
+
+export function fileSummary(id: string, name: string): FileSummary {
+  return { id, name, mediaType: 'text/csv', kind: 'text', size: 10 };
 }

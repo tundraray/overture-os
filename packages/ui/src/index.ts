@@ -1,17 +1,96 @@
-export { openBrowserAddress } from './address-confirm';
-export { isListChanged, isNotFound, rereadOnNotFound } from './admin-errors';
 export {
+  accountRules,
+  type AccountValues,
+  type AppLinkProps,
+  type AppNotifications,
+  type AppPlatform,
+  AppPlatformContext,
+  builtinName,
+  builtinRoleName,
+  catalogueReadiness,
+  cn,
+  failedText,
+  fieldErrorText,
+  type FieldRuleKey,
+  fileSettingsRules,
+  focusShellTarget,
+  foldForMatch,
+  formatListTime,
+  formatQuota,
+  formats,
+  type Formatter,
+  grantRules,
+  type GrantValues,
+  hashFocusTarget,
+  hoursToMinutes,
+  isListChanged,
+  isNotFound,
+  isSaveShortcut,
+  isThemeId,
+  librarySettingsRules,
+  type LibraryTranslator,
+  type McpSignIn,
+  minutesToHours,
+  type ModelListRow,
+  modelListRow,
+  type ModelOption,
+  modelOptions,
+  modelProviderRules,
+  modelRules,
+  type ModelsTranslator,
+  modelUnavailableReason,
+  type ModelValues,
+  noSubscription,
+  openBrowserAddress,
+  type Page,
+  paintTheme,
+  parseDecimal,
+  parseGroupedInteger,
+  parseSidebarOpen,
+  parseSidebarWidth,
+  passwordResetRules,
+  type ProjectFileChoice,
+  type ProjectOnComputer,
+  providerRules,
+  quotaRules,
+  quotaUsdOf,
+  readTheme,
+  rereadOnNotFound,
+  type Resource,
+  roleNameRules,
+  runningAgentsSettingsRules,
+  selfLearningSettingsRules,
+  type SelfLearningSettingsValues,
+  serverNoteRules,
+  serverRules,
+  type ServersTranslator,
+  settingsHeading,
+  sharedTokenRules,
+  signInSettingsRules,
+  type SignInSettingsValues,
+  THEME_ATTRIBUTE,
+  toolCallLabels,
+  toolResultSettingsBodyOf,
+  toolResultSettingsRules,
+  type ToolResultSettingsValues,
+  useAppPath,
+  useAppPlatform,
+  useDebouncedValue,
+  usePagedResource,
+  useRecordDialog,
+  USER_SEARCH_DELAY_MS,
+  useResource,
+  sameSet,
+  unavailable,
+} from './lib';
+export {
+  ActionsMenu,
   AdminForm,
   type AdminFormApi,
   AdminRadioField,
   type AdminRadioOption,
   AdminSelectField,
   AdminTextField,
-  FormWarning,
-  RECORD_TABS,
-  describeRefusal,
-} from './admin-form';
-export {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -19,52 +98,124 @@ export {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from './alert-dialog';
-export { AnswerLinkContext } from './answer-link';
-export {
-  type AppLinkProps,
-  type AppNotifications,
-  type AppPlatform,
-  AppPlatformContext,
-  type ProjectOnComputer,
-  useAppPath,
-  useAppPlatform,
-} from './app-platform';
-export { builtinName, builtinRoleName } from './builtin-name';
-export { Button, buttonVariants } from './button';
-export { Checkbox } from './checkbox';
-export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
-export type { McpSignIn } from './connect-card';
-export {
-  ActionsMenu,
+  AnswerLinkContext,
+  APP_NAME,
+  Button,
+  buttonVariants,
+  CAPTION,
+  Checkbox,
+  ConfirmDialog,
+  type ConfirmDialogProps,
+  Counter,
   DataTable,
   type DataTableColumn,
   type DataTableResult,
   type DataTableRow,
   type DataTableState,
-  LoadError,
-  resourceTableState,
-} from './data-table';
-export {
+  describeRefusal,
   Dialog,
   DialogCloseLabel,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from './dialog';
-export { CAPTION, Counter, textOverflow } from './documents/form-parts';
-export { SCREEN_EDIT, isHeld, leaveThenGo } from './documents/leave-guard';
-export { useSavedShown } from './documents/use-saved-shown';
-export {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from './dropdown-menu';
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+  FormError,
+  FormNote,
+  FormWarning,
+  Input,
+  Label,
+  LoadError,
+  LoginFrame,
+  ModelFieldList,
+  type ModelListState,
+  NO_PASSWORD_MANAGER,
+  orOnFailure,
+  PageContainer,
+  PageFooter,
+  PageLoadError,
+  pageTitle,
+  PasswordField,
+  Popover,
+  PopoverContent,
+  RadioGroup,
+  RadioGroupItem,
+  refusalText,
+  resourceTableMore,
+  resourceTableState,
+  RevealInput,
+  SavingSwitch,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  Skeleton,
+  StateBadge,
+  type StateBadgeState,
+  Switch,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  textOverflow,
+  type ThemeChoice,
+  ThemePicker,
+  Toaster,
+  TokenField,
+  Tooltip,
+  TooltipContent,
+  TooltipIconButton,
+  TooltipProvider,
+  TooltipTrigger,
+  useCopyToClipboard,
+  useFoundAnnouncement,
+  useIsMobile,
+  useSidebar,
+  WidePageLoading,
+} from './elements';
+export {
+  type AdminSidebarNavProps,
+  isHeld,
+  leaveThenGo,
+  type NotificationPermissionState,
+  type NotificationsState,
+  type NotificationsStore,
+  SCREEN_EDIT,
+  type ShellSections,
+  type ShellServices,
+  useAdminRight,
+  useAdminTitles,
+  useConversationName,
+  useShellServices,
+} from './lib/shell';
+export { useSavedShown } from './documents';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';
-export { preprocessMath } from './features/chat/content/markdown-text';
-export { Thread } from './features/chat/thread/thread.aui';
 export { BLANK_SKILL, blankAgent } from './features/library/agent-fields';
 export {
   RecordEditor,
@@ -76,199 +227,23 @@ export { MemoryPage } from './features/library/memory-page';
 export { audienceText } from './features/library/share-dialog';
 export {
   type EditorRecord,
-  type ShownRecord,
   shownInLibrary,
+  type ShownRecord,
 } from './features/library/record-rules';
 export { ChatShell } from './features/shell/chat-shell';
-export {
-  type CreateShellServicesOptions,
-  createShellServices,
-} from './features/shell/create-shell-services';
-export { SIDEBAR_ID } from './features/shell/nav-rail';
+export { createShellServices } from './features/shell/create-shell-services';
 export { sectionOf } from './features/shell/section-list';
 export {
-  SectionScreen,
   hasSectionScreen,
+  SectionScreen,
 } from './features/shell/section-screens';
 export { useOpenPath } from './features/shell/notifications/use-open-path';
-export { shellDocument } from './features/shell/shell-document';
 export { useThreadTitles } from './features/shell/use-thread-titles';
-export { UserMenu } from './features/shell/user-menu';
 export {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSeparator,
-  FieldSet,
-} from './field';
-export { focusShellTarget, hashFocusTarget, settingsHeading } from './focus';
-export { foldForMatch } from './fold-for-match';
-export { FormError, FormNote } from './form-feedback';
-export {
-  type AccountValues,
-  type FieldRuleKey,
-  type GrantValues,
-  type ModelValues,
-  type SelfLearningSettingsValues,
-  type SignInSettingsValues,
-  type ToolResultSettingsValues,
-  accountRules,
-  fieldErrorText,
-  fileSettingsRules,
-  grantRules,
-  hoursToMinutes,
-  librarySettingsRules,
-  minutesToHours,
-  modelProviderRules,
-  modelRules,
-  parseDecimal,
-  parseGroupedInteger,
-  passwordResetRules,
-  providerRules,
-  quotaRules,
-  quotaUsdOf,
-  roleNameRules,
-  runningAgentsSettingsRules,
-  selfLearningSettingsRules,
-  serverNoteRules,
-  serverRules,
-  sharedTokenRules,
-  signInSettingsRules,
-  toolResultSettingsBodyOf,
-  toolResultSettingsRules,
-} from './form-rules';
-export {
-  type Formatter,
-  formatListTime,
-  formatQuota,
-  formats,
-} from './formats';
-export { Input } from './input';
-export { isSaveShortcut } from './keyboard-shortcuts';
-export { Label } from './label';
-export { PageLoadError, WidePageLoading, orOnFailure } from './lazy-screen';
-export type {
-  NotificationPermissionState,
-  NotificationsState,
-  NotificationsStore,
-} from './lib/shell/notifications';
-export {
-  type ShellActions,
-  ShellActionsContext,
-} from './lib/shell/shell-actions';
-export {
-  type ShellServices,
-  ShellServicesContext,
-  useShellServices,
-} from './lib/shell/shell-services';
-export type {
-  AdminSidebarNavProps,
-  ShellSections,
-} from './lib/shell/shell-slots';
-export { useAdminRight } from './lib/shell/use-admin-right';
-export { useAdminTitles } from './lib/shell/use-admin-titles';
-export { LoginFrame } from './login-frame';
-export type { ModelListRow } from './model-list-view';
-export {
-  ModelList,
-  type ModelListState,
-  useFoundAnnouncement,
-} from './model-list';
-export {
-  type ModelOption,
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  modelUnavailableReason,
-} from './model-options';
-export { noSubscription } from './no-subscription';
-export { PageContainer, PageFooter } from './page-container';
-export { PageHeader } from './page-header';
-export { APP_NAME, pageTitle } from './page-title';
-export {
-  NO_PASSWORD_MANAGER,
-  PasswordField,
-  RevealInput,
-} from './password-field';
-export { Popover, PopoverContent } from './popover';
-export { RadioGroup, RadioGroupItem } from './radio-group';
-export { createReadErrors } from './read-errors';
-export { SavingSwitch } from './saving-switch';
-export { RecordPlaceholder } from './record-placeholder';
-export {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
-export { failedText } from './server-text';
-export { ShellLink } from './shell-link';
-export {
-  SIDEBAR_DEFAULT_WIDTH,
-  parseSidebarOpen,
-  parseSidebarWidth,
-} from './shell';
-export { sendFromSeat } from './features/chat/feed/use-feed-runtime';
-export {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from './sidebar-menu';
-export { SidebarProvider, useIsMobile, useSidebar } from './sidebar';
-export { Skeleton } from './skeleton';
-export { StateBadge, type StateBadgeState } from './state-badge';
-export { Switch } from './switch';
-export {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './table';
-export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
-export { Textarea } from './textarea';
-export {
-  THEME_ATTRIBUTE,
-  isThemeId,
-  paintTheme,
-  readTheme,
-} from './theme-change';
-export { ThemePicker, type ThemeChoice } from './theme-picker';
-export { ThreadNotice } from './thread-notice';
-export { Toaster } from './toaster';
-export { TokenField } from './token-field';
-export { TooltipIconButton } from './tooltip-icon-button';
-export {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from './tooltip';
+  PageHeader,
+  RecordPlaceholder,
+  ShellLink,
+  ThreadNotice,
+  useDocumentTitle,
+} from './shared';
 export { uiMessages } from './translations';
-export type {
-  LibraryTranslator,
-  ModelsTranslator,
-  ServersTranslator,
-} from './translators';
-export {
-  type AttentionNotificationsInput,
-  useAttentionNotifications,
-} from './use-attention-notifications';
-export { useCopyToClipboard } from './use-copy-to-clipboard';
-export { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-export { useDocumentTitle } from './use-document-title';
-export {
-  type Page,
-  type Resource,
-  usePagedResource,
-  useResource,
-} from './use-resource';
-export { cn } from './utils';

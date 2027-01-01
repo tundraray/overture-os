@@ -28,6 +28,7 @@ export function isInMcpApp(
 export function isMcpAppMaterial(url: string, initiatorOrigin?: string) {
   const { protocol, host } = new URL(url);
   if (protocol === 'blob:') return url.startsWith(`blob:${initiatorOrigin}/`);
+
   return (
     ['https:', 'wss:'].includes(protocol) &&
     host !== new URL(__SERVER_ORIGIN__).host
@@ -45,9 +46,11 @@ export type FrameRequest = Pick<
  */
 export function openMcpAppNetwork() {
   const network = session.fromPartition('mcp-apps');
+
   network.webRequest.onBeforeRequest(({ url }, reply) =>
     reply({ cancel: !isMcpAppMaterial(url) }),
   );
+
   return (
     request: Request,
     { resourceType, initiatorOrigin }: FrameRequest,
@@ -60,6 +63,7 @@ export function openMcpAppNetwork() {
       // The session sets its own; one set here would need the other site's consent.
       headers.delete('user-agent');
     }
+
     return network.fetch(request, { headers, signal, credentials: 'omit' });
   };
 }

@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { Section } from '@overture-os/contracts';
 import { ConversationSectionsRepository, Db } from '@overture-os/db';
-import { isUuid } from '../../common/is-uuid';
+
+import { httpError, isUuid } from '../../common';
+
 import { sectionOrder } from './section-order';
-import { httpError } from '../../common/api-error';
 
 /**
- * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»;
- * owner-ordered-list.md): create, rename, delete and reorder. Each goes by the user of the session, so a missing,
- * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent (KD-4); the log
+ * The user's sections of his conversation list:
+ * create, rename, delete and reorder. Each goes by the user of the session, so a missing,
+ * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent; the log
  * carries ids and counts, never a name.
  */
 @Injectable()
@@ -38,7 +40,9 @@ export class SectionsService {
     const section = isUuid(sectionId)
       ? await this.sections.rename(sectionId, ownerId, name)
       : undefined;
+
     if (section === undefined) throw httpError('SECTION_NOT_FOUND');
+
     return section;
   }
 
@@ -46,23 +50,27 @@ export class SectionsService {
   async remove(sectionId: string, ownerId: string): Promise<void> {
     const deleted =
       isUuid(sectionId) && (await this.sections.delete(sectionId, ownerId));
+
     if (!deleted) throw httpError('SECTION_NOT_FOUND');
   }
 
   /**
    * Rewrites the positions of every section of the user in one transaction: the listed first in the sent order,
-   * the rest after them in their former order; another's and unknown ids are skipped (DC-3).
+   * the rest after them in their former order; another's and unknown ids are skipped.
    */
   async reorder(ownerId: string, sectionIds: readonly string[]): Promise<void> {
     const order = await this.db.transaction(async () => {
       const current = await this.sections.list(ownerId);
+
       const next = sectionOrder(
         current.map((section) => section.id),
         sectionIds,
       );
+
       await this.sections.writeOrder(ownerId, next);
       return next;
     });
+
     this.logger.info('sections reordered', {
       ownerId,
       sections: order.length,

@@ -1,15 +1,14 @@
+import { tabKey, type PanelTab } from '@overture-os/client';
 import { currentUser } from '@overture-os/contracts/testing';
-import { panelStorageKey, tabKey, type PanelTab } from '@overture-os/client';
 
-/** Given: the conversation's panel was left open on a sub-agent's tab, as a reload finds it. */
-export function saveAgentTab(
+/** The conversation's panel was left open on `tab`, as a reload finds it. */
+export function savePanelTab(
   threadId: string,
-  agent: { agentId: string; name: string },
+  tab: PanelTab,
   userId: string = currentUser().id,
 ): void {
-  const tab: PanelTab = { kind: 'agent', ...agent };
   window.localStorage.setItem(
-    panelStorageKey(userId, threadId),
+    `aos_panel_tabs:${userId}:${threadId}`,
     JSON.stringify({ tabs: [tab], selected: tabKey(tab), open: true }),
   );
 }

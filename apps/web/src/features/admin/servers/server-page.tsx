@@ -1,67 +1,63 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  cn,
-  StateBadge,
-  isNotFound,
-  rereadOnNotFound,
-  serverNoteRules,
-  sharedTokenRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormNote,
-  RECORD_TABS,
-  ActionsMenu,
-  SavingSwitch,
-  useShellServices,
-  ShellLink,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   McpErrorCode,
+  type McpServerMode,
   type McpServerView,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
-import { logger } from '@/lib/logger';
-import { takeAdminConnectReturn } from '@/features/account/connect-return';
+  ActionsMenu,
+  AdminForm,
+  AdminTextField,
+  Button,
+  CAPTION,
+  cn,
+  describeRefusal,
+  FormError,
+  FormNote,
+  PageHeader,
+  rereadOnNotFound,
+  SavingSwitch,
+  serverNoteRules,
+  sharedTokenRules,
+  ShellLink,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  useAdminTitles,
+  useShellServices,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ChangedDot } from '../levels/level-select';
 import { SecretField } from '@/components/secret-field';
+import { takeAdminConnectReturn } from '@/features/account/connect-return';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+import { RecordPage } from '../record-page';
+import { RecordTabList } from '../record-tab-list';
+
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
-import { serverModeLabel, ServerStatusBadge } from './server-list';
+import { ServerStatusBadge } from './server-list';
 import { ServerToolsTab } from './server-tools-tab';
 
 const isAccountRequired = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === McpErrorCode.MCP_ACCOUNT_REQUIRED;
 
-/** MC-43: "My access" inside a personal-token line, a link to the page where the admin's own token is. */
+/** "My access" inside a personal-token line, a link to the page where the admin's own token is. */
 const myAccessLink = (chunks: ReactNode): ReactNode => (
   <ShellLink
     href={ACCOUNT_PATH}
@@ -75,26 +71,22 @@ const myAccessLink = (chunks: ReactNode): ReactNode => (
 export type ServerTab = 'tools' | AdminRecordTab<'servers'>;
 const SERVER_TABS: readonly ServerTab[] = ['tools', 'access'];
 
-const tabHref = (name: string, tab: ServerTab): string =>
-  tab === 'tools'
-    ? adminRecordPath('servers', name)
-    : adminRecordTabPath('servers', name, tab);
-
 /** A failed connection return; the page names it in its own language when it renders. */
 type ConnectFailure = 'connect_failed' | 'tools_failed';
 
-/** DC-9: the connection return, taken off the address. `connected` adds nothing: the page itself shows the account's tools. */
+/** the connection return, taken off the address. `connected` adds nothing: the page itself shows the account's tools. */
 function takeConnectFailure(server: string): ConnectFailure | null {
   const outcome = takeAdminConnectReturn();
   if (outcome === null) return null;
+
   logger.info('admin: server connect returned', { server, outcome });
   return outcome === 'connected' ? null : outcome;
 }
 
 /**
- * UXRD AD-10: a registered server — the switch, the address, the shared token, the tools refresh and the delete,
- * and under them the tabs "Tools" (ST-01) and "Access" (ST-02). Name, address and mode only read (DC-10).
- * The access draft lives here, not in its tab, so switching tabs keeps unsaved changes (access-levels KD-7).
+ * a registered server — the switch, the address, the shared token, the tools refresh and the delete,
+ * and under them the tabs "Tools" and "Access". Name, address and mode only read.
+ * The access draft lives here, not in its tab, so switching tabs keeps unsaved changes.
  */
 export function ServerPage({
   name,
@@ -106,16 +98,17 @@ export function ServerPage({
   const titles = useAdminTitles();
   const t = useTranslations('admin.servers.page');
   const tTabs = useTranslations('admin.servers.tabs');
-  const tLevels = useTranslations('admin.levels');
   const tErrors = useTranslations('errors');
   const router = useRouter();
   const { navigate } = useShellServices();
   /** The refusal of the last refresh, above the tools. */
   const [toolsError, setToolsError] = useState<ReactNode>(null);
+
   /** The failed connection return, above the tools until the next refresh. */
   const [connectFailure, setConnectFailure] = useState<ConnectFailure | null>(
     null,
   );
+
   const returned = useRef<ConnectFailure | null>(null);
 
   // Read once on mount; a second run of the effect finds the address already clean and keeps the outcome.
@@ -128,24 +121,14 @@ export function ServerPage({
   const server = useResource(async () => {
     const view = await adminApi.servers.get(name);
     if (returned.current !== null) setConnectFailure(returned.current);
+
     returned.current = null;
     return view;
   }, `server:${name}`);
+
   const access = useServerAccess(name);
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  if (isNotFound(server.error))
-    return <ThreadNotice variant="record-not-found" section="servers" />;
-  const data = server.data;
-  if (data === undefined)
-    return (
-      <RecordPlaceholder
-        section="servers"
-        resource={server}
-        loadFailed={t('loadFailed')}
-      />
-    );
 
   const toolsNotice: ReactNode =
     toolsError ??
@@ -159,42 +142,49 @@ export function ServerPage({
     server.reload();
   };
 
-  const refresh = async (): Promise<void> => {
+  const refresh = async (mode: McpServerMode): Promise<void> => {
     setToolsError(null);
     setConnectFailure(null);
     setRefreshing(true);
+
     try {
       const { added, removed } = await change(() =>
         adminApi.servers.refreshTools(name),
       );
+
       logger.info('admin: server tools refresh: done', {
         server: name,
         added: added.length,
         removed: removed.length,
       });
+
       toast.success(
         t('refreshed', { added: added.length, removed: removed.length }),
       );
+
       server.reload();
       access.read.reload();
     } catch (error) {
-      if (isAccountRequired(error) && data.mode === 'token') {
-        // personal-token KD-6: the admin's own token is entered in "My access", not here (MC-43).
+      if (isAccountRequired(error) && mode === 'token') {
+        // the admin's own token is entered in "My access", not here.
         logger.info('admin: server tools refresh: no own token', {
           server: name,
         });
+
         setToolsError(t.rich('noOwnToken', { link: myAccessLink }));
         return;
       }
       if (isAccountRequired(error)) {
-        // DC-11: the administrator has no account on the server yet — the tab goes to connect it.
+        // the administrator has no account on the server yet — the tab goes to connect it.
         logger.info(
           'admin: server tools refresh: connecting the admin account',
           { server: name },
         );
+
         navigate(adminApi.servers.connectUrl(name));
         return;
       }
+
       setToolsError(
         describeRefusal(tErrors, error, {
           logEvent: 'admin: server tools refresh',
@@ -213,113 +203,109 @@ export function ServerPage({
   };
 
   return (
-    <>
-      <PageHeader
-        area={titles.panel}
-        parents={[titles.parent('servers')]}
-        title={data.name}
-        badge={<ServerStatusBadge status={data.status} />}
-      >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={refreshing}
-          onClick={() => void refresh()}
-        >
-          {refreshing && <LoaderCircle className="animate-spin" aria-hidden />}
-          {refreshing ? t('refreshing') : t('refresh')}
-        </Button>
-        <ActionsMenu
-          name={data.name}
-          actions={[{ label: t('remove'), onSelect: () => setDeleting(true) }]}
-        />
-      </PageHeader>
-      <div className="flex flex-col gap-6 text-ui">
-        {/* Under the header, as on a provider's page: a refusal reads under the switch, which the header would clip. */}
-        <SavingSwitch
-          label={t('enabled')}
-          labelOff={t('disabled')}
-          checked={data.status === 'enabled'}
-          onSave={saveEnabled}
-          logEvent="admin: server enable"
-        />
-        <ServerAddress server={data} />
-        {data.mode === 'shared' && (
-          <SharedTokenForm
-            isSet={data.sharedTokenSet}
-            onSave={(sharedToken) =>
-              change(() => adminApi.servers.update(name, { sharedToken }))
-            }
-            onSaved={server.reload}
-          />
-        )}
-        <NoteForm
-          // A saved note opens the block anew: a note of whitespace only reads back as an empty field (DC-1).
-          key={data.note}
-          saved={data.note}
-          onSave={(note) =>
-            change(() => adminApi.servers.update(name, { note }))
-          }
-          onSaved={server.reload}
-        />
-        {data.status === 'disabled' && <FormNote>{t('disabledHint')}</FormNote>}
-        {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
-      </div>
-      <Tabs value={tab} className="mt-6 gap-4">
-        <TabsList variant="line" className={RECORD_TABS.list}>
-          {SERVER_TABS.map((value) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              nativeButton={false}
-              className={RECORD_TABS.tab}
-              // Same page: a plain link, so the leave guard does not ask (access-level-editor, leaving with changes).
-              render={<Link href={tabHref(name, value)} />}
+    <RecordPage section="servers" record={server} loadFailed={t('loadFailed')}>
+      {(data) => (
+        <>
+          <PageHeader
+            area={titles.panel}
+            parents={[titles.parent('servers')]}
+            title={data.name}
+            badge={<ServerStatusBadge status={data.status} />}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={() => void refresh(data.mode)}
             >
-              {tTabs(value)}
-              {value === 'access' && access.draft.changedCount > 0 && (
-                <>
-                  <ChangedDot />
-                  <span className="sr-only"> {tLevels('tabChanged')}</span>
-                </>
+              {refreshing && (
+                <LoaderCircle className="animate-spin" aria-hidden />
               )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value={tab}>
-          {tab === 'tools' ? (
-            <ServerToolsTab
-              server={data}
-              connectUrl={adminApi.servers.connectUrl(name)}
-              change={change}
-              onToolSaved={() => {
-                // The page's server is the one truth of the tools: the tab, opened again, shows the saved class.
-                server.reload();
-                access.read.reload();
-              }}
+              {refreshing ? t('refreshing') : t('refresh')}
+            </Button>
+            <ActionsMenu
+              name={data.name}
+              actions={[
+                { label: t('remove'), onSelect: () => setDeleting(true) },
+              ]}
             />
-          ) : (
-            <ServerAccessTab server={name} state={access} />
-          )}
-        </TabsContent>
-      </Tabs>
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t('removeTitle', { server: data.name })}
-        body={t('removeBody')}
-        confirmLabel={t('remove')}
-        onConfirm={remove}
-        logEvent="admin: server delete"
-        focusTitleAfterConfirm
-      />
-    </>
+          </PageHeader>
+          <div className="flex flex-col gap-6 text-ui">
+            {/* Under the header, as on a provider's page: a refusal reads under the switch, which the header would clip. */}
+            <SavingSwitch
+              label={t('enabled')}
+              labelOff={t('disabled')}
+              checked={data.status === 'enabled'}
+              onSave={saveEnabled}
+              logEvent="admin: server enable"
+            />
+            <ServerAddress server={data} />
+            {data.mode === 'shared' && (
+              <SharedTokenForm
+                isSet={data.sharedTokenSet}
+                onSave={(sharedToken) =>
+                  change(() => adminApi.servers.update(name, { sharedToken }))
+                }
+                onSaved={server.reload}
+              />
+            )}
+            <NoteForm
+              // A saved note opens the block anew: a note of whitespace only reads back as an empty field.
+              key={data.note}
+              saved={data.note}
+              onSave={(note) =>
+                change(() => adminApi.servers.update(name, { note }))
+              }
+              onSaved={server.reload}
+            />
+            {data.status === 'disabled' && (
+              <FormNote>{t('disabledHint')}</FormNote>
+            )}
+            {toolsNotice !== null && <FormError>{toolsNotice}</FormError>}
+          </div>
+          <Tabs value={tab} className="mt-6 gap-4">
+            <RecordTabList
+              tabs={SERVER_TABS}
+              label={(value) => tTabs(value)}
+              href={(value) => adminRecordTabPath('servers', name, value)}
+              changedTab={access.draft.changedCount > 0 ? 'access' : null}
+            />
+            <TabsContent value={tab}>
+              {tab === 'tools' ? (
+                <ServerToolsTab
+                  server={data}
+                  connectUrl={adminApi.servers.connectUrl(name)}
+                  change={change}
+                  onToolSaved={() => {
+                    // The page's server is the one truth of the tools: the tab, opened again, shows the saved class.
+                    server.reload();
+                    access.read.reload();
+                  }}
+                />
+              ) : (
+                <ServerAccessTab server={name} state={access} />
+              )}
+            </TabsContent>
+          </Tabs>
+          <ConfirmDialog
+            open={deleting}
+            onOpenChange={setDeleting}
+            title={t('removeTitle', { server: data.name })}
+            body={t('removeBody')}
+            confirmLabel={t('remove')}
+            onConfirm={remove}
+            logEvent="admin: server delete"
+            focusTitleAfterConfirm
+          />
+        </>
+      )}
+    </RecordPage>
   );
 }
 
 /**
- * DC-10: the address and the mode are text, never fields. A server waiting for the administrator's account offers
- * the connection in "Tools" (ST-01), where its tools will appear.
+ * the address and the mode are text, never fields. A server waiting for the administrator's account offers
+ * the connection in "Tools", where its tools will appear.
  */
 function ServerAddress({ server }: { server: McpServerView }) {
   const t = useTranslations('admin.servers');
@@ -332,7 +318,7 @@ function ServerAddress({ server }: { server: McpServerView }) {
         <span aria-hidden className="text-muted-foreground">
           ·
         </span>
-        <span>{serverModeLabel(t, server.mode)}</span>
+        <span>{t(`mode.${server.mode}`)}</span>
       </p>
       {server.mode === 'token' && (
         <p className="text-ui text-foreground">
@@ -353,8 +339,8 @@ function ServerAddress({ server }: { server: McpServerView }) {
 }
 
 /**
- * AD-10: the ready OAuth app of a personal-OAuth server — its «Client ID» in Mono and whether «Client Secret» is
- * held; both only read (KD-6, AC-35.5), the secret's value never comes back.
+ * the ready OAuth app of a personal-OAuth server — its «Client ID» in Mono and whether «Client Secret» is
+ * held; both only read, the secret's value never comes back.
  */
 function OAuthClient({
   clientId,
@@ -394,9 +380,9 @@ type SharedTokenFormProps = {
 };
 
 /**
- * UXRD AD-10 "Access token" with its own "Save" (settings-form, saving in place): a replacement
  * goes in a `PATCH` with `sharedToken` only; until one is typed "Save" is unavailable — there is nothing to
- * replace, and the stored token is never sent back (Contract `SecretField`). A refused replacement stays in the field; a
+ * replace, and the stored token is never sent back (Contract `SecretField`). A refused replacement stays in the
+ * field; a
  * kept one is emptied, and the field reads "Set" again.
  */
 function SharedTokenForm({ isSet, onSave, onSaved }: SharedTokenFormProps) {
@@ -437,14 +423,14 @@ function SharedTokenForm({ isSet, onSave, onSaved }: SharedTokenFormProps) {
 type NoteFormProps = {
   /** The note as the server holds it; empty — none. */
   saved: string;
-  /** Sends the note in a `PATCH` with `note` only; it never reaches the MCP server (DC-3). */
+  /** Sends the note in a `PATCH` with `note` only; it never reaches the MCP server. */
   onSave: (note: string) => Promise<unknown>;
   /** Reads the server again after a kept note. */
   onSaved: () => void;
 };
 
 /**
- * mcp-source-notes KD-5: the administrator's note with its own "Save", on a server of any mode. Unlike the token,
+ * the administrator's note with its own "Save", on a server of any mode. Unlike the token,
  * the note is read back, so the field opens with it, and "Save" is available only when the text differs from it.
  */
 function NoteForm({ saved, onSave, onSaved }: NoteFormProps) {

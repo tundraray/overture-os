@@ -1,32 +1,34 @@
 'use client';
 
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
+
+import { adminRecordPath } from '@overture-os/client';
 import type { ProviderSummary, ProviderType } from '@overture-os/contracts';
 import {
-  StateBadge,
-  rereadOnNotFound,
-  FormWarning,
   DataTable,
+  FormWarning,
+  rereadOnNotFound,
   resourceTableState,
+  SavingSwitch,
+  StateBadge,
   type DataTableColumn,
   type DataTableRow,
-  SavingSwitch,
 } from '@overture-os/ui';
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { adminRecordPath } from '@overture-os/client';
 
-/** UXRD MC-27 (`admin.signIn`): the texts the table, the new form and the provider page share. */
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
+/** The texts the table, the new form and the provider page share. */
 type SignInTranslator = ReturnType<typeof useTranslations<'admin.signIn'>>;
 
-/** MC-27: the provider types of the first version as the panel names them — the same in every language (KD-7). */
+/** The provider types of the first version as the panel names them — the same in every language. */
 export const PROVIDER_TYPE_LABEL: Readonly<Record<ProviderType, string>> = {
   google: 'Google',
   oidc: 'OIDC',
 };
 
-/** MC-27: under "Type" of the new form and under the header of a Google provider's page. */
+/** Under "Type" of the new form and under the header of a Google provider's page. */
 export function GoogleWarning() {
   const t = useTranslations('admin.signIn');
   return <FormWarning>{t('googleWarning')}</FormWarning>;
@@ -41,8 +43,8 @@ type ProviderEnabledSwitchProps = {
 };
 
 /**
- * DC-8: "On" of a provider, in its table row and on its page. A refused enable (`PROVIDER_INCOMPLETE`,
- * `PUBLIC_URL_REQUIRED`) puts the switch back with its MC-27 text under it.
+ * "On" of a provider, in its table row and on its page. A refused enable (`PROVIDER_INCOMPLETE`, `PUBLIC_URL_REQUIRED`)
+ * puts the switch back with the reason under it.
  */
 export function ProviderEnabledSwitch({
   provider,
@@ -50,10 +52,12 @@ export function ProviderEnabledSwitch({
   onChanged,
 }: ProviderEnabledSwitchProps) {
   const t = useTranslations('admin.signIn');
+
   const save = async (enabled: boolean): Promise<void> => {
     await rereadOnNotFound(onChanged)(() =>
       adminApi.providers.update(provider.id, { enabled }),
     );
+
     onChanged();
   };
 
@@ -77,7 +81,7 @@ const columns = (t: SignInTranslator): readonly DataTableColumn[] => [
   { header: t('enabled') },
 ];
 
-/** FR-01: the password sign-in is always on; it is not in the response and not a link. */
+/** The password sign-in is always on; it is not in the response and not a link. */
 const passwordRow = (t: SignInTranslator): DataTableRow => ({
   key: 'password',
   name: t('password'),
@@ -90,7 +94,7 @@ const passwordRow = (t: SignInTranslator): DataTableRow => ({
   ],
 });
 
-/** UXRD AD-07: the sign-in methods — the password row, then the providers in creation order as link rows. */
+/** The sign-in methods — the password row, then the providers in creation order as link rows. */
 export function ProvidersTable() {
   const headingId = useId();
   const t = useTranslations('admin.signIn');

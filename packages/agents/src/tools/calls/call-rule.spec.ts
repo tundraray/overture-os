@@ -1,0 +1,163 @@
+import {
+  AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
+  AGENTS_TOOL_CONFIRMATION,
+  IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  LIBRARY_RECORD_CONFIRMATION,
+  type TrackerAccess,
+} from '@overture-os/contracts';
+
+import {
+  callRule,
+  planRefusal,
+  type CallRuleFacts,
+  type CallRuling,
+} from './call-rule';
+
+const TASK = 'task-1';
+const CREATE_ISSUE = { server: 'tracker', tool: 'create_issue' };
+const DELETE_ISSUE = { server: 'tracker', tool: 'delete_issue' };
+
+function facts(overrides: Partial<CallRuleFacts>): CallRuleFacts {
+  return {
+    pair: CREATE_ISSUE,
+    cardKind: AGENTS_TOOL_CONFIRMATION,
+    attendance: { kind: 'user' },
+    conversationPairs: [],
+    ...overrides,
+  };
+}
+
+const run = (access: TrackerAccess): CallRuleFacts['attendance'] => ({
+  kind: 'tracker_task',
+  trackerTaskId: TASK,
+  access,
+});
+
+const byTask: CallRuling = {
+  kind: 'send',
+  grant: { kind: 'tracker_task', taskId: TASK },
+};
+
+const unattended = expect.objectContaining({
+  kind: 'refuse',
+  reason: 'unattended',
+}) as CallRuling;
+
+describe('the call rule of a call that needs a card', () => {
+  it.each<[string, CallRuleFacts, CallRuling]>([
+    [
+      'a human turn sends a pair granted in the conversation under its grant',
+      facts({ conversationPairs: [CREATE_ISSUE] }),
+      { kind: 'send', grant: { kind: 'conversation' } },
+    ],
+    [
+      'a human turn shows the card for another tool of a granted server',
+      facts({ conversationPairs: [CREATE_ISSUE], pair: DELETE_ISSUE }),
+      { kind: 'card' },
+    ],
+    [
+      'a run nobody attends refuses the call',
+      facts({ attendance: { kind: 'nobody' } }),
+      unattended,
+    ],
+    [
+      "a read task's run sends a deep agent's brief",
+      facts({
+        attendance: run('read'),
+        pair: null,
+        cardKind: AGENTS_BRIEF_CONFIRMATION,
+      }),
+      byTask,
+    ],
+    [
+      "a full task's run sends a changing MCP call",
+      facts({ attendance: run('full') }),
+      byTask,
+    ],
+    [
+      "a read task's run refuses a changing MCP call even when the conversation granted it",
+      facts({ attendance: run('read'), conversationPairs: [CREATE_ISSUE] }),
+      unattended,
+    ],
+    [
+      "a read task's run refuses a library write",
+      facts({
+        attendance: run('read'),
+        pair: null,
+        cardKind: LIBRARY_RECORD_CONFIRMATION,
+      }),
+      unattended,
+    ],
+    [
+      "a full task's run refuses a card that is not a changing kind",
+      facts({
+        attendance: run('full'),
+        pair: null,
+        cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION,
+      }),
+      unattended,
+    ],
+    // nobody connects a server in a task's run.
+    ...(['read'] as const).map(
+      (access): [string, CallRuleFacts, CallRuling] => [
+        `a ${access} task's run refuses a connection card`,
+        facts({
+          attendance: run(access),
+          pair: null,
+          cardKind: AGENTS_CONNECT_CONFIRMATION,
+        }),
+        unattended,
+      ],
+    ),
+  ])('%s', (_, given, expected) => {
+    expect(callRule(given)).toEqual(expected);
+  });
+});
+
+// Red if a changing call runs before the order of steps is approved, a reading call is refused in plan mode, a call is
+// refused once it is over, or `propose_steps` opens a card outside it.
+describe('the call rule of plan mode', () => {
+  type Facts = Parameters<typeof planRefusal>[0];
+
+  /** The call of a tool that changes something without a card, as `start_agent` does, in plan mode. */
+  const CHANGING: Facts = {
+    readOnly: false,
+    proposesSteps: false,
+    cardByArgs: false,
+    needsCard: false,
+    planMode: true,
+  };
+
+  const RUN_CODE = { ...CHANGING, cardByArgs: true };
+  const PROPOSE_STEPS = { ...CHANGING, proposesSteps: true, needsCard: true };
+
+  it.each<[string, Facts, string | null]>([
+    [
+      'refuses a changing call with a card',
+      { ...CHANGING, needsCard: true },
+      'plan_not_approved',
+    ],
+    ['refuses a changing call without a card', CHANGING, 'plan_not_approved'],
+    [
+      'refuses the write class of run_code',
+      { ...RUN_CODE, needsCard: true },
+      'plan_not_approved',
+    ],
+    ['runs the read class of run_code', RUN_CODE, null],
+    ['runs a reading call', { ...CHANGING, readOnly: true }, null],
+    ['runs propose_steps on its card', PROPOSE_STEPS, null],
+    [
+      'refuses propose_steps outside plan mode',
+      { ...PROPOSE_STEPS, planMode: false },
+      'not_allowed',
+    ],
+    [
+      'runs a changing call outside plan mode',
+      { ...CHANGING, needsCard: true, planMode: false },
+      null,
+    ],
+  ])('%s', (_, given, reason) => {
+    expect(planRefusal(given)?.reason ?? null).toBe(reason);
+  });
+});

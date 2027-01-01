@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
   LOG_LEVELS,
   LOG_SERVICES,
@@ -21,6 +22,7 @@ export const LogQueryShape = {
 export function windowIsOrdered(query: { from: string; to: string }): boolean {
   return Date.parse(query.from) < Date.parse(query.to);
 }
+
 export const WINDOW_ORDER_MESSAGE = '`from` must be earlier than `to`';
 
 export interface LogQuery {
@@ -39,12 +41,14 @@ export function matchingRecords(
 ): LogRecord[] {
   const { start, end } = dataset.indexRange(query.from, query.to);
   const matched: LogRecord[] = [];
+
   for (let index = start; index < end; index += 1) {
     const record = dataset.recordAt(index);
     if (passesFilters(record, query)) {
       matched.push(record);
     }
   }
+
   return matched;
 }
 

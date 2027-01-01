@@ -1,8 +1,8 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import {
+  providerRefusalReason,
   type ModelRefusedReason,
   type ProviderReadiness,
-  providerRefusalReason,
   type ReasoningLevel,
 } from '@overture-os/contracts';
 
@@ -15,20 +15,23 @@ export interface ModelChoiceInput {
 }
 
 /**
- * Why the user may not choose the model and level for a conversation (turn-context KD-2, AC-02.4, AC-02.5): the
- * verdict's reason, then the provider's, then a level the model does not have — one outside its levels, or `off`
- * on a model with levels (model-catalogue runtime KD-7); `null` — the choice stands.
+ * Why the user may not choose the model and level for a conversation: the verdict's reason, then the provider's, then a
+ * level the model does not have — one outside its levels, or `off` on a model with levels; `null` — the choice stands.
  */
 export function modelChoiceRefusal(
   input: ModelChoiceInput,
 ): ModelRefusedReason | null {
   if (input.verdict.kind === 'refused') return input.verdict.reason;
+
   const unavailable = providerRefusalReason(input.readiness);
   if (unavailable !== null) return unavailable;
+
   const levels = input.verdict.reasoningLevels;
+
   const levelTaken =
     input.reasoning === 'off'
       ? levels.length === 0
       : levels.includes(input.reasoning);
+
   return levelTaken ? null : 'reasoning_not_supported';
 }

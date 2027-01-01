@@ -1,19 +1,7 @@
 'use client';
 
-import {
-  cn,
-  Button,
-  buttonVariants,
-  Input,
-  noSubscription,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-  PasswordField,
-} from '@overture-os/ui';
+import { CircleX, Info, LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   useEffect,
   useRef,
@@ -21,14 +9,28 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
-import { CircleX, Info, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   nextPath,
   type ProviderButtonList,
 } from '@overture-os/contracts';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
+import {
+  Button,
+  buttonVariants,
+  cn,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+  Input,
+  noSubscription,
+  PasswordField,
+} from '@overture-os/ui';
+
 import { authApi } from '@/features/auth/auth-api';
 import {
   loginReasonOf,
@@ -50,16 +52,18 @@ export type LoginFormProps = {
 
 type FieldErrors = { login?: string; password?: string };
 
-/** LG-01..LG-03 of uxrd Screen 1: the reason, the login and password form and the provider buttons. */
+/** The sign-in card: the reason, the login and password form and the provider buttons. */
 export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   const t = useTranslations('login');
   const returnPath = nextPath(next);
+
   // Keep the password form disabled until React can handle the submission.
   const ready = useSyncExternalStore(
     noSubscription,
     () => true,
     () => false,
   );
+
   const [providers, setProviders] = useState<ProviderButtonList | null>(null);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -72,6 +76,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
 
   useEffect(() => {
     let active = true;
+
     authApi
       .providers()
       .then((list) => {
@@ -82,6 +87,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
         logger.error('login: provider list failed', describeApiError(cause));
         if (active) setProviders([]);
       });
+
     return () => {
       active = false;
     };
@@ -93,10 +99,12 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   }, [formReason]);
 
   const providerName = providers?.find((item) => item.id === provider)?.name;
+
   const queryReason =
     providers === null && signInErrorNamesProvider(error)
       ? null
       : loginReasonOf({ reason, error, providerName });
+
   const shownReason = formReason ?? queryReason;
   const busy = !ready || submitting || leavingTo !== null;
 
@@ -104,31 +112,36 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
+
     const errors: FieldErrors = {
       login: login.trim() === '' ? t('loginRequired') : undefined,
       password: password === '' ? t('passwordRequired') : undefined,
     };
+
     setFieldErrors(errors);
+
     if (errors.login !== undefined || errors.password !== undefined) {
       (errors.login !== undefined ? loginRef : passwordRef).current?.focus();
       return;
     }
+
     setSubmitting(true);
+
     try {
       await authApi.signInWithPassword({ login: login.trim(), password });
       logger.info('login: password sign-in succeeded');
       window.location.assign(returnPath);
     } catch (cause) {
-      const refused =
-        isApiRequestError(cause) &&
-        (cause.code === IdentityErrorCode.INVALID_CREDENTIALS ||
-          cause.code === IdentityErrorCode.ACCOUNT_DISABLED);
-      if (refused)
+      const refusal = passwordRefusal(cause);
+
+      if (refusal !== null) {
         logger.warn('login: password sign-in refused', describeApiError(cause));
-      else
+      } else {
         logger.error('login: password sign-in failed', describeApiError(cause));
+      }
+
       setSubmitting(false);
-      setFormReason(passwordFailureReason(cause));
+      setFormReason(refusal ?? signInFailedReason(undefined));
       setPassword('');
     }
   }
@@ -169,6 +182,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
             disabled={busy}
             onChange={(value) => {
               setPassword(value);
+
               setFieldErrors((current) => ({
                 ...current,
                 password: undefined,
@@ -218,7 +232,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   );
 }
 
-/** LG-02: the danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
+/** The danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
 function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   const t = useTranslations('login.reason');
   const neutral = reason.tone === 'neutral';
@@ -245,19 +259,19 @@ function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   );
 }
 
-/** One text for a wrong login and a wrong password (AC-01.3); the disabled account only after a right password. */
-function passwordFailureReason(cause: unknown): LoginReasonView {
-  if (
-    isApiRequestError(cause) &&
-    cause.code === IdentityErrorCode.INVALID_CREDENTIALS
-  ) {
-    return { key: 'invalidCredentials', tone: 'error' };
+/**
+ * The reason of a refused sign-in, `null` for any other failure: one text for a wrong login and a wrong password; the
+ * disabled account only after a right password.
+ */
+function passwordRefusal(cause: unknown): LoginReasonView | null {
+  if (!isApiRequestError(cause)) return null;
+
+  switch (cause.code) {
+    case IdentityErrorCode.INVALID_CREDENTIALS:
+      return { key: 'invalidCredentials', tone: 'error' };
+    case IdentityErrorCode.ACCOUNT_DISABLED:
+      return { key: 'accountDisabled', tone: 'error' };
+    default:
+      return null;
   }
-  if (
-    isApiRequestError(cause) &&
-    cause.code === IdentityErrorCode.ACCOUNT_DISABLED
-  ) {
-    return { key: 'accountDisabled', tone: 'error' };
-  }
-  return signInFailedReason(undefined);
 }

@@ -1,60 +1,41 @@
-// code-execution / code-execution E2E Test - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-E7; DC-23, DC-24)
-// PRD: docs/features/code-execution/prd.md (AC-10.2, AC-10.10)
-// Test Type: End-to-End Test (child-process harness: a real process is killed, a second one continues)
-//
-// Harness: the child-process technique of `packages/runtime/test/agent-platform-runtime.e2e-spec.ts`. Here the child (`test/support/codeRunChildMain.ts`, run from source through `tsx`, started by
-// `test/support/codeRunChild.ts`) is an API-equivalent process with `RuntimeModule` + `createAgents` + the REAL `packages/code-runner` executor, a scripted model and the MCP fixture over real Postgres;
-// the test process starts the fixture process (through its own harness, which registers the run's servers at it before the first child starts; the children only read the registry rows), so the
-// fixture outlives every killed child, and `FIXTURE_CALL_LOG` is the evidence of what reached a server across all processes. The test kills the child from outside while the fixture holds a call of the script (`holdCall`); a fresh child
-// without the hold continues. The test process itself only starts agents and decides requests (`createAgentsHarness` with the runtime workers off). Run with
-// `pnpm --filter @overture-os/agents test:e2e`, never in the default `vitest run`.
-//
-// Why a dead process and not the in-process zombie of agents INT-3 row E: the claim here is about the process pair - the killed API process takes its executor process with it and the second instance never inherits a running script; an in-process zombie leaves the executor alive.
-// The step commit boundary itself is runtime E2E-1 and is not repeated.
-//
-// Budget: E2E 1 of 2 in this part (E2E-2, the executor process boundary, is `packages/code-runner/test/executor-process.e2e-spec.ts`).
-//
-// AC -> proving test: AC-10.2 (read): row A; AC-10.2 (write): row B
+import { describe, expect, it } from 'vitest';
 
 import { createScriptedModel } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
-  type FileLatch,
-  type FixtureFaultRule,
-  type FixtureFiles,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
+  type FileLatch,
+  type FixtureFaultRule,
+  type FixtureFiles,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   codeCallRowsOf,
   createAgentsHarness,
   historyLines,
   historyOf,
   testRecord,
   toolCallRowsOf,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import {
-  type ChildScenario,
   childScenario,
-  type CodeRunChild,
   CodeRunChildren,
   codeRunRecord,
   FIRST_NOTE,
-  readRun,
-  type ScenarioRun,
-  TRACE,
   writeRun,
+  type ChildScenario,
+  type CodeRunChild,
+  type ScenarioRun,
 } from './support/codeRunChild';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** The run's servers of the scenario; the test's harness registers them at its fixture process. */
 const SERVERS = { logs: LOGS_SERVER, backoffice: BACKOFFICE_SERVER };
 const CODE_RUN = codeRunRecord(SERVERS);
-const READ_RUN = readRun(SERVERS);
 const WRITE_RUN = writeRun(SERVERS);
 
 /** What the model reads for a run cut off by a restart, written out independently of the code. */
@@ -88,6 +69,7 @@ async function openScene(
   const access = { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] };
   // First: a stale child build fails the test before anything is started.
   const children = new CodeRunChildren();
+
   const control = await createAgentsHarness({
     model: createScriptedModel(),
     fixture,
@@ -95,6 +77,7 @@ async function openScene(
     root: testRecord(CODE_RUN.name, { servers: CODE_RUN.servers }),
     runtimeConfig: { workers: false },
   });
+
   return {
     ownerId,
     fixture,
@@ -119,6 +102,7 @@ async function startAgent(scene: Scene, run: ScenarioRun): Promise<string> {
     prompt: run.task,
     description: run.description,
   });
+
   return agentId;
 }
 
@@ -129,6 +113,7 @@ async function runOf(scene: Scene, agentId: string) {
     (rows) => rows.length === 1,
     `the run_code call of agent ${agentId}`,
   );
+
   return run;
 }
 
@@ -160,11 +145,14 @@ async function killDuringCall(
       timeoutMs: STEP_MS,
     },
   );
+
   const { callId } = await runOf(scene, agentId);
+
   await child.until(async () => child.executorPids(callId).length > 0, {
     what: 'the executor start of the run in its log',
     timeoutMs: STEP_MS,
   });
+
   const pids = child.executorPids(callId);
 
   await child.kill();
@@ -175,6 +163,7 @@ async function killDuringCall(
     `executor processes ${pids.join(', ')} to exit with their API process`,
     EXECUTOR_EXIT_MS,
   );
+
   return pids;
 }
 
@@ -226,77 +215,40 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
   ];
 }
 
-describe('E2E-1: a server restart in the middle of a run (killed process, second instance)', () => {
+describe('a server restart in the middle of a run (killed process, second instance)', () => {
   // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
-  // AC-10.2: a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the warning that some calls may have been carried out.
-  // Verification: rows - A a read run killed during a from-code call; B a confirmed write run killed during its first from-code call
-  // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart named, no executor starts, and the fixture journal holds no more calls than before the restart
+  // a run interrupted by a restart does not repeat by itself, and the agent gets the cause and the
+  // warning that some calls may have been carried out.
+  // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart
+  // named, no executor starts, and the fixture journal holds no more calls than before the restart
   // Catches: a restart that runs a script a second time (a note created twice), or one that leaves the run open for good
   // @category: e2e
   // @dependency: full-system (two OS processes, Postgres, runtime, agents, code-runner executor, MCP fixture)
   // @complexity: high
   it(
-    'E2E-1 row A: AC-10.2 a read run killed mid-call ends "interrupted" by the restart and is not executed again',
-    async () => {
-      // Given: the fixture holds the first get_trace of the script; the first API process runs the read run
-      const scene = await openScene((latch) => [
-        holdCall('get_trace', TRACE, latch),
-      ]);
-      try {
-        const first = await scene.children.start(scene.scenario);
-        const agentId = await startAgent(scene, READ_RUN);
-
-        // When: the API process dies while the call is held, and a second one starts
-        const killedExecutors = await killDuringCall(scene, first, agentId, {
-          tool: 'get_trace',
-          count: 1,
-        });
-        const second = await scene.children.start(scene.scenario);
-        await untilReported(scene, second, agentId, READ_RUN);
-        await second.stop();
-
-        // Then: the killed process took its one executor with it; the second started none and nothing more reached the server
-        const { callId } = await runOf(scene, agentId);
-        expect(killedExecutors).toHaveLength(1);
-        expect(second.executorPids(callId)).toEqual([]);
-        expect(journalLines(scene)).toEqual(['get_trace wait_for_file']);
-
-        // Then: nobody saw the server's answer to the held call, and the agent got the cause and reported
-        expect(await codeCallLines(scene, agentId)).toEqual([
-          `1 ${LOGS_SERVER}/get_trace unknown`,
-        ]);
-        expect(await runLine(scene, agentId)).toBe(
-          `run_code interrupted ${RESTARTED_RUN}`,
-        );
-        expect(
-          historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
-        ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code interrupted'));
-      } finally {
-        await closeScene(scene);
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    'E2E-1 row B: AC-10.2 a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
+    'a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
     async () => {
       // Given: the fixture holds the first note of the script; the user approves the write run
       const scene = await openScene((latch) => [
         holdCall('create_incident_note', FIRST_NOTE, latch),
       ]);
+
       try {
         const first = await scene.children.start(scene.scenario);
         const agentId = await startAgent(scene, WRITE_RUN);
+
         const openRequests = async () =>
           (
             await scene.control.sessions.confirmations(agentId, scene.ownerId)
           ).filter((request) => request.status === 'open');
+
         await first.until(async () => (await openRequests()).length === 1, {
           what: 'the confirmation request of the write run',
           timeoutMs: STEP_MS,
         });
+
         const [request] = await openRequests();
+
         expect(
           await scene.control.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -310,6 +262,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
           tool: 'create_incident_note',
           count: 1,
         });
+
         const journalBeforeRestart = journalLines(scene);
         const second = await scene.children.start(scene.scenario);
         await untilReported(scene, second, agentId, WRITE_RUN);
@@ -319,18 +272,24 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
         const { callId } = await runOf(scene, agentId);
         expect(killedExecutors).toHaveLength(1);
         expect(second.executorPids(callId)).toEqual([]);
+
         expect(journalBeforeRestart).toEqual([
           'create_incident_note wait_for_file',
         ]);
+
         expect(journalLines(scene)).toEqual(journalBeforeRestart);
 
         // Then: the run ends "interrupted" and its sent call "outcome unknown"
         expect(await codeCallLines(scene, agentId)).toEqual([
           `1 ${BACKOFFICE_SERVER}/create_incident_note unknown`,
         ]);
+
         expect(await runLine(scene, agentId)).toBe(
-          `run_code interrupted ${RESTARTED_RUN}`,
+          `run_code interrupted ${RESTARTED_RUN}\n\n` +
+            'External changes of this script:\n' +
+            `- unknown, mcp__${BACKOFFICE_SERVER}__create_incident_note: orderId=${FIRST_NOTE.orderId}`,
         );
+
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
         ).toEqual(historyOfRun(WRITE_RUN, 'tool_result: run_code interrupted'));

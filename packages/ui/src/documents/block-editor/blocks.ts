@@ -17,6 +17,7 @@ import {
 } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   chooseBlock,
   chosenBlock,
@@ -36,6 +37,7 @@ import {
   type TextKind,
 } from './block-kinds';
 import { canEditTable, cellAt, editTable } from './table-edits';
+import type { TextMenus } from './text-menus';
 
 /** The block a menu was opened at and what the menu can do with it. */
 export type BlockMenuState = {
@@ -98,14 +100,22 @@ function placeAfter(tr: Transaction, pos: number): number | null {
 const trackedOf = (state: EditorState): Tracked => {
   const now = tracked.getState(state);
   if (now === undefined) throw new Error('the blocks plugin is not running');
+
   return now;
 };
+
+/** Where the dragged block stands after the change. */
+const draggedAfter = (
+  tr: Transaction,
+  dragged: number | null,
+): number | null => (dragged === null ? null : placeAfter(tr, dragged));
 
 /** Puts the caret back into the chosen block, or into the text nearest to a block without one. */
 function toText(state: EditorState, { pos, node }: Block): Transaction | null {
   const { doc, tr } = state;
   const { caret } = trackedOf(state);
   const end = pos + node.nodeSize;
+
   const found =
     caret > pos && caret < end
       ? TextSelection.near(doc.resolve(caret))
@@ -114,6 +124,7 @@ function toText(state: EditorState, { pos, node }: Block): Transaction | null {
           1,
           true,
         ) ?? Selection.findFrom(doc.resolve(pos), -1, true));
+
   return found === null ? null : tr.setSelection(found).scrollIntoView();
 }
 
@@ -124,6 +135,7 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
     menu: null,
     menuOpen: false,
   }));
+
   let pointed: number | null = null;
 
   /** The field stands at the block under the pointer unless the block with the caret is inside it. */
@@ -132,21 +144,28 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
     const current = view.hasFocus() ? currentBlock(state) : null;
     const under = pointed === null ? null : state.doc.nodeAt(pointed);
     if (pointed === null || under === null) return current;
+
     return current !== null &&
       current.pos > pointed &&
       current.pos < pointed + under.nodeSize
       ? current
       : { pos: pointed, node: under };
   };
+
   const refresh = (view: EditorView): void => {
     const shown = store.getState();
     if (shown.menuOpen) return;
+
     const found = fieldBlock(view);
+
     const block =
       found === null ? null : { pos: found.pos, kind: blockKind(found.node) };
-    if (block?.pos !== shown.block?.pos || block?.kind !== shown.block?.kind)
+
+    if (block?.pos !== shown.block?.pos || block?.kind !== shown.block?.kind) {
       store.setState({ block });
+    }
   };
+
   const point = (view: EditorView, pos: number | null): void => {
     pointed = pos;
     refresh(view);
@@ -156,11 +175,14 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
     const { state } = view;
     const { index, total } = placeOf(state.doc, pos);
     const kind = blockKind(node);
+
     const cell =
       kind === 'table'
         ? cellAt(state.doc, { pos, node }, trackedOf(state).caret)
         : null;
+
     view.dispatch(chooseBlock(state.tr, pos));
+
     store.setState({
       block: { pos, kind },
       menuOpen: true,
@@ -178,15 +200,19 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
       },
     });
   };
+
   const move = (view: EditorView, block: Block, to: number): void => {
     const tr = moveBlock(view.state, block, to);
     if (tr === null) return;
+
     const { total } = placeOf(view.state.doc, block.pos);
     view.dispatch(tr);
     onChange({ type: 'moved', kind: blockKind(block.node), at: to + 1, total });
   };
+
   const moveBy = (view: EditorView, block: Block, by: number): void =>
     move(view, block, placeOf(view.state.doc, block.pos).index + by);
+
   const remove = (view: EditorView, block: Block): void => {
     view.dispatch(removeBlock(view.state, block));
     onChange({ type: 'deleted' });
@@ -199,16 +225,21 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
     block: Block,
   ): boolean => {
     const { state } = view;
+
     switch (key) {
       case 'ArrowUp':
       case 'ArrowDown': {
         const { nodeBefore } = state.doc.resolve(block.pos);
+
         const next =
           key === 'ArrowUp'
             ? block.pos - (nodeBefore?.nodeSize ?? 0)
             : block.pos + block.node.nodeSize;
-        if (next !== block.pos && state.doc.resolve(next).nodeAfter !== null)
+
+        if (next !== block.pos && state.doc.resolve(next).nodeAfter !== null) {
           view.dispatch(chooseBlock(state.tr, next).scrollIntoView());
+        }
+
         return true;
       }
       case 'Enter':
@@ -234,12 +265,15 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
         chosen === null
           ? chooseBlock(state.tr, currentBlock(state).pos).scrollIntoView()
           : toText(state, chosen);
+
       if (tr !== null) view.dispatch(tr);
+
       return true;
     }
     if (event.altKey) {
       const by = { ArrowUp: -1, ArrowDown: 1 }[key];
       if (by === undefined || !event.shiftKey || command) return false;
+
       moveBy(view, currentBlock(state), by);
       return true;
     }
@@ -247,12 +281,15 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
     if (key === 'Backspace' || key === 'Delete') {
       const beside = verbatimBeside(state, key === 'Backspace' ? -1 : 1);
       if (beside === null) return false;
+
       view.dispatch(chooseBlock(state.tr, beside).scrollIntoView());
       return true;
     }
     if (key !== 'Tab' || command || event.shiftKey) return false;
+
     // An item that cannot go deeper keeps the caret: Esc and then Tab leave the text.
     const { $head } = state.selection;
+
     for (let depth = $head.depth; depth > 0; depth -= 1) {
       const { type } = $head.node(depth);
       if (type.name === 'table') return false;
@@ -261,6 +298,7 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
         return true;
       }
     }
+
     return false;
   };
 
@@ -277,12 +315,7 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
                 tr.selection instanceof NodeSelection
                   ? tr.mapping.map(caret)
                   : tr.selection.head,
-              dragged:
-                taken !== undefined
-                  ? taken
-                  : dragged === null
-                    ? null
-                    : placeAfter(tr, dragged),
+              dragged: taken === undefined ? draggedAfter(tr, dragged) : taken,
             };
           },
         },
@@ -290,15 +323,19 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
           update: (view, previous) => {
             if (view.state.doc !== previous.doc) {
               pointed = null;
-              if (store.getState().menuOpen)
+
+              if (store.getState().menuOpen) {
                 store.setState({ menuOpen: false });
+              }
             }
+
             refresh(view);
           },
         }),
         props: {
           handleKeyDown: (view, event) => {
             if (event.isComposing || !blockKey(view, event)) return false;
+
             // Esc would close the panel's shelf too.
             event.stopPropagation();
             return true;
@@ -309,11 +346,13 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
             // Tab leads from a chosen block on along the page: no list or table takes it.
             keydown: (view, { key }) => {
               if (pointed !== null) point(view, null);
+
               return key === 'Tab' && chosenBlock(view.state) !== null;
             },
             // The handle moves a block; the browser's own drag of a chosen one is off.
             dragstart: (view, event) => {
               if (chosenBlock(view.state) === null) return false;
+
               event.preventDefault();
               return true;
             },
@@ -337,16 +376,21 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
 
   const actions = (ctx: Ctx): Blocks => {
     const view = ctx.get(editorViewCtx);
+
     const blockAt = (pos: number): Block => {
       const node = view.state.doc.nodeAt(pos);
       if (node === null) throw new Error('no block stands there');
+
       return { pos, node };
     };
+
     const shownBlock = (): Block => {
       const { block } = store.getState();
       if (block === null) throw new Error('no block has the field');
+
       return blockAt(block.pos);
     };
+
     return {
       state: store,
       point: (pos) => point(view, pos),
@@ -368,8 +412,9 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
       turnInto: (kind) => {
         const { state } = view;
         const block = shownBlock();
-        if (blockKind(block.node) !== kind)
+        if (blockKind(block.node) !== kind) {
           view.dispatch(turnInto(state, block, kind));
+        }
       },
       editTable: (edit) => {
         const { state } = view;
@@ -379,10 +424,12 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
       },
       growTable: (edit) => {
         const table = shownBlock();
+
         const cell = {
           row: edit === 'rowBelow' ? table.node.childCount - 1 : 0,
           column: edit === 'rowBelow' ? 0 : table.node.child(0).childCount - 1,
         };
+
         view.dispatch(editTable(view.state, table, cell, edit));
         view.focus();
       },
@@ -390,4 +437,10 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
   };
 
   return { plugin, actions };
+}
+
+/** Opens the insert menu at the block that has the field; nothing without one. */
+export function insertAtBlock(blocks: Blocks, menus: TextMenus): void {
+  const { block } = blocks.state.getState();
+  if (block !== null) menus.openInsert(block.pos);
 }

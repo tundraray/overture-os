@@ -1,13 +1,15 @@
 'use client';
 
-import { buttonVariants, PageHeader, useAdminTitles } from '@overture-os/ui';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+
+import { adminNewPath, type AdminPage } from '@overture-os/client';
+import { buttonVariants, PageHeader, useAdminTitles } from '@overture-os/ui';
+
 import { NewProviderForm } from './new-provider-form';
 import { ProviderPage } from './provider-page';
 import { ProvidersTable } from './providers-table';
 import { SignInSettingsForm } from './sign-in-settings-form';
-import { adminNewPath, type AdminPage } from '@overture-os/client';
 
 type SignInSectionProps = {
   /** The list, the new-provider form or one provider's page, from the address. */
@@ -15,15 +17,17 @@ type SignInSectionProps = {
 };
 
 /**
- * The "Sign-in" section: the sign-in methods and settings (AD-07, AD-14), the new provider, or one
+ * The "Sign-in" section: the sign-in methods and settings, the new provider, or one
  * provider's page. The page is keyed by the provider, so another provider's address starts from a fresh read.
  */
 export function SignInSection({ page }: SignInSectionProps) {
   const titles = useAdminTitles();
   const t = useTranslations('admin.signIn');
   if (page.kind === 'new') return <NewProviderForm />;
-  if (page.kind === 'record')
+  if (page.kind === 'record') {
     return <ProviderPage key={page.key} id={page.key} />;
+  }
+
   return (
     <>
       <PageHeader area={titles.panel} title={titles.section('sign-in')}>

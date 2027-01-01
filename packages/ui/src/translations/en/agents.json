@@ -29,6 +29,8 @@
     "restartFailed": "Couldn't start the agent over.",
     "restartNotFinished": "This agent is still running.",
     "restartParentFinished": "The parent agent has finished.",
+    "restartPluginOff": "Couldn't start the agent over: the plugin “{plugin}” is off.",
+    "restartDesktopOffline": "Couldn't start the agent over: the computer it runs on isn't connected.",
     "restartUnavailable": "The {kind, select, agent {agent} other {deep agent}} isn't available — can't start over",
     "restartVersion": "Will run on version {version}",
     "menu": "Agent actions",
@@ -48,12 +50,8 @@
     "yes": "yes",
     "no": "no"
   },
-  "taskCard": {
-    "delete": "Delete the task",
-    "delegate": "Delegate the task",
-    "subtasks": "Subtasks deleted with it",
-    "chatAgent": "the chat agent"
-  },
+  "deleteActivity": "Delete the activity",
+  "deleteTask": "Delete the task, its chats stay",
   "valueRows": {
     "showJson": "Show as JSON",
     "hideJson": "Hide JSON"
@@ -75,13 +73,15 @@
     }
   },
   "decision": {
-    "byChat": "Chat wants to run:",
+    "byChat": "{who, select, assistant {{name} wants to run:} other {Chat wants to run:}}",
+    "matter": "For: “{matter}”",
     "byAgent": "Agent “<link>{description}</link>” wants to run:",
     "groupAction": "Decision needed: {tool}",
     "groupBrief": "Brief: {question}",
     "approve": "Approve",
     "reject": "Reject",
     "allowInConversation": "Allow in this conversation",
+    "otherDesktop": "This call belongs to another computer. Answer it there.",
     "sendFailed": "Couldn't send the decision. Try again.",
     "launch": "Run",
     "edit": "Edit",
@@ -108,12 +108,12 @@
     "systemAudience": "Everyone in the company will see it."
   },
   "actionPlan": {
-    "source": "{who, select, chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
+    "source": "{who, select, assistant {{name} proposes:} chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
     "hint": "The agent will still ask about each change separately unless you allowed it in this conversation. To change the steps, reject them and write what to fix.",
     "approve": "Approve"
   },
   "connect": {
-    "source": "{who, select, chat {The chat asks you to connect:} other {Agent “<link>{description}</link>” asks you to connect:}}",
+    "source": "{who, select, assistant {{name} asks you to connect:} chat {The chat asks you to connect:} other {Agent “<link>{description}</link>” asks you to connect:}}",
     "title": "Connect {server}",
     "explainToken": "The agent needs {server} tools. Create a personal token in your {server} profile and paste it here.",
     "explainOauth": "The agent needs {server} tools. Sign in to {server} with your account — you'll come back to this conversation.",
@@ -131,8 +131,8 @@
     "connected": "{server} connected"
   },
   "question": {
-    "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
-    "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",
+    "source": "{who, select, assistant {{name} asks:} chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
+    "group": "{who, select, assistant {{name} asks a question} chat {Question from the chat} other {Question from agent “{description}”}}",
     "multiSelect": "several allowed",
     "other": "Other",
     "otherPlaceholder": "Your answer…",
@@ -228,6 +228,11 @@
     "compaction_failed": "Couldn't compact the history for the model",
     "reportMissing": "Answer not accepted: waiting for the report from “{name}”"
   },
+  "news": {
+    "finished": "<link>{name}</link>: answer ready",
+    "failed": "<link>{name}</link>: failed",
+    "needs_decision": "<link>{name}</link>: needs your decision"
+  },
   "queue": {
     "region": "Waiting for delivery",
     "heading": "Waiting for delivery · {count}",
@@ -244,15 +249,12 @@
   "taskStatus": {
     "pending": "Pending",
     "in_progress": "In progress",
-    "completed": "Completed",
-    "unfinished": "Not finished",
-    "skipped": "Not needed"
+    "completed": "Completed"
   },
   "trainingStatus": {
     "running": "Running",
-    "done": "Done",
+    "completed": "Done",
     "stopped": "Stopped manually",
-    "capped": "Stopped at the cap",
     "failed": "Failed: {reason}",
     "failedNoReason": "Failed"
   },
@@ -275,7 +277,7 @@
   },
   "tasks": {
     "tabs": {
-      "activity": "Activity",
+      "activity": "Work log",
       "tasks": "Plan · {count}"
     },
     "listLabel": "Plan",
@@ -292,7 +294,6 @@
     "acceptedBy": "{agent}, decided by {name}",
     "readOnly": "Read only: documents can't be edited in this conversation",
     "loadError": "Couldn't load the document",
-    "retry": "Try again",
     "saveFailed": "Couldn't save the document. Your text is still on the screen.",
     "editor": {
       "fieldName": "Document text",
@@ -452,7 +453,7 @@
   },
   "instructions": {
     "title": "How to work with me",
-    "description": "Your agents read this text at every step — in chat, in schedules and in training. Only you can see it.",
+    "description": "Your agents read this text at every step — in chat, in tasks and in training. Only you can see it.",
     "empty": "Empty: agents won’t get a personal instruction",
     "placeholder": "For example: I’m an SRE on the payments team. Answer briefly, give commands for bash.",
     "save": "Save",
@@ -460,5 +461,40 @@
     "reject": "Decline",
     "saveEdited": "Save with edits",
     "cancel": "Cancel"
+  },
+  "cli": {
+    "permission": "{cli} asks for permission:",
+    "permissionOf": "{cli}, sub-agent “{task}”, asks for permission:",
+    "question": "{cli} asks:",
+    "questionOf": "{cli}, sub-agent “{task}”, asks:",
+    "subject": {
+      "edit": "Edit a file",
+      "command": "Run a command",
+      "outside": "Access outside the folder",
+      "network": "Network access"
+    },
+    "target": {
+      "edit": "File",
+      "command": "Command",
+      "outside": "Path",
+      "network": "Address"
+    },
+    "why": "Why",
+    "allowOnce": "Allow once",
+    "allowUntilReplyEnds": "Allow until the reply ends",
+    "decline": "Decline",
+    "planTitle": "Plan · {cli}",
+    "acceptPlan": "Accept plan",
+    "planHint": "If you decline, {cli} keeps planning. Send a message to say what to change.",
+    "offline": "The computer isn't connected. The rest will appear when the connection returns.",
+    "interrupted": {
+      "desktop_closed": "The turn was interrupted: Desktop was closed.",
+      "turn_lost": "The turn was interrupted: the connection with the program was lost, so how its work ended is unknown. Check the folder and send a message to continue."
+    },
+    "pendingStop": "{cli} on the computer will be stopped when the computer is connected again.",
+    "compacted": "{cli} compacted its context",
+    "compaction_failed": "{cli} couldn't compact its context",
+    "notAccepted": "Message not accepted",
+    "hookBlocked": "Your {cli} hook blocked the message: {reason}"
   }
 }

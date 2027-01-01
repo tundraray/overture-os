@@ -7,8 +7,11 @@ import {
   type OnBeforeRequestListenerDetails,
   type WebContents,
 } from 'electron';
+
 import type { Logger } from '@overture-os/common';
+
 import type { DesktopActions } from '../shared/desktop';
+
 import { DesktopError } from './desktop';
 import {
   isInMcpApp,
@@ -24,6 +27,7 @@ export const windowPage = `${__SERVER_ORIGIN__}/`;
 const API = `${windowPage}api/`;
 const FRAME_PATH = '/visualization-frame.html';
 const VISUALIZATION_FRAME = __SERVER_ORIGIN__ + FRAME_PATH;
+
 /** What Chromium's own PDF viewer is made of; all of it lies inside the app. */
 const PDF_VIEWER = [
   'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/',
@@ -44,9 +48,11 @@ const PAGE_POLICY = [
 
 /** The routes that only the main process calls, in any spelling a server on the way may accept. */
 function belongsToMainProcess(url: string) {
-  const path = new URL(url).pathname.replace(/%([2-7][\da-f])/gi, (_, code) =>
-    String.fromCharCode(parseInt(code, 16)),
+  const path = new URL(url).pathname.replaceAll(
+    /%([2-7][\da-f])/gi,
+    (_, code) => String.fromCharCode(Number.parseInt(code, 16)),
   );
+
   return /^\/+api\/+(auth\/+)?desktop(\/|$)/i.test(path);
 }
 
@@ -68,23 +74,28 @@ function isAllowed(
     initiatorOrigin,
   }: OnBeforeRequestListenerDetails,
 ) {
-  if (webContentsId !== undefined && viewers.has(webContentsId))
+  if (webContentsId !== undefined && viewers.has(webContentsId)) {
     return resourceType === 'mainFrame'
       ? isWindowFile(url)
       : PDF_VIEWER.some((own) => url.startsWith(own));
+  }
   if (webContentsId !== window.id) return false;
   if (resourceType === 'mainFrame') return url === windowPage;
-  if (resourceType === 'subFrame' && frame?.parent === window.mainFrame)
+  if (resourceType === 'subFrame' && frame?.parent === window.mainFrame) {
     return isFramePage(url);
+  }
   if (
     isInMcpApp(window.mainFrame, frame) ||
     (initiatorOrigin !== undefined && isMcpAppFrame(initiatorOrigin))
-  )
+  ) {
     return isMcpAppMaterial(url, initiatorOrigin);
+  }
   // Electron names the main frame as the sender for a nested frame that has loaded no page yet; its origin tells it apart.
-  if (frame !== window.mainFrame || initiatorOrigin !== __SERVER_ORIGIN__)
+  if (frame !== window.mainFrame || initiatorOrigin !== __SERVER_ORIGIN__) {
     return false;
+  }
   if (isWindowFile(url)) return resourceType === 'image';
+
   return url.startsWith(windowPage) && !belongsToMainProcess(url);
 }
 
@@ -104,12 +115,15 @@ export async function openWindowAccess({
   logger: Logger;
 }) {
   const { session } = window;
+
   const files = new Map([
     ['/', 'index.html'],
     [FRAME_PATH, 'visualization-frame.html'],
   ]);
-  for (const name of await readdir(join(build, 'assets')))
+
+  for (const name of await readdir(join(build, 'assets'))) {
     files.set(`/assets/${name}`, join('assets', name));
+  }
 
   /** The windows that show a file of the page, by the id of their contents. */
   const viewers = new Set<number>();
@@ -124,20 +138,30 @@ export async function openWindowAccess({
       answering: boolean;
     }
   >();
+
   /** The handler's `Request` has no id and never tells that the page gave it up, so it is found by its address. */
   function take({ method, url }: Request) {
     for (const waiting of requests.values()) {
-      if (waiting.answering || waiting.method !== method || waiting.url !== url)
+      if (
+        waiting.answering ||
+        waiting.method !== method ||
+        waiting.url !== url
+      ) {
         continue;
+      }
+
       waiting.answering = true;
       return waiting;
     }
+
     throw new Error(
       'A request reached the handler without passing the filter.',
     );
   }
+
   const finish = ({ id }: { id: number }) => requests.delete(id);
   session.webRequest.onCompleted(finish);
+
   session.webRequest.onErrorOccurred((details) => {
     requests.get(details.id)?.cancelled.abort();
     finish(details);
@@ -145,14 +169,7 @@ export async function openWindowAccess({
 
   session.webRequest.onBeforeRequest((details, reply) => {
     const allowed = isAllowed(window, viewers, details);
-    if (!allowed)
-      logger.info('desktop window request refused', {
-        type: details.resourceType,
-        origin: new URL(details.url).origin,
-        fromMainFrame: details.frame === window.mainFrame,
-        initiatorOrigin: details.initiatorOrigin,
-      });
-    else
+    if (allowed) {
       requests.set(details.id, {
         method: details.method,
         url: details.url,
@@ -161,37 +178,55 @@ export async function openWindowAccess({
         cancelled: new AbortController(),
         answering: false,
       });
+    } else {
+      logger.info('desktop window request refused', {
+        type: details.resourceType,
+        origin: new URL(details.url).origin,
+        fromMainFrame: details.frame === window.mainFrame,
+        initiatorOrigin: details.initiatorOrigin,
+      });
+    }
+
     reply({ cancel: !allowed });
   });
 
   const loadForMcpApp = openMcpAppNetwork();
+
   session.protocol.handle(
     new URL(windowPage).protocol.slice(0, -1),
     async (request) => {
       const waiting = take(request);
       const { signal } = waiting.cancelled;
       if (request.url.startsWith(API)) return forward(request, signal);
+
       const { origin, pathname } = new URL(request.url);
-      if (origin !== __SERVER_ORIGIN__)
+      if (origin !== __SERVER_ORIGIN__) {
         return loadForMcpApp(request, waiting, signal).catch(
           (error: unknown) => {
-            if (!signal.aborted)
+            if (!signal.aborted) {
               logger.info('desktop mcp app request failed', { origin, error });
+            }
+
             return Response.error();
           },
         );
+      }
+
       const file = files.get(pathname);
       if (file === undefined) return new Response(null, { status: 404 });
+
       const content = await net.fetch(pathToFileURL(join(build, file)).href);
-      if (pathname === '/')
+      if (pathname === '/') {
         content.headers.set('Content-Security-Policy', PAGE_POLICY);
+      }
+
       return content;
     },
   );
 
   window.setWindowOpenHandler(({ url }) => {
     // The page opens an empty window and then sends a PDF of its own there.
-    if (url === 'about:blank')
+    if (url === 'about:blank') {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -199,33 +234,46 @@ export async function openWindowAccess({
           webPreferences: { preload: undefined },
         },
       };
+    }
+
     void openInBrowser(url).catch((error: unknown) => {
-      if (error instanceof DesktopError)
+      if (error instanceof DesktopError) {
         logger.info('desktop link refused', { error });
-      else logger.error('desktop link not opened', { error });
+      } else {
+        logger.error('desktop link not opened', { error });
+      }
     });
+
     return { action: 'deny' };
   });
+
   window.on('did-create-window', ({ webContents: viewer }) => {
     const { id } = viewer;
     viewers.add(id);
     viewer.once('destroyed', () => viewers.delete(id));
     viewer.setWindowOpenHandler(() => ({ action: 'deny' }));
+
     viewer.on('will-navigate', (event) => {
       if (!isWindowFile(event.url)) event.preventDefault();
     });
   });
+
   window.on('will-frame-navigate', (event) => {
     const { frame, initiator, url } = event;
+
     // The page may reload itself, and a frame of the window opens what the window asks; the filter above bounds a page
     // inside an MCP App.
-    const allowed =
-      frame === window.mainFrame
-        ? initiator === window.mainFrame && url === windowPage
-        : frame?.parent === window.mainFrame
-          ? initiator === window.mainFrame && isFramePage(url)
-          : isInMcpApp(window.mainFrame, frame);
-    if (!allowed) event.preventDefault();
+    const mayNavigate = (): boolean => {
+      if (frame === window.mainFrame) {
+        return initiator === window.mainFrame && url === windowPage;
+      }
+
+      return frame?.parent === window.mainFrame
+        ? initiator === window.mainFrame && isFramePage(url)
+        : isInMcpApp(window.mainFrame, frame);
+    };
+
+    if (!mayNavigate()) event.preventDefault();
   });
 
   // Unanswered, Electron gives any site the first certificate of the Windows store.
@@ -234,6 +282,7 @@ export async function openWindowAccess({
     (event, _contents, site, _certificates, choose) => {
       const { hostname, port } = new URL(windowPage);
       if (site === `${hostname}:${port || 443}`) return;
+
       event.preventDefault();
       choose();
     },
@@ -241,9 +290,11 @@ export async function openWindowAccess({
 
   const mayUse = (permission: string, isMainFrame: boolean) =>
     isMainFrame && permission === 'clipboard-sanitized-write';
+
   session.setPermissionRequestHandler((_contents, permission, reply, details) =>
     reply(mayUse(permission, details.isMainFrame)),
   );
+
   session.setPermissionCheckHandler((_contents, permission, _origin, details) =>
     mayUse(permission, details.isMainFrame),
   );

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { runtimeInbox, runtimeTasks } from '../schema';
 
@@ -10,8 +11,8 @@ export type NewRuntimeInboxRow = Pick<
 >;
 
 /**
- * Drizzle queries of `runtime_inbox`. The runtime's `Inbox` is the only writer:
- * it holds the wake-up.
+ * Drizzle queries of `runtime_inbox`. Only the runtime's `Inbox` inserts: it holds the wake-up. The end of a
+ * stopped conversation with a CLI marks what is left in its queue delivered.
  */
 export class RuntimeInboxRepository {
   constructor(private readonly db: Db) {}
@@ -22,8 +23,11 @@ export class RuntimeInboxRepository {
       .insert(runtimeInbox)
       .values(message)
       .returning({ seq: runtimeInbox.seq });
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('runtime_inbox insert returned no row');
+    }
+
     return row.seq;
   }
 
@@ -64,6 +68,7 @@ export class RuntimeInboxRepository {
         ),
       )
       .orderBy(asc(runtimeInbox.seq));
+
     return rows.map((row) => row.message);
   }
 
@@ -82,6 +87,7 @@ export class RuntimeInboxRepository {
           eq(runtimeInbox.kind, kind),
         ),
       );
+
     return new Set(rows.map((row) => row.taskId));
   }
 
@@ -116,6 +122,7 @@ export class RuntimeInboxRepository {
         ),
       )
       .limit(1);
+
     return rows.length > 0;
   }
 }

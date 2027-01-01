@@ -4,36 +4,28 @@ import {
   AdminUserSummarySchema,
   AppearanceSettingsSchema,
   CopyResultSchema,
-  DeepAgentRunViewSchema,
+  FileSettingsSchema,
   GrantSchema,
   McpServerSummarySchema,
   McpServerViewSchema,
-  MEMORY_INDEX_TOKENS_DEFAULT,
-  TRAINING_CAP_USD_DEFAULT,
   ModelDefaultsSchema,
-  RunOriginSchema,
   ProviderSummarySchema,
   ProviderViewSchema,
   RecordDetailSchema,
   RoleDetailSchema,
   RoleSummarySchema,
-  FileSettingsSchema,
   RunningAgentsSettingsSchema,
+  RunOriginSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
-  TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
-  TOOL_RESULT_READ_MAX_TOKENS_DEFAULT,
-  TOOL_RESULT_STORE_FROM_CHARS_DEFAULT,
   ToolResultSettingsSchema,
   type AdminUserDetail,
   type AdminUserPage,
   type AdminUserSummary,
-  type AgentContent,
   type AppearanceSettings,
   type ConversationView,
   type CopyResult,
-  type DeepAgentContent,
-  type DeepAgentRunView,
+  type FileSettings,
   type Grant,
   type McpServerSummary,
   type McpServerView,
@@ -46,25 +38,20 @@ import {
   type RecordSummary,
   type RoleDetail,
   type RoleSummary,
-  type RunOrigin,
-  type SessionTaskView,
-  SessionTaskViewSchema,
-  type DelegationView,
-  DelegationViewSchema,
-  type FileSettings,
   type RunningAgentsSettings,
+  type RunOrigin,
   type SelfLearningSettings,
   type SignInSettings,
   type ThreadSummary,
   type ToolResultSettings,
 } from '@overture-os/contracts';
 import {
-  FIXTURE_TIME,
   agentContent,
-  fixtureId,
-  historyEntry,
   conversationView,
   deepAgentContent,
+  FIXTURE_TIME,
+  fixtureId,
+  historyEntry,
   recordSummary,
 } from '@overture-os/contracts/testing';
 
@@ -86,6 +73,13 @@ export function deepAgentOrigin(): RunOrigin {
   });
 }
 
+/** The kind of the entry at `index` of turns that alternate from the user, the first being the task. */
+function turnKind(index: number) {
+  if (index === 0) return 'task';
+
+  return index % 2 === 1 ? 'model_answer' : 'user_message';
+}
+
 /**
  * GET /threads/:id/history of an idle conversation whose turns alternate from the user: the first
  * text is the task, then the root's answer, then a message, and so on (seq 1, 2, …).
@@ -98,12 +92,7 @@ export function conversationWithTurns(
     thread,
     entries: texts.map((text, index) =>
       historyEntry({
-        kind:
-          index === 0
-            ? 'task'
-            : index % 2 === 1
-              ? 'model_answer'
-              : 'user_message',
+        kind: turnKind(index),
         seq: index + 1,
         content: { text },
       }),
@@ -214,10 +203,9 @@ export function providerView(
   overrides: Partial<Omit<ProviderView, 'options'>> &
     Pick<ProviderView, 'id'> & { options?: Partial<ProviderOptionsView> },
 ): ProviderView {
-  const { options, complete = false, providerData, ...summary } = overrides;
+  const { options, providerData, ...summary } = overrides;
   return ProviderViewSchema.parse({
     ...providerSummary(summary),
-    complete,
     options: {
       clientId: null,
       issuer: null,
@@ -245,7 +233,7 @@ export function signInSettings(
 }
 
 /** Row of GET /api/admin/mcp-servers: an enabled personal-OAuth server without tools. */
-export function mcpServerSummary(
+function mcpServerSummary(
   overrides: Partial<McpServerSummary> & Pick<McpServerSummary, 'name'>,
 ): McpServerSummary {
   return McpServerSummarySchema.parse({
@@ -293,6 +281,7 @@ export function mcpServerView(
     note = '',
     ...summary
   } = overrides;
+
   return McpServerViewSchema.parse({
     ...mcpServerSummary({ toolCount: tools.length, ...summary }),
     sharedTokenSet,
@@ -318,25 +307,20 @@ export function modelDefaults(
 /** GET /api/admin/self-learning/settings: the defaults, never set. */
 export function selfLearningSettings(): SelfLearningSettings {
   return SelfLearningSettingsSchema.parse({
-    memoryIndexTokens: MEMORY_INDEX_TOKENS_DEFAULT,
-    trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
+    memoryIndexTokens: 2_000,
     nightlyReview: false,
-    trainingAttempts: 3,
-    trainingPastTasks: 5,
-    qualityThreshold: 3,
-    qualityDrop: 0.25,
     lastReviewStartedAt: null,
     updatedAt: null,
     vectorStore: { store: 'postgres', qdrant: null },
   });
 }
 
-/** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
+/** GET /api/admin/settings/running-agents: the fresh install's four, never set. */
 export function runningAgentsSettings(): RunningAgentsSettings {
   return RunningAgentsSettingsSchema.parse({ perUser: 4, updatedAt: null });
 }
 
-/** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */
+/** GET /api/admin/files: the fresh install's 20 MB, never set. */
 export function fileSettings(): FileSettings {
   return FileSettingsSchema.parse({ maxFileMb: 20, updatedAt: null });
 }
@@ -351,9 +335,9 @@ export function toolResultSettings(
   overrides: Partial<ToolResultSettings> = {},
 ): ToolResultSettings {
   return ToolResultSettingsSchema.parse({
-    storeFromChars: TOOL_RESULT_STORE_FROM_CHARS_DEFAULT,
-    previewChars: TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
-    readMaxTokens: TOOL_RESULT_READ_MAX_TOKENS_DEFAULT,
+    storeFromChars: 50_000,
+    previewChars: 2_000,
+    readMaxTokens: 25_000,
     updatedAt: null,
     ...overrides,
   });
@@ -365,13 +349,19 @@ export function toolResultSettings(
 /** GET /api/library/:id: the summary fields of `recordSummary` with the content of its kind. */
 export function recordDetail(
   overrides: Partial<RecordSummary> &
-    Pick<RecordSummary, 'id'> & { content?: AgentContent | DeepAgentContent },
+    Pick<RecordSummary, 'id'> & {
+      content?: RecordDetail['content'];
+      connectedSkills?: Extract<
+        RecordDetail,
+        { kind: 'agent' }
+      >['connectedSkills'];
+    },
 ): RecordDetail {
-  const { content, ...summary } = overrides;
+  const { content, connectedSkills = [], ...summary } = overrides;
   const row = recordSummary(summary);
   return RecordDetailSchema.parse({
     ...row,
-    connectedSkills: [],
+    connectedSkills,
     content:
       content ??
       (row.kind === 'deep_agent' ? deepAgentContent() : agentContent()),
@@ -390,46 +380,6 @@ export function copyResult(overrides: Partial<CopyResult> = {}): CopyResult {
   });
 }
 
-/** One task of a session's list (`GET /api/agents/:agentId/tasks`): pending unless overridden. */
-export function sessionTask(
-  overrides: Partial<SessionTaskView> & Pick<SessionTaskView, 'id' | 'subject'>,
-): SessionTaskView {
-  return SessionTaskViewSchema.parse({
-    description: `Task description ${overrides.id}`,
-    progressLabel: null,
-    status: 'pending',
-    ...overrides,
-  });
-}
-
-/** One delegation of a deep agent (`GET /api/agents/:agentId/tasks`): running unless overridden. */
-export function delegation(
-  overrides: Partial<DelegationView> &
-    Pick<DelegationView, 'agentId' | 'subagent' | 'item'>,
-): DelegationView {
-  return DelegationViewSchema.parse({
-    status: 'running',
-    answer: null,
-    reason: null,
-    ...overrides,
-  });
-}
-
-/** GET /agents/:id/run of the deep agent «Research». */
-export function deepAgentRunView(
-  overrides: Partial<DeepAgentRunView> = {},
-): DeepAgentRunView {
-  return DeepAgentRunViewSchema.parse({
-    origin: deepAgentOrigin(),
-    brief: {
-      question: 'Why are payments failing?',
-      boundaries: '',
-      result: '',
-    },
-    ...overrides,
-  });
-}
-
 export type Deferred<T> = {
   promise: Promise<T>;
   resolve: (value: T) => void;
@@ -441,3 +391,10 @@ export function deferred<T = void>(): Deferred<T> {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, resolve, reject };
 }
+
+/** The one body of every invisible record: the server answers it like a missing one. */
+export const RECORD_NOT_FOUND = {
+  statusCode: 404,
+  message: 'Record not found',
+  errorCode: 'RECORD_NOT_FOUND',
+};

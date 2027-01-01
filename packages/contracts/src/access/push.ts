@@ -1,12 +1,13 @@
 import { z } from 'zod';
+
 import { LanguageSchema } from './identity';
 
 /**
- * The browsers' push services a subscription endpoint may point at (attention-push design-server.md, Input
+ * The browsers' push services a subscription endpoint may point at (Input
  * Validation): an exact host, or — when the entry starts with a dot — any host under it. The server sends to the
  * address the browser gave, so an address inside the organisation's network cannot be written.
  */
-export const PUSH_SERVICE_HOSTS = [
+const PUSH_SERVICE_HOSTS = [
   'fcm.googleapis.com',
   'updates.push.services.mozilla.com',
   '.push.apple.com',
@@ -23,8 +24,10 @@ const PUSH_AUTH_MAX = 64;
 /** Whether the endpoint is an `https:` address on the default port of a host of `PUSH_SERVICE_HOSTS`. */
 function isPushServiceEndpoint(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) return false;
+
   const url = new URL(endpoint);
   if (url.protocol !== 'https:' || url.port !== '') return false;
+
   return PUSH_SERVICE_HOSTS.some((host) =>
     host.startsWith('.') ? url.hostname.endsWith(host) : url.hostname === host,
   );
@@ -66,7 +69,7 @@ export type PushOutcome = z.infer<typeof PushOutcomeSchema>;
 export const PushTestResponseSchema = z.object({ outcome: PushOutcomeSchema });
 export type PushTestResponse = z.infer<typeof PushTestResponseSchema>;
 
-/** Optional body of POST /api/auth/sign-out: with `pushEndpoint`, this browser's subscription is deleted (KD-3). */
+/** Optional body of POST /api/auth/sign-out: with `pushEndpoint`, this browser's subscription is deleted. */
 export const SignOutBodySchema = z.object({
   pushEndpoint: z.string().min(1).optional(),
 });

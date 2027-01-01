@@ -1,7 +1,5 @@
-import { TaskStatusSchema, WaitReasonSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   check,
   index,
@@ -10,7 +8,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import { TaskStatusSchema, WaitReasonSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { createdAt, externalJsonb, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
@@ -68,8 +70,8 @@ export const runtimeTasks = app.table(
     /** Set on every task of a deleted tree, which answers as a missing one; null otherwise. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /**
-     * The parent's `step_no` after the commit that created this child, set once when the parent
-     * waits for it (data-model/design-runtime.md, KD-2); null for a background child.
+     * The parent's `step_no` after the commit that created this child, set once: the children of one commit are a
+     * group, whose completed ends wake the parent together; null for a background child.
      */
     awaitedStep: integer('awaited_step'),
     /** An opaque string of the creator: one unfinished task of a type holds it at a time; null — none. */
@@ -92,7 +94,7 @@ export const runtimeTasks = app.table(
     index('runtime_tasks_ready_idx')
       .on(t.createdAt, t.taskId)
       .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.queued)}`),
-    /** The owner's running tasks: the claim's limit and the view's wait reason count them (turn-context KD-7). */
+    /** The owner's running tasks: the claim's limit and the view's wait reason count them. */
     index('runtime_tasks_owner_running_idx')
       .on(t.ownerId)
       .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.running)}`),

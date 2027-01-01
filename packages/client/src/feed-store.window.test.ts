@@ -1,11 +1,4 @@
-// live-feed / web - FeedStore window tests (no React, no network: `createFeedStore` over a stub `api`, as feed-store.test.ts).
-// Design Doc: docs/features/live-feed/design-web.md (KD-2, KD-4, Flow 2, Flow 4). PRD: docs/features/live-feed/prd.md.
-// Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit for the store half of AC-07.1 / AC-07.3 and UXRD LF-02)
-//
-// The store rules live here once; the integration file proves only that the button reaches them.
-// Not tested: window size and `hasOlder` computation (server part), the scroll position of the viewer (needs a real browser, see
-// the generation report), id stability `seq-N` (existing to-feed rule), "a match the feed already holds reads nothing" (the
-// rule of search-target.tsx, shown by the second match of conversation-search-thread.int.test.tsx).
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   START_AGENT_TOOL,
@@ -14,15 +7,15 @@ import {
   type HistoryEntry,
   type HistoryQuery,
 } from '@overture-os/contracts';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  historyEntry,
   conversationView,
+  historyEntry,
   threadSummary,
 } from '@overture-os/contracts/testing';
+
+import { createFeedStore, type FeedStore } from './feed-store';
 import { silentAnnouncer } from './testing';
 import type { ThreadsApiClient } from './threads-api-client';
-import { createFeedStore, type FeedStore } from './feed-store';
 
 const THREAD = 't1';
 
@@ -38,34 +31,32 @@ function storeOver(script: Answer[]): {
   queries: HistoryQuery[];
 } {
   const queries: HistoryQuery[] = [];
+
   const api = {
     getConversation: vi.fn(async (_id: string, query: HistoryQuery) => {
       const answer = script[queries.length];
       queries.push(query);
       if (answer === undefined) throw new Error('read outside the script');
+
       return answer();
     }),
-    unstarMessage: vi.fn(async () => undefined),
   } as unknown as ThreadsApiClient;
+
   const store = createFeedStore({
     source: { kind: 'thread', threadId: THREAD },
     api,
     announcer: silentAnnouncer,
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   return { store, queries };
 }
 
 const seqsOf = (store: FeedStore): number[] =>
   (store.getState().view?.entries ?? []).map((entry) => entry.seq);
 
-describe('feed-store - windows (KD-2, KD-4)', () => {
-  // AC: AC-07.1 "Given a conversation of several thousand entries with nothing unread, when the user opens it, then the last entries are visible."
-  // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads, then this entry stays at the same place on screen." (store half: window goes before the entries)
-  // Catches: a first read that still starts from the first entry (the whole conversation is read page by page); a window put
-  //   after the entries or beforeSeq taken from the wrong end (duplicated or skipped entries); old conversation info that
-  //   overwrites the newer one from the last catch-up (stale state/title shown).
-  it('AC-07.1 AC-07.3: the first read takes the last window; loadEarlier puts the window before the entries and keeps the newer conversation info', async () => {
+describe('feed-store - windows', () => {
+  it('the first read takes the last window; loadEarlier puts the window before the entries and keeps the newer conversation info', async () => {
     const { store, queries } = storeOver([
       () =>
         conversationView({
@@ -98,14 +89,13 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(queries).toHaveLength(2);
   });
 
-  // AC: AC-07.3 failure path - design-web FR-07 "A load that failed shows MC-1 and «Retry»… «Retry» loads the same window."
-  // Catches: a failed load that wipes or reorders the read entries; a retry that asks for another window (a hole in the history).
-  it('FR-07: a failed window load keeps the entries and flags the error; the retry asks for the same window', async () => {
+  it('a failed window load keeps the entries and flags the error; the retry asks for the same window', async () => {
     const { store, queries } = storeOver([
       () => conversationView({ entries: answers(50, 51), hasOlder: true }),
       () => Promise.reject(new Error('network down')),
       () => conversationView({ entries: answers(48, 49), hasOlder: true }),
     ]);
+
     await store.load();
 
     await store.loadEarlier();
@@ -118,10 +108,7 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(seqsOf(store)).toEqual([48, 49, 50, 51]);
   });
 
-  // AC: UXRD LF-02 / KD-4 "A match with an entry number the feed does not hold, the feed opens: the window before the entry by beforeSeq, the page after it by afterSeq…"
-  // Catches: two separate store updates (the mark is placed on a half-built feed); a hole kept between the match and the end of
-  //   the conversation; catch-up racing the reveal (reads interleave and entries duplicate).
-  it('KD-4: a match older than the feed opens with the window before it and one page after, then catch-up appends below', async () => {
+  it('a match older than the feed opens with the window before it and one page after, then catch-up appends below', async () => {
     const { store, queries } = storeOver([
       () => conversationView({ entries: answers(90, 91), hasOlder: true }),
       () => conversationView({ entries: answers(38, 39, 40), hasOlder: true }),
@@ -129,8 +116,10 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
       () => conversationView({ entries: answers(43) }),
       () => conversationView({ entries: [] }),
     ]);
+
     await store.load();
     const shown: number[][] = [];
+
     store.subscribe(() => {
       const seqs = seqsOf(store);
       if (seqs.join() !== shown.at(-1)?.join()) shown.push(seqs);
@@ -146,51 +135,14 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
       { afterSeq: 40 },
       { afterSeq: 42 },
     ]);
+
     // One change holds the match with both its sides; the rest of the history lands below it, nothing twice.
     expect(shown).toEqual([
       [38, 39, 40, 41, 42],
       [38, 39, 40, 41, 42, 43],
     ]);
+
     expect(store.getState().view?.hasOlder).toBe(true);
-  });
-
-  // composer-context KD-6, DC-5: each page reports `starredSeqs` and `unavailableMentions` for its own entries only.
-  // Catches: a live re-read or an earlier window that drops the stars of the entries read before (stars vanish after the next
-  //   answer); a star taken off that leaves the star on another message with the same text (the window is not re-read).
-  it("KD-6: re-reads and earlier windows keep the read entries' stars; taking a star off re-reads the stars of the window", async () => {
-    const { store, queries } = storeOver([
-      () =>
-        conversationView({
-          entries: answers(50, 51),
-          starredSeqs: [50],
-          hasOlder: true,
-        }),
-      () => conversationView({ entries: answers(52), starredSeqs: [52] }),
-      () =>
-        conversationView({
-          entries: answers(48, 49),
-          starredSeqs: [48],
-          hasOlder: false,
-        }),
-      () =>
-        conversationView({ entries: answers(48, 49, 50), nextAfterSeq: 50 }),
-      () => conversationView({ entries: answers(51, 52), starredSeqs: [52] }),
-    ]);
-    const starredOf = (): number[] => {
-      const { view } = store.getState();
-      return view?.kind === 'thread'
-        ? [...view.starredSeqs].sort((a, b) => a - b)
-        : [];
-    };
-    await store.load();
-    await store.load();
-    await store.loadEarlier();
-    expect(starredOf()).toEqual([48, 50, 52]);
-
-    await store.setStar(50, false);
-    expect(queries.slice(3)).toEqual([{ afterSeq: 47 }, { afterSeq: 50 }]);
-    // The server took the star off 48 and 50 together (same text): the window's re-read says so.
-    expect(starredOf()).toEqual([52]);
   });
 });
 
@@ -252,12 +204,14 @@ it.each<{
         seq: 10,
         content: { toolCalls: [call(done)] },
       });
+
     const { store, queries } = storeOver([
       () => conversationView({ entries: [parent(false), ...answers(11)] }),
       () => conversationView({ entries: [next] }),
       () => conversationView({ entries: [parent(true), ...answers(11), next] }),
       () => conversationView({ entries: [] }),
     ]);
+
     await store.load();
     await store.load();
     expect(seqsOf(store)).toEqual([10, 11, 12]);

@@ -1,94 +1,106 @@
+import { Test } from '@nestjs/testing';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { beforeEach } from 'vitest';
+import { z } from 'zod';
+
 import {
-  AGENT_TURN_CLIENT,
-  type AgentConfirmation,
-  type AgentHistoryEntry,
   AgentsProviders,
-  type AgentTurnMessage,
-  type AgentView,
-  type AuditRecord,
-  CODE_RUNNER,
   ControlOperations,
-  EMBEDDING_CLIENT,
-  type EmbeddingVerdict,
-  type InCommitAgentTool,
   McpAccounts,
   McpRegistry,
   parseAgentsConfig,
   StartOperations,
-  type StartResolution,
-  type TextDelta,
   ToolRegistry,
   ViewOperations,
+  type AgentConfirmation,
+  type AgentHistoryEntry,
+  type AgentView,
+  type EmbeddingVerdict,
+  type InCommitAgentTool,
+  type TextDelta,
 } from '@overture-os/agents';
-import type { CodeRunner } from '@overture-os/code-runner';
-import { createLogger, type LogRecord } from '@overture-os/common';
-import { memorySink } from '@overture-os/common/testing';
 import {
-  type AgentContent,
-  BuiltinKeySchema,
-  CHAT_BUILTIN_KEY,
-  type DeepAgentContent,
-  type ModelPrice,
-  TaskStatusSchema,
-} from '@overture-os/contracts';
-import {
-  codeCalls,
-  modelProviders,
-  conversationTasks,
-  ConversationsRepository,
-  DATABASE,
-  type Database,
-  runtimeInbox,
-  runtimeModelCalls,
-  runtimeTasks,
-} from '@overture-os/db';
-import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
-import {
-  createFixtureFiles,
-  type FixtureFiles,
-  type FixtureProcess,
-  type FixtureSource,
-  startFixtureProcess,
-} from '@overture-os/mcp-fixture';
-import {
-  type AccessGateDoubleOptions,
   createAccessGateDouble,
   createLibraryDouble,
   createScriptedEmbeddings,
+  registerFixtureServers,
+  removeServer,
+  toolCallRowsOf,
+  type AccessGateDoubleOptions,
   type LibraryDouble,
   type LibraryDoubleRecord,
   type ScriptedEmbeddings,
   type ScriptedModel,
   type ScriptedToolCall,
-  registerFixtureServers,
-  removeServer,
 } from '@overture-os/agents/testing';
-
-export { toolCallRowsOf } from '@overture-os/agents/testing';
+import type { CodeRunner } from '@overture-os/code-runner';
+import { createLogger } from '@overture-os/common';
+import { memorySink, type LogRecord } from '@overture-os/common/testing';
+import {
+  BuiltinKeySchema,
+  CHAT_BUILTIN_KEY,
+  TaskStatusSchema,
+  type AgentContent,
+  type DeepAgentContent,
+  type ModelPrice,
+} from '@overture-os/contracts';
+import {
+  codeCalls,
+  ConversationsRepository,
+  conversationTasks,
+  modelProviders,
+  runtimeInbox,
+  runtimeModelCalls,
+  runtimeTasks,
+} from '@overture-os/db';
+import {
+  DATABASE,
+  databaseUrl,
+  newUser,
+  waitFor,
+  type Database,
+} from '@overture-os/db/testing';
+import {
+  createFixtureFiles,
+  startFixtureProcess,
+  type FixtureFiles,
+  type FixtureProcess,
+  type FixtureSource,
+} from '@overture-os/mcp-fixture';
 import {
   parseRuntimeConfig,
-  type RuntimeConfig,
-  RuntimeWorkers,
-  type Task,
   TaskControl,
   TokenLedger,
+  type RuntimeConfig,
+  type Task,
 } from '@overture-os/runtime';
-import { runtimeModules } from '@overture-os/runtime/testing';
-import { Test } from '@nestjs/testing';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { beforeEach } from 'vitest';
-import { z } from 'zod';
+import { runtimeModules, RuntimeWorkers } from '@overture-os/runtime/testing';
+
+import type { AgentTurnMessage } from '../../src/model/mastra-turn';
 import { Sessions } from '../../src/session/sessions';
-import { resolveStart, type StartDeps } from '../../src/start/resolve-start';
+import type { AuditRecord } from '../../src/shared/access-gate';
+import {
+  AGENT_TURN_CLIENT,
+  CODE_RUNNER,
+  EMBEDDING_CLIENT,
+} from '../../src/shared/tokens';
+import {
+  resolveStart,
+  type StartDeps,
+  type StartResolution,
+} from '../../src/start/resolve-start';
 import {
   startChild,
   type StartChildDeps,
 } from '../../src/tools/agents/start-child';
-import { agentsModule } from './runtimeContext';
+
 import { runName } from './mcp-servers';
+import { agentsModule } from './runtimeContext';
+
+export { toolCallRowsOf } from '@overture-os/agents/testing';
 
 /**
- * Test assembly of the agents part (design-agents.md, Test Strategy): the package's own `RuntimeModule` and
+ * Test assembly of the agents part: the package's own `RuntimeModule` and
  * `AgentsModule` over their own pool, without `apps/api`. Postgres, the runtime and every agents component
  * are real; the model is the scripted double under `ModelClient` (plan Notes 9), the library of agents and
  * deep agents is the `createLibraryDouble` of the test (a root starts from its `chat` record, a child from
@@ -101,7 +113,7 @@ import { runName } from './mcp-servers';
  */
 
 /**
- * The model provider of every harness (model-providers design-core.md, Test Strategy): an `openai_compatible`
+ * The model provider of every harness: an `openai_compatible`
  * row without a key, so it is `ready`. Never `anthropic`: the tests run on the developer's database, whose
  * `anthropic` row may hold a real key.
  */
@@ -154,7 +166,7 @@ export const ZOMBIE_RUNTIME: Partial<RuntimeConfig> = {
   reaperMs: 600_000,
 };
 
-/** What the model reads for a call whose answer was lost (improvements FR-01), written out independently of the code. */
+/** What the model reads for a call whose answer was lost, written out independently of the code. */
 export const LOST_ANSWER =
   'The run stopped while this call was in flight, so its answer was lost. Nobody rejected the call. ' +
   'The action may have been carried out. Do not repeat it before checking whether it was.';
@@ -164,10 +176,10 @@ const HISTORY_PAGE = 500;
 
 /**
  * The author of every test record: a real user of no test, made once per test file — the library double
- * writes its records' rows with their owners (data-model design-agents.md, KD-6), so the owner's foreign key
+ * writes its records' rows with their owners, so the owner's foreign key
  * must hold.
  */
-export const TEST_AUTHOR_ID = await newUser();
+const TEST_AUTHOR_ID = await newUser();
 
 /** An agent record of the library double. */
 export type TestRecord = Extract<LibraryDoubleRecord, { kind: 'agent' }>;
@@ -199,6 +211,7 @@ export function testRecord(
     offerInChat = true,
     ...content
   } = overrides;
+
   return {
     kind: 'agent',
     name,
@@ -209,6 +222,7 @@ export function testRecord(
     ...(id === undefined ? {} : { id }),
     ...(viewers === undefined ? {} : { viewers }),
     content: {
+      executor: 'model',
       prompt: 'You are a test agent.',
       servers: [],
       model: TEST_MODEL_DEFAULT,
@@ -232,13 +246,7 @@ export type TestSubagent = DeepAgentContent['subagents'][number];
 export type TestDeepAgentOverrides = Partial<
   Pick<
     TestDeepAgentRecord,
-    | 'id'
-    | 'description'
-    | 'ownerId'
-    | 'ownerName'
-    | 'everyone'
-    | 'viewers'
-    | 'offerInChat'
+    'id' | 'description' | 'ownerId' | 'everyone' | 'viewers' | 'offerInChat'
   >
 >;
 
@@ -293,9 +301,11 @@ export async function setRootRecord(
   record: TestRecord,
 ): Promise<void> {
   const body = { kind: 'agent' as const, content: record.content };
+
   const chat = (await library.listVisible(TEST_AUTHOR_ID)).find(
     (header) => header.builtinKey === CHAT_BUILTIN_KEY,
   );
+
   if (chat === undefined) {
     library.add({
       ...body,
@@ -304,13 +314,15 @@ export async function setRootRecord(
       everyone: true,
       builtinKey: CHAT_BUILTIN_KEY,
     });
+
     return;
   }
+
   library.edit(chat.id, { name: record.name, body });
 }
 
 /**
- * The default agents a temporary start runs on (data-model design-agents.md, KD-4, KD-5): `agent` and
+ * The default agents a temporary start runs on: `agent` and
  * `deep_agent`, system records every user sees, without a model of their own (the chain gives the
  * parent's). Added once per double; the root's `chat` is {@link setRootRecord}'s.
  */
@@ -320,6 +332,7 @@ async function addDefaultAgents(library: LibraryDouble): Promise<void> {
       (header) => header.builtinKey,
     ),
   );
+
   const system = { ownerId: null, everyone: true, offerInChat: true } as const;
   if (!present.has(BuiltinKeySchema.enum.agent)) {
     library.add({
@@ -351,7 +364,7 @@ async function addDefaultAgents(library: LibraryDouble): Promise<void> {
   }
 }
 
-/** A deep agent's `task` call of a scripted answer (deep-agents/design-task.md, the `task` tool contract). */
+/** A deep agent's `task` call of a scripted answer (the `task` tool contract). */
 export function taskCall(args: {
   readonly subagentType: string;
   readonly description?: string;
@@ -407,8 +420,6 @@ function startTestDeepAgentTool(
         startDeps,
       ),
     async execute({ callId, args, caller, effects, prepared }) {
-      if (prepared === undefined)
-        throw new Error(`${START_TEST_DEEP_AGENT} runs without its prepare`);
       if (prepared.kind === 'refused') {
         return {
           kind: 'refused',
@@ -417,6 +428,7 @@ function startTestDeepAgentTool(
             prepared.model === null ? null : { model: prepared.model },
         };
       }
+
       const agentId = await startChild(
         childDeps,
         { effects, caller, callId },
@@ -426,6 +438,7 @@ function startTestDeepAgentTool(
           description: args.description,
         },
       );
+
       return {
         kind: 'done',
         outcome: 'success',
@@ -467,8 +480,6 @@ interface AgentsHarnessSettings {
   readonly mcpServers?: readonly FixtureSource[];
   /** Owners the access gate double answers `owner_disabled` for; every owner is active by default. */
   readonly refusedOwners?: readonly string[];
-  /** `{ <owner id>: { <model>: <refusal> } }` of the access gate double; read on every question, so a test may withdraw a model mid-run. */
-  readonly ownerModelRefusals?: AccessGateDoubleOptions['ownerModelRefusals'];
   /** The code executor; the real one (`createCodeRunner`) by default. */
   readonly codeRunner?: CodeRunner;
   /** Runtime settings over the harness defaults (workers on, 6 slots, short polls). */
@@ -480,7 +491,7 @@ interface AgentsHarnessSettings {
   readonly contextLimits?: AccessGateDoubleOptions['contextLimits'];
   /** Catalogue prices of the test's own models, next to the harness's two; the access gate double answers them. */
   readonly prices?: Readonly<Record<string, ModelPrice>>;
-  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); none by default. */
+  /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); nobody by default. */
   readonly onTextDelta?: (delta: TextDelta) => void;
   /** The embeddings double under the service; shared with a second instance; a fresh one by default. */
   readonly embeddings?: ScriptedEmbeddings;
@@ -503,16 +514,26 @@ export interface HarnessAgents {
   readonly providers: AgentsProviders;
 }
 
+type FromWeb<Request extends { readonly installationId: string | null }> = Omit<
+  Request,
+  'installationId'
+> &
+  Partial<Pick<Request, 'installationId'>>;
+
 /** The agent operations the tests call, over the four operation services. */
-export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
-  Pick<
-    ControlOperations,
-    'send' | 'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
-  > &
-  Pick<
-    ViewOperations,
-    'version' | 'get' | 'list' | 'history' | 'taskList' | 'run'
-  > & {
+export type HarnessSessions = Pick<StartOperations, 'restart'> &
+  Pick<ControlOperations, 'interrupt' | 'stop' | 'compact'> &
+  Pick<ViewOperations, 'get' | 'list' | 'window' | 'taskList' | 'run'> & {
+    /** The tests write from the web unless a request names a computer. */
+    readonly start: (
+      request: FromWeb<Parameters<StartOperations['start']>[0]>,
+    ) => ReturnType<StartOperations['start']>;
+    readonly send: (
+      request: FromWeb<Parameters<ControlOperations['send']>[0]>,
+    ) => ReturnType<ControlOperations['send']>;
+    readonly resolveConfirmation: (
+      request: FromWeb<Parameters<ControlOperations['resolveConfirmation']>[0]>,
+    ) => ReturnType<ControlOperations['resolveConfirmation']>;
     readonly confirmations: (
       rootId: string,
       ownerId: string,
@@ -562,12 +583,14 @@ let openHarnesses = 0;
 async function openHarnessProvider(db: Database): Promise<void> {
   openHarnesses += 1;
   if (openHarnesses > 1) return;
+
   const row = {
     kind: 'openai_compatible',
     baseUrl: null,
     apiKey: null,
     enabled: true,
   } as const;
+
   await db
     .insert(modelProviders)
     .values({ name: HARNESS_PROVIDER, ...row })
@@ -581,6 +604,7 @@ async function openHarnessProvider(db: Database): Promise<void> {
 async function closeHarnessProvider(db: Database): Promise<void> {
   openHarnesses -= 1;
   if (openHarnesses > 0) return;
+
   await db
     .delete(modelProviders)
     .where(eq(modelProviders.name, HARNESS_PROVIDER));
@@ -592,6 +616,7 @@ async function closeHarnessProvider(db: Database): Promise<void> {
  * queued or running would run on this test's scripted model and take the answers its own tasks wait for.
  */
 let firstOfTest = true;
+
 beforeEach(() => {
   firstOfTest = true;
 });
@@ -613,13 +638,17 @@ async function endEarlierWork(db: Database, tasks: TaskControl): Promise<void> {
         isNull(runtimeTasks.deletedAt),
       ),
     );
+
   const roots = await db
     .select({ rootId: runtimeTasks.taskId, ownerId: runtimeTasks.ownerId })
     .from(runtimeTasks)
     .where(inArray(runtimeTasks.taskId, liveRootIds));
+
   for (const { rootId, ownerId } of roots) {
-    if (ownerId === null)
+    if (ownerId === null) {
       throw new Error(`Task tree ${rootId} has no owner to delete it as`);
+    }
+
     await tasks.deleteTree(rootId, ownerId);
   }
 }
@@ -632,31 +661,40 @@ export async function createAgentsHarness(
   options: AgentsHarnessOptions,
 ): Promise<AgentsHarness> {
   const fixture = options.fixture ?? createFixtureFiles('agents-e2e');
+
   const runtimeConfig: RuntimeConfig = {
     ...parseRuntimeConfig({}),
     workers: true,
     concurrency: 6,
     pollMs: 50,
     reaperMs: 200,
-    shutdownGraceMs: 1_000,
+    shutdownGraceMs: 1000,
     dbPoolMax: 8,
     ...options.runtimeConfig,
   };
-  const agentsConfig = parseAgentsConfig({
-    MCP_CALL_TIMEOUT_MS: '90000',
-    NODE_ENV: 'test',
-    ...options.variables,
-  });
+
+  const agentsConfig = {
+    ...parseAgentsConfig({
+      MCP_CALL_TIMEOUT_MS: '90000',
+      NODE_ENV: 'test',
+      ...options.variables,
+    }),
+    assistantNames: { en: 'Assistant', ru: 'Assistant' },
+  };
+
   const sink = memorySink();
   const auditEntries: AuditRecord[] = [];
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const library = options.library ?? createLibraryDouble();
   const embeddings = options.embeddings ?? createScriptedEmbeddings();
   let embeddingVerdict = NO_EMBEDDING_MODEL;
   const fixtureProcess = await startFixtureProcess(fixture);
+
   const access = createAccessGateDouble({
     servers: options.access,
     prices: { ...TEST_MODEL_PRICES, ...options.prices },
@@ -665,13 +703,11 @@ export async function createAgentsHarness(
     ...(options.refusedOwners === undefined
       ? {}
       : { refusedOwners: options.refusedOwners }),
-    ...(options.ownerModelRefusals === undefined
-      ? {}
-      : { ownerModelRefusals: options.ownerModelRefusals }),
     ...(options.contextLimits === undefined
       ? {}
       : { contextLimits: options.contextLimits }),
   });
+
   let builder = Test.createTestingModule({
     imports: [
       ...runtimeModules(logger, databaseUrl(), runtimeConfig),
@@ -681,65 +717,80 @@ export async function createAgentsHarness(
           auditEntries.push(entry);
         },
         library,
-        ...(options.onTextDelta === undefined
-          ? {}
-          : { onTextDelta: options.onTextDelta }),
+        onTextDelta: options.onTextDelta ?? (() => {}),
       }),
     ],
   })
     .overrideProvider(EMBEDDING_CLIENT)
     .useValue(embeddings.client);
+
   // The real turn client is the package's default.
   if (options.turnClient !== 'real') {
     builder = builder
       .overrideProvider(AGENT_TURN_CLIENT)
       .useValue(options.model.turnClient);
   }
-  if (options.codeRunner !== undefined)
+  if (options.codeRunner !== undefined) {
     builder = builder
       .overrideProvider(CODE_RUNNER)
       .useValue(options.codeRunner);
+  }
+
   const app = await builder.compile();
   const db = app.get<Database>(DATABASE);
   // The double writes the rows of the versions it gives out through this harness's pool while it is open.
   const releaseDatabase = library.useDatabase(db);
   await addDefaultAgents(library);
   if (options.root !== undefined) await setRootRecord(library, options.root);
+
   const workers = app.get(RuntimeWorkers);
+
   const runtime: HarnessRuntime = {
     tasks: app.get(TaskControl),
     ledger: app.get(TokenLedger),
     start: () => workers.start(),
     stop: () => workers.stop(),
   };
+
   const providers = app.get(AgentsProviders);
+
   const agents: HarnessAgents = {
     mcp: app.get(McpRegistry),
     mcpAccounts: app.get(McpAccounts),
     providers,
   };
+
   const starts = app.get(StartOperations);
   const control = app.get(ControlOperations);
   const views = app.get(ViewOperations);
   const conversations = app.get(ConversationsRepository);
+
   const sessions: HarnessSessions = {
-    start: (request) => starts.start(request),
+    start: (request) => starts.start({ installationId: null, ...request }),
     restart: (request) => starts.restart(request),
-    send: (request) => control.send(request),
+    send: (request) => control.send({ installationId: null, ...request }),
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
     compact: (request) => control.compact(request),
-    resolveConfirmation: (request) => control.resolveConfirmation(request),
-    version: (agentId, ownerId) => views.version(agentId, ownerId),
+    resolveConfirmation: (request) =>
+      control.resolveConfirmation({ installationId: null, ...request }),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
-    history: (request) => views.history(request),
+    window: (request) => views.window(request),
     confirmations: async (rootId, ownerId) =>
-      (await views.historyTree(rootId, rootId, ownerId)).confirmations,
+      (
+        await views.historyTree({
+          agentId: rootId,
+          rootId,
+          ownerId,
+          installationId: null,
+        })
+      ).confirmations,
     taskList: (agentId, ownerId) => views.taskList(agentId, ownerId),
     run: (agentId, ownerId) => views.run(agentId, ownerId),
     roots: ({ ownerId }) => conversations.roots(ownerId),
   };
+
   // Before `init`: the tools library closes in `onApplicationBootstrap`.
   if (options.deepAgentStarter === true) {
     app
@@ -769,24 +820,30 @@ export async function createAgentsHarness(
       }
     }
   };
+
   try {
     // First in the block: `close` below then always pairs with this open.
     await openHarnessProvider(db);
+
     // Before `init` starts the workers.
     if (firstOfTest) {
       firstOfTest = false;
       await endEarlierWork(db, runtime.tasks);
     }
+
     const sources = options.mcpServers ?? DEFAULT_SOURCES;
     if (sources.length === 0) {
-      for (const source of ALL_SOURCES)
+      for (const source of ALL_SOURCES) {
         await removeServer(agents, runName(source));
+      }
     }
+
     await registerFixtureServers(agents, fixtureProcess, sources, runName);
   } catch (error) {
     await close();
     throw error;
   }
+
   // The context's start runs the registrations of `onModuleInit`, then `onApplicationBootstrap`, which starts
   // the workers and closes the tools library.
   await app.init();
@@ -819,10 +876,12 @@ export async function closeAll(
   const closed = await Promise.allSettled(
     harnesses.map((harness) => harness.close()),
   );
+
   const failed = closed.find(
     (outcome): outcome is PromiseRejectedResult =>
       outcome.status === 'rejected',
   );
+
   if (failed) throw failed.reason;
 }
 
@@ -878,13 +937,20 @@ export async function childReportsOf(
   );
 }
 
-/** The whole history of an agent through `agents.history`. */
-export function historyOf(
+/** The whole history of an agent through `ViewOperations.window`. */
+export async function historyOf(
   harness: AgentsHarness,
   agentId: string,
   ownerId: string,
 ): Promise<AgentHistoryEntry[]> {
-  return harness.sessions.history({ agentId, ownerId, limit: HISTORY_PAGE });
+  const { entries } = await harness.sessions.window({
+    agentId,
+    ownerId,
+    afterSeq: 0,
+    limit: HISTORY_PAGE,
+  });
+
+  return entries;
 }
 
 /**
@@ -904,8 +970,11 @@ export function historyLines(entries: readonly AgentHistoryEntry[]): string[] {
         const tools = entry.content.toolCalls.map((call) =>
           call.server === null ? call.tool : `${call.server}/${call.tool}`,
         );
+
         return `model_answer: ${entry.content.text} [${tools.join(', ')}]`;
       }
+      case 'action_call':
+        return `action_call: ${entry.content.call.tool}`;
       case 'tool_result': {
         const { tool, outcome, refusalReason } = entry.content;
         return `tool_result: ${tool} ${outcome}${refusalReason === null ? '' : ` ${refusalReason}`}`;
@@ -955,6 +1024,7 @@ export async function childNoticesOf(
       ),
     )
     .orderBy(asc(runtimeInbox.seq));
+
   return rows
     .map((row) => ({ ...row, payload: row.payload as ChildNotice['payload'] }))
     .filter((row) => row.payload.taskId === childId);
@@ -1019,15 +1089,18 @@ export function toolOutputOf(
 ): string {
   for (const message of messages) {
     if (message.role !== 'tool') continue;
+
     const result = message.results.find(
       (candidate) => candidate.toolCallId === toolCallId,
     );
+
     if (result !== undefined) {
       return typeof result.output === 'string'
         ? result.output
         : JSON.stringify(result.output);
     }
   }
+
   throw new Error(
     `The model input holds no result of call ${String(toolCallId)}`,
   );
@@ -1050,5 +1123,46 @@ export async function sessionTaskRowsOf(
     .from(conversationTasks)
     .where(eq(conversationTasks.conversationId, sessionId))
     .orderBy(asc(conversationTasks.number));
+
   return rows.map((row) => `${row.number} ${row.status} ${row.subject}`);
+}
+
+/** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
+export async function startedChildrenOf(
+  harness: AgentsHarness,
+  agentId: string,
+): Promise<string[]> {
+  const calls = await toolCallRowsOf(harness.db, agentId);
+  return calls.flatMap((call) =>
+    call.childTaskId === null ? [] : [call.childTaskId],
+  );
+}
+
+/** Waits until the agent has started `count` children (1 by default) and returns the last of them. */
+export async function startedChild(
+  harness: AgentsHarness,
+  agentId: string,
+  count = 1,
+): Promise<string> {
+  const children = await waitFor(
+    () => startedChildrenOf(harness, agentId),
+    (started) => started.length >= count,
+    `child ${count} of agent ${agentId}`,
+  );
+
+  const child = children[count - 1];
+  if (child === undefined) {
+    throw new Error(`agent ${agentId} started no child ${count}`);
+  }
+
+  return child;
+}
+
+/** The text of a data envelope as the model reads it. */
+export function escaped(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 }

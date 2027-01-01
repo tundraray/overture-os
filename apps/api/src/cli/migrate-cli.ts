@@ -1,4 +1,5 @@
 import { applyMigrations } from '@overture-os/db';
+
 import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);
@@ -10,6 +11,7 @@ const logger = createAppLogger(process.env);
 async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL is not set');
+
   await applyMigrations(databaseUrl);
   logger.info('Migrations are up to date');
 }

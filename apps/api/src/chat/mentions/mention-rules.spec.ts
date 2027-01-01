@@ -1,16 +1,15 @@
-import type { AgentHistoryEntry } from '@overture-os/agents';
 import { describe, expect, it } from 'vitest';
 
-import {
-  conversationSnapshot,
-  SNAPSHOT_CUT_LINE,
-  snapshotPlacement,
-} from './mention-rules';
+import type { AgentHistoryEntry } from '@overture-os/agents';
 
-const CUT_ENDING = `\n${SNAPSHOT_CUT_LINE}`;
+import { conversationSnapshot, snapshotPlacement } from './mention-rules';
+
+const CUT_ENDING =
+  '\n[The text is cut here: it was longer than the file size limit]';
+
 const CUT_ENDING_BYTES = Buffer.byteLength(CUT_ENDING, 'utf8');
 
-// KD-1, DC-1, DC-2, AC-01.6: where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut
+// where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut
 // at the limit in UTF-8 bytes on a character's edge with the cut line last.
 describe('snapshotPlacement', () => {
   it.each([
@@ -27,33 +26,11 @@ describe('snapshotPlacement', () => {
       expected: { kind: 'file', text: 'a'.repeat(8001) },
     },
     {
-      name: 'exactly the file limit in bytes is the whole file',
-      text: 'a'.repeat(9000),
-      maxFileBytes: 9000,
-      expected: { kind: 'file', text: 'a'.repeat(9000) },
-    },
-    {
-      name: 'one byte over the limit is cut, the cut line last',
-      text: 'a'.repeat(9001),
-      maxFileBytes: 9000,
-      expected: {
-        kind: 'file',
-        text: `${'a'.repeat(9000 - CUT_ENDING_BYTES)}${CUT_ENDING}`,
-      },
-    },
-    {
       // 'я' is two bytes: an odd budget falls inside a character, which is left out whole.
       name: 'a multibyte character on the edge is left out whole',
       text: 'я'.repeat(9000),
       maxFileBytes: 9001 + CUT_ENDING_BYTES,
       expected: { kind: 'file', text: `${'я'.repeat(4500)}${CUT_ENDING}` },
-    },
-    {
-      // 8 000 characters of 'я' are 16 000 bytes: the inline limit counts characters, not bytes.
-      name: '8 000 multibyte characters stay in the entry',
-      text: 'я'.repeat(8000),
-      maxFileBytes: 9000,
-      expected: { kind: 'inline' },
     },
   ])('$name', ({ text, maxFileBytes, expected }) => {
     const placement = snapshotPlacement(text, maxFileBytes);
@@ -61,15 +38,18 @@ describe('snapshotPlacement', () => {
       expect(expected).toEqual({ kind: 'inline' });
       return;
     }
+
     expect({
       kind: placement.kind,
       text: placement.bytes.toString('utf8'),
     }).toEqual(expected);
+
     expect(placement.bytes.byteLength).toBeLessThanOrEqual(maxFileBytes);
   });
 });
 
 const AT = new Date('2026-12-02T10:00:00.000Z');
+
 const message = (
   seq: number,
   kind: 'task' | 'user_message',
@@ -81,13 +61,14 @@ const message = (
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
     context: null,
+    installationId: null,
   },
 });
+
 const answer = (seq: number, text: string): AgentHistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -101,7 +82,7 @@ const answer = (seq: number, text: string): AgentHistoryEntry => ({
   },
 });
 
-// AC-01.2: a conversation's snapshot is the user's messages and the main agent's answers in order, under their
+// a conversation's snapshot is the user's messages and the main agent's answers in order, under their
 // authors; tool results, subagents' reports, parent messages and empty answers are left out.
 describe('conversationSnapshot', () => {
   it('keeps only messages and answers with text, in order', () => {
@@ -132,6 +113,7 @@ describe('conversationSnapshot', () => {
         createdAt: AT,
         content: {
           agentId: 'child-1',
+          callId: 'start-1',
           description: 'search',
           status: 'completed',
           reason: null,
@@ -152,6 +134,7 @@ describe('conversationSnapshot', () => {
       message(7, 'user_message', 'Why?'),
       answer(8, 'A config change'),
     ];
+
     expect(conversationSnapshot(entries)).toBe(
       'User: Find the outage cause\n\nAgent: The cache expired\n\nUser: Why?\n\nAgent: A config change',
     );

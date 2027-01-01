@@ -1,15 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
+
+import type { Logger } from '@overture-os/common';
 import {
   DesktopExchangeBodySchema,
   desktopRedirectUri,
   type DesktopExchangeBody,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
+
 import { browserAnswer } from './browser-answer';
 
 /** The browser sees the challenge. Only this process holds the verifier. */
 export function browserLogin(
   origin: string,
+  installationId: string,
   signal: AbortSignal,
   logger: Logger,
 ): Promise<DesktopExchangeBody> {
@@ -28,6 +31,7 @@ export function browserLogin(
         code: query.get('code'),
         redirectUri,
         verifier,
+        installationId,
       }).data,
     signal,
     logger,

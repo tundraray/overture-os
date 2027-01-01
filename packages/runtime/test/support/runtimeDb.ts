@@ -1,6 +1,8 @@
-import { createDatabase } from '@overture-os/db';
 import type pg from 'pg';
+
+import { createDatabase } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
+
 import { HANDLER_ROWS_TABLE } from './testHandlers';
 
 /**
@@ -75,6 +77,7 @@ export async function statusesOf(
     `SELECT task_id AS "taskId", status FROM app.runtime_tasks WHERE task_id = ANY($1::uuid[])`,
     [taskIds],
   );
+
   return new Map(rows.map((row) => [row.taskId, row.status]));
 }
 
@@ -86,6 +89,7 @@ export async function recoveriesOf(
     `SELECT task_id AS "taskId", recoveries FROM app.runtime_tasks WHERE task_id = ANY($1::uuid[])`,
     [taskIds],
   );
+
   return new Map(rows.map((row) => [row.taskId, row.recoveries]));
 }
 
@@ -135,4 +139,9 @@ export async function closeRuntimeDb(): Promise<void> {
   const current = pool;
   pool = undefined;
   await current?.end();
+}
+
+/** Status of one task; `undefined` when there is no such task. */
+export async function statusOf(taskId: string): Promise<string | undefined> {
+  return (await statusesOf([taskId])).get(taskId);
 }

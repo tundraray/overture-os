@@ -11,9 +11,12 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
     enabled: row.enabled,
     provider: modelProvider(row.id),
   };
+
   if (row.purpose === 'embedding') {
-    if (row.dimensions === null)
+    if (row.dimensions === null) {
       throw new Error(`embedding model ${row.id} has no dimensions`);
+    }
+
     return {
       ...common,
       purpose: 'embedding',
@@ -21,6 +24,7 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
       dimensions: row.dimensions,
     };
   }
+
   return {
     ...common,
     purpose: 'chat',
@@ -58,14 +62,17 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
     longContextCacheWriteUsdPerMTok: cacheWriteUsdPerMTok,
     longContextCacheReadUsdPerMTok: cacheReadUsdPerMTok,
   } = row;
+
   if (
     aboveInputTokens === null ||
     inputUsdPerMTok === null ||
     outputUsdPerMTok === null ||
     cacheWriteUsdPerMTok === null ||
     cacheReadUsdPerMTok === null
-  )
+  ) {
     return null;
+  }
+
   return {
     aboveInputTokens,
     prices: {
@@ -78,11 +85,11 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
 }
 
 /**
- * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions (KD-4)
+ * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions
  * and empty or `false` chat fields (model-catalogue «Data Model»); `newCatalogModel` gives a new model its defaults.
  */
 export function modelColumnsOf(model: CatalogModel): ModelColumns {
-  if (model.purpose === 'embedding')
+  if (model.purpose === 'embedding') {
     return {
       name: model.name,
       purpose: model.purpose,
@@ -106,6 +113,8 @@ export function modelColumnsOf(model: CatalogModel): ModelColumns {
       main: false,
       enabled: model.enabled,
     };
+  }
+
   const long = model.longContext;
   return {
     name: model.name,

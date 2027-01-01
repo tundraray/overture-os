@@ -123,7 +123,7 @@ Follows the [code system](../../code-system/README.md).
 ### FR-06: Роли
 
 - From the PRD: AC-06.1, AC-06.2
-- `IdentityDirectory.rolesOf` читает назначения на момент вызова, поэтому назначенная или снятая роль видна проверке прав `access` со следующего вызова модели (AC-06.2, FR-18).
+- `IdentityRolesRepository.ofUser` читает назначения на момент вызова, поэтому назначенная или снятая роль видна проверке прав `access` со следующего вызова модели (AC-06.2, FR-18).
 
 ### FR-07: Сеанс входа, выход и отключение
 
@@ -576,7 +576,7 @@ sequenceDiagram
 #### Вход и сеанс — для веба
 
 - **`GET /api/health`** (открыт) — 200 с пустым телом, когда процесс принимает запросы.
-- **`GET /api/auth/providers`** (открыт) — включённые провайдеры в порядке создания: `id`, `name` (название кнопки), `type`. Форма логина и пароля есть всегда и в списке не значится.
+- **`GET /api/auth/providers`** (открыт) — включённые провайдеры в порядке создания: `id`, `name` (название кнопки). Форма логина и пароля есть всегда и в списке не значится.
 - **`POST /api/auth/password`** (открыт) с `login` и `password` — вход по логину и паролю. Returns 204 и cookie `aos_session`. 401 `INVALID_CREDENTIALS` — неизвестный логин или неверный пароль, одним ответом. 401 `ACCOUNT_DISABLED` — пароль верен, сотрудник отключён.
 - **`GET /api/auth/sign-in/:providerId?next=<путь>`** (открыт) — начинает вход у провайдера: 302 к провайдеру и cookie `aos_login` (`HttpOnly; SameSite=Lax`, 10 минут, значение — `state` запроса входа). `next` — путь веба, который начинается с одного `/`; иной заменяется на `/`. Выключенный или неизвестный провайдер, как и несохранённый публичный адрес (KD-2), — 302 на `{FRONTEND_ORIGIN}/login?error=provider_unavailable`.
 - **`GET /api/auth/oauth/:providerId/callback`** (открыт) — возврат от провайдера. Успех — 302 на `{FRONTEND_ORIGIN}{next}` с cookie `aos_session`. Отказ — 302 на `{FRONTEND_ORIGIN}/login?error=<причина>&provider=<id>`, где причина — `cancelled`, `failed`, `no_email`, `account_disabled` или `provider_unavailable`. Тексты к причинам — `uxrd.md` MC-3.
@@ -599,7 +599,7 @@ sequenceDiagram
 
 #### Операции администратора — для `admin`
 
-Все маршруты помечены `@AdminOnly()`, кроме `GET /api/admin/users`: его пометка `@OpenToUsers()` пускает каждого вошедшего сотрудника, потому что этим поиском окно «Поделиться» выбирает сотрудников ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions)). Не администратору тот же маршрут с теми же `query` и `cursor` отвечает `ShareUserPage`: только включённые сотрудники, у каждого `id`, `name`, `email`, и `nextCursor` (`UsersService.listForShare`, фильтр `status` запроса страницы). Почему не `AdminUserPage`: она отдала бы сотруднику логин, статус, роли и право администратора коллег, которые окну не нужны. Каждое изменение пишет `admin_change` с «было» и «стало».
+Все маршруты помечены `@AdminOnly()`, кроме `GET /api/admin/users`: его пометка `@OpenToUsers()` пускает каждого вошедшего сотрудника, потому что этим поиском окно «Поделиться» выбирает сотрудников ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions)). Не администратору тот же маршрут с тем же `query` отвечает `ShareUserPage`: первые найденные включённые сотрудники, не больше 50, у каждого `id`, `name`, `email` (`UsersService.listForShare`). Почему не `AdminUserPage`: она отдала бы сотруднику логин, статус, роли и право администратора коллег, которые окну не нужны. Каждое изменение пишет `admin_change` с «было» и «стало».
 
 - **`GET /api/admin/users?query=&cursor=`** — сотрудники по имени, 50 на страницу, поиск по имени, почте и логину без учёта регистра. Returns страницу `AdminUserSummary` и `nextCursor`. 400 `VALIDATION_FAILED` с `reason` `invalid_cursor`, если `cursor` — не `nextCursor` прошлой страницы.
 - **`POST /api/admin/users`** с `login`, `name`, `email`, `password` — заводит локальную учётную запись без ролей (FR-33). Returns `AdminUserSummary`. 409 `LOGIN_TAKEN` или `EMAIL_TAKEN`; 400 `VALIDATION_FAILED` с `reason` `weak_password`. Аудит пишет `password_changed` вместо пароля.
@@ -626,7 +626,7 @@ sequenceDiagram
 
 **ProviderView**
 
-- `id`, `type` (`google` или `oidc`), `name`, `enabled`, `complete` — заданы ли все настройки типа.
+- `id`, `type` (`google` или `oidc`), `name`, `enabled`.
 - `options` — `clientId` и, у `oidc`, `issuer` (`null`, пока не заданы), и `clientSecretSet` — задан ли секрет; значения секрета нет ни в одном ответе.
 - `providerData` — значения для настройки приложения у провайдера: `redirectUri` (`{publicUrl}/api/auth/oauth/<id>/callback`) и `scopes` (`openid email profile`).
 
@@ -643,7 +643,7 @@ sequenceDiagram
 - **Публичный адрес для адресов возврата.** `IdentitySettings.publicUrlFor()` — для операции администратора: сохранённое значение, а если его нет — `FRONTEND_ORIGIN`, который при этом сохраняется (правило AC-03.4); 409 `PUBLIC_URL_REQUIRED`, если он не годится в публичный. `IdentitySettings.savedPublicUrl()` — только сохранённое значение или `null`; его читает всякий запрос не от администратора. `mcp-connect` строит по ним адрес возврата OAuth своих серверов.
 - **`AuditLog.record(tx | null, entry)`** — пишет запись сразу после изменения: с `tx` — в транзакции вызывающего, без него — в своей. `entry`: `kind`, `actor` (id сотрудника или `system`), `objectType`, `objectId`, `before`, `after`, `outcome`, `reason`. Поля с именами секретов и паролей в `before` и `after` становятся `secret_changed` и `password_changed`. Виды этой части: `sign_in`, `sign_in_rejected`, `sign_out`, `password_changed`, `password_reset`, `admin_change`, `access_denied`; части добавляют свои.
 - **`@Public()`, `@AdminOnly()` и `req.user`** — маршрут любой части закрыт сеансом по умолчанию; `req.user.id` — UUID сотрудника, им же заполняются столбцы владельца. Если части нужен маршрут без сеанса, она помечает его `@Public()` и защищает сама. Проверку `Origin` (DC-3) проходят только `POST`, `PUT`, `PATCH` и `DELETE`, поэтому маршрут `GET` не меняет состояние, если у него нет своей привязки к браузеру, как cookie `aos_login` у возврата от провайдера; это касается и маршрутов OAuth части `mcp-connect`.
-- **Сотрудник для `access`** — `IdentityDirectory.rolesOf(userId)`: id ролей сотрудника на момент вызова; `IdentityDirectory.isActive(userId)`: включён ли сотрудник, `false` и для неизвестного id; `IdentityDirectory.roleNames(roleIds)` и `userNames(userIds)`: имена названных ролей и сотрудников (у сотрудника ещё и включён ли он) в порядке имён базы. Другие модули берут имена здесь и не соединяют `identity_*` в своих запросах. Таблицы прав `access` ссылаются на `identity_roles` и `identity_users` внешним ключом с каскадом. `AccessGate` части `access` обязан отказывать отключённому и неизвестному владельцу с причиной `owner_disabled` (KD-4).
+- **Сотрудник для `access`** — `IdentityDirectory.isActive(userId)`: включён ли сотрудник, `false` и для неизвестного id; роли на момент вызова `access` читает из `IdentityRolesRepository.ofUser(userId)`: назначенные и «Все пользователи». Другие модули берут сотрудника с ролями из `IdentityDirectory.viewerOf(userId)`: id, включён ли он и id его ролей. `IdentityDirectory.roleNames(roleIds)` и `userNames(userIds)`: имена названных ролей и сотрудников (у сотрудника ещё и включён ли он) в порядке имён базы. Другие модули берут имена здесь и не соединяют `identity_*` в своих запросах. Таблицы прав `access` ссылаются на `identity_roles` и `identity_users` внешним ключом с каскадом. `AccessGate` части `access` обязан отказывать отключённому и неизвестному владельцу с причиной `owner_disabled` (KD-4).
 - **Вход в тестах** — любая часть входит в тестах через `POST /api/auth/password` локальной учётной записи, а её `id` читает из `GET /api/auth/me`.
 
 **Runtime settings**
@@ -726,3 +726,5 @@ sequenceDiagram
 | 2.7 | 2026-12-06 | Сверка с кодом: у `IdentityDirectory` нет операции `isAdmin` |
 | 2.8 | 2026-12-06 | `GET /api/admin/users` открыт каждому вошедшему сотруднику пометкой `@OpenToEmployees()`; не администратор получает `ShareUserPage` — включённых сотрудников с `id`, `name`, `email` |
 | 2.9 | 2026-12-24 | Сверка с кодом: ID-токен с `email_verified`, равным `false`, получает отказ `no_email` |
+| 2.10 | 2026-12-31 | По коду: роли для `access` — `IdentityRolesRepository.ofUser`, для других модулей — `IdentityDirectory.viewerOf` (Contract Definitions) |
+| 2.11 | 2026-12-31 | По коду: поля ответов входа, провайдеров и `ShareUserPage` |

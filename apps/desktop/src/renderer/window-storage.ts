@@ -2,9 +2,9 @@ import { isDraftKey } from '@overture-os/client';
 import type { ThemeId } from '@overture-os/contracts';
 import {
   paintTheme,
-  THEME_ATTRIBUTE,
   parseSidebarOpen,
   parseSidebarWidth,
+  THEME_ATTRIBUTE,
 } from '@overture-os/ui';
 
 /** The employee who signed in last. */
@@ -39,8 +39,11 @@ export function enterStorage(userId: string): string | undefined {
   const address = localStorage.getItem(ADDRESS_KEY) ?? undefined;
   localStorage.removeItem(ADDRESS_KEY);
   if (localStorage.getItem(USER_KEY) === userId) return address;
-  for (const key of Object.keys(localStorage))
+
+  for (const key of Object.keys(localStorage)) {
     if (!isDraftKey(key)) localStorage.removeItem(key);
+  }
+
   localStorage.setItem(USER_KEY, userId);
   return undefined;
 }

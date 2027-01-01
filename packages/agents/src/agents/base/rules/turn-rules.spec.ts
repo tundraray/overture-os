@@ -1,0 +1,258 @@
+import type { HistoryEntry } from '../../../session/history-entries';
+
+import {
+  endOfTurn,
+  goesOnFromCut,
+  sourcesOfTurn,
+  type EndOfTurn,
+  type EndOfTurnInput,
+} from './turn-rules';
+
+const CHILD: EndOfTurnInput = {
+  unfinishedChildren: 0,
+  pendingChildNotices: 0,
+  finalSubagent: null,
+  finalSubagentReport: null,
+  text: 'my own answer',
+  cutOff: false,
+  answerFields: [],
+};
+
+describe('the end of a turn waits, refuses or completes', () => {
+  it.each<[string, EndOfTurnInput, EndOfTurn['kind'], string | null]>([
+    [
+      'a child with an unfinished child waits',
+      { ...CHILD, unfinishedChildren: 1 },
+      'wait',
+      null,
+    ],
+    [
+      'a child with an undelivered child notice waits',
+      { ...CHILD, pendingChildNotices: 1 },
+      'wait',
+      null,
+    ],
+    [
+      'the final subagent has no report yet: notice',
+      { ...CHILD, finalSubagent: 'answer' },
+      'notice',
+      null,
+    ],
+    [
+      "the final subagent's completed report becomes the session's report",
+      {
+        ...CHILD,
+        finalSubagent: 'answer',
+        finalSubagentReport: { status: 'completed', text: 'final report' },
+      },
+      'complete',
+      'final report',
+    ],
+    [
+      'otherwise the answer text is the report',
+      CHILD,
+      'complete',
+      'my own answer',
+    ],
+  ])('%s', (_, input, kind, report) => {
+    const outcome = endOfTurn(input);
+    expect(outcome.kind).toBe(kind);
+    if (outcome.kind === 'complete') expect(outcome.report).toBe(report);
+    if (outcome.kind === 'notice') expect(outcome.text).toContain('"answer"');
+  });
+});
+
+describe('a cut-off answer is not a report', () => {
+  const CUT = { ...CHILD, cutOff: true };
+
+  it.each<[string, EndOfTurnInput, EndOfTurn]>([
+    [
+      'an agent without an answer subagent gets the cut-off notice',
+      CUT,
+      {
+        kind: 'notice',
+        text:
+          'Your answer was cut off before its end and is not accepted as your report. ' +
+          'Write the report again, shorter, so that it fits in one answer.',
+      },
+    ],
+  ])('%s', (_, input, outcome) => {
+    expect(endOfTurn(input)).toStrictEqual(outcome);
+  });
+});
+
+// An empty answer once completed a run with nothing to read, or was reminded of a report until the turns ran out.
+describe('an empty answer of the model', () => {
+  const EMPTY = { ...CHILD, text: ' \n' };
+
+  it.each<[string, EndOfTurnInput, EndOfTurn['kind']]>([
+    ['fails a run whose result it would be', EMPTY, 'empty_answer'],
+    [
+      'fails a run whose final subagent has no report yet',
+      { ...EMPTY, finalSubagent: 'answer' },
+      'empty_answer',
+    ],
+  ])('%s', (_, input, kind) => {
+    expect(endOfTurn(input).kind).toBe(kind);
+  });
+});
+
+// a subagent asked for answer fields finishes only with one JSON
+// object holding a non-empty string in each and nothing more; the notice names what is missing and what is extra.
+// a subagent that never fixes it fails on its maxTurns — is the turn limit of the model step.
+describe('a subagent asked for answer fields', () => {
+  const FIELDS = { ...CHILD, answerFields: ['finding', 'sources'] };
+
+  const RULE =
+    'Your answer must be one JSON object and nothing else, with a non-empty string in each of these fields: finding, sources.';
+
+  it.each<[string, EndOfTurnInput, EndOfTurn]>([
+    [
+      'finishes with both fields',
+      {
+        ...FIELDS,
+        text: '{"finding":"error growth","sources":"payment logs"}',
+      },
+      {
+        kind: 'complete',
+        report: '{"finding":"error growth","sources":"payment logs"}',
+        document: null,
+      },
+    ],
+    [
+      'gets a notice naming the missing field and the extra one',
+      { ...FIELDS, text: '{"finding":"error growth","comment":"none"}' },
+      {
+        kind: 'notice',
+        text: `${RULE} Missing or empty: sources. Not asked for: comment.`,
+      },
+    ],
+    [
+      'gets a notice for free text',
+      { ...FIELDS, text: 'error growth' },
+      { kind: 'notice', text: `${RULE} Your answer is not JSON.` },
+    ],
+  ])('%s', (_, input, outcome) => {
+    expect(endOfTurn(input)).toStrictEqual(outcome);
+  });
+});
+
+// Catches: source numbers that go on from an earlier turn, or start again at 1 inside one displayed answer.
+describe('the numbered sources of the current turn', () => {
+  const answer = (seq: number, ...callIds: string[]): HistoryEntry => ({
+    seq,
+    kind: 'model_answer',
+    createdAt: new Date('2026-12-21T10:00:00.000Z'),
+    content: {
+      text: '',
+      toolCalls: callIds.map((callId) => ({
+        callId,
+        tool: 'search',
+        server: 'logs',
+        args: { query: 'open incidents' },
+      })),
+      generationId: `generation-${seq}`,
+      firstTokenAt: null,
+    },
+  });
+
+  const result = (seq: number, callId: string): HistoryEntry => ({
+    seq,
+    kind: 'tool_result',
+    createdAt: new Date('2026-12-21T10:00:00.000Z'),
+    content: {
+      callId,
+      tool: 'search',
+      server: 'logs',
+      args: { query: 'open incidents' },
+      outcome: 'success',
+      refusalReason: null,
+      refusalDetail: null,
+      text: 'none',
+      startedAt: null,
+      finishedAt: null,
+      sources: [{ number: 1, title: 'Incidents', url: 'https://example.com' }],
+      file: null,
+    },
+  });
+
+  it('leaves out the sources of an earlier turn', () => {
+    const entries = [
+      answer(1, 'c1', 'c2'),
+      result(2, 'c1'),
+      result(3, 'c2'),
+      answer(4),
+      answer(6, 'c3', 'c4'),
+      result(7, 'c3'),
+    ];
+
+    expect(sourcesOfTurn(entries)).toBe(1);
+  });
+
+  it('keeps the sources before a cut-off answer the chat goes on from', () => {
+    const entries: HistoryEntry[] = [
+      answer(1, 'c1'),
+      result(2, 'c1'),
+      answer(3),
+      {
+        seq: 4,
+        kind: 'notice',
+        createdAt: new Date('2026-12-21T10:00:00.000Z'),
+        content: { text: 'go on', goesOn: true },
+      },
+      answer(5, 'c2'),
+      result(6, 'c2'),
+    ];
+
+    expect(sourcesOfTurn(entries)).toBe(2);
+  });
+});
+
+// Catches: a whole answer whose stream closed at its very end reported as a failure, because the model had nothing to
+// add; and an unanswered message of the user passed over in silence.
+describe('the answer goes on from a cut-off one', () => {
+  const createdAt = new Date('2026-12-21T10:00:00.000Z');
+
+  const goOn: HistoryEntry = {
+    seq: 1,
+    kind: 'notice',
+    createdAt,
+    content: { text: 'go on', goesOn: true },
+  };
+
+  const summary: HistoryEntry = {
+    seq: 2,
+    kind: 'compaction',
+    createdAt,
+    content: { summary: 'Summary', throughSeq: 0, tailPreviewChars: null },
+  };
+
+  const compacted: HistoryEntry = {
+    seq: 3,
+    kind: 'event',
+    createdAt,
+    content: { event: 'compacted', reason: null, model: null },
+  };
+
+  const question: HistoryEntry = {
+    seq: 4,
+    kind: 'user_message',
+    createdAt,
+    content: {
+      text: 'And the second one?',
+      tools: [],
+      sentAt: '2026-12-21T10:00:00.000Z',
+      files: [],
+      mentions: [],
+      context: null,
+      installationId: null,
+    },
+  };
+
+  it.each<[string, HistoryEntry[], boolean]>([
+    ['after a compaction', [goOn, summary, compacted], true],
+    ['not once the user wrote', [goOn, summary, compacted, question], false],
+  ])('%s', (_, entries, expected) => {
+    expect(goesOnFromCut(entries)).toBe(expected);
+  });
+});

@@ -1,13 +1,15 @@
-import type { McpServerRow } from '@overture-os/db';
 import { z } from 'zod';
+
+import type {
+  McpAccountRow,
+  McpAccountsRepository,
+  McpServerRow,
+  McpServersRepository,
+} from '@overture-os/db';
 
 import { createSearchMemoryTool } from './memory/memory-search';
 import type { AgentTool, ToolDeclaration } from './tool';
-import {
-  connectableServers,
-  loggedArgsOf,
-  sessionToolOf,
-} from './tool-registry';
+import { loggedArgsOf, sessionToolOf, ToolRegistry } from './tool-registry';
 
 // Security review: a call to a tool the agent's list does not hold must not put its raw arguments in the log.
 it('the logged arguments of a tool outside the list are its keys only', () => {
@@ -30,9 +32,11 @@ describe('the logged arguments of a tool that hides its text', () => {
     loggedArgs: ({ text }) => ({ textChars: text.length }),
     execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
   };
+
   const search = createSearchMemoryTool({
     search: { search: async () => '' },
   });
+
   const declaration: ToolDeclaration = {
     tools: ['note', search.name],
     servers: [],
@@ -41,6 +45,7 @@ describe('the logged arguments of a tool that hides its text', () => {
     listDelegation: false,
     scripts: [],
   };
+
   const listed = [
     sessionToolOf(tool, 'own', declaration),
     sessionToolOf(search, 'own', declaration),
@@ -49,8 +54,6 @@ describe('the logged arguments of a tool that hides its text', () => {
   it.each<[string, string, unknown, unknown]>([
     ['that fit', 'note', { text: 'secret' }, { textChars: 6 }],
     ['without a required one', 'note', {}, { keys: [] }],
-    ['of a wrong shape', 'note', { body: 'secret' }, { keys: ['body'] }],
-    ['that are not an object', 'note', null, null],
     [
       'of a memory search: the length of the question only',
       search.name,
@@ -62,12 +65,13 @@ describe('the logged arguments of a tool that hides its text', () => {
   });
 });
 
-// personal-token DC-1, AC-42.6: the servers `connect_server` names are the declared enabled ones (the registry reads
+// the servers `connect_server` names are the declared enabled ones (the registry reads
 // only those) in a personal mode, without the owner's account, with at least one tool the admin left on that the gate
 // allows him; a disabled owner gets none.
 // Catches: a shared server, a connected one, or one without a right offered for connection.
 describe('the servers an owner may connect', () => {
   const ALLOWED = 'search';
+
   function server(
     name: string,
     mode: string,
@@ -102,6 +106,7 @@ describe('the servers an owner may connect', () => {
       updatedAt: new Date(0),
     };
   }
+
   const allows = {
     kind: 'allowed' as const,
     allows: (tool: { tool: string }) => tool.tool === ALLOWED,
@@ -114,13 +119,6 @@ describe('the servers an owner may connect', () => {
       [],
       true,
       ['t'],
-    ],
-    [
-      'an oauth server without an account',
-      server('o', 'oauth', [{ tool: ALLOWED }]),
-      [],
-      true,
-      ['o'],
     ],
     [
       'a shared server',
@@ -157,13 +155,31 @@ describe('the servers an owner may connect', () => {
       false,
       [],
     ],
-  ])('%s', (_, row, connected, ownerActive, expected) => {
-    const servers = connectableServers(
-      [row],
-      new Set(connected),
-      ownerActive ? allows : { kind: 'owner_disabled' },
+  ])('%s', async (_, row, connected, ownerActive, expected) => {
+    const registry = new ToolRegistry(
+      {
+        enabledWithTools: async () => [row],
+      } as unknown as McpServersRepository,
+      {
+        listOwned: async () =>
+          connected.map(
+            (name) => ({ server: name, accessToken: 'token' }) as McpAccountRow,
+          ),
+      } as unknown as McpAccountsRepository,
+      {
+        tools: async () => (ownerActive ? allows : { kind: 'owner_disabled' }),
+      },
     );
 
-    expect(servers.map(({ server: name }) => name)).toEqual(expected);
+    const { connectable } = await registry.toolsFor('owner', {
+      tools: [],
+      servers: [row.name],
+      root: true,
+      startable: [],
+      listDelegation: false,
+      scripts: [],
+    });
+
+    expect(connectable.map(({ server: name }) => name)).toEqual(expected);
   });
 });

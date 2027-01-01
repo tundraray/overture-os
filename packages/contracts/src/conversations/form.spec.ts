@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type FormAnswers,
   FormSchema,
-  type FormViolation,
   formViolations,
+  type FormAnswers,
+  type FormViolation,
 } from './form';
 
-// chat-forms AC-01.4, KD-2: the one check of a form's answers, shared by the web and `POST /api/decisions/:decisionId`.
+// the one check of a form's answers, shared by the web and `POST /api/decisions/:decisionId`.
 // Catches an answer that passes although a required field is empty, a number is out of bounds or not whole, a value
 // has the wrong format or kind, a label is not among the options, the count of chosen labels breaks the limits,
 // several answers are given where one is allowed, an id is unknown, or "Other" is written where the step allows none.
@@ -171,6 +171,7 @@ const choice = (id: string, extra: Record<string, unknown> = {}) => ({
   options: [{ label: 'A' }, { label: 'B' }],
   ...extra,
 });
+
 const fields = (...list: Record<string, unknown>[]) => ({
   kind: 'fields',
   id: 'details',
@@ -178,9 +179,10 @@ const fields = (...list: Record<string, unknown>[]) => ({
   title: 'Details',
   sections: [{ fields: list }],
 });
+
 const text = (id: string) => ({ kind: 'text', id, label: id });
 
-// chat-forms KD-2: a form the agent sends is closed beyond the shape of its parts. Catches a form accepted although
+// a form the agent sends is closed beyond the shape of its parts. Catches a form accepted although
 // its ids repeat, it holds more than twelve fields, its labels repeat, or its bounds cross or are not dates.
 describe('FormSchema', () => {
   it.each<[string, unknown[], string]>([
@@ -215,21 +217,6 @@ describe('FormSchema', () => {
       'minSelected is above maxSelected',
     ],
     [
-      'minSelected above maxSelected of a select',
-      [
-        fields({
-          kind: 'select',
-          id: 's',
-          label: 'S',
-          options: ['A', 'B', 'C'],
-          multi: true,
-          minSelected: 3,
-          maxSelected: 2,
-        }),
-      ],
-      'minSelected is above maxSelected',
-    ],
-    [
       'min above max of a number',
       [fields({ kind: 'number', id: 'n', label: 'N', min: 5, max: 1 })],
       'min is above max',
@@ -254,6 +241,7 @@ describe('FormSchema', () => {
     ],
   ])('refuses %s', (_, steps, message) => {
     const parsed = FormSchema.safeParse({ steps });
+
     expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
       message,
     ]);

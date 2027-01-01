@@ -1,50 +1,39 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
-import { ToolRegistry } from '@overture-os/agents';
-import { LOGGER, type Logger } from '@overture-os/common';
-import { LanguageSchema } from '@overture-os/contracts';
-import { Db } from '@overture-os/db';
-import { AgentsModule } from '../agents/agents.module';
-import { ChatModule } from '../chat/chat.module';
-import { IdentityModule } from '../identity/identity.module';
-import { UsersService } from '../identity/users/users.service';
-import { createTrackerChatTools } from './tracker-chat-tools';
-import { createTrackerReportTool } from './tracker-report-tool';
+
+import { BackgroundPasses } from '@overture-os/runtime';
+
+import { AgentsModule } from '../agents';
+import { ChatModule } from '../chat';
+import { DUE_PASS_PERIOD_MS } from '../runtime';
+
+import { TaskRunsService } from './task-runs.service';
+import { TaskTools } from './task-tools';
 import { TrackerController } from './tracker.controller';
 import { TrackerService } from './tracker.service';
 
 /**
- * The user's task tracker (task-tracker design-server.md, C3 api): the routes over `TrackerService`, which sends
- * delegations and forwarded comments through the chat's `ConversationsService` (`ChatModule`). `ChatModule` does not
- * import this module: the conversation's view reads the link through `TrackerTasksRepository` itself. The chat's
- * `tracker_report` and the main chat's `list_tasks` and `manage_task` (tracker-chat KD-1) register in the tools
- * library of the agents in `onModuleInit`, before the library closes. `manage_task` delegates in the language of the
- * user's profile (`UsersService`, tracker-chat design-extras.md KD-4).
+ * The tasks of users: the routes and the chat's tools over `TrackerService`, which names a task with the chat's `TitleService`, and the runs
+ * at their time of `TaskRunsService`, whose pass registers in the runtime's background passes. Both send a run through
+ * the chat's `ConversationsService` (`ChatModule`). `ChatModule` does not import this module: the view of a
+ * conversation reads its tasks through `TrackerTasksRepository` itself.
  */
 @Module({
-  imports: [AgentsModule, ChatModule, IdentityModule],
+  imports: [AgentsModule, ChatModule],
   controllers: [TrackerController],
-  providers: [TrackerService],
+  providers: [TrackerService, TaskRunsService, TaskTools],
+  exports: [TrackerService],
 })
 export class TrackerModule implements OnModuleInit {
   constructor(
-    @Inject(ToolRegistry) private readonly registry: ToolRegistry,
-    private readonly tracker: TrackerService,
-    private readonly users: UsersService,
-    private readonly db: Db,
-    @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
+    private readonly runs: TaskRunsService,
   ) {}
 
   onModuleInit(): void {
-    const deps = { tracker: this.tracker, logger: this.logger };
-    this.registry.register(createTrackerReportTool(deps));
-    const tools = createTrackerChatTools({
-      ...deps,
-      db: this.db,
-      languageOf: async (ownerId) =>
-        LanguageSchema.nullable().parse(
-          (await this.users.findOr404(ownerId)).language,
-        ) ?? 'en',
+    this.passes.register({
+      name: 'tracker tasks',
+      periodMs: DUE_PASS_PERIOD_MS,
+      pass: () => this.runs.pass(),
     });
-    for (const tool of tools) this.registry.register(tool);
   }
 }

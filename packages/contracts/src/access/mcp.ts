@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Registry and user connections of MCP servers (design-mcp-connect.md, Contract Definitions). */
+/** Registry and user connections of MCP servers (Contract Definitions). */
 
 /** Max length of a server name: it goes into tool names `mcp__<server>__<tool>`. */
 export const MCP_SERVER_NAME_MAX_LENGTH = 32;
@@ -8,7 +8,7 @@ const MCP_SERVER_URL_MAX_LENGTH = 2048;
 const MCP_SHARED_TOKEN_MAX_LENGTH = 4096;
 /** Bound of a ready OAuth client's id and secret. */
 const MCP_OAUTH_CLIENT_MAX_LENGTH = 1024;
-/** Bound of the administrator's note on a server, counted without leading and trailing whitespace (AC-01.3). */
+/** Bound of the administrator's note on a server, counted without leading and trailing whitespace. */
 export const MCP_SERVER_NOTE_MAX_LENGTH = 500;
 
 /** Error codes of the mcp-connect part (`errorCode` of ApiErrorSchema). */
@@ -49,14 +49,14 @@ const McpServerUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(MCP_SERVER_URL_MAX_LENGTH);
 
-/** A server's token: the shared one or a user's own on a `token` server (personal-token KD-1); never parsed. */
+/** A server's token: the shared one or a user's own on a `token` server; never parsed. */
 export const McpTokenSchema = z
   .string()
   .min(1)
   .max(MCP_SHARED_TOKEN_MAX_LENGTH);
 
 /**
- * The administrator's note on a server (mcp-source-notes KD-1): what the server holds and when to use it. Trimmed
+ * The administrator's note on a server: what the server holds and when to use it. Trimmed
  * before the bound is checked; an empty text is no note.
  */
 const McpServerNoteSchema = z.string().trim().max(MCP_SERVER_NOTE_MAX_LENGTH);
@@ -93,7 +93,7 @@ export const McpToolViewSchema = z.object({
 export type McpToolView = z.infer<typeof McpToolViewSchema>;
 
 /**
- * The admin's setting of one tool in `mcp_servers.tool_settings` (access-levels KD-2): `enabled: false` — off for
+ * The admin's setting of one tool in `mcp_servers.tool_settings`: `enabled: false` — off for
  * everyone; `readOnly` — the corrected class. A missing field is no setting.
  */
 export interface McpToolSetting {
@@ -129,7 +129,7 @@ export const McpServerSummarySchema = z.object({
 export type McpServerSummary = z.infer<typeof McpServerSummarySchema>;
 
 /**
- * A registry server as the admin sees it: no token or secret value, only whether it is set (AC-13.5, AC-35.5).
+ * A registry server as the admin sees it: no token or secret value, only whether it is set.
  * `oauthClientId` is the OAuth client of an `oauth` server — entered by the admin or registered by the platform —
  * and `null` for `shared`.
  */
@@ -152,7 +152,7 @@ const registerFields = {
 
 /**
  * Body of POST /api/admin/mcp-servers: the shared token is required for `shared` and absent otherwise; `token`
- * — the admin's own personal token — is required for `token` and absent otherwise (personal-token KD-6).
+ * — the admin's own personal token — is required for `token` and absent otherwise.
  * `oauth` may carry a ready OAuth client (an app the admin created at the authorization server) for a server
  * that does not let clients register themselves; a secret goes only with its id.
  */
@@ -225,7 +225,6 @@ export type UpdateMcpServerBody = z.infer<typeof UpdateMcpServerBodySchema>;
 
 /** Response of POST /api/admin/mcp-servers/:name/tools/refresh: names of new and removed tools. */
 export const RefreshMcpToolsResponseSchema = z.object({
-  server: McpServerViewSchema,
   added: z.array(z.string()),
   removed: z.array(z.string()),
 });
@@ -247,8 +246,8 @@ const connectionFields = {
 
 /**
  * Row of GET /api/mcp/connections (by server name). `expiresAt` — the known end of the connection, `null` when it
- * renews itself or its end is unknown. `schedules` — names of the user's active schedules that may use the server, the
- * nearest term first; empty for a connected server until the moment of its warning has passed.
+ * renews itself or its end is unknown. `tasks` — titles of the user's tasks with a run ahead that may use the server, the
+ * nearest run first; empty for a connected server until the moment of its warning has passed.
  */
 export const McpConnectionSchema = z.discriminatedUnion('status', [
   z.object({ ...connectionFields, status: z.literal('needs_auth') }),
@@ -256,13 +255,13 @@ export const McpConnectionSchema = z.discriminatedUnion('status', [
     ...connectionFields,
     status: z.literal('connected'),
     expiresAt: z.iso.datetime().nullable(),
-    schedules: z.array(z.string()),
+    tasks: z.array(z.string()),
   }),
   z.object({
     ...connectionFields,
     status: z.literal('ended'),
     endedAt: z.iso.datetime(),
-    schedules: z.array(z.string()),
+    tasks: z.array(z.string()),
   }),
 ]);
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
@@ -276,14 +275,14 @@ export const CONNECTIONS_SECTION_ID = 'connections';
 export const connectionPath = (server: string): string =>
   `${ACCOUNT_PATH}?server=${encodeURIComponent(server)}#${CONNECTIONS_SECTION_ID}`;
 
-/** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked (personal-token KD-1). */
+/** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked. */
 export const SaveMcpTokenBodySchema = z.strictObject({
   token: McpTokenSchema,
 });
 export type SaveMcpTokenBody = z.infer<typeof SaveMcpTokenBodySchema>;
 
 /**
- * `content` of an `agents.connect` card (personal-token KD-3): the server's name, address and mode at the moment of
+ * `content` of an `agents.connect` card: the server's name, address and mode at the moment of
  * the call; the web shows a token field for `token` and a sign-in for `oauth`.
  */
 export const McpConnectCardSchema = z.object({

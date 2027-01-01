@@ -1,48 +1,6 @@
 'use client';
 
-import { type EditorMode, formatModel, libraryApi } from '@overture-os/client';
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { StateBadge } from '../../state-badge';
-import { Skeleton } from '../../skeleton';
-import { ModelList } from '../../model-list';
-import { Checkbox } from '../../checkbox';
-import { Textarea } from '../../textarea';
-import { Chip } from '../../chip';
-import { CAPTION } from '../../documents/form-parts';
-import { FormWarning } from '../../admin-form';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '../../field';
-import { Label } from '../../label';
-import { Switch } from '../../switch';
-import {
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-} from '../../model-options';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { type AgentDefinition, type SkillDefinition } from './record-rules';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordLabel } from './record-label';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-} from '../../collapsible-root';
-import { formatRecordModel } from '../../formats';
+import { ChevronRightIcon, X } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -51,12 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ChevronRightIcon, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { formatModel, libraryApi, type EditorMode } from '@overture-os/client';
 import {
   ALL_SERVERS,
   CreateRecordBodySchema,
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
@@ -69,22 +29,59 @@ import {
   SKILL_TOTAL_TEXT_MAX_LENGTH,
   SkillContentSchema,
   type AgentBodyContent,
-  type SkillContent,
-  type SkillPart,
+  type Language,
   type ModelUnavailableReason,
   type RecordSummary,
-  type Language,
-  LanguageSchema,
+  type SkillContent,
+  type SkillPart,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
+
+import {
+  Button,
+  CAPTION,
+  Checkbox,
+  Chip,
+  CollapsibleContent,
+  CollapsibleRoot,
+  CollapsibleTrigger,
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FormWarning,
+  Input,
+  Label,
+  ModelFieldList,
+  Skeleton,
+  StateBadge,
+  Switch,
+  Textarea,
+} from '../../elements';
+import {
+  cn,
+  formatRecordModel,
+  isWholeIn,
+  modelListRow,
+  modelOptions,
+  useResource,
+  type ModelOption,
+} from '../../lib';
+import { useReloadOnReconnect, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
+
 import { SkillScripts } from './agent-script';
+import { RecordLabel } from './record-label';
+import { type AgentDefinition, type SkillDefinition } from './record-rules';
 
 /**
- * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
- * characters, which MC-8 has no text for; `enterDescription` neither: the contract requires a description, and
- * MC-8 names only its length.
+ * A failed check before sending. `oneLineName`: the contract's name rule refuses control characters.
+ * `enterDescription`: the contract requires a description.
  */
 type Check =
   | 'enterName'
@@ -107,6 +104,7 @@ type Check =
 /** A check's message, translated where the field shows it; the limits are the contract's named constants. */
 function CheckText({ check }: { check: Check }) {
   const t = useTranslations('library.agentFields.checks');
+
   switch (check) {
     case 'descriptionTooLong':
       return t('descriptionTooLong', { max: RECORD_DESCRIPTION_MAX_LENGTH });
@@ -145,7 +143,7 @@ export type AgentField =
   | 'scripts'
   | PartField;
 
-/** A field of one part of a skill (SE-04): its error stands under that field. */
+/** A field of one part of a skill: its error stands under that field. */
 type PartField = `parts.${number}.${keyof SkillPart}`;
 
 const partField = (index: number, key: keyof SkillPart): PartField =>
@@ -190,85 +188,95 @@ const RecordNameSchema = CreateRecordBodySchema.options[0].shape.name;
 /** Fields the advanced part holds: an error at one of them unfolds it. */
 const ADVANCED_FIELDS: readonly AgentField[] = ['model', 'maxTurns', 'agents'];
 
-/** The checks of a record's name and description, the same for both kinds (MC-8). */
+/** The checks of a record's name and description, the same for both kinds. */
 export function validateRecordText(values: {
   name: string;
   description: string;
 }): Partial<Record<'name' | 'description', ReactNode>> {
   const errors: Partial<Record<'name' | 'description', ReactNode>> = {};
-  if (values.name.trim() === '') errors.name = failed('enterName');
-  else if (!RecordNameSchema.safeParse(values.name).success)
+  if (values.name.trim() === '') {
+    errors.name = failed('enterName');
+  } else if (!RecordNameSchema.safeParse(values.name).success) {
     errors.name = failed('oneLineName');
+  }
+
   const description = values.description.trim();
-  if (description === '') errors.description = failed('enterDescription');
-  else if (description.length > RECORD_DESCRIPTION_MAX_LENGTH)
+  if (description === '') {
+    errors.description = failed('enterDescription');
+  } else if (description.length > RECORD_DESCRIPTION_MAX_LENGTH) {
     errors.description = failed('descriptionTooLong');
+  }
+
   return errors;
 }
 
-/** The checks before sending (MC-8); limits are the contract's named constants. */
+/** The checks before sending; limits are the contract's named constants. */
 export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
-  if (values.content.prompt.trim() === '')
+  if (values.content.prompt.trim() === '') {
     errors.prompt = failed('enterPrompt');
+  }
+
   const { maxTurns } = values.content;
-  if (
-    !Number.isInteger(maxTurns) ||
-    maxTurns < RECORD_MAX_TURNS_MIN ||
-    maxTurns > RECORD_MAX_TURNS_MAX
-  ) {
+  if (!isWholeIn(maxTurns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX)) {
     errors.maxTurns = failed('wholeNumber');
   }
+
   return errors;
 }
 
-/** The text of a failed part field: empty, a repeated name (MC-4), or too long / not one line. */
+/** The text of a failed part field: empty, a repeated name, or too long / not one line. */
 function partCheck(key: keyof SkillPart, code: string): Check {
-  if (key === 'name')
-    return code === 'too_small'
-      ? 'enterPartName'
-      : code === 'custom'
-        ? 'partNameTaken'
-        : 'partNameTooLong';
-  if (key === 'description')
+  if (key === 'name') {
+    if (code === 'too_small') return 'enterPartName';
+
+    return code === 'custom' ? 'partNameTaken' : 'partNameTooLong';
+  }
+  if (key === 'description') {
     return code === 'too_small'
       ? 'enterPartDescription'
       : 'partDescriptionTooLong';
+  }
+
   return code === 'too_small' ? 'enterPartText' : 'partTextTooLong';
 }
 
 const PART_KEYS: readonly (keyof SkillPart)[] = ['name', 'description', 'text'];
 
+function skillTextCheck(code: string): Check {
+  if (code === 'too_small') return 'enterPrompt';
+
+  return code === 'custom' ? 'skillTextTooLong' : 'instructionTooLong';
+}
+
 /**
- * The checks of a skill before sending (plugins MC-4): the contract's `SkillContentSchema` itself, each issue put
+ * The checks of a skill before sending: the contract's `SkillContentSchema` itself, each issue put
  * on the field it names — the instruction, a field of a part, or the scripts.
  */
 export function validateSkill(values: SkillDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
+
   const issues =
     SkillContentSchema.safeParse(values.content).error?.issues ?? [];
+
   for (const issue of issues) {
     const [first, index, key] = issue.path;
     if (first === 'text') {
-      errors.prompt ??= failed(
-        issue.code === 'too_small'
-          ? 'enterPrompt'
-          : issue.code === 'custom'
-            ? 'skillTextTooLong'
-            : 'instructionTooLong',
-      );
+      errors.prompt ??= failed(skillTextCheck(issue.code));
     } else if (first === 'parts' && typeof index === 'number') {
       const part = PART_KEYS.find((name) => name === key);
-      if (part !== undefined)
+      if (part !== undefined) {
         errors[partField(index, part)] ??= failed(partCheck(part, issue.code));
+      }
     } else if (first === 'scripts') {
       errors.scripts ??= failed('scriptsInvalid');
     }
   }
+
   return errors;
 }
 
-/** The form of a new skill: auto-invocation on (plugins AC-07.2), no parts and no scripts. */
+/** The form of a new skill: auto-invocation on, no parts and no scripts. */
 export const BLANK_SKILL: SkillDefinition = {
   name: '',
   description: '',
@@ -277,7 +285,7 @@ export const BLANK_SKILL: SkillDefinition = {
   offerInChat: true,
 };
 
-/** The form of a new agent with the defaults already set (UXRD ED-01). */
+/** The form of a new agent with the defaults already set. */
 export function blankAgent({
   defaultModel,
   defaultMaxTurns,
@@ -299,7 +307,7 @@ export function blankAgent({
 }
 
 /**
- * The author's models as options of «Model» (model-catalogue MK-07): an agent's model, so a model without tools or with
+ * The author's models as options of «Model»: an agent's model, so a model without tools or with
  * the quota used up stays unavailable; one whose provider does not work or which is off only as the record's own.
  */
 function chatOptions(
@@ -310,6 +318,7 @@ function chatOptions(
   const reasons = new Map(
     models.map((row) => [row.model, row.unavailableReason]),
   );
+
   return modelOptions({
     models: models.map((row) => ({
       id: row.model,
@@ -337,9 +346,58 @@ function replacementModel(
   const offered = chatOptions(choices.models ?? [], null, locale).filter(
     (option) => option.unavailableReason === null,
   );
-  if (offered.some((option) => option.value === choices.defaultModel))
+
+  if (offered.some((option) => option.value === choices.defaultModel)) {
     return choices.defaultModel;
+  }
+
   return offered[0]?.value ?? null;
+}
+
+/** The name and the description of an agent or a skill; the ids are the editor's `id` with the field's name. */
+function NameAndDescription({
+  id,
+  values,
+  descriptionLabel,
+  descriptionHint,
+  errors,
+  onChange,
+}: {
+  id: string;
+  values: { name: string; description: string };
+  descriptionLabel: string;
+  descriptionHint: string;
+  errors: AgentFieldErrors;
+  onChange: (
+    next: { name?: string; description?: string },
+    field: 'name' | 'description',
+  ) => void;
+}) {
+  const t = useTranslations('library');
+  return (
+    <>
+      <TextField
+        id={`${id}-name`}
+        label={t('fields.name')}
+        value={values.name}
+        max={RECORD_NAME_MAX_LENGTH}
+        error={errors.name}
+        onChange={(name) => onChange({ name }, 'name')}
+      />
+      <TextField
+        id={`${id}-description`}
+        label={descriptionLabel}
+        hint={descriptionHint}
+        value={values.description}
+        max={RECORD_DESCRIPTION_MAX_LENGTH}
+        // An over-long description may be typed past the limit; the save refuses it with a reason.
+        enforceMax={false}
+        multiline
+        error={errors.description}
+        onChange={(description) => onChange({ description }, 'description')}
+      />
+    </>
+  );
 }
 
 export type AgentFieldsProps = {
@@ -352,14 +410,14 @@ export type AgentFieldsProps = {
   onChange: (values: AgentDefinition, field: AgentField) => void;
   errors: AgentFieldErrors;
   choices: EditorChoices;
-  /** What "Skills" and "Can start" offer (KD-7). */
+  /** What "Skills" and "Can start" offer. */
   candidates: FieldCandidates;
 };
 
 /**
- * The agent's fields of the record editor (record-editor.md, parts 4–8; UXRD ED-01, MC-7): name, description
- * and instruction with counters by the contract's limits; the systems of the author's rights, a lost one
- * marked and kept; under "More" the model, the maximum of steps and the agents it may start.
+ * The agent's fields of the record editor: name, description and instruction with counters by the contract's limits;
+ * the systems of the author's rights, a lost one marked and kept; under "More" the model, the maximum of steps and the
+ * agents it may start.
  */
 export function AgentFields({
   mode,
@@ -375,10 +433,12 @@ export function AgentFields({
   const t = useTranslations('library');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const content = values.content;
+
   const setContent = (
     next: Partial<AgentBodyContent>,
     field: AgentField,
   ): void => onChange({ ...values, content: { ...content, ...next } }, field);
+
   // An error inside unfolds the part in the same render, so the editor can focus the field at once.
   const advancedError = ADVANCED_FIELDS.some(
     (field) => errors[field] !== undefined,
@@ -391,27 +451,13 @@ export function AgentFields({
         choices={choices}
         onReplace={(model) => setContent({ model }, 'model')}
       />
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.description')}
-        hint={t('agentFields.descriptionHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        // MC-8 names an over-long description, so it may be typed past the limit and is refused on save.
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.description')}
+        descriptionHint={t('agentFields.descriptionHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <TextField
         id={`${id}-prompt`}
@@ -499,9 +545,8 @@ export type SkillFieldsProps = {
 };
 
 /**
- * The skill's fields of the record editor (skill-record.md; plugins UXRD SE-02 – SE-05): name and
- * "When to use", the auto-invocation switch right under it, "Instructions", the parts and the scripts. Past a
- * limit the text is typed and refused on save.
+ * The skill's fields of the record editor: name and "When to use", the auto-invocation switch right under it,
+ * "Instructions", the parts and the scripts. Past a limit the text is typed and refused on save.
  */
 export function SkillFields({
   values,
@@ -511,30 +556,19 @@ export function SkillFields({
 }: SkillFieldsProps) {
   const id = useId();
   const t = useTranslations('library');
+
   const setContent = (next: Partial<SkillContent>, field: AgentField): void =>
     onChange({ ...values, content: { ...values.content, ...next } }, field);
+
   return (
     <>
-      <TextField
-        id={`${id}-name`}
-        label={t('fields.name')}
-        value={values.name}
-        max={RECORD_NAME_MAX_LENGTH}
-        error={errors.name}
-        onChange={(name) => onChange({ ...values, name }, 'name')}
-      />
-      <TextField
-        id={`${id}-description`}
-        label={t('fields.whenToUse')}
-        hint={t('skillFields.whenToUseHint')}
-        value={values.description}
-        max={RECORD_DESCRIPTION_MAX_LENGTH}
-        enforceMax={false}
-        multiline
-        error={errors.description}
-        onChange={(description) =>
-          onChange({ ...values, description }, 'description')
-        }
+      <NameAndDescription
+        id={id}
+        values={values}
+        descriptionLabel={t('fields.whenToUse')}
+        descriptionHint={t('skillFields.whenToUseHint')}
+        errors={errors}
+        onChange={(next, field) => onChange({ ...values, ...next }, field)}
       />
       <OfferInChatField
         id={`${id}-offer`}
@@ -573,7 +607,7 @@ export function SkillFields({
   );
 }
 
-/** SE-02 "Agents pick it up themselves" (MC-1): the switch is named by its label; the hint for its position describes it. */
+/** "Agents pick it up themselves": the switch is named by its label; the hint for its position describes it. */
 function OfferInChatField({
   id,
   checked,
@@ -606,9 +640,9 @@ function OfferInChatField({
 const BLANK_PART: SkillPart = { name: '', description: '', text: '' };
 
 /**
- * SE-04 "Parts · {n}" (MC-2): a bordered block per part with three fields and "Remove the part". "Add a part"
- * puts an empty block last and moves the focus to its name; "Remove the part" moves it to the previous block's name,
- * or to "Add a part" (UXRD, focus in the skill editor). At the limit "Add a part" says why.
+ * "Parts · {n}": a bordered block per part with three fields and "Remove the part". "Add a part" puts an empty block
+ * last and moves the focus to its name; "Remove the part" moves it to the previous block's name, or to "Add a part"
+ * (focus in the skill editor). At the limit "Add a part" says why.
  */
 function PartsField({
   id,
@@ -634,6 +668,7 @@ function PartsField({
   useEffect(() => {
     const target = focusNext.current;
     if (target === null) return;
+
     focusNext.current = null;
     if (target === 'add') addRef.current?.focus();
     else document.getElementById(`${id}-${target}-name`)?.focus();
@@ -646,17 +681,21 @@ function PartsField({
       ),
       partField(index, key),
     );
+
   const add = (): void => {
     if (full) return;
+
     onChange([...parts, BLANK_PART], partField(parts.length, 'name'));
     focusNext.current = parts.length;
   };
+
   // `parts`: the blocks after a removed one shift, so the errors of every part go with the removal.
   const remove = (index: number): void => {
     onChange(
       parts.filter((_, at) => at !== index),
       'parts',
     );
+
     focusNext.current = index > 0 ? index - 1 : 'add';
   };
 
@@ -769,7 +808,7 @@ type TextFieldProps = {
   onChange: (value: string) => void;
 };
 
-/** One text field with a counter (settings-form field; record-editor.md, parts 5 and 6). */
+/** One text field with a counter. */
 function TextField({
   id,
   label,
@@ -784,6 +823,7 @@ function TextField({
 }: TextFieldProps) {
   const hintId = hint === undefined ? null : `${id}-hint`;
   const errorId = `${id}-error`;
+
   const control = {
     id,
     name: id,
@@ -795,6 +835,7 @@ function TextField({
       error === undefined ? null : errorId,
     ),
   };
+
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
@@ -844,14 +885,14 @@ type ServersFieldProps = {
   saved: readonly string[];
   chosen: readonly string[];
   choices: readonly string[];
-  /** The administrator on a company record: "All systems" above the list (MC-9). */
+  /** The administrator on a company record: "All systems" above the list. */
   allowAll?: boolean;
   error: ReactNode;
   onChange: (servers: string[]) => void;
 };
 
 /**
- * "Systems" (KD-8): a checkbox per system of the author's rights, by its registry name. A system the author
+ * "Systems": a checkbox per system of the author's rights, by its registry name. A system the author
  * has lost comes first, ticked and marked; it does not stop a save, and once unticked it cannot come back.
  */
 function ServersField({
@@ -866,16 +907,20 @@ function ServersField({
   const t = useTranslations('library');
   // "All systems" is a mark of the list, not a system: it is never listed as a lost one.
   const all = chosen.includes(ALL_SERVERS);
+
   const lost = [...new Set([...saved, ...chosen])].filter(
     (server) => server !== ALL_SERVERS && !choices.includes(server),
   );
+
   const rows = [
     ...lost.map((server) => ({ server, lost: true })),
     ...choices.map((server) => ({ server, lost: false })),
   ];
+
   const hintId = `${id}-hint`;
   const allHintId = `${id}-all-hint`;
   const errorId = `${id}-error`;
+
   const toggle = (server: string, checked: boolean): void =>
     onChange(
       checked ? [...chosen, server] : chosen.filter((item) => item !== server),
@@ -929,7 +974,7 @@ function ServersField({
               {server}
             </Label>
             {isLost && (
-              // The mark and its consequence are the checkbox's description (record-editor.md, Accessibility).
+              // The mark and its consequence are the checkbox's description.
               <span
                 id={noteId}
                 className="flex flex-wrap items-center gap-x-1.5"
@@ -951,8 +996,8 @@ function ServersField({
 }
 
 /**
- * The record's model does not work for the author: no right to it (custom-agents MC-9, a save is refused), or its
- * provider does not work, it is off or it calls no tools (model-providers MC-12, model-catalogue MC-7; a save goes
+ * The record's model does not work for the author: no right to it (a save is refused), or its
+ * provider does not work, it is off or it calls no tools (a save goes
  * through). With an offered model one press puts the replacement; with none, the banner stands without an action.
  * Nothing shows until the models are read.
  */
@@ -970,26 +1015,32 @@ function ModelBanner({
   const locale = LanguageSchema.parse(useLocale());
   // `null` is the default chat model, never one the author lost.
   if (model === null || choices.models === undefined) return null;
+
   const row = choices.models.find((option) => option.model === model);
+
   const reason =
     row === undefined
       ? null
       : (row.unavailableReason ??
         (row.toolCalling ? null : 'tools_not_supported'));
+
   if (row !== undefined && reason === null) return null;
+
   const replacement = replacementModel(choices, locale);
+
   const text =
-    reason !== null
-      ? tErrors(`providerNotStarting.${reason}`, {
-          model: formatModel(model, { models: choices.models }),
-          kind: 'agent',
+    reason === null
+      ? t(replacement === null ? 'noModels' : 'modelGone', {
+          model: formatModel(model),
         })
       : // The banner shows only for a record with its own model: a record without one never lost it.
-        t(replacement === null ? 'noModels' : 'modelGone', {
-          model: formatModel(model),
+        tErrors(`providerNotStarting.${reason}`, {
+          model: formatModel(model, { models: choices.models }),
+          kind: 'agent',
         });
+
   return (
-    // The banner is announced but takes no focus (record-editor.md, Accessibility).
+    // The banner is announced but takes no focus.
     <div role="alert">
       <FormWarning>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1022,7 +1073,7 @@ type ModelFieldProps = {
 };
 
 /**
- * "Model" (model-catalogue MK-07, model-providers MP-08): the author's chat models in `ModelList`. The record's own
+ * "Model": the author's chat models in `ModelFieldList`. The record's own
  * model that cannot be chosen comes first with its mark: off, of a broken provider, or without a right at all; a
  * record without its own model shows the default chat model as the pinned row, and choosing another gives it its own.
  */
@@ -1038,13 +1089,15 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
     model !== null &&
     models !== undefined &&
     !options.some((option) => option.value === model)
-  )
+  ) {
     rows.unshift({
       model,
       name: formatModel(model),
       detail: null,
       unavailable: tLibrary('agentFields.unavailable'),
     });
+  }
+
   const pinned =
     model === null
       ? {
@@ -1054,6 +1107,7 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
           }),
         }
       : null;
+
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
@@ -1062,8 +1116,7 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
         {tLibrary('fields.model')}
       </FieldLabel>
       <div className="w-full max-w-90">
-        <ModelList
-          variant="field"
+        <ModelFieldList
           id={id}
           rows={rows}
           selected={model}
@@ -1147,7 +1200,7 @@ export type FieldCandidate = Pick<
 >;
 
 /**
- * The records the fields of an editor offer (KD-7): `rows` of every kind, `null` while not read; `plugin` — the name
+ * The records the fields of an editor offer: `rows` of every kind, `null` while not read; `plugin` — the name
  * of the plugin whose record is edited, `null` for one's own record.
  */
 export type FieldCandidates = {
@@ -1156,51 +1209,56 @@ export type FieldCandidates = {
 };
 
 /**
- * KD-7: one's own record chooses from the library list; a plugin's record from the plugin's records in their active
+ * One's own record chooses from the library list; a plugin's record from the plugin's records in their active
  * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
-  plugin: { id: string; name: string } | null,
+  plugin: RecordSummary['plugin'],
 ): FieldCandidates {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   const pluginId = plugin?.id ?? null;
-  const pluginName = plugin?.name ?? null;
+
   const read = useResource(
     () =>
       pluginId === null ? Promise.resolve(null) : libraryApi.get(pluginId),
     pluginId ?? 'own',
     'library',
-    useReadErrors(),
   );
+
   useReloadOnReconnect(read);
   const detail = read.data;
   return useMemo(() => {
-    if (pluginId === null || pluginName === null)
+    if (plugin === null) {
       return {
         rows: records === null ? null : [...records.values()],
         plugin: null,
       };
-    if (records === null || detail == null)
-      return { rows: null, plugin: pluginName };
+    }
+    if (records === null || detail == null) {
+      return { rows: null, plugin: plugin.name };
+    }
+
     const own = (detail.composition?.records ?? [])
       .filter((row) => row.draft !== 'removed')
       .map((row) => ({
         id: row.id,
         kind: row.kind,
         name: row.name,
-        plugin: { id: pluginId, name: pluginName },
+        plugin,
       }));
+
     const system = [...records.values()].filter(
       (row) => row.author === null && row.plugin === null,
     );
-    return { rows: [...own, ...system], plugin: pluginName };
-  }, [records, detail, pluginId, pluginName]);
+
+    return { rows: [...own, ...system], plugin: plugin.name };
+  }, [records, detail, plugin]);
 }
 
 type AgentsFieldProps = {
   id: string;
-  /** The kind of record the field chooses: "Can start" agents, or "Skills" (skill-picker.md). */
+  /** The kind of record the field chooses: "Can start" agents, or "Skills". */
   kind: 'agent' | 'skill';
   recordId: string | null;
   candidates: FieldCandidates;
@@ -1209,7 +1267,7 @@ type AgentsFieldProps = {
   onChange: (agents: string[]) => void;
 };
 
-/** The words of the field by the kind it chooses (UXRD MC-7, agent-guidance MC-14). */
+/** The words of the field by the kind it chooses. */
 const PICKER_TEXT = {
   agent: {
     label: 'fields.agents',
@@ -1224,9 +1282,9 @@ const PICKER_TEXT = {
 } as const;
 
 /**
- * "Can start" or "Skills" (skill-picker.md): a search over the editor's candidates of the field's kind (KD-7),
- * by name only, and the chosen ones as record label chips. A chosen record missing from the candidates is unavailable
- * to the author; it stays until removed.
+ * "Can start" or "Skills": a search over the editor's candidates of the field's kind, by name only, and the chosen ones
+ * as record label chips. A chosen record missing from the candidates is unavailable to the author; it stays until
+ * removed.
  */
 export function AgentsField({
   id,
@@ -1246,7 +1304,7 @@ export function AgentsField({
   const errorId = `${id}-error`;
   const hintId = kind === 'skill' ? `${id}-hint` : null;
   const text = PICKER_TEXT[kind];
-  // skill-picker.md: with five chosen the search is closed and says why; chips are still removed as usual.
+  // With five chosen the search is closed and says why; chips are still removed as usual.
   const full = kind === 'skill' && chosen.length >= RECORD_SKILLS_MAX;
   const fullId = full ? `${id}-full` : null;
 
@@ -1259,18 +1317,56 @@ export function AgentsField({
             .sort((a, b) => a.name.localeCompare(b.name, locale)),
     [rows, kind, recordId, locale],
   );
+
   const selected = candidates.filter((record) => chosen.includes(record.id));
 
   const choose = (next: FieldCandidate[]): void => {
     const known = new Set(candidates.map((record) => record.id));
+
     onChange([
       ...chosen.filter((agentId) => !known.has(agentId)),
       ...next.map((record) => record.id),
     ]);
   };
+
   const remove = (agentId: string): void => {
     onChange(chosen.filter((item) => item !== agentId));
     inputRef.current?.focus();
+  };
+
+  const chipOf = (agentId: string) => {
+    const offeredRow = candidates.find((row) => row.id === agentId);
+    // The library row names the source; a plugin's record the lead has not turned on is not in it.
+    const summary = offeredRow && records?.get(agentId);
+
+    if (summary) {
+      return (
+        <RecordLabel
+          variant="chip"
+          summary={summary}
+          onRemove={() => remove(agentId)}
+        />
+      );
+    }
+
+    if (offeredRow === undefined) {
+      return (
+        <GoneChip
+          kind={kind}
+          loading={rows === null}
+          onRemove={() => remove(agentId)}
+        />
+      );
+    }
+
+    return (
+      <Chip
+        icon={RECORD_KIND_ICON[offeredRow.kind]}
+        name={offeredRow.name}
+        detail={offeredRow.plugin?.name}
+        onRemove={() => remove(agentId)}
+      />
+    );
   };
 
   return (
@@ -1333,35 +1429,9 @@ export function AgentsField({
       )}
       {chosen.length > 0 && (
         <ul className="flex flex-wrap gap-2">
-          {chosen.map((agentId) => {
-            const offeredRow = candidates.find((row) => row.id === agentId);
-            // The library row names the source; a plugin's record the lead has not turned on is not in it.
-            const summary = offeredRow && records?.get(agentId);
-            return (
-              <li key={agentId}>
-                {summary ? (
-                  <RecordLabel
-                    variant="chip"
-                    summary={summary}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : offeredRow !== undefined ? (
-                  <Chip
-                    icon={RECORD_KIND_ICON[offeredRow.kind]}
-                    name={offeredRow.name}
-                    detail={offeredRow.plugin?.name}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : (
-                  <GoneChip
-                    kind={kind}
-                    loading={rows === null}
-                    onRemove={() => remove(agentId)}
-                  />
-                )}
-              </li>
-            );
-          })}
+          {chosen.map((agentId) => (
+            <li key={agentId}>{chipOf(agentId)}</li>
+          ))}
         </ul>
       )}
       <FieldError id={errorId} className={CAPTION}>
@@ -1384,6 +1454,7 @@ function GoneChip({
   const t = useTranslations('library.label');
   const common = useTranslations('common');
   if (loading) return <Skeleton aria-hidden className="h-7 w-28" />;
+
   const gone = t('unavailable', { kind });
   return (
     <span

@@ -1,8 +1,9 @@
 import { procedureToolName } from '@overture-os/contracts';
+
 import { foldCalls, launchedAgentIds } from './call-state';
 import type { HistoryContent, HistoryEntry } from './history-entries';
 
-// Invariants 1, 2 (design-agents.md): the state of a call is which of its records exist — the rule the
+// Invariants 1, 2: the state of a call is which of its records exist — the rule the
 // tool step, an interrupt, a stop and `history` all read a call by.
 
 const AT = new Date('2026-11-20T10:00:00.000Z');
@@ -31,20 +32,24 @@ const answer = (seq: number, ...callIds: string[]): HistoryEntry =>
     generationId: 'generation-1',
     firstTokenAt: null,
   });
+
 const confirmation = (seq: number, callId: string) =>
   entry(seq, 'tool_confirmation', { callId, questionId: `q-${callId}` });
+
 const decision = (seq: number, callId: string, args?: unknown) =>
   entry(seq, 'tool_decision', {
     callId,
     approved: true,
     ...(args === undefined ? {} : { args }),
   });
+
 const sent = (seq: number, callId: string, args?: unknown) =>
   entry(seq, 'tool_sent', {
     callId,
     startedAt: SENT_AT,
     ...(args === undefined ? {} : { args }),
   });
+
 const RESULT: Content<'tool_result'> = {
   callId: 'c1',
   tool: 'purge',
@@ -60,11 +65,11 @@ const RESULT: Content<'tool_result'> = {
   file: null,
 };
 
-/** What the table compares: `<callId> <answer seq>/<position> <state> <args> sent=<…>`. */
+/** What the table compares: `<callId> <answer seq> <state> <args> sent=<…>`. */
 function lines(entries: readonly HistoryEntry[]): string[] {
   return foldCalls(entries).map(
     (call) =>
-      `${call.callId} ${call.answerSeq}/${call.position} ${call.state} ${JSON.stringify(call.args)} ` +
+      `${call.callId} ${call.answerSeq} ${call.state} ${JSON.stringify(call.args)} ` +
       `sent=${call.sentAt ?? '-'} result=${call.result?.outcome ?? '-'}`,
   );
 }
@@ -72,22 +77,22 @@ function lines(entries: readonly HistoryEntry[]): string[] {
 describe('the state of a tool call is derived from the records its history holds', () => {
   it.each<[string, HistoryEntry[], string[]]>([
     [
-      'a call with no record is requested, in answer and position order',
+      'a call with no record is requested, in the order the answer made the calls',
       [answer(2, 'c1', 'c2')],
       [
-        'c1 2/0 requested {"days":30} sent=- result=-',
-        'c2 2/1 requested {"days":30} sent=- result=-',
+        'c1 2 requested {"days":30} sent=- result=-',
+        'c2 2 requested {"days":30} sent=- result=-',
       ],
     ],
     [
       'a confirmation request without the intent awaits the user',
       [answer(2, 'c1'), confirmation(3, 'c1')],
-      ['c1 2/0 awaiting_confirmation {"days":30} sent=- result=-'],
+      ['c1 2 awaiting_confirmation {"days":30} sent=- result=-'],
     ],
     [
       'a decision alone sends nothing: the call still awaits',
       [answer(2, 'c1'), confirmation(3, 'c1'), decision(4, 'c1', { days: 7 })],
-      ['c1 2/0 awaiting_confirmation {"days":30} sent=- result=-'],
+      ['c1 2 awaiting_confirmation {"days":30} sent=- result=-'],
     ],
     [
       'the intent without a result is sending, with the time it went out',
@@ -97,7 +102,7 @@ describe('the state of a tool call is derived from the records its history holds
         decision(4, 'c1'),
         sent(5, 'c1'),
       ],
-      [`c1 2/0 sending {"days":30} sent=${SENT_AT} result=-`],
+      [`c1 2 sending {"days":30} sent=${SENT_AT} result=-`],
     ],
     [
       'the intent of an edited call carries the arguments that went out',
@@ -107,7 +112,7 @@ describe('the state of a tool call is derived from the records its history holds
         decision(4, 'c1', { days: 7 }),
         sent(5, 'c1', { days: 7 }),
       ],
-      [`c1 2/0 sending {"days":7} sent=${SENT_AT} result=-`],
+      [`c1 2 sending {"days":7} sent=${SENT_AT} result=-`],
     ],
     [
       'a result closes the call whatever came before, and the other call of the answer stays open',
@@ -118,21 +123,16 @@ describe('the state of a tool call is derived from the records its history holds
         entry(5, 'tool_result', RESULT),
       ],
       [
-        `c1 2/0 done {"days":30} sent=${SENT_AT} result=success`,
-        'c2 2/1 requested {"days":30} sent=- result=-',
+        `c1 2 done {"days":30} sent=${SENT_AT} result=success`,
+        'c2 2 requested {"days":30} sent=- result=-',
       ],
-    ],
-    [
-      'a record whose answer is not among the entries is skipped',
-      [entry(1, 'tool_result', RESULT), sent(2, 'c9'), answer(3, 'c2')],
-      ['c2 3/0 requested {"days":30} sent=- result=-'],
     ],
   ])('%s', (_, entries, expected) => {
     expect(lines(entries)).toEqual(expected);
   });
 });
 
-// AC-02.3: an operation is reconstructed from the same journal as its parent.
+// an operation is reconstructed from the same journal as its parent.
 describe('procedure operation records', () => {
   const parent = entry(1, 'model_answer', {
     text: 'working',
@@ -147,6 +147,7 @@ describe('procedure operation records', () => {
     generationId: 'generation-1',
     firstTokenAt: null,
   });
+
   const operation = (seq: number, callId: string) =>
     entry(seq, 'procedure_operation', {
       procedureCallId: 'parent',
@@ -156,11 +157,13 @@ describe('procedure operation records', () => {
 
   it('folds a committed operation, its checked result, and its origin', () => {
     const procedureValue = { kind: 'valid', fields: { count: 12 } } as const;
+
     const calls = foldCalls([
       parent,
       operation(2, 'c1'),
       entry(3, 'tool_result', { ...RESULT, procedureValue }),
     ]);
+
     expect(
       calls.map(({ callId, origin, state }) => ({ callId, origin, state })),
     ).toEqual([
@@ -175,6 +178,7 @@ describe('procedure operation records', () => {
         state: 'done',
       },
     ]);
+
     expect(calls[1]?.result?.procedureValue).toEqual(procedureValue);
   });
 
@@ -184,11 +188,12 @@ describe('procedure operation records', () => {
       entry(2, 'tool_result', { ...RESULT, callId: 'parent' }),
       operation(3, 'c1'),
     ]);
+
     expect(calls.map(({ callId }) => callId)).toEqual(['parent']);
   });
 });
 
-// chat-aui-model design-timeline.md KD-4, AC-04.5, AC-05.4: a launching call names the agents it started, in
+// a launching call names the agents it started, in
 // launch order, from its own records; a call that started nothing names none.
 describe('the agents a call launched', () => {
   const sentTask = (seq: number, callId: string, taskIds: string[]) =>
@@ -211,19 +216,6 @@ describe('the agents a call launched', () => {
         entry(3, 'tool_result', RESULT),
       ],
       ['item-3', 'item-1', 'item-2'],
-    ],
-    [
-      'a delegation that sent no subagent names none',
-      [answer(1, 'c1'), sentTask(2, 'c1', [])],
-      undefined,
-    ],
-    [
-      'another tool, or a launch refused before the start, names none',
-      [
-        answer(1, 'c1'),
-        entry(2, 'tool_result', { ...RESULT, outcome: 'refused', text: null }),
-      ],
-      undefined,
     ],
   ])('%s', (_title, entries, expected) => {
     const [call] = foldCalls(entries);

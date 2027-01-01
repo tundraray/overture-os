@@ -1,39 +1,6 @@
 'use client';
 
-import {
-  useAgentDescription,
-  useWaitingTitle,
-} from '../../../use-waiting-title';
-import { useIsMobile } from '../../../sidebar';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../../tooltip';
-import { OriginLabel } from './origin-label';
-import { ApprovalButton } from '../../../approval-card';
-import { KeyPlate } from '../../../key-plate';
-import {
-  useDecisionSend,
-  WaitingCard,
-  WaitingFrameContext,
-  type WaitingCardProps,
-} from '../../../card-parts';
-import { FormBody, type FormKind } from '../../../question-form/form-body';
-import {
-  draftViolations,
-  formAnswers,
-  initialDraft,
-  stepIds,
-  type FieldDraft,
-  type FormDraft,
-} from '../../../question-form/form-draft';
-import { FormSheet } from '../../../question-form/form-sheet';
-import { useFormSteps } from '../../../question-form/use-form-steps';
-import { useViolationText } from '../../../question-form/violation-text';
+import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
 import {
   useContext,
   useEffect,
@@ -44,7 +11,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
+
+import { cliExecutorOf, cliNameOf } from '@overture-os/client';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -56,7 +24,41 @@ import {
   type Form,
 } from '@overture-os/contracts';
 
-/** On a narrow screen a form with a step of this many fields or more opens in the bottom sheet (question-card.md). */
+import {
+  ApprovalButton,
+  Button,
+  ElsewhereReason,
+  KeyPlate,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+  useDecisionSend,
+  useIsMobile,
+  WaitingCard,
+  WaitingFrameContext,
+  type WaitingCardProps,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import {
+  draftViolations,
+  formAnswers,
+  FormBody,
+  FormSheet,
+  initialDraft,
+  stepIds,
+  useFormSteps,
+  useViolationText,
+  type FieldDraft,
+  type FormDraft,
+  type FormKind,
+} from '../../../question-form';
+import { useWaitingAsker, useWaitingTitle } from '../../../shared';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { OriginLabel } from './origin-label';
+
+/** On a narrow screen a form with a step of this many fields or more opens in the bottom sheet. */
 const SHEET_FIELDS = 3;
 
 /** Where a digit is typed, not taken as an option's number. */
@@ -71,6 +73,7 @@ const FOCUSABLE = 'button, input, textarea, select, [tabindex]';
  */
 function firstFocusable(root: HTMLElement | null): HTMLElement | null {
   if (root === null) return null;
+
   const first = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
     (element) =>
       (element.tabIndex >= 0 || element.role === 'radio') &&
@@ -78,7 +81,9 @@ function firstFocusable(root: HTMLElement | null): HTMLElement | null {
         ':disabled, input[type="hidden"], [aria-hidden="true"], [aria-hidden="true"] *',
       ),
   );
+
   if (first?.role !== 'radio') return first ?? null;
+
   return (
     first
       .closest('[role="radiogroup"]')
@@ -90,25 +95,29 @@ function firstFocusable(root: HTMLElement | null): HTMLElement | null {
 /**
  * Enter presses the step's main button outside a text field, in a one-line field and in «Other» (Shift+Enter breaks
  * the line there); in a multiline field it breaks the line, and on another button, a link, a chip or a list it is that
- * control's own. Ctrl/⌘+Enter presses it from anywhere in the card (question-card.md, Keyboard).
+ * control's own. Ctrl/⌘+Enter presses it from anywhere in the card.
  */
 function pressesMain(
   event: KeyboardEvent<HTMLElement>,
   target: HTMLElement,
 ): boolean {
-  if (event.key !== 'Enter' || event.altKey || event.nativeEvent.isComposing)
+  if (event.key !== 'Enter' || event.altKey || event.nativeEvent.isComposing) {
     return false;
+  }
   if (event.ctrlKey || event.metaKey) return true;
   if (event.shiftKey) return false;
-  if (target instanceof HTMLTextAreaElement)
+  if (target instanceof HTMLTextAreaElement) {
     return target.hasAttribute('data-other-field');
+  }
   if (target.matches('input, [role="radio"], [role="checkbox"]')) return true;
+
   return target.closest('button, a, [role="tab"], [role="combobox"]') === null;
 }
 
 /**
- * The card of an `agents.question` decision in the waiting stack (question-card.md, chat-forms KD-1 – KD-3): the agent's
- * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with every
+ * The card of an `agents.question` decision in the waiting stack: the agent's
+ * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with
+ * every
  * answer. All the answers leave in one decision; «Skip» is `approve: true` without `answers`, and the card never sends
  * `approve: false`. A step with violations of the shared check does not go on: each stands under its field. What is
  * marked lives only here (Invariant 2).
@@ -119,8 +128,16 @@ export function QuestionCard({
   onDecide,
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
-  const description = useAgentDescription(confirmation);
+  const asker = useWaitingAsker(confirmation, byChat);
+
+  const executor = useFeedSelector(
+    ({ view }) => cliExecutorOf(view, confirmation.agentId),
+    null,
+  );
+
+  const tCli = useTranslations('agents.cli');
   if (confirmation.kind !== AGENTS_QUESTION_CONFIRMATION) return null;
+
   return (
     <FormCard
       form={confirmation.content}
@@ -128,10 +145,10 @@ export function QuestionCard({
       onDecide={onDecide}
       variant={{
         kind: 'question',
-        label: t('group', {
-          who: byChat ? 'chat' : 'agent',
-          description,
-        }),
+        label:
+          executor === null
+            ? t('group', asker)
+            : tCli('question', { cli: cliNameOf(executor) }),
         pinned: null,
         intro: <OriginLabel confirmation={confirmation} byChat={byChat} />,
         outro: null,
@@ -147,14 +164,16 @@ export function QuestionCard({
 }
 
 /**
- * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»; chat-forms KD-4): an MCP
- * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names the
+ * The card of an `agents.elicitation` decision: an MCP
+ * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names
+ * the
  * called tool); above it the server's name and address and its whole message, under it who gets the answer. «Send» is
  * `approve: true` with the answers, checked like a question's; «Don't send» is `approve: false`.
  */
 export function ElicitationCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('agents.elicitation');
   if (confirmation.kind !== AGENTS_ELICITATION_CONFIRMATION) return null;
+
   const { server, serverUrl, serverMessage } = confirmation;
   return (
     <FormCard
@@ -190,7 +209,7 @@ export function ElicitationCard({ confirmation, onDecide }: WaitingCardProps) {
 const URL_TAIL = 16;
 
 /**
- * Part 4: «{name} · {address}» on one line, Mono, the address cut in the middle so its end shows; the whole address in
+ * «{name} · {address}» on one line, Mono, the address cut in the middle so its end shows; the whole address in
  * the tooltip.
  */
 function ServerLine({ server, url }: { server: string; url: string }) {
@@ -214,14 +233,14 @@ function ServerLine({ server, url }: { server: string; url: string }) {
   );
 }
 
-/** What an agent's question and a server's request differ in (question-card.md, Variants & Sizes). */
+/** What an agent's question and a server's request differ in. */
 type FormVariant = {
   /**
-   * A question shows the title of a step of fields (part 7), and its «Answer» waits for one answer at least («Нет
+   * A question shows the title of a step of fields, and its «Answer» waits for one answer at least («Нет
    * ответов»); a server's request sends what the fields hold.
    */
   kind: FormKind;
-  /** The card's group name (Accessibility, «Роль»). */
+  /** The card's group name. */
   label: string;
   /** The body's first line that does not scroll with it: the server's address. */
   pinned: ReactNode;
@@ -260,10 +279,16 @@ function FormCard({
 }) {
   const t = useTranslations('agents.question');
   const violationText = useViolationText();
-  const heading = useWaitingTitle(confirmation);
+
+  const heading = useWaitingTitle(
+    confirmation,
+    useFeedSelector(({ view }) => view, null),
+  );
+
   const frame = useContext(WaitingFrameContext);
   const mobile = useIsMobile();
   const fields = formFields(form);
+
   const sheeted =
     mobile &&
     form.steps.some(
@@ -282,6 +307,7 @@ function FormCard({
 
   const answers = formAnswers(form, draft);
   const violations = draftViolations(form, answers);
+
   const anyAnswer =
     Object.keys(answers.values).length > 0 ||
     Object.keys(answers.other).length > 0;
@@ -289,7 +315,7 @@ function FormCard({
   const steps = useFormSteps(form, violations);
   const { current, isReview, step, sends, place, refused, shown } = steps;
 
-  /** The step's first option or field, and on «Review» the main button (question-card.md, Focus). */
+  /** The step's first option or field, and on «Review» the main button. */
   const focusStep = (): void => {
     if (isReview) mainRef.current?.focus();
     else firstFocusable(bodyRef.current)?.focus();
@@ -298,11 +324,13 @@ function FormCard({
   useEffect(() => {
     const want = steps.takePendingFocus();
     if (want === 'step') focusStep();
-    if (want === 'invalid')
+    if (want === 'invalid') {
       bodyRef.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
+    }
   });
+
   // Opened by its head, the card takes the focus to its step; opened by the stack («To the request», the next card
   // after an answer) it leaves the focus to the stack.
   useEffect(() => {
@@ -310,12 +338,14 @@ function FormCard({
     const was = wasExpanded.current;
     wasExpanded.current = expanded;
     if (was || !expanded) return;
+
     const head = document.activeElement;
     if (
       !(head instanceof HTMLElement) ||
       head.getAttribute('aria-controls') !== frame?.bodyId
-    )
+    ) {
       return;
+    }
     if (sheeted) fillRef.current?.focus();
     else focusStep();
   });
@@ -324,11 +354,13 @@ function FormCard({
   const errorOf = (id: string): string | null => {
     const field = fields.find((candidate) => candidate.id === id);
     if (field === undefined) return null;
+
     const kind =
       refused[id] ??
       (shown.has(id)
         ? violations.find((violation) => violation.id === id)?.kind
         : undefined);
+
     return kind === undefined
       ? null
       : violationText(field, kind, answers.values[id]);
@@ -354,16 +386,21 @@ function FormCard({
     void decide(which, decision);
   };
 
+  /** The question belongs to another computer of the user: here it is only read. */
+  const elsewhere = confirmation.otherDesktop === true;
+  const elsewhereId = useId();
   const answerUnavailable = variant.kind === 'question' && !anyAnswer;
 
   const answer = (): void => {
-    if (busy || answerUnavailable) return;
+    if (busy || elsewhere || answerUnavailable) return;
+
     const first = violations[0];
     if (first !== undefined) {
       steps.goTo(first.step);
       steps.showStep(first.step);
       return;
     }
+
     send('answer', { approve: true, answers });
   };
 
@@ -380,18 +417,23 @@ function FormCard({
   /** A digit picks the option with that number; the digit of «Other» puts the focus into its field. */
   const pickNumber = (choiceStep: ChoiceStep, number: number): void => {
     const root = bodyRef.current;
+
     const control = root?.querySelector<HTMLElement>(
       `[aria-keyshortcuts="${number}"]`,
     );
+
     if (root === null || control === null || control === undefined) return;
+
     const isOther =
       choiceStep.allowOther && number === choiceStep.options.length + 1;
-    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen === true))
+
+    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen)) {
       control.click();
+    }
     if (isOther) root.querySelector<HTMLElement>('[data-other-field]')?.focus();
   };
 
-  /** question-card.md, Keyboard: the keys the card and its sheet share. */
+  /** The keys the card and its sheet share. */
   const onFormKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     const target = ownTarget(event);
     if (target === null) return;
@@ -402,9 +444,11 @@ function FormCard({
       next();
       return;
     }
+
     const plain = !event.ctrlKey && !event.metaKey;
     if (event.key === 'ArrowLeft' && event.altKey && plain) {
       if (current === 0) return;
+
       event.preventDefault();
       back();
       return;
@@ -428,6 +472,7 @@ function FormCard({
       frame?.fold();
       return;
     }
+
     onFormKeyDown(event);
   };
 
@@ -436,6 +481,7 @@ function FormCard({
     steps.clearRefusal();
     setDraft(change);
   };
+
   const changeField = (id: string, value: FieldDraft): void => {
     steps.fieldChanged(id);
     changeDraft((was) => ({ ...was, fields: { ...was.fields, [id]: value } }));
@@ -450,12 +496,14 @@ function FormCard({
           }),
         )
       : {};
+
   const errorCount = Object.keys(stepErrors).length;
 
   const primaryLabel = sends ? variant.sendLabel : t('next');
-  /** The sheet's title is the head's title (question-card.md, «Узкий экран»). */
+  /** The sheet's title is the head's title. */
   const sheetTitle = heading;
-  const mainUnavailable = sends && answerUnavailable;
+  const mainUnavailable = sends && (elsewhere || answerUnavailable);
+
   /**
    * The sheet's title already names a step that has the head's title: in the sheet that step shows no second heading,
    * and the title carries the counter.
@@ -484,6 +532,8 @@ function FormCard({
    * The row of actions, in the stack and in the sheet alike: «Back» on the left, the refusal and the main button at the
    * end. Below 480 px «Back» is a 40 × 40 icon and the error summary takes its own line above the row.
    */
+  const unavailableReasonId = elsewhere ? elsewhereId : answerHintId;
+
   const formActions = (
     <>
       {current > 0 && (
@@ -528,7 +578,7 @@ function FormCard({
           )
         )}
       </span>
-      {mainUnavailable && (
+      {mainUnavailable && !elsewhere && (
         <span id={answerHintId} hidden>
           {t('answerUnavailable')}
         </span>
@@ -540,7 +590,11 @@ function FormCard({
         busy={busy}
         // Keeps the buttons at the end when the error summary leaves the row for its own line.
         className="ms-auto"
-        onClick={() => send('refuse', variant.refuse.decision)}
+        unavailable={elsewhere}
+        describedBy={elsewhere ? elsewhereId : undefined}
+        onClick={() => {
+          if (!elsewhere) send('refuse', variant.refuse.decision);
+        }}
       />
       <ApprovalButton
         label={
@@ -553,13 +607,14 @@ function FormCard({
         pressed={pressed === 'answer'}
         busy={busy}
         unavailable={mainUnavailable}
-        describedBy={mainUnavailable ? answerHintId : undefined}
+        describedBy={mainUnavailable ? unavailableReasonId : undefined}
         keyShortcuts="Enter Control+Enter Meta+Enter"
         buttonRef={(element) => {
           mainRef.current = element;
         }}
         onClick={next}
       />
+      {elsewhere && <ElsewhereReason id={elsewhereId} />}
     </>
   );
 
@@ -574,7 +629,6 @@ function FormCard({
   return (
     <WaitingCard
       label={variant.label}
-      confirmation={confirmation}
       state="open"
       narrow="form"
       onKeyDown={onCardKeyDown}

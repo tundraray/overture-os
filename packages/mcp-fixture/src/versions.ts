@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { canonicalJson, sha256Hex } from './canonical-json';
 
 export const DatasetVersionSchema = z.enum(['v1', 'v2']);
@@ -37,26 +38,30 @@ const BASE_SEGMENT: Readonly<TimeSegment> = {
   end: '2026-09-16T00:00:00.000Z',
   records: 120_000,
 };
+
 /** The rest of the week at about 4 000 records a day. */
 const REST_OF_WEEK: Readonly<TimeSegment> = {
   start: BASE_SEGMENT.end,
   end: LOG_WEEK.end,
   records: 20_000,
 };
+
 const HOUR_AFTER_WINDOW: Readonly<TimeSegment> = {
   start: LOG_WEEK.end,
   end: '2026-09-21T01:00:00.000Z',
-  records: 2_000,
+  records: 2000,
 };
+
 const WEEK_SEGMENTS: readonly Readonly<TimeSegment>[] = [
   BASE_SEGMENT,
   REST_OF_WEEK,
 ];
+
 const SHARED = {
-  seed: 0x20260915,
+  seed: 0x20_26_09_15,
   recordsPerBlock: 8,
   releaseAt: '2026-09-15T00:00:00.000Z',
-  providerTimeoutMs: { beforeRelease: 3_000, afterRelease: 1_500 },
+  providerTimeoutMs: { beforeRelease: 3000, afterRelease: 1500 },
 } as const;
 
 export const DATASET_PARAMS: Readonly<Record<DatasetVersion, DatasetParams>> = {

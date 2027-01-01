@@ -1,33 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
 import {
   AgentContentSchema,
-  type AgentVersion,
   DeepAgentContentSchema,
-  ModelProviderKindSchema,
   McpErrorCode,
-  NOTEPAD_CREATE_TOOL,
-  type McpServerMode,
-  type ModelProviderState,
+  modelProvider,
+  ModelProviderKindSchema,
   RecordKindSchema,
+  type AgentVersion,
+  type ChatCatalogModel,
+  type McpServerMode,
+  type ModelPrice,
+  type ModelProviderState,
+  type ProviderReadiness,
+  type ReasoningLevel,
+  type RefusalDetail,
   type StartableBody,
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
-  type ReasoningLevel,
-  type ChatCatalogModel,
-  type ModelPrice,
-  modelProvider,
-  type ProviderReadiness,
 } from '@overture-os/contracts';
 import {
   agents,
   AgentsRepository,
   agentVersions,
-  MessagesRepository,
-  type Database,
   Db,
+  MessagesRepository,
 } from '@overture-os/db';
+import type { Database } from '@overture-os/db/testing';
 import {
   FIXTURE_SHARED_TOKEN,
   type FixtureProcess,
@@ -35,49 +36,37 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage } from '@overture-os/runtime';
 
-import {
-  CATALOGUE_HEADINGS,
-  serverToolsHeading,
-  UNAVAILABLE_HEADING,
-} from './agent/step/catalogue-sections';
-import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { MODE_HEADINGS } from './agent/step/mode-sections';
-import { LEADING_SENT_LINE } from './agent/step/turn-context';
-import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
-import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
+import { McpError, type McpRegistry } from './mcp';
+import type { McpServerWrite } from './mcp/registry/mcp-registry';
+import { type ListedMcpTool } from './mcp/registry/mcp-tool';
+import type { AgentsProviders, AgentToolCall, AgentTurnMessage } from './model';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
-import {
-  OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
-} from './model/provider-messages';
-import { foldCalls } from './session/call-state';
-import type { VectorStore } from './tools/memory/vector-store';
-import { LOAD_TOOLS_TOOL } from './tools/load-tools';
-import type { McpRegistry } from './mcp/mcp-registry';
-import { McpError } from './mcp/mcp-errors';
-import type { McpServerWrite } from './mcp/mcp-registry';
-import { History } from './session/history';
-import type { EmbeddingInputType } from './model/providers/adapters';
-import {
-  type AgentsProviders,
-  readyConnectionOf,
-} from './model/providers/provider-registry';
-import {
-  type RecordLibrary,
-  type RecordHeader,
-  type ResolvedAgent,
-} from './start/record-library';
 import type {
-  AgentToolCall,
   AgentTurnCall,
   AgentTurnGeneration,
-  AgentTurnMessage,
   AgentTurnModelClient,
   StreamTurnOptions,
 } from './model/mastra-turn';
+import { ModelClient } from './model/model-client';
+import type { EmbeddingInputType } from './model/providers/adapters';
+import { foldCalls, History } from './session';
+import { type HistoryEntry } from './session/history-entries';
+import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './shared';
+import {
+  cliExecutorOf,
+  type RecordHeader,
+  type RecordLibrary,
+  type ResolvedAgent,
+} from './start';
+import { LOAD_TOOLS_TOOL } from './tools';
+import type { VectorStore } from './tools/memory/vector-store';
+
+export { AgentsEmbeddings, type AgentTurnMessage } from './model';
+export { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from './shared';
+export { skillScriptToolName } from './tools/skills/script-tool-name';
 
 /**
- * The scripted model of the integration tests (ADR-0004: a test double of the package's contract,
+ * The scripted model of the integration tests (a test double of the package's contract,
  * `@overture-os/agents/testing`): an `AgentTurnModelClient` behind `AGENT_TURN_CLIENT`, so it stands
  * INSIDE `ModelClient`, below its ledger write — the token ledger, the text parts with
  * their offsets and the provider messages are the package's own. A script is a list of replies of one
@@ -85,12 +74,12 @@ import type {
  * assertion surface for "the next model call sees X". An answer may carry its text in parts, which
  * stream to `onText` in order; it may wait on a latch, so a step is held with its call in flight; a
  * reply may be computed from the call's input; a reply may be a provider error. A call of
- * `agents.completeText` (`purpose: 'complete_text'`) is answered by the separate text script.
+ * `agents.completeText` ({@link isTextCompletion}) is answered by the separate text script.
  */
 
 /** Usage of an answer that names none: below any compaction threshold of the tests. */
 export const DEFAULT_USAGE: CallUsage = {
-  inputTokens: 1_000,
+  inputTokens: 1000,
   outputTokens: 100,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
@@ -127,6 +116,7 @@ export function createLatch(): Latch {
     },
     reached(count = 1) {
       if (arrived >= count) return Promise.resolve();
+
       return new Promise<void>((resolve) =>
         countWaiters.push({ count, resolve }),
       );
@@ -137,20 +127,25 @@ export function createLatch(): Latch {
     },
     pass(signal) {
       arrived += 1;
+
       for (const waiter of countWaiters.slice()) {
         if (arrived >= waiter.count) {
           countWaiters.splice(countWaiters.indexOf(waiter), 1);
           waiter.resolve();
         }
       }
+
       if (isOpen) return Promise.resolve();
+
       return new Promise<void>((resolve, reject) => {
         if (signal.aborted) {
           reject(signal.reason);
           return;
         }
+
         const onAbort = () => reject(signal.reason);
         signal.addEventListener('abort', onAbort, { once: true });
+
         openWaiters.push(() => {
           signal.removeEventListener('abort', onAbort);
           resolve();
@@ -179,8 +174,6 @@ export interface ScriptedAnswer {
   readonly latch?: Latch;
   /** Waited on after the text parts streamed, so a step is held with its text already in the feed. */
   readonly latchAfterText?: Latch;
-  /** The answer ends at the output length limit: the double reports `finishReason: 'length'` (KD-3). */
-  readonly cutOff?: true;
 }
 
 /**
@@ -193,7 +186,7 @@ export interface ScriptedModelError {
   readonly statusCode: number;
   /** Each failing call waits on it first, so a test decides when the agent fails. */
   readonly latch?: Latch;
-  /** The provider's response body, as the adapter rules read it (a context overflow, runtime-fixes KD-4). */
+  /** The provider's response body, as the adapter rules read it (a context overflow). */
   readonly body?: string;
 }
 
@@ -224,7 +217,7 @@ export type ScriptedReply =
 export interface RecordedModelCall {
   readonly agentName: string;
   readonly model: string;
-  /** The reasoning level the request goes with (turn-context KD-3). */
+  /** The reasoning level the request goes with. */
   readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the start of the conversation's requests. */
   readonly instructions: string;
@@ -323,6 +316,7 @@ function providerError(
   const error = new Error(
     `Scripted provider error ${statusCode} for ${caller}`,
   );
+
   error.name = 'AI_APICallError';
   return Object.assign(
     error,
@@ -356,32 +350,39 @@ async function streamAnswer(
 ): Promise<AgentTurnGeneration> {
   await answer.latch?.pass(signal);
   signal.throwIfAborted();
+
   const parts =
     typeof answer.text === 'string' ? [answer.text] : (answer.text ?? []);
+
   for (const part of parts) {
     if (part !== '') onText(part);
   }
+
   await answer.latchAfterText?.pass(signal);
   signal.throwIfAborted();
   const calls = toolCalls();
-  for (const call of calls)
+
+  for (const call of calls) {
     onToolArgs?.({
       callId: call.toolCallId,
       tool: call.toolName,
       text: JSON.stringify(call.args),
     });
+  }
+
   return {
-    finishReason: answer.cutOff
-      ? 'length'
-      : calls.length > 0
-        ? 'tool-calls'
-        : 'stop',
+    finishReason: calls.length > 0 ? 'tool-calls' : 'stop',
     text: parts.join(''),
     reasoning: [],
     toolCalls: calls,
     usage: { ...DEFAULT_USAGE, ...answer.usage },
   };
 }
+
+/** A one-off `completeText` call: `ModelClient` names it `complete-text`, an agent's turn by its agent. */
+export const isTextCompletion = (
+  call: Pick<AgentTurnCall, 'agentName'>,
+): boolean => call.agentName === 'complete-text';
 
 export function createScriptedModel(): ScriptedModel {
   const scripts: ScriptState[] = [];
@@ -392,73 +393,23 @@ export function createScriptedModel(): ScriptedModel {
   function scriptOf(call: AgentTurnCall): ScriptState {
     for (const message of conversationMessages(call.messages).reverse()) {
       if (message.role !== 'user') continue;
+
       const text = typedText(message.content);
+
       const byTask = scripts.find(
         (state) => 'task' in state.key && state.key.task === text,
       );
+
       if (byTask !== undefined) return byTask;
     }
+
     const byAgent = scripts.find(
       (state) => 'agent' in state.key && state.key.agent === call.agentName,
     );
+
     if (byAgent !== undefined) return byAgent;
+
     throw new Error(`No script answers a call of agent ${call.agentName}`);
-  }
-
-  /** Ids of the report document calls the double wrote itself. */
-  const reportCallIds = new Set<string>();
-
-  /**
-   * A deep agent is asked for a report document: after its notice the double writes one, then repeats the
-   * answer the notice interrupted, so a script lists only the answer and not the document.
-   */
-  function reportReply(call: AgentTurnCall): AgentTurnGeneration | undefined {
-    const messages = conversationMessages(call.messages);
-    const last = messages.at(-1);
-    const answer = [...messages]
-      .reverse()
-      .find(
-        (message) => message.role === 'assistant' && message.content !== '',
-      );
-    const text = answer?.role === 'assistant' ? answer.content : '';
-    if (
-      last?.role === 'user' &&
-      userText(last.content).includes(REPORT_DOCUMENT_NOTICE)
-    ) {
-      nextCallId += 1;
-      const toolCallId = `call-${nextCallId}`;
-      reportCallIds.add(toolCallId);
-      return {
-        finishReason: 'tool-calls',
-        text: '',
-        reasoning: [],
-        toolCalls: [
-          {
-            toolCallId,
-            toolName: NOTEPAD_CREATE_TOOL,
-            args: {
-              title: 'Report',
-              description: 'The result of the run',
-              text,
-              report: true,
-            },
-          },
-        ],
-        usage: DEFAULT_USAGE,
-      };
-    }
-    if (
-      last?.role === 'tool' &&
-      last.results.some((result) => reportCallIds.has(result.toolCallId))
-    )
-      return {
-        finishReason: 'stop',
-        text,
-        reasoning: [],
-        toolCalls: [],
-        usage: DEFAULT_USAGE,
-      };
-    return undefined;
   }
 
   const textCalls: RecordedTextCall[] = [];
@@ -471,28 +422,31 @@ export function createScriptedModel(): ScriptedModel {
     options: StreamTurnOptions,
   ): Promise<AgentTurnGeneration> {
     const prompt = call.messages[0];
+
     textCalls.push({
       model: call.model,
       system: call.instructions,
       prompt: prompt?.role === 'user' ? userText(prompt.content) : '',
     });
+
     resolveWaiters(textWaiters, textCalls.length);
-    if (textReply === undefined)
+
+    if (textReply === undefined) {
       throw new Error('No text script answers a completeText call');
-    if (isModelError(textReply))
+    }
+    if (isModelError(textReply)) {
       throw providerError('completeText', textReply.statusCode, textReply.body);
+    }
+
     return streamAnswer(textReply, options, () => []);
   }
 
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
-      if (call.purpose === 'complete_text') return answerText(call, options);
-      const report = reportReply(call);
-      if (report !== undefined) {
-        if (report.text !== '') options.onText(report.text);
-        return report;
-      }
+      if (isTextCompletion(call)) return answerText(call, options);
+
       const state = scriptOf(call);
+
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
@@ -512,6 +466,7 @@ export function createScriptedModel(): ScriptedModel {
         ),
         toolCallIds: [],
       };
+
       calls.push(recorded);
       state.calls.push(recorded);
       const index = state.calls.length - 1;
@@ -523,8 +478,10 @@ export function createScriptedModel(): ScriptedModel {
           `Script of ${describeKey(state.key)} has no answer for call ${index + 1}`,
         );
       }
+
       const answer =
         typeof reply === 'function' ? reply(call.messages, recorded) : reply;
+
       if (isModelError(answer)) {
         await answer.latch?.pass(options.signal);
         throw providerError(
@@ -544,9 +501,11 @@ export function createScriptedModel(): ScriptedModel {
           };
         }),
       );
+
       recorded.toolCallIds.push(
         ...generation.toolCalls.map((toolCall) => toolCall.toolCallId),
       );
+
       return generation;
     },
   };
@@ -560,6 +519,7 @@ export function createScriptedModel(): ScriptedModel {
         calls: textCalls,
         called(count) {
           if (textCalls.length >= count) return Promise.resolve();
+
           return new Promise<void>((resolve) =>
             textWaiters.push({ count, resolve }),
           );
@@ -574,11 +534,13 @@ export function createScriptedModel(): ScriptedModel {
         calls: [],
         waiters: [],
       };
+
       scripts.push(state);
       return {
         calls: state.calls,
         called(count) {
           if (state.calls.length >= count) return Promise.resolve();
+
           return new Promise<void>((resolve) =>
             state.waiters.push({ count, resolve }),
           );
@@ -602,7 +564,7 @@ export interface RecordedEmbeddingCall {
 }
 
 /**
- * The embeddings seam double (ADR-0004), behind `EMBEDDING_CLIENT`: it stands below the service,
+ * The embeddings seam double, behind `EMBEDDING_CLIENT`: it stands below the service,
  * so the batches, ledger rows and checks are the package's own. The switches are read on every call.
  */
 export interface ScriptedEmbeddings {
@@ -629,6 +591,7 @@ export interface ScriptedEmbeddings {
  */
 export function createScriptedEmbeddings(): ScriptedEmbeddings {
   const calls: RecordedEmbeddingCall[] = [];
+
   const scripted: ScriptedEmbeddings = {
     calls,
     withoutTokenCount: false,
@@ -646,6 +609,7 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
       }) {
         signal.throwIfAborted();
         const model = `${connection.name}/${modelName}`;
+
         calls.push({
           model,
           apiKey: connection.apiKey,
@@ -653,16 +617,21 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
           inputType,
           dimensions,
         });
+
         const { failure, vectorOf } = scripted;
-        if (failure !== null)
+        if (failure !== null) {
           throw providerError(
             `embeddings of ${model}`,
             failure.statusCode,
             failure.body,
           );
+        }
+
         const length = scripted.vectorLength ?? dimensions;
+
         const byLength = (text: string) =>
           Array.from({ length }, (_, index) => text.length + index);
+
         return {
           vectors: texts.map((text) =>
             vectorOf === null ? byLength(text) : [...vectorOf(text, model)],
@@ -674,6 +643,7 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
       },
     },
   };
+
   return scripted;
 }
 
@@ -698,13 +668,16 @@ export function createVectorStoreDouble(): VectorStoreDouble {
     string,
     { version: number; model: string; embedding: readonly number[] }
   >();
+
   const onModel = (model: string, memoryIds: readonly string[]) =>
     memoryIds.flatMap((memoryId) => {
       const row = rows.get(memoryId);
       return row?.model === model ? [{ memoryId, ...row }] : [];
     });
+
   const closeness = (stored: readonly number[], asked: readonly number[]) =>
     stored.reduce((sum, value, index) => sum + value * (asked[index] ?? 0), 0);
+
   return {
     rows,
     async stored({ model }, memoryIds) {
@@ -714,8 +687,9 @@ export function createVectorStoreDouble(): VectorStoreDouble {
       }));
     },
     async upsert({ model }, vectors) {
-      for (const { memoryId, version, embedding } of vectors)
+      for (const { memoryId, version, embedding } of vectors) {
         rows.set(memoryId, { version, model, embedding });
+      }
     },
     async nearest({ model }, { memoryIds, vector, limit }) {
       return onModel(model, memoryIds)
@@ -735,6 +709,7 @@ export function userText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
 ): string {
   if (typeof content === 'string') return content;
+
   return content
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('');
@@ -747,6 +722,15 @@ function isPlatformMessage(message: AgentTurnMessage): boolean {
     userText(message.content).startsWith('<platform-message>')
   );
 }
+
+/** The platform's line before a compaction summary. */
+export const SUMMARY_HEADING =
+  'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
+  'The goal, constraints and agreements in it still apply.';
+
+/** The platform's line before the text of a result that itself went as references to tools. */
+export const OPENED_RESULT_HEADING =
+  'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
 
 /** Whether the message is the text of a result that went as references to tools. */
 function isResultText(message: AgentTurnMessage): boolean {
@@ -783,6 +767,9 @@ export function toldState(
   return [call.instructions, ...platformMessages(call.messages)].join('\n\n');
 }
 
+/** The sent line and its line break at the start of a user's message, as the model reads it. */
+const LEADING_SENT_LINE = /^\[Sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n/;
+
 /** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */
 export function typedText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
@@ -792,11 +779,8 @@ export function typedText(
 
 export { LOAD_TOOLS_TOOL };
 
-/** The request a compaction call ends with and the platform's line before a summary (context-compaction KD-4). */
-export { COMPACTION_REQUEST, SUMMARY_HEADING };
-
 /**
- * A scripted compaction summary under the six headings (context-compaction KD-4), `done` under `Done` and `None.`
+ * A scripted compaction summary under the six headings, `done` under `Done` and `None.`
  * under the rest: the step takes it and stores it unchanged.
  */
 export function scriptedSummary(done: string): string {
@@ -810,7 +794,20 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-export { CATALOGUE_HEADINGS, MODE_HEADINGS };
+/** The first line of each list of what the agent may start, read, load and connect. */
+export const CATALOGUE_HEADINGS = {
+  agents: 'Agents you may start with start_agent, by name:',
+  deepAgents: 'Deep agents you may start with start_deep_agent, by name:',
+  skills: 'Skills you may read with read_skill, by name:',
+  platformTools: 'Tools of the platform you may load with load_tools, by name:',
+  servers:
+    'Servers you may ask the user to connect with connect_server, by name:',
+} as const;
+
+const UNAVAILABLE_HEADING = 'Tools you cannot call now, by name:';
+
+const SERVER_HEADING =
+  /^Tools of server [a-z0-9-]+ you may load with load_tools, by name:$/;
 
 /** The line a section that is no more goes as; it quotes the section's first line. */
 const GONE_LINE = /^No longer in effect: "(.+)"\. /;
@@ -824,11 +821,14 @@ function toldLists(
 ): Map<string, string[]> {
   const lines = toldState(call).split('\n');
   const lists = new Map<string, string[]>();
-  lines.forEach((line, index) => {
+
+  for (const [index, line] of lines.entries()) {
     const gone = GONE_LINE.exec(line)?.[1];
     if (gone !== undefined) lists.delete(gone);
-    if (lines[index + 1]?.startsWith('<data ') !== true) return;
+    if (!lines[index + 1]?.startsWith('<data ')) continue;
+
     const end = lines.indexOf('</data>', index);
+
     lists.set(
       line,
       lines
@@ -836,11 +836,12 @@ function toldLists(
         .filter((item) => item.startsWith('- '))
         .map((item) => item.slice(2)),
     );
-  });
+  }
+
   return lists;
 }
 
-/** The lines of the list under its heading (`CATALOGUE_HEADINGS`, `UNAVAILABLE_HEADING`) as a call tells the model of it now; none without it. */
+/** The lines of the list under its heading (`CATALOGUE_HEADINGS`) as a call tells the model of it now; none without it. */
 export function listUnder(
   call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
   heading: string,
@@ -860,17 +861,17 @@ export function sectionInForce(
   );
 }
 
-const SERVER_HEADING = new RegExp(`^${serverToolsHeading('[a-z0-9-]+')}$`);
-
 /**
  * The names of the deferred tools a call tells the model it may load: the platform's, then each server's by its name,
  * whichever list the model was told of first.
  */
 export function catalogueOf(call: RecordedModelCall): string[] {
   const lists = toldLists(call);
+
   const servers = [...lists.keys()]
     .filter((heading) => SERVER_HEADING.test(heading))
     .sort();
+
   return [CATALOGUE_HEADINGS.platformTools, ...servers].flatMap((heading) =>
     (lists.get(heading) ?? []).map((line) => line.split(' — ')[0] ?? ''),
   );
@@ -883,10 +884,13 @@ export function catalogueOf(call: RecordedModelCall): string[] {
  */
 export function availableTools(call: RecordedModelCall | undefined): string[] {
   if (call === undefined) return [];
+
   const unavailable = listUnder(call, UNAVAILABLE_HEADING);
+
   const names = call.toolNames.flatMap((name) =>
     name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
   );
+
   return [...new Set(names)].filter((name) => !unavailable.includes(name));
 }
 
@@ -928,15 +932,15 @@ export interface AccessGateDoubleOptions {
   readonly ownerModelRefusals?: Readonly<
     Record<string, Readonly<Record<string, ModelRefusal>>>
   >;
-  /** Models with the reasoning levels `low`, `medium`, `high` in the catalogue (model-catalogue KD-1); none by default. */
+  /** Models with the reasoning levels `low`, `medium`, `high` in the catalogue; none by default. */
   readonly reasoningModels?: readonly string[];
-  /** Models the catalogue marks as seeing images (conversation-files KD-4); none by default. */
+  /** Models the catalogue marks as seeing images; none by default. */
   readonly visionModels?: readonly string[];
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
-   * `{ <model>: <limits> }`: the context window and the longest answer an allowed verdict on the model carries
-   * (context-compaction KD-3); a model not listed has neither. Read on every question, so a test may change them
+   * `{ <model>: <limits> }`: the context window and the longest answer an allowed verdict on the model carries; a
+   * model not listed has neither. Read on every question, so a test may change them
    * mid-run.
    */
   readonly contextLimits?: Readonly<
@@ -959,7 +963,7 @@ type AllowedVerdict = Extract<ModelVerdict, { readonly kind: 'allowed' }>;
 const EVERY_OWNER = '*';
 
 /**
- * An `AccessGate` for the package's tests (ADR-0004: a double of the package's own contract): rights by
+ * An `AccessGate` for the package's tests (a double of the package's own contract): rights by
  * server from a table, prices from literals, no database. `apps/api` implements the real one over its tables.
  */
 export function createAccessGateDouble(
@@ -967,14 +971,17 @@ export function createAccessGateDouble(
 ): AccessGate {
   const disabled = (ownerId: string): boolean =>
     options.refusedOwners?.includes(ownerId) === true;
+
   const serversOf = (ownerId: string): ReadonlySet<string> =>
     new Set([
       ...(options.servers?.[ownerId] ?? []),
       ...(options.servers?.[EVERY_OWNER] ?? []),
     ]);
+
   return {
     async tools(ownerId) {
       if (disabled(ownerId)) return { kind: 'owner_disabled' };
+
       const servers = serversOf(ownerId);
       return {
         kind: 'allowed',
@@ -982,12 +989,16 @@ export function createAccessGateDouble(
       };
     },
     async model(ownerId, model) {
-      if (disabled(ownerId))
+      if (disabled(ownerId)) {
         return { kind: 'refused', reason: 'owner_disabled' };
+      }
+
       const refusal =
         options.ownerModelRefusals?.[ownerId]?.[model] ??
         options.refusedModels?.[model];
+
       if (refusal !== undefined) return refusal;
+
       const price = options.prices[model];
       return price === undefined
         ? { kind: 'refused', reason: 'model_not_connected' }
@@ -1010,8 +1021,10 @@ export function createAccessGateDouble(
       return options.defaultChatModel ?? null;
     },
     async embedding(ownerId) {
-      if (ownerId !== null && disabled(ownerId))
+      if (ownerId !== null && disabled(ownerId)) {
         return { kind: 'refused', reason: 'owner_disabled' };
+      }
+
       return (
         options.embedding?.() ?? {
           kind: 'refused',
@@ -1024,6 +1037,7 @@ export function createAccessGateDouble(
     },
     async chatModels(ownerId) {
       if (disabled(ownerId)) return [];
+
       return Object.entries(options.prices).map(
         ([id, { prices, longContext }]): ChatCatalogModel => ({
           id,
@@ -1051,11 +1065,11 @@ export function createAccessGateDouble(
   };
 }
 
-/** The key every provider of the registry double has, unless it is `key_missing`. */
+/** The key of every ready provider of the registry double. */
 const DOUBLE_PROVIDER_KEY = 'test-provider-key';
 
 /**
- * The provider registry as `ModelClient` and the start read it (ADR-0004: a double of the package's own
+ * The provider registry as `ModelClient` and the start read it (a double of the package's own
  * contract), without a database. `states` names the registered providers and the state of each; any other
  * name is `missing`. A provider named after a kind (`anthropic`, `gemini`, `openai_compatible`) is of that
  * kind, any other is `anthropic`. Read on every call, so a test may change a state mid-run.
@@ -1067,15 +1081,21 @@ export function createProviderRegistryDouble(
     async readyConnection(model) {
       const name = modelProvider(model);
       const state = states[name];
-      if (state === undefined) return readyConnectionOf(null);
+      if (state !== 'ready') {
+        return { kind: 'refused', reason: `provider_${state ?? 'missing'}` };
+      }
+
       const kind = ModelProviderKindSchema.safeParse(name);
-      return readyConnectionOf({
-        name,
-        kind: kind.success ? kind.data : 'anthropic',
-        baseUrl: `http://${name}.provider.test`,
-        apiKey: state === 'key_missing' ? null : DOUBLE_PROVIDER_KEY,
-        enabled: state !== 'disabled',
-      });
+      return {
+        kind: 'ready',
+        connection: {
+          name,
+          kind: kind.success ? kind.data : 'anthropic',
+          baseUrl: `http://${name}.provider.test`,
+          apiKey: DOUBLE_PROVIDER_KEY,
+          enabled: true,
+        },
+      };
     },
     async readiness(names) {
       return new Map(
@@ -1102,7 +1122,7 @@ export type LibraryDoubleRecord = StartableBody & {
   readonly everyone?: boolean;
   /** Users besides the owner who see it. */
   readonly viewers?: readonly string[];
-  /** The record has holders (AC-18.5). */
+  /** The record has holders. */
   readonly shared?: boolean;
   readonly offerInChat?: boolean;
   readonly builtinKey?: string | null;
@@ -1116,10 +1136,9 @@ export interface LibraryDoubleEdit {
 }
 
 /**
- * The `RecordLibrary` double (ADR-0004; data-model design-agents.md, the `RecordLibrary` port): records and
+ * The `RecordLibrary` double (the `RecordLibrary` port): records and
  * their versions in memory, and the changes an author or an admin makes while runs go on. A record is visible
- * to its owner always, to others while they are its audience. A
- * version is never dropped: a removed record's conversations still read theirs.
+ * to its owner always, to others while they are its audience.
  *
  * Given a database (`useDatabase`), the double writes the rows of every agent and version it gives out into
  * `agents` and `agent_versions` at the first read that gives them out (`ON CONFLICT (id) DO NOTHING`), so a
@@ -1133,7 +1152,6 @@ export interface LibraryDouble extends RecordLibrary {
   add(record: LibraryDoubleRecord): string;
   /** Saves a new version. */
   edit(recordId: string, change: LibraryDoubleEdit): void;
-  remove(recordId: string): void;
   /**
    * Writes and reads the rows through `db` from now on; the returned release stops that, unless another
    * database was given since.
@@ -1182,20 +1200,25 @@ export function createLibraryDouble(): LibraryDouble {
 
   function stored(recordId: string): StoredRecord {
     const record = records.get(recordId);
-    if (record === undefined)
+    if (record === undefined) {
       throw new Error(`The library double holds no record ${recordId}`);
+    }
+
     return record;
   }
 
   function versionOf(versionId: string): AgentVersion {
     const version = versions.get(versionId);
-    if (version === undefined)
+    if (version === undefined) {
       throw new Error(`The library double holds no version ${versionId}`);
+    }
+
     return version;
   }
 
   function addVersion(record: StoredRecord, body: StartableBody): string {
     const previous = versions.get(record.versionId);
+
     const version: AgentVersion = {
       id: randomUUID(),
       agentId: record.id,
@@ -1203,7 +1226,9 @@ export function createLibraryDouble(): LibraryDouble {
       personalOwnerId: record.ownerId,
       ...structuredClone(body),
     };
+
     versions.set(version.id, version);
+
     agentOfVersion.set(version.id, {
       id: record.id,
       kind: body.kind,
@@ -1211,25 +1236,30 @@ export function createLibraryDouble(): LibraryDouble {
       name: record.name,
       description: record.description,
     });
+
     return version.id;
   }
 
   /** Writes the agent row and the version row of `versionId` once; without a database, nothing. */
   async function persist(versionId: string): Promise<void> {
     if (db === null || written.has(versionId)) return;
+
     const version = versionOf(versionId);
     const agent = agentOfVersion.get(versionId);
-    if (agent === undefined)
+    if (agent === undefined) {
       throw new Error(
         `The library double has no agent of version ${versionId}`,
       );
+    }
     if (!written.has(agent.id)) {
       await db
         .insert(agents)
         .values({ ...agent, deletedAt: new Date() })
         .onConflictDoNothing({ target: agents.id });
+
       written.add(agent.id);
     }
+
     await db
       .insert(agentVersions)
       .values({
@@ -1239,11 +1269,13 @@ export function createLibraryDouble(): LibraryDouble {
         content: version.content,
       })
       .onConflictDoNothing({ target: agentVersions.id });
+
     written.add(versionId);
   }
 
   function visibleTo(record: StoredRecord, viewerId: string): boolean {
     if (record.ownerId === viewerId) return true;
+
     return record.everyone || record.viewers.has(viewerId);
   }
 
@@ -1263,7 +1295,7 @@ export function createLibraryDouble(): LibraryDouble {
       author:
         record.ownerId === null
           ? null
-          : { id: record.ownerId, name: record.ownerName, disabled: false },
+          : { id: record.ownerId, name: record.ownerName },
       mine: viewerId !== null && record.ownerId === viewerId,
       shared: record.shared,
       offerInChat: record.offerInChat,
@@ -1277,10 +1309,12 @@ export function createLibraryDouble(): LibraryDouble {
     await persist(record.versionId);
     const { kind: _kind, ...header } = headerOf(record, viewerId);
     const version = versionOf(record.versionId);
+
     const body: StartableBody =
       version.kind === 'agent'
         ? { kind: 'agent', content: structuredClone(version.content) }
         : { kind: 'deep_agent', content: structuredClone(version.content) };
+
     return { ...header, ...body };
   }
 
@@ -1288,12 +1322,15 @@ export function createLibraryDouble(): LibraryDouble {
     resolveCalls,
     add(record) {
       const id = record.id ?? randomUUID();
-      if (records.has(id))
+      if (records.has(id)) {
         throw new Error(`The library double already holds record ${id}`);
+      }
+
       const body: StartableBody =
         record.kind === 'agent'
           ? { kind: 'agent', content: record.content }
           : { kind: 'deep_agent', content: record.content };
+
       const stored: StoredRecord = {
         id,
         name: record.name,
@@ -1307,6 +1344,7 @@ export function createLibraryDouble(): LibraryDouble {
         offerInChat: record.offerInChat ?? false,
         builtinKey: record.builtinKey ?? null,
       };
+
       stored.versionId = addVersion(stored, body);
       records.set(id, stored);
       return id;
@@ -1319,21 +1357,21 @@ export function createLibraryDouble(): LibraryDouble {
           `Record ${recordId} is a ${current.kind}, not a ${change.body.kind}`,
         );
       }
+
       record.name = change.name ?? record.name;
       record.description = change.description ?? record.description;
+
       const body: StartableBody =
         change.body ??
         (current.kind === 'agent'
           ? { kind: 'agent', content: current.content }
           : { kind: 'deep_agent', content: current.content });
+
       record.versionId = addVersion(record, body);
-    },
-    remove(recordId) {
-      stored(recordId);
-      records.delete(recordId);
     },
     useDatabase(database) {
       db = database;
+
       return () => {
         if (db === database) db = null;
       };
@@ -1342,16 +1380,20 @@ export function createLibraryDouble(): LibraryDouble {
       resolveCalls.push({ viewerId, recordId });
       const record = records.get(recordId);
       if (record === undefined || !visibleTo(record, viewerId)) return null;
+
       return resolvedOf(record, viewerId);
     },
     async resolveBuiltin(builtinKey) {
       const record = [...records.values()].find(
         (candidate) => candidate.builtinKey === builtinKey,
       );
-      if (record === undefined)
+
+      if (record === undefined) {
         throw new Error(
           `The library double holds no default agent ${builtinKey}`,
         );
+      }
+
       return resolvedOf(record, null);
     },
     // The double holds agents and deep agents only: every version id it holds is not a skill's, so none answers.
@@ -1365,25 +1407,39 @@ export function createLibraryDouble(): LibraryDouble {
       const visible = [...records.values()].filter((record) =>
         visibleTo(record, viewerId),
       );
+
       for (const record of visible) await persist(record.versionId);
       return visible.map((record) => headerOf(record, viewerId));
+    },
+    async cliAgentNames() {
+      return [...records.values()]
+        .filter((record) => cliExecutorOf(versionOf(record.versionId)) !== null)
+        .map(({ name }) => ({
+          plain: name.slice(name.indexOf(':') + 1),
+          listed: name,
+        }));
     },
     async version(versionId) {
       if (versions.has(versionId)) {
         await persist(versionId);
         return structuredClone(versionOf(versionId));
       }
-      if (db === null)
+      if (db === null) {
         throw new Error(`The library double holds no version ${versionId}`);
+      }
+
       const row = await new AgentsRepository(new Db(db)).findVersion(versionId);
-      if (row === undefined)
+      if (row === undefined) {
         throw new Error(`The database holds no agent version ${versionId}`);
+      }
+
       const identity = {
         id: row.id,
         agentId: row.agentId,
         number: row.number,
         personalOwnerId: row.pluginId === null ? row.ownerId : null,
       };
+
       return RecordKindSchema.parse(row.kind) === 'agent'
         ? {
             ...identity,
@@ -1404,14 +1460,13 @@ export interface ToolCallRow {
   readonly taskId: string;
   readonly callId: string;
   readonly answerSeq: number;
-  readonly position: number;
   readonly tool: string;
   readonly server: string | null;
   readonly args: unknown;
   readonly state: ToolCallState;
   readonly outcome: ToolOutcome | null;
   readonly refusalReason: ToolRefusalReason | null;
-  readonly refusalDetail: { readonly model: string } | null;
+  readonly refusalDetail: RefusalDetail | null;
   readonly resultText: string | null;
   readonly childTaskId: string | null;
   readonly startedAt: Date | null;
@@ -1420,17 +1475,17 @@ export interface ToolCallRow {
 }
 
 /**
- * The tool calls of an agent, by answer and position, folded from its whole history in `messages`
- * (every entry after `seq` 0) by the package's own `foldCalls` — one row per call, whatever was compacted since.
+ * The tool calls of an agent, in the order they were made, folded from its whole history in `messages`
+ * by the package's own `foldCalls` — one row per call, whatever was compacted since.
  */
 export async function toolCallRowsOf(
   db: Database,
   agentId: string,
 ): Promise<ToolCallRow[]> {
-  const entries = await new History(new MessagesRepository(new Db(db))).after(
+  const entries = await new History(new MessagesRepository(new Db(db))).all(
     agentId,
-    0,
   );
+
   return foldCalls(entries).map(({ sentAt, result, ...call }) => {
     const startedAt = sentAt ?? result?.startedAt ?? null;
     return {
@@ -1450,7 +1505,7 @@ export async function toolCallRowsOf(
 }
 
 /**
- * MCP servers of the tests in the registry (design-mcp-connect.md, KD-7). The tests run on the developer's
+ * MCP servers of the tests in the registry. The tests run on the developer's
  * database, whose registry holds the developer's own `logs`, `backoffice` and `tracker` (`seed:mcp`), so a
  * test never registers those names: every server of a test run is `<source>-t<runId>` (`runName` of the
  * suite's `mcp-servers.ts`), and the suite's global setup deletes the run's servers in its teardown.
@@ -1485,8 +1540,9 @@ export async function removeServer(agents: McpOf, name: string): Promise<void> {
     if (!(
       error instanceof McpError &&
       error.code === McpErrorCode.MCP_SERVER_NOT_FOUND
-    ))
+    )) {
       throw error;
+    }
   }
 }
 
@@ -1499,15 +1555,20 @@ export async function registerServer(
   server: TestServer,
 ): Promise<McpServerWrite> {
   await removeServer(agents, server.name);
+
   const common = {
     name: server.name,
     url: server.url,
     redirectUrl: mcpRedirectUrl(server.name),
   };
-  if (server.mode === 'oauth')
+
+  if (server.mode === 'oauth') {
     return agents.mcp.register({ ...common, mode: 'oauth' });
-  if (server.sharedToken === undefined)
+  }
+  if (server.sharedToken === undefined) {
     throw new Error(`Shared server ${server.name} needs a shared token`);
+  }
+
   return agents.mcp.register({
     ...common,
     mode: 'shared',
@@ -1533,4 +1594,135 @@ export async function registerFixtureServers(
       sharedToken: FIXTURE_SHARED_TOKEN,
     });
   }
+}
+
+/** A database whose every query resolves to no rows. */
+export function emptyDatabase(): Database {
+  const query: object = new Proxy(() => {}, {
+    get: (_target, property) =>
+      property === 'then'
+        ? (resolve: (rows: unknown[]) => void) => resolve([])
+        : query,
+    apply: () => query,
+  });
+
+  return query as Database;
+}
+
+/** The usage of a short model answer, the one a ledger row is checked against. */
+export const FIXTURE_USAGE: CallUsage = {
+  inputTokens: 10,
+  outputTokens: 2,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
+
+/** The verdict that allows a model, with a price its ledger row must carry unchanged. */
+export const ALLOWED_VERDICT = {
+  kind: 'allowed',
+  price: {
+    prices: {
+      inputUsdPerMTok: 3,
+      outputUsdPerMTok: 15,
+      cacheReadUsdPerMTok: 0.3,
+      cacheWriteUsdPerMTok: 3.75,
+    },
+    longContext: null,
+  },
+  reasoningLevels: [],
+  vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
+  contextWindowTokens: null,
+} satisfies ModelVerdict;
+
+/** The verdict of an owner whose monthly quota is spent. */
+export const QUOTA_REFUSAL = {
+  kind: 'refused',
+  reason: 'quota_exhausted',
+  spentUsd: 20,
+  quotaUsd: 20,
+  month: '2026-11',
+} satisfies ModelVerdict;
+
+/** A stored tool list item with the server's reading mark; `null` — the server gave none. */
+export function listedTool(
+  tool: string,
+  readOnly: boolean | null,
+): ListedMcpTool {
+  return {
+    name: `mcp__tracker__${tool}`,
+    server: 'tracker',
+    tool,
+    description: '',
+    inputSchema: { type: 'object' },
+    readOnly,
+    display: {},
+  };
+}
+
+export const START_AGENT_ARGS = z.object({
+  description: z.string(),
+  agent: z.string(),
+  prompt: z.string(),
+});
+
+type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
+
+/** A model client over the given doubles that reads no files. */
+export function createTestModelClient(deps: {
+  turnClient: ModelClientArgs[0];
+  ledger: ModelClientArgs[1];
+  logger: ModelClientArgs[2];
+  access: ModelClientArgs[3];
+  providers: ModelClientArgs[4];
+  audit: ModelClientArgs[5];
+  onTextDelta?: ModelClientArgs[7];
+}): ModelClient {
+  return new ModelClient(
+    deps.turnClient,
+    deps.ledger,
+    deps.logger,
+    deps.access,
+    deps.providers,
+    deps.audit,
+    { bytesOf: async () => undefined },
+    deps.onTextDelta ?? (() => {}),
+  );
+}
+
+/** A user's message of a chat, with nothing attached. */
+export function userMessageEntry(
+  seq: number,
+  text: string,
+  createdAt: Date,
+): HistoryEntry {
+  return {
+    seq,
+    kind: 'user_message',
+    createdAt,
+    content: {
+      text,
+      tools: [],
+      sentAt: null,
+      files: [],
+      mentions: [],
+      context: null,
+      installationId: null,
+    },
+  };
+}
+
+/** A message another agent sent. */
+export function agentMessageEntry(
+  seq: number,
+  text: string,
+  createdAt: Date,
+): HistoryEntry {
+  return {
+    seq,
+    kind: 'agent_message',
+    createdAt,
+    content: { text, agentId: 'parent-1' },
+  };
 }

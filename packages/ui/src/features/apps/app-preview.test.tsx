@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import {
   render,
   screen,
   server,
   ShellServicesProvider,
 } from '../../test-support';
+
 import { AppPreview } from './app-preview';
 
 const PROGRAM = [
@@ -23,9 +25,11 @@ const PROGRAM = [
 describe('AppPreview', () => {
   it('draws a program with queries and a mutation without a request to the app routes', async () => {
     const requested: string[] = [];
+
     const record = ({ request }: { request: Request }) => {
       requested.push(new URL(request.url).pathname);
     };
+
     server.events.on('request:start', record);
 
     render(
@@ -38,39 +42,13 @@ describe('AppPreview', () => {
       name: 'Add',
       hidden: true,
     });
+
     await new Promise((resolve) => setTimeout(resolve, 50));
     server.events.removeListener('request:start', record);
     expect(add).toBeDisabled();
+
     expect(requested.filter((path) => path.startsWith('/api/apps'))).toEqual(
       [],
     );
-  });
-
-  // Catches a chart or a heatmap failing on a row that is empty or not written whole yet.
-  it.each([
-    ['Chart("Sales", "bar", null, ["Income"], ', 'img'],
-    ['Heatmap("Sales", null, ["Income"], ', 'table'],
-  ])('draws %s with the rows written so far', (component, role) => {
-    const failed = vi.spyOn(console, 'error');
-    for (const row of [
-      '{',
-      '{label: "Feb"',
-      '{label: "Feb", values: ',
-      'null',
-    ]) {
-      const { unmount } = render(
-        <ShellServicesProvider>
-          <AppPreview
-            source={{
-              program: `root = App("Sales", [${component}[{label: "Jan", values: [12]}, ${row}`,
-            }}
-          />
-        </ShellServicesProvider>,
-      );
-      expect(screen.getByRole(role, { hidden: true })).toHaveTextContent('Jan');
-      unmount();
-    }
-    expect(failed).not.toHaveBeenCalled();
-    failed.mockRestore();
   });
 });

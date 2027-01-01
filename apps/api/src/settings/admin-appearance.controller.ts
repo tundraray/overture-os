@@ -1,19 +1,24 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
-  type AppearanceSettings,
   UpdateAppearanceSettingsBodySchema,
+  type AppearanceSettings,
   type UpdateAppearanceSettingsBody,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-import { SettingsService, settingsResponse } from './settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
+
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+
+import { settingsResponse, SettingsService } from './settings.service';
 
 const APPEARANCE_SETTINGS = 'appearance_settings';
 
 /**
- * The organisation's theme for an administrator (theming design-preference.md, KD-2, Flow 4), the key
+ * The organisation's theme for an administrator, the key
  * `appearance_settings` of `settings`. The body is checked by the contract schema (400 VALIDATION_FAILED, nothing
  * changes); `SettingsService` writes the key with its `admin_change`.
  */
@@ -37,11 +42,13 @@ export class AdminAppearanceController {
     @Req() req: AuthedRequest,
   ): Promise<AppearanceSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       APPEARANCE_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

@@ -1,9 +1,11 @@
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+
 import {
-  type ToolOutcome,
   ToolOutcomeSchema,
+  type ToolOutcome,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { codeCalls } from '../schema';
 
@@ -13,7 +15,7 @@ export interface CallKey {
   readonly callId: string;
 }
 
-/** One tool call a `run_code` script asked for, written before it goes to its server (KD-6). */
+/** One tool call a `run_code` script asked for, written before it goes to its server. */
 export interface NewCodeCall {
   readonly taskId: string;
   /** `callId` of the `run_code` call. */
@@ -40,6 +42,30 @@ export interface CodeCallEnding {
   readonly finishedAt: Date;
 }
 
+/** One call of a run with how it ended; `outcome` is `null` while it is open. */
+export type CodeCallOfRun = Pick<
+  typeof codeCalls.$inferSelect,
+  'tool' | 'server' | 'args' | 'outcome' | 'refusalReason'
+>;
+
+/** An external call with its run. */
+export type ExternalCallOfRun = CallKey & CodeCallOfRun;
+
+const CALL_OF_RUN = {
+  tool: codeCalls.tool,
+  server: codeCalls.server,
+  args: codeCalls.args,
+  outcome: codeCalls.outcome,
+  refusalReason: codeCalls.refusalReason,
+};
+
+function byRun(run: CallKey) {
+  return and(
+    eq(codeCalls.conversationId, run.taskId),
+    eq(codeCalls.runCallId, run.callId),
+  );
+}
+
 function byKey(call: CodeCallKey) {
   return and(
     eq(codeCalls.conversationId, call.taskId),
@@ -50,7 +76,7 @@ function byKey(call: CodeCallKey) {
 
 /**
  * Drizzle queries of `code_calls`: the audit of the calls a script
- * made, one row per request, of the `run_code` call `(conversation_id, run_call_id)` of its session (KD-6). A row
+ * made, one row per request, of the `run_code` call `(conversation_id, run_call_id)` of its session. A row
  * gets at most one outcome (Invariant 4): every closing write is guarded by `outcome is null`.
  */
 export class CodeCallsRepository {
@@ -59,13 +85,15 @@ export class CodeCallsRepository {
   /** Writes the open row of a call; the caller writes it through the step's `guard`. */
   async open(call: NewCodeCall): Promise<void> {
     const { taskId, ...row } = call;
+
     await this.db.client
       .insert(codeCalls)
       .values({ ...row, conversationId: taskId });
   }
 
   /**
-   * Closes the row with its outcome: one UPDATE — a record that the call ended or was cancelled, not a new action (Flow 4). `false`
+   * Closes the row with its outcome: one UPDATE — a record that the call ended or was cancelled, not a new action.
+   * `false`
    * when the row was already closed.
    */
   async close(call: CodeCallKey, ending: CodeCallEnding): Promise<boolean> {
@@ -78,7 +106,32 @@ export class CodeCallsRepository {
       })
       .where(and(byKey(call), isNull(codeCalls.outcome)))
       .returning({ seq: codeCalls.seq });
+
     return closed.length > 0;
+  }
+
+  /** The calls of one run in the order the script made them. */
+  ofRun(run: CallKey): Promise<CodeCallOfRun[]> {
+    return this.db.client
+      .select(CALL_OF_RUN)
+      .from(codeCalls)
+      .where(byRun(run))
+      .orderBy(codeCalls.seq);
+  }
+
+  /** The external calls of the runs, those of one run in the order its script made them. */
+  async externalOfRuns(runs: readonly CallKey[]): Promise<ExternalCallOfRun[]> {
+    if (runs.length === 0) return [];
+
+    return this.db.client
+      .select({
+        taskId: codeCalls.conversationId,
+        callId: codeCalls.runCallId,
+        ...CALL_OF_RUN,
+      })
+      .from(codeCalls)
+      .where(and(isNotNull(codeCalls.server), or(...runs.map(byRun))))
+      .orderBy(codeCalls.seq);
   }
 
   /** Closes every open row of a run that ended as `unknown`: nobody saw the server's answer. */
@@ -89,12 +142,6 @@ export class CodeCallsRepository {
         outcome: ToolOutcomeSchema.enum.unknown,
         finishedAt: sql`now()`,
       })
-      .where(
-        and(
-          eq(codeCalls.conversationId, run.taskId),
-          eq(codeCalls.runCallId, run.callId),
-          isNull(codeCalls.outcome),
-        ),
-      );
+      .where(and(byRun(run), isNull(codeCalls.outcome)));
   }
 }

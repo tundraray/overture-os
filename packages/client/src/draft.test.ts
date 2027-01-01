@@ -1,6 +1,8 @@
+import { describe, expect, it } from 'vitest';
+
 import type { HistoryEntry } from '@overture-os/contracts';
 import { historyEntry } from '@overture-os/contracts/testing';
-import { describe, expect, it } from 'vitest';
+
 import {
   applyDraftPart,
   draftAfterRead,
@@ -8,28 +10,7 @@ import {
   type Draft,
   type DraftPart,
 } from './draft';
-
-/** A draft with only the answer's text, as a text part at offset 0 makes it. */
-const answerDraft = (text: string): Draft => ({
-  text,
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: 0,
-  reasoningAt: null,
-  calls: [],
-});
-
-/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
-const callDraft = (
-  ...calls: ReadonlyArray<[callId: string, tool: string, args: string]>
-): Draft => ({
-  text: '',
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: null,
-  reasoningAt: null,
-  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
-});
+import { answerDraft, callDraft } from './testing';
 
 // A part delivered twice or after a gap neither doubles nor loses text, and the answer's first part keeps the
 // reasoning before it.
@@ -275,6 +256,7 @@ describe('draftAfterRead', () => {
     },
   ])('a read with new entries: $name', ({ storedGeneration, kept }) => {
     const draft = answerDraft('Next answer');
+
     const stored = historyEntry({
       kind: 'model_answer',
       seq: 2,
@@ -301,22 +283,24 @@ describe('reasoningTimesAfterRead', () => {
     reasoning: 'Check',
     generationId: 'generation-1',
     textAt: null,
-    reasoningAt: 1_000,
+    reasoningAt: 1000,
     calls: [],
     ...over,
   });
+
   const answer = (seq: number, reasoning: string | null): HistoryEntry =>
     historyEntry({ kind: 'model_answer', seq, content: { reasoning } });
+
   const kept = new Map([[2, { startedAt: 10, completedAt: 20 }]]);
 
   it.each([
     {
       name: 'reasoning then text: until the text, under the first new answer with reasoning',
-      draft: draft({ text: 'Found', textAt: 7_000 }),
+      draft: draft({ text: 'Found', textAt: 7000 }),
       added: [answer(5, null), answer(6, 'Check'), answer(7, 'Again')],
       expected: [
         [2, { startedAt: 10, completedAt: 20 }],
-        [6, { startedAt: 1_000, completedAt: 7_000 }],
+        [6, { startedAt: 1000, completedAt: 7000 }],
       ],
     },
     {
@@ -325,7 +309,7 @@ describe('reasoningTimesAfterRead', () => {
       added: [answer(5, 'Check')],
       expected: [
         [2, { startedAt: 10, completedAt: 20 }],
-        [5, { startedAt: 1_000, completedAt: 9_000 }],
+        [5, { startedAt: 1000, completedAt: 9000 }],
       ],
     },
     {
@@ -346,7 +330,7 @@ describe('reasoningTimesAfterRead', () => {
         times: kept,
         draft: live,
         added,
-        now: 9_000,
+        now: 9000,
       }),
     ]).toEqual(expected);
   });

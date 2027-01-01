@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
-import { z } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { server } from './test-setup';
+import { z } from 'zod';
+
 import {
   apiRequest,
   isAbortError,
@@ -9,6 +9,7 @@ import {
   setUnauthorizedHandler,
   uploadFile,
 } from './api-request';
+import { server } from './test-setup';
 
 const API = 'http://api.test';
 
@@ -91,7 +92,7 @@ const cases: Case[] = [
       },
     },
   },
-  // KD-2, DC-2: a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error, and another 403 does not
+  // a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error, and another 403 does not
   {
     name: 'a 403 ADMIN_REQUIRED calls the admin-required handler once before the caller gets the error',
     registerHandler: true,
@@ -126,7 +127,7 @@ const cases: Case[] = [
       },
     },
   },
-  // history-organisation MC-11: the refusal names the file inside the export and the limit
+  // the refusal names the file inside the export and the limit
   {
     name: 'a 413 IMPORT_FILE_TOO_LARGE carries the file name and the limit from the body',
     registerHandler: true,
@@ -158,7 +159,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// DC-13 (core share): 401 goes to the registered handler with its code before the caller gets the error
+// 401 goes to the registered handler with its code before the caller gets the error
 describe('apiRequest: error answers', () => {
   it.each(cases)(
     '$name',
@@ -168,6 +169,7 @@ describe('apiRequest: error answers', () => {
         setUnauthorizedHandler((code) => events.push(`handler:${code}`));
         setAdminRequiredHandler(() => events.push('admin-handler'));
       }
+
       server.use(
         http.post(`${API}/api/thing`, () =>
           HttpResponse.json(body, { status }),
@@ -188,6 +190,7 @@ describe('apiRequest: error answers', () => {
       );
 
       expect(events).toEqual(expected.events);
+
       expect(error).toMatchObject({
         name: 'ApiRequestError',
         ...expected.error,
@@ -211,6 +214,7 @@ class TestXmlHttpRequest extends EventTarget {
 
   send(body: FormData): void {
     const { method, url } = this.target;
+
     fetch(url, { method, body, signal: this.aborting.signal })
       .then(async (response) => {
         this.responseText = await response.text();
@@ -218,8 +222,9 @@ class TestXmlHttpRequest extends EventTarget {
         this.dispatchEvent(new Event('load'));
       })
       .catch(() => {
-        if (!this.aborting.signal.aborted)
+        if (!this.aborting.signal.aborted) {
           this.dispatchEvent(new Event('error'));
+        }
       });
   }
 
@@ -279,18 +284,21 @@ const uploadCases: UploadCase[] = [
   },
 ];
 
-// conversation-files KD-4, DC-4: the refusal line needs the limit, and an upload never bypasses the 401 handler
+// the refusal line needs the limit, and an upload never bypasses the 401 handler
 describe('uploadFile: error answers', () => {
   it.each(uploadCases)('$name', async ({ answer, expected }) => {
     vi.stubGlobal('XMLHttpRequest', TestXmlHttpRequest);
     const events: string[] = [];
     setUnauthorizedHandler((code) => events.push(`handler:${code}`));
+
     server.use(
       http.post(`${API}/api/files`, async () => {
         if (answer === null) await delay('infinite');
+
         return HttpResponse.json(answer?.body, { status: answer?.status });
       }),
     );
+
     const controller = new AbortController();
 
     const upload = uploadFile({
@@ -298,7 +306,9 @@ describe('uploadFile: error answers', () => {
       signal: controller.signal,
       onProgress: () => {},
     });
+
     if (answer === null) setTimeout(() => controller.abort(), 10);
+
     const error = await upload.then(
       () => undefined,
       (reason: unknown) => {
@@ -313,11 +323,12 @@ describe('uploadFile: error answers', () => {
   });
 });
 
-// history-organisation KD-7: the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
+// the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
 // or turns the body into a string — the server then sees no parts.
 describe('apiRequest: a FormData body', () => {
   it('goes as multipart with its parts, not as JSON', async () => {
     let received: Record<string, unknown> | undefined;
+
     server.use(
       http.post(`${API}/api/import`, async ({ request }) => {
         const type = request.headers.get('content-type');
@@ -326,6 +337,7 @@ describe('apiRequest: a FormData body', () => {
         return HttpResponse.json({});
       }),
     );
+
     const body = new FormData();
     body.append('titleSuffix', '(import)');
 

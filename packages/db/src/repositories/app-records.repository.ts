@@ -1,6 +1,8 @@
-import type { AppStoreOrder } from '@overture-os/contracts';
-import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import type { AppStoreOrder } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { appRecords } from '../schema';
 import { storableJson, storableText } from '../schema/helpers';
@@ -51,9 +53,11 @@ export class AppRecordsRepository {
     query: AppRecordsQuery,
   ): Promise<AppRecordRow[]> {
     const direction = query.order === 'desc' ? desc : asc;
+
     const orderColumn =
       SERVER_COLUMNS.get(query.orderBy) ??
       sql`${appRecords.data} -> ${storableText(query.orderBy)}`;
+
     return this.db.client
       .select()
       .from(appRecords)
@@ -81,7 +85,9 @@ export class AppRecordsRepository {
       .insert(appRecords)
       .values({ ...ref, data })
       .returning();
+
     if (row === undefined) throw new Error('app record insert returned no row');
+
     return row;
   }
 
@@ -99,6 +105,7 @@ export class AppRecordsRepository {
       })
       .where(and(inCollection(ref), eq(appRecords.id, id)))
       .returning();
+
     return row;
   }
 
@@ -108,6 +115,7 @@ export class AppRecordsRepository {
       .delete(appRecords)
       .where(and(inCollection(ref), eq(appRecords.id, id)))
       .returning({ id: appRecords.id });
+
     return rows.length > 0;
   }
 }

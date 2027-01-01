@@ -1,29 +1,27 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CircleX, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { IdentityValidationReason } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   isApiRequestError,
   userApi,
 } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { FieldGroup } from '../../field';
-import { settingsHeading } from '../../focus';
-import { PasswordField } from '../../password-field';
+import { IdentityValidationReason } from '@overture-os/contracts';
 
-/** UXRD MC-35: a field's message, kept as its key so a language change redraws it. */
+import { Button, FieldGroup, PasswordField } from '../../elements';
+import { settingsHeading, useLogger } from '../../lib';
+
+/** A field's message, kept as its key so a language change redraws it. */
 type FieldError = 'wrongCurrent' | 'currentRequired' | 'weak';
 type FieldErrors = { current?: FieldError; next?: FieldError };
 
 /**
- * MA-03 of UXRD Screen 3: the change of one's own password, only for an account with a password
- * (`CurrentUser.hasPassword`). The 12..256 rule is the API's (`weak_password`), so the form checks only
- * that the fields are filled.
+ * The change of one's own password, only for an account with a password (`CurrentUser.hasPassword`). The 12..256 rule
+ * is the API's (`weak_password`), so the form checks only that the fields are filled.
  */
 export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
   const t = useTranslations('account.password');
@@ -32,18 +30,19 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
-  // settings-form, a server refusal: MC-35 names no text for an answer other than its two reasons.
+  // A server refusal other than the two known reasons has no text of its own.
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const currentRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
 
-  // Fields are enabled again in the commit that shows the error, so focus moves after it (settings-form).
+  // Fields are enabled again in the commit that shows the error, so focus moves after it.
   useEffect(() => {
     if (errors.current !== undefined) currentRef.current?.focus();
     else if (errors.next !== undefined) nextRef.current?.focus();
   }, [errors]);
+
   useEffect(() => {
     if (failed) formErrorRef.current?.focus();
   }, [failed]);
@@ -54,20 +53,24 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
+
     const checked: FieldErrors = {
       current: current === '' ? 'currentRequired' : undefined,
       next: next === '' ? 'weak' : undefined,
     };
+
     setFailed(false);
     setErrors(checked);
     if (checked.current !== undefined || checked.next !== undefined) return;
 
     setSaving(true);
+
     try {
       await userApi.changePassword({
         currentPassword: current,
         newPassword: next,
       });
+
       logger.info('account: password changed');
       setCurrent('');
       setNext('');
@@ -79,18 +82,21 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
           'account: password change refused',
           describeApiError(cause),
         );
+
         setErrors({ current: 'wrongCurrent' });
       } else if (reason === IdentityValidationReason.WEAK_PASSWORD) {
         logger.warn(
           'account: password change refused',
           describeApiError(cause),
         );
+
         setErrors({ next: 'weak' });
       } else {
         logger.error(
           'account: password change failed',
           describeApiError(cause),
         );
+
         setFailed(true);
       }
     } finally {
@@ -107,7 +113,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
       >
         {t('heading')}
       </h2>
-      {/* settings-form: the fields stand at the column's left edge, no wider than 600 px. */}
+      {/* The fields stand at the column's left edge, no wider than 600 px. */}
       <form noValidate onSubmit={handleSubmit} className="max-w-150">
         <FieldGroup className="gap-4">
           <PasswordField

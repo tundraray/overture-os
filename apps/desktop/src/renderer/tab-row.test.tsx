@@ -1,19 +1,21 @@
-import { useContext, useEffect } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useContext, useEffect } from 'react';
 import { IntlProvider } from 'use-intl';
-import { threadPath } from '@overture-os/client';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { threadPath } from '@overture-os/contracts';
 import {
   AnswerLinkContext,
   createShellServices,
   formats,
   SCREEN_EDIT,
-  ShellServicesContext,
   TooltipProvider,
   uiMessages,
   useAppPlatform,
   useOpenPath,
 } from '@overture-os/ui';
+import { ShellServicesContext } from '@overture-os/ui/testing';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';
@@ -78,6 +80,7 @@ it.each([
   '$name asks about the unsaved change first',
   async ({ choose, opened, active }) => {
     let clickNotification = (_key: string): void => {};
+
     Object.assign(window, {
       desktop: {
         onNotificationClick: (listener: typeof clickNotification) => {
@@ -86,15 +89,18 @@ it.each([
         },
       },
     });
+
     const services = createShellServices({
       logger,
       notifications: createNotificationsStore(),
       sections: DESKTOP_SECTIONS,
     });
+
     const { leaveGuard } = services;
     const tabs = createWindowTabs();
     tabs.open(BUDGET);
     leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: 'Draft' });
+
     render(
       <IntlProvider locale="en" messages={uiMessages.en} formats={formats}>
         <TooltipProvider>
@@ -111,6 +117,7 @@ it.each([
         </TooltipProvider>
       </IntlProvider>,
     );
+
     const answer = (leave: boolean) =>
       act(async () => {
         choose(clickNotification);

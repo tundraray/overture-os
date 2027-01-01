@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+
 import { AgentsError } from '@overture-os/agents';
 import type { SendRefusal } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
@@ -13,9 +14,11 @@ const CLOSED_CODES: ReadonlySet<string> = new Set([
 
 /** The machine code of a send's error: of `agents`, of `runtime`, or of an API answer (`errorCode`). */
 function codeOf(error: unknown): string | undefined {
-  if (error instanceof AgentsError || error instanceof RuntimeError)
+  if (error instanceof AgentsError || error instanceof RuntimeError) {
     return error.code;
+  }
   if (!(error instanceof HttpException)) return undefined;
+
   const body = error.getResponse();
   return typeof body === 'object' &&
     'errorCode' in body &&
@@ -31,13 +34,17 @@ function codeOf(error: unknown): string | undefined {
  * else — `not_accepted`.
  */
 export function refusalOf(error: unknown): SendRefusal {
-  if (error instanceof AgentsError && error.refusal !== null)
+  if (error instanceof AgentsError && error.refusal !== null) {
     return error.refusal.reason === 'record_unavailable'
       ? 'agent_unavailable'
       : 'model_unavailable';
+  }
+
   const code = codeOf(error);
   if (code === 'RECORD_NOT_FOUND') return 'agent_unavailable';
-  if (code !== undefined && CLOSED_CODES.has(code))
+  if (code !== undefined && CLOSED_CODES.has(code)) {
     return 'conversation_closed';
+  }
+
   return 'not_accepted';
 }

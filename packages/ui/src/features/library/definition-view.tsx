@@ -1,8 +1,10 @@
 'use client';
 
 import { Info } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import type { ComponentProps, ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { type ModelNames } from '@overture-os/client';
 import {
   type ConnectedSkill,
   type MissingRight,
@@ -10,15 +12,15 @@ import {
   type SkillContent,
 } from '@overture-os/contracts';
 
-import { type ModelNames } from '@overture-os/client';
 import {
   AgentDefinitionView,
   DefinitionLongText,
-  DefinitionRow,
   definitionMarks,
-  type DefinitionRecordLabel,
+  DefinitionRow,
   type DefinitionMarks,
-} from '../../agent-definition-view';
+  type DefinitionRecordLabel,
+} from '../../elements';
+
 import { useDefinitionRecordLabel } from './definition-record-label';
 import type { RecipientNote } from './record-rules';
 import { SkillScriptsView } from './script-view';
@@ -50,15 +52,14 @@ type DefinitionViewProps = {
   modelNames?: ModelNames;
   /** The record's skills as its read names them (`connectedSkills`); the row "Skills" stands only with them. */
   connectedSkills?: readonly ConnectedSkill[];
-  /** The owner's "Edit" under the row "Skills" (agent-guidance SP-02); with it the row stands even empty. */
+  /** The owner's "Edit" under the row "Skills"; with it the row stands even empty. */
   skillsAction?: ReactNode;
 };
 
 /**
- * A record's definition, read-only (design-system definition-view.md; custom-agents UXRD MC-9, MC-12;
- * deep-agents UXRD MC-26, MC-27). Instructions, subagent names and descriptions are other people's text:
- * rendered as plain text with the author's line breaks, never as markdown or HTML. A server is named as the
- * MCP registry names it, without a description (design-web.md, KD-8).
+ * A record's definition, read-only. Instructions, subagent names and descriptions are other people's text: rendered as
+ * plain text with the author's line breaks, never as markdown or HTML. A server is named as the MCP registry names it,
+ * without a description.
  */
 export function DefinitionView({
   definition,
@@ -72,6 +73,7 @@ export function DefinitionView({
 }: DefinitionViewProps) {
   const recordLabel = useDefinitionRecordLabel(recordHref);
   if (definition.kind === 'app' || definition.kind === 'plugin') return null;
+
   const skills =
     connectedSkills.length > 0 || skillsAction !== undefined ? (
       <SkillsRow
@@ -80,6 +82,7 @@ export function DefinitionView({
         action={skillsAction}
       />
     ) : null;
+
   return (
     <div className="@container flex flex-col gap-2">
       {recipient != null && <RecipientNoteView note={recipient} />}
@@ -104,26 +107,29 @@ export function DefinitionView({
   );
 }
 
-/** The note to the recipient (definition-view.md, part 12; plugins MC-22). */
+/** The note to the recipient. */
 export function RecipientNoteView({ note }: { note: RecipientNote }) {
   const t = useTranslations('library');
+  return <RecordNote>{t('definition.recipient', note)}</RecordNote>;
+}
+
+/** A framed note over a record's definition: what its reader should know of it. */
+export function RecordNote({ children }: { children: ReactNode }) {
   return (
     <div
       role="note"
       className="bg-info-subtle border-info-border flex gap-2 rounded-md border p-3"
     >
       <Info aria-hidden className="text-info mt-px size-4 shrink-0" />
-      <p className="text-foreground text-caption font-medium">
-        {t('definition.recipient', note)}
-      </p>
+      <p className="text-foreground text-caption font-medium">{children}</p>
     </div>
   );
 }
 
 /**
- * A skill (skill-record.md): "When to use" as a line, "Instructions" as long text whole
- * behind "Show all", a line per part "name — when to read" with its text behind the same unfolding, the
- * scripts in their on-a-card variant without actions, and the auto-invocation when the definition is a saved record's.
+ * A skill: "When to use" as a line, "Instructions" as long text whole behind "Show all", a line per part "name — when
+ * to read" with its text behind the same unfolding, the scripts in their on-a-card variant without actions, and the
+ * auto-invocation when the definition is a saved record's.
  */
 function SkillRows({
   description,
@@ -218,8 +224,8 @@ function SkillContentRows({
 }
 
 /**
- * "Skills" (skill-picker.md): the server names only skills the viewer has, so each
- * is a label linking to its page, or its name and description while the library list is not read.
+ * "Skills": the server names only skills the viewer has, so each is a label linking to its page, or its name and
+ * description while the library list is not read.
  */
 function SkillsRow({
   skills,

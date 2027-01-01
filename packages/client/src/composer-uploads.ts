@@ -1,10 +1,10 @@
-import { selectAttachments } from './composer-files';
 import {
   ApiRequestError,
   describeApiError,
   isAbortError,
   type uploadFile,
 } from './api-request';
+import { selectAttachments } from './composer-files';
 import {
   beforeText,
   holdsText,
@@ -33,7 +33,7 @@ export type AttachFiles = {
 };
 
 /**
- * «Attach» — one for the menu, the paste and the drop (conversation-files KD-1, KD-4, CF-04, CF-05). A file larger
+ * «Attach» — one for the menu, the paste and the drop. A file larger
  * than the limit does not stand: the refusal line names every such file of this «attach» in one sentence, and the
  * previous line goes. Each other file becomes a tile and starts uploading at once; the tile follows its upload —
  * percent, then the server's summary or the failure. A 413 removes the tile and names the file with the server's
@@ -50,14 +50,18 @@ export function attachFiles({
 }: AttachFiles): readonly ComposerFile[] {
   const { accepted, refusal } = selectAttachments(files, maxFileMb);
   composerSeed.refuse(target, refusal);
+
   const tiles = accepted.map((file) =>
     startUpload({ composerSeed, target, uploadFile }, file),
   );
+
   composerSeed.addFiles(target, tiles);
+
   for (const tile of tiles) {
     report({ composerSeed, target, logger }, tile);
     followUpload(composerSeed, target, tile);
   }
+
   return tiles;
 }
 
@@ -71,12 +75,14 @@ function startUpload(
 ): ComposerFile {
   const key = crypto.randomUUID();
   const upload = new AbortController();
+
   const outcome = uploadFile({
     file,
     signal: upload.signal,
     onProgress: (progress) =>
       composerSeed.updateFile(target, key, { status: 'uploading', progress }),
   });
+
   return { key, file, upload, outcome, status: 'uploading', progress: 0 };
 }
 
@@ -86,7 +92,7 @@ const isTooLarge = (
 ): error is ApiRequestError & { limitMb: number } =>
   error instanceof ApiRequestError && error.limitMb !== undefined;
 
-/** Logs the upload's end once and names a file the server refused for its size in the refusal line (CF-05). */
+/** Logs the upload's end once and names a file the server refused for its size in the refusal line. */
 function report(
   {
     composerSeed,
@@ -105,14 +111,17 @@ function report(
       }),
     (error: unknown) => {
       if (isAbortError(error)) return;
+
       logger.error('[web-feed] file upload failed', {
         ...describeApiError(error),
         name: file.name,
         mediaType: file.type,
         size: file.size,
       });
-      if (isTooLarge(error))
+
+      if (isTooLarge(error)) {
         refuseTooLarge(composerSeed, target, file.name, error.limitMb);
+      }
     },
   );
 }
@@ -120,7 +129,7 @@ function report(
 /**
  * The tile in the field follows its upload: the summary, the failure, or gone after a 413. A tile a waiting message
  * took is not in the field and stays as it is; once the message comes back, its tiles follow again from where they
- * are (KD-3).
+ * are.
  */
 export function followUpload(
   composerSeed: ComposerSeed,
@@ -135,9 +144,11 @@ export function followUpload(
       }),
     (error: unknown) => {
       if (isAbortError(error)) return;
-      if (isTooLarge(error)) composerSeed.removeFile(target, tile.key);
-      else
+      if (isTooLarge(error)) {
+        composerSeed.removeFile(target, tile.key);
+      } else {
         composerSeed.updateFile(target, tile.key, { status: 'failed', error });
+      }
     },
   );
 }
@@ -154,12 +165,16 @@ export function returnMessage(
   // A field not opened here yet has its draft only in the storage: it is read before the message joins it.
   composerSeed.open(target);
   const typed = composerSeed.getState().typed.get(target) ?? '';
-  if (!holdsText(typed, text))
+  if (!holdsText(typed, text)) {
     composerSeed.type(target, beforeText(text, typed));
+  }
   if (files.length === 0) return;
+
   composerSeed.addFiles(target, files);
-  for (const tile of files)
+
+  for (const tile of files) {
     if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
+  }
 }
 
 /**
@@ -171,7 +186,8 @@ export function tilesAsUploaded(
   tiles: readonly ComposerFile[],
 ): () => readonly ComposerFile[] {
   const now: (ComposerFile | null)[] = [...tiles];
-  tiles.forEach((tile, index) => {
+
+  for (const [index, tile] of tiles.entries()) {
     tile.outcome.then(
       (summary) => {
         now[index] = withState(tile, { status: 'uploaded', summary });
@@ -182,11 +198,12 @@ export function tilesAsUploaded(
           : withState(tile, { status: 'failed', error });
       },
     );
-  });
+  }
+
   return () => now.filter((tile) => tile !== null);
 }
 
-/** Several 413s of one «attach» join one line, as the check before the upload does (DC-5). */
+/** Several 413s of one «attach» join one line, as the check before the upload does. */
 function refuseTooLarge(
   composerSeed: ComposerSeed,
   target: SeedTarget,
@@ -194,6 +211,7 @@ function refuseTooLarge(
   limitMb: number,
 ): void {
   const current = composerSeed.getState().refusals.get(target);
+
   composerSeed.refuse(target, {
     names: current?.limitMb === limitMb ? [...current.names, name] : [name],
     limitMb,

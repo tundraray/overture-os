@@ -33,8 +33,6 @@ const usage = (overrides: Partial<CallUsage>): CallUsage => ({
   ...overrides,
 });
 
-// AC-02.2 (rule), KD-5. Catches: tier boundary taken with `>=`, uncached input counted twice
-// (cache parts not subtracted), wrong divisor.
 describe("cost of a call follows the model's price", () => {
   it.each([
     {

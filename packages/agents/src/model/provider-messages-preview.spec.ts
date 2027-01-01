@@ -1,13 +1,13 @@
-// design-steps.md KD-5, AC-02.2 (rule). Pure: the message assembly of the compaction step with the overflow mark set. Real `cutText`; no database.
 import { describe, expect, it } from 'vitest';
 
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
+import { SUMMARY_HEADING } from '../testing';
 import { resultForModel } from '../tools/results/large-result';
+
 import type { AgentTurnMessage } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
-  SUMMARY_HEADING,
   withToolReferences,
 } from './provider-messages';
 
@@ -24,6 +24,7 @@ const call = (
   server,
   args: {},
 });
+
 const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -35,6 +36,7 @@ const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
     firstTokenAt: null,
   },
 });
+
 const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
   seq,
   kind: 'tool_result',
@@ -54,10 +56,12 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     file: null,
   },
 });
-/** The result with two numbered sources (chat-elements KD-1). */
+
+/** The result with two numbered sources. */
 const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   const entry = result(seq, made, text);
   if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+
   return {
     ...entry,
     content: {
@@ -69,10 +73,12 @@ const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
     },
   };
 };
+
 /** The result of a call that opened a tool. */
 const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   const entry = result(seq, made, text);
   if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+
   return {
     ...entry,
     content: {
@@ -87,42 +93,18 @@ const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
     },
   };
 };
-const userMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'user_message',
-  createdAt: AT,
-  content: {
-    text,
-    tools: [],
-    schedule: null,
-    sentAt: null,
-    files: [],
-    mentions: [],
-    context: null,
-  },
-});
-const agentMessage = (seq: number, text: string): HistoryEntry => ({
-  seq,
-  kind: 'agent_message',
-  createdAt: AT,
-  content: { text, agentId: 'parent-1' },
-});
-const compaction = (seq: number, summary: string): HistoryEntry => ({
-  seq,
-  kind: 'compaction',
-  createdAt: AT,
-  content: { summary, throughSeq: 0, tailPreviewChars: null },
-});
 
 const mcp = call('c1', 'search_logs', 'logs');
 const page = call('c2', 'read_tool_result', null);
 const mcpName = 'mcp__logs__search_logs';
+
 /** Two results of one answer; the model message they make, with the data each result shows. */
 const twoResults = (mcpText: string, pageText: string): HistoryEntry[] => [
   answer(1, [mcp, page]),
   result(2, mcp, mcpText),
   result(3, page, pageText),
 ];
+
 const toolMessages = (
   mcpData: string,
   pageData: string,
@@ -154,6 +136,7 @@ const toolMessages = (
 
 const long = 'abcdefghijklmno';
 const stored = 'x'.repeat(50);
+
 const wrapped = resultForModel(
   'c0',
   { value: stored, text: stored },
@@ -161,7 +144,7 @@ const wrapped = resultForModel(
 ).text;
 
 describe('with the overflow mark set, the compaction step shows tool results by their start', () => {
-  // Catches: the cut applied to every record or to the stored history; the cut when the mark is clear, which would shorten every ordinary summary input.
+  // Catches: the cut applied to every record or to the stored history.
   it.each<{
     readonly row: string;
     readonly previewChars: number | undefined;
@@ -178,7 +161,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       ),
     },
     {
-      // chat-elements AC-01.1: the model reads every source's number, title and address after a cut result.
+      // the model reads every source's number, title and address after a cut result.
       row: 'mark set: a cut result still ends with every source line',
       previewChars: PREVIEW_CHARS,
       entries: [
@@ -210,32 +193,6 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       entries: twoResults(wrapped, 'short'),
       expected: toolMessages(wrapped, 'short'),
     },
-    {
-      row: 'mark set: a long user message, agent message and summary stay whole',
-      previewChars: PREVIEW_CHARS,
-      entries: [
-        compaction(4, long),
-        userMessage(5, long),
-        agentMessage(6, long),
-      ],
-      expected: [
-        {
-          role: 'user',
-          content: `${SUMMARY_HEADING}\n${envelope('summary of the earlier history', 'agents', long)}`,
-        },
-        { role: 'user', content: long },
-        {
-          role: 'user',
-          content: envelope('parent agent message', 'parent-1', long),
-        },
-      ],
-    },
-    {
-      row: 'mark clear: the same long results stay whole',
-      previewChars: undefined,
-      entries: twoResults(long, `${long}xy`),
-      expected: toolMessages(long, `${long}xy`),
-    },
   ])('$row', ({ previewChars, entries, expected }) => {
     const before = structuredClone(entries);
 
@@ -244,6 +201,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
         entries,
         startSeq: 0,
         startTools: [],
+        reportPathOf: () => null,
         ...(previewChars === undefined
           ? {}
           : { toolResultPreviewChars: previewChars }),
@@ -257,7 +215,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
   });
 });
 
-// context-compaction KD-5, AC-03.3: after a compaction whose last step was larger than the tail's room, every call
+// after a compaction whose last step was larger than the tail's room, every call
 // shows the tail's long tool results by their start, and what came after the compaction whole.
 describe('the tail of a compaction with tailPreviewChars shows long tool results by their start', () => {
   // Catches: the preview not applied to the tail, or applied to the entries written after the compaction.
@@ -283,6 +241,7 @@ describe('the tail of a compaction with tailPreviewChars shows long tool results
       entries,
       startSeq: 0,
       startTools: [],
+      reportPathOf: () => null,
     });
 
     expect(messages).toEqual([

@@ -1,18 +1,33 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import {
+  Fragment,
   useLayoutEffect,
   useRef,
   useState,
   type PropsWithChildren,
   type ReactNode,
 } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type { PresentBlock } from '@overture-os/contracts';
+
+import { cn } from '../../../lib';
 
 type Chart = Extract<PresentBlock, { kind: 'chart' }>;
 type Format = ReturnType<typeof useFormatter>;
-type PlotProps = { chart: Chart; width: number };
+
+/** Columns the reader chooses between, and where the points stop being comparable; a chart with an axis only. */
+export type ChartColumns = {
+  /** The index of the chosen point. */
+  selected: number;
+  onSelect: (index: number) => void;
+  /** The points a dashed line with `breakLabel` stands before; the series' lines do not cross it. */
+  breaks: readonly number[];
+  breakLabel: string;
+};
+
+type PlotProps = { chart: Chart; width: number; columns?: ChartColumns };
 
 const TOP = 12;
 const RIGHT = 10;
@@ -25,6 +40,10 @@ const PIE_SIZE = 192;
 const LABEL_CHAR = 8;
 /** The least distance between tilted labels that keeps them apart, in px. */
 const TILTED_STEP = 18;
+/** The narrowest column that can be pressed, in px. */
+const COLUMN_MIN = 24;
+/** The longest axis label shown whole when the labels are tilted, in characters. */
+const SHORT_LABEL = 16;
 const CHART_COLORS = 5;
 
 /** The theme's chart colour of a series or a slice; the palette repeats past its last colour. */
@@ -47,7 +66,12 @@ function scaleOf(values: readonly number[], length: number) {
   };
 }
 
+/** An axis value: short above one, two significant digits below it. */
 function compact(format: Format, value: number) {
+  if (value !== 0 && Math.abs(value) < 1) {
+    return format.number(value, { maximumSignificantDigits: 2 });
+  }
+
   return format.number(value, {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -55,7 +79,9 @@ function compact(format: Format, value: number) {
 }
 
 function shortLabel(label: string) {
-  return label.length > 12 ? `${label.slice(0, 11)}…` : label;
+  return label.length > SHORT_LABEL
+    ? `${label.slice(0, SHORT_LABEL - 1)}…`
+    : label;
 }
 
 /** The chart's picture, drawn at its real size, so its labels keep the size of the text around it. */
@@ -69,6 +95,7 @@ function Drawing({
     <svg
       viewBox={`0 0 ${width} ${height}`}
       height={height}
+      style={{ minWidth: width }}
       className="block w-full"
       role="img"
       aria-label={title}
@@ -129,8 +156,10 @@ function YAxis({
  * tilted, and thinned only when even tilted ones would overlap.
  */
 function xLabelLayout(labels: readonly string[], band: number) {
-  if (longestOf(labels) * LABEL_CHAR <= band)
+  if (longestOf(labels) * LABEL_CHAR <= band) {
     return { labels, tilted: false, every: 1, height: LABEL_LINE };
+  }
+
   const short = labels.map(shortLabel);
   return {
     labels: short,
@@ -143,9 +172,11 @@ function xLabelLayout(labels: readonly string[], band: number) {
 function XLabels({
   layout: { labels, tilted, every },
   x,
+  selected,
 }: {
   layout: ReturnType<typeof xLabelLayout>;
   x: (i: number) => number;
+  selected?: number;
 }) {
   return labels.map((label, i) =>
     i % every === 0 ? (
@@ -153,7 +184,12 @@ function XLabels({
         key={i}
         transform={`translate(${x(i)} ${PLOT_BOTTOM + 18})${tilted ? ' rotate(-45)' : ''}`}
         textAnchor={tilted ? 'end' : 'middle'}
-        className="fill-muted-foreground text-caption"
+        className={cn(
+          'pointer-events-none text-caption',
+          i === selected
+            ? 'fill-foreground font-semibold'
+            : 'fill-muted-foreground',
+        )}
       >
         {label}
       </text>
@@ -161,97 +197,212 @@ function XLabels({
   );
 }
 
-/** Bars, lines or filled areas over the points in order; a null is a gap, never a zero. */
-function AxisPlot({ chart, width }: PlotProps) {
+/** The columns of an axis plot under its lines: the chosen one is filled, and a press anywhere on one chooses it. */
+function Columns({
+  columns: { selected, onSelect },
+  count,
+  left,
+  band,
+}: {
+  columns: ChartColumns;
+  count: number;
+  left: number;
+  band: number;
+}) {
+  return Array.from({ length: count }, (_, i) => (
+    <rect
+      key={i}
+      x={left + i * band}
+      y={TOP}
+      width={band}
+      height={PLOT_H}
+      onClick={() => onSelect(i)}
+      className={cn(
+        'cursor-pointer',
+        i === selected
+          ? 'fill-state-active'
+          : 'fill-transparent hover:fill-state-hover',
+      )}
+    />
+  ));
+}
+
+/** The dashed lines between points that are not comparable, each named on the line `labelY`. */
+function Breaks({
+  columns: { breaks, breakLabel },
+  left,
+  band,
+  plotWidth,
+  labelY,
+}: {
+  columns: ChartColumns;
+  left: number;
+  band: number;
+  plotWidth: number;
+  labelY: number;
+}) {
+  return breaks.map((i) => {
+    const x = left + i * band;
+    return (
+      <Fragment key={i}>
+        <line
+          x1={x}
+          x2={x}
+          y1={TOP}
+          y2={PLOT_BOTTOM}
+          stroke="var(--border)"
+          strokeDasharray="4 3"
+        />
+        <text
+          x={x}
+          y={labelY}
+          textAnchor={x > left + plotWidth / 2 ? 'end' : 'start'}
+          className="fill-muted-foreground text-caption"
+        >
+          {breakLabel}
+        </text>
+      </Fragment>
+    );
+  });
+}
+
+/**
+ * Bars, lines or filled areas over the points in order; a null is a gap, never a zero. With more columns than fit, the
+ * plot scrolls sideways and opens on the last ones.
+ */
+function AxisPlot({ chart, width: shownWidth, columns }: PlotProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const values = chart.points.flatMap(({ values }) => values.filter(present));
   const scale = scaleOf(values, PLOT_H);
   const y = (value: number) => PLOT_BOTTOM - scale.at(value);
-  const { labels, left, plotWidth } = useYAxis(scale.ticks, width);
+  const axis = useYAxis(scale.ticks, shownWidth);
+  const { labels, left } = axis;
+
+  const plotWidth =
+    columns === undefined
+      ? axis.plotWidth
+      : Math.max(axis.plotWidth, chart.points.length * COLUMN_MIN);
+
+  const width = left + plotWidth + RIGHT;
   const band = plotWidth / chart.points.length;
   const x = (i: number) => left + (i + 0.5) * band;
+
   const xLabels = xLabelLayout(
     chart.points.map((p) => p.label),
     band,
   );
+
   const barWidth = (band * 0.8) / chart.series.length;
+  const hasBreaks = columns !== undefined && columns.breaks.length > 0;
+  const height = PLOT_BOTTOM + xLabels.height + (hasBreaks ? LABEL_LINE : 0);
+
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ left: width });
+  }, [width]);
+
   return (
-    <Drawing
-      title={chart.title}
-      width={width}
-      height={PLOT_BOTTOM + xLabels.height}
-    >
-      <YAxis
-        ticks={scale.ticks}
-        labels={labels}
-        y={y}
-        left={left}
-        right={width - RIGHT}
-      />
-      {chart.series.map((_, s) => {
-        if (chart.variant === 'bar')
-          return chart.points.map((point, i) => {
-            const value = point.values[s] ?? null;
-            return value === null ? null : (
-              <rect
-                key={`${s}-${i}`}
-                x={x(i) - band * 0.4 + s * barWidth}
-                y={Math.min(y(value), y(0))}
-                width={Math.max(0.5, barWidth - 1)}
-                height={Math.abs(y(value) - y(0))}
-                rx="1"
-                fill={color(s)}
-              />
-            );
-          });
-        // Runs of present values: each run is one line, and in an area chart one filled shape down to zero.
-        const runs: { i: number; value: number }[][] = [];
-        chart.points.forEach((point, i) => {
-          const value = point.values[s] ?? null;
-          if (value === null) runs.push([]);
-          else (runs.at(-1) ?? runs[runs.push([]) - 1]).push({ i, value });
-        });
-        return (
-          <g key={s}>
-            {runs
-              .filter((run) => run.length > 0)
-              .map((run, r) => {
-                const line = run
-                  .map(
-                    ({ i, value }, k) => `${k ? 'L' : 'M'}${x(i)},${y(value)}`,
-                  )
-                  .join(' ');
-                return (
-                  <g key={r}>
-                    {chart.variant === 'area' && (
-                      <path
-                        d={`${line} L${x(run.at(-1)!.i)},${y(0)} L${x(run[0]!.i)},${y(0)} Z`}
-                        fill={color(s)}
-                        fillOpacity="0.2"
-                      />
-                    )}
-                    <path
-                      d={line}
-                      fill="none"
-                      stroke={color(s)}
-                      strokeWidth="2"
-                    />
-                    {run.map(({ i, value }) => (
-                      <circle
-                        key={i}
-                        cx={x(i)}
-                        cy={y(value)}
-                        r="2"
-                        fill={color(s)}
-                      />
-                    ))}
-                  </g>
+    <div ref={scrollRef} className="overflow-x-auto">
+      <Drawing title={chart.title} width={width} height={height}>
+        {columns !== undefined && (
+          <Columns
+            columns={columns}
+            count={chart.points.length}
+            left={left}
+            band={band}
+          />
+        )}
+        <g className="pointer-events-none">
+          <YAxis
+            ticks={scale.ticks}
+            labels={labels}
+            y={y}
+            left={left}
+            right={width - RIGHT}
+          />
+          {hasBreaks && (
+            <Breaks
+              columns={columns}
+              left={left}
+              band={band}
+              plotWidth={plotWidth}
+              labelY={height - 6}
+            />
+          )}
+          {chart.series.map((_, s) => {
+            if (chart.variant === 'bar') {
+              return chart.points.map((point, i) => {
+                const value = point.values[s] ?? null;
+                return value === null ? null : (
+                  <rect
+                    key={`${s}-${i}`}
+                    x={x(i) - band * 0.4 + s * barWidth}
+                    y={Math.min(y(value), y(0))}
+                    width={Math.max(0.5, barWidth - 1)}
+                    height={Math.abs(y(value) - y(0))}
+                    rx="1"
+                    fill={color(s)}
+                  />
                 );
-              })}
-          </g>
-        );
-      })}
-      <XLabels layout={xLabels} x={x} />
-    </Drawing>
+              });
+            }
+
+            // Runs of present values between the breaks: each run is one line, and in an area chart one filled shape down to zero.
+            const runs: { i: number; value: number }[][] = [];
+
+            for (const [i, point] of chart.points.entries()) {
+              const value = point.values[s] ?? null;
+              if (value === null || columns?.breaks.includes(i)) runs.push([]);
+              if (value !== null) {
+                (runs.at(-1) ?? runs[runs.push([]) - 1]).push({ i, value });
+              }
+            }
+
+            return (
+              <g key={s}>
+                {runs
+                  .filter((run) => run.length > 0)
+                  .map((run, r) => {
+                    const line = run
+                      .map(
+                        ({ i, value }, k) =>
+                          `${k ? 'L' : 'M'}${x(i)},${y(value)}`,
+                      )
+                      .join(' ');
+
+                    return (
+                      <g key={r}>
+                        {chart.variant === 'area' && (
+                          <path
+                            d={`${line} L${x(run.at(-1)!.i)},${y(0)} L${x(run[0]!.i)},${y(0)} Z`}
+                            fill={color(s)}
+                            fillOpacity="0.2"
+                          />
+                        )}
+                        <path
+                          d={line}
+                          fill="none"
+                          stroke={color(s)}
+                          strokeWidth="2"
+                        />
+                        {run.map(({ i, value }) => (
+                          <circle
+                            key={i}
+                            cx={x(i)}
+                            cy={y(value)}
+                            r="2"
+                            fill={color(s)}
+                          />
+                        ))}
+                      </g>
+                    );
+                  })}
+              </g>
+            );
+          })}
+        </g>
+        <XLabels layout={xLabels} x={x} selected={columns?.selected} />
+      </Drawing>
+    </div>
   );
 }
 
@@ -321,14 +472,18 @@ function PieSlices({ chart, width }: PlotProps) {
   const radius = PIE_SIZE / 2 - 8;
   const inner = radius * 0.55;
   let angle = -Math.PI / 2;
+
   const at = (r: number, a: number) =>
     `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
+
   return shares.map((share, i) => {
     if (share === null || share === 0 || total === 0) return null;
+
     const sweep = (share / total) * Math.PI * 2;
     const start = angle;
     angle += sweep;
-    if (sweep >= Math.PI * 2 - 1e-6)
+
+    if (sweep >= Math.PI * 2 - 1e-6) {
       return (
         <circle
           key={i}
@@ -340,6 +495,8 @@ function PieSlices({ chart, width }: PlotProps) {
           strokeWidth={radius - inner}
         />
       );
+    }
+
     const large = sweep > Math.PI ? 1 : 0;
     return (
       <path
@@ -430,25 +587,41 @@ const PLOTS: Record<Chart['variant'], (props: PlotProps) => ReactNode> = {
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return;
+
     const measure = () => setWidth(element.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
   return [ref, width] as const;
 }
 
-/** Bounded, static chart from validated numeric values; nulls are gaps, never zeroes. */
-export function PresentationChart({ chart: given }: { chart: Chart }) {
+function legendNames(chart: Chart) {
+  if (chart.variant === 'pie') return chart.points.map((p) => p.label);
+
+  return chart.variant === 'scatter' ? chart.series.slice(1) : chart.series;
+}
+
+/** Bounded chart from validated numeric values; nulls are gaps, never zeroes. */
+export function PresentationChart({
+  chart: given,
+  columns,
+}: {
+  chart: Chart;
+  columns?: ChartColumns;
+}) {
   // A ring with more slices than the palette has colours would repeat a colour: its slices are drawn as bars instead.
   const chart: Chart =
     given.variant === 'pie' && given.points.length > CHART_COLORS
       ? { ...given, variant: 'bar' }
       : given;
+
   const Plot = PLOTS[chart.variant];
   const [plotRef, width] = useWidth();
   return (
@@ -460,17 +633,9 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
         )}
       </figcaption>
       <div ref={plotRef} className="mt-2">
-        <Plot chart={chart} width={width} />
+        <Plot chart={chart} width={width} columns={columns} />
       </div>
-      <Legend
-        names={
-          chart.variant === 'pie'
-            ? chart.points.map((p) => p.label)
-            : chart.variant === 'scatter'
-              ? chart.series.slice(1)
-              : chart.series
-        }
-      />
+      <Legend names={legendNames(chart)} />
       <ValuesTable chart={chart} />
     </figure>
   );

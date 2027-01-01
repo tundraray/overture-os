@@ -5,13 +5,15 @@ import {
   type GenerativeUISpec,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import type { PresentBlock } from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import type { PropsWithChildren } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
-import { cn } from '../../../utils';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
+import type { PresentBlock } from '@overture-os/contracts';
+
+import { cn } from '../../../lib';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { useCallMarkProps } from '../feed/search-target';
+
 import { PresentationChart } from './presentation-chart';
 import { PresentationDiagram } from './presentation-diagram';
 import { PresentationHeatmap } from './presentation-heatmap';
@@ -48,6 +50,7 @@ export function Card({
 export function LeafView({ block }: { block: Leaf }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
+
   switch (block.kind) {
     case 'text':
       return <p className="break-words whitespace-pre-wrap">{block.text}</p>;
@@ -153,7 +156,7 @@ export function ReportView({ spec }: { spec: GenerativeUISpec }) {
 }
 
 /**
- * The `present` record's view (generative-ui KD-5): the report whole at its call's place in the feed, found and marked
+ * The `present` record's view: the report whole at its call's place in the feed, found and marked
  * by conversation search as the call.
  */
 export function PresentationView({

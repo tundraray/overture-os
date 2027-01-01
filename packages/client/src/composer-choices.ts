@@ -1,7 +1,8 @@
 import { z } from 'zod';
+
 import {
-  CHAT_BUILTIN_KEY,
-  isTrainingBuiltin,
+  CliExecutorSchema,
+  isPlatformStarted,
   MentionRefSchema,
   sameMentionRef,
   type ChipRecord,
@@ -20,12 +21,9 @@ export function canUseInChat(
 ): boolean {
   if (record.kind === 'skill') return true;
   if (record.kind === 'app') return false;
-  if (
-    record.builtinKey === CHAT_BUILTIN_KEY ||
-    isTrainingBuiltin(record.builtinKey)
-  )
-    return false;
+  if (isPlatformStarted(record.builtinKey)) return false;
   if (!record.mine && !record.offerInChat) return false;
+
   return !record.missingRights.some(
     (right) => right.subagent === null && Boolean(right.model),
   );
@@ -34,24 +32,36 @@ export function canUseInChat(
 export const TEST_RUN_ACTION = 'test_run';
 export type ActionChip = { action: typeof TEST_RUN_ACTION };
 
-/** A chip of a composer: a library record, any number of them in one field, or the action, which stands alone. */
-export type SeedChip = ChipRecord | ActionChip;
+/** The CLI a new chat starts with: the agent of its plugin. */
+export const CliChipSchema = z.object({
+  cli: CliExecutorSchema,
+  id: z.string(),
+  name: z.string(),
+});
+export type CliChip = z.infer<typeof CliChipSchema>;
+
+/** A chip of a composer: a library record, any number of them in one field, or the action or the CLI, which stand alone. */
+export type SeedChip = ChipRecord | ActionChip | CliChip;
 
 export const isActionChip = (chip: SeedChip): chip is ActionChip =>
   'action' in chip;
 
-export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
-  !isActionChip(chip);
+export const isCliChip = (chip: SeedChip): chip is CliChip => 'cli' in chip;
 
-/** `added` after `chips`, a record already there standing once; the action chip and records replace each other. */
+export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
+  !isActionChip(chip) && !isCliChip(chip);
+
+/** `added` after `chips`, a record already there standing once; a chip that stands alone and records replace each other. */
 export const withChips = (
   chips: readonly SeedChip[],
   added: readonly SeedChip[],
 ): readonly SeedChip[] => {
   const records = chips.filter(isRecordChip);
   const addedRecords = added.filter(isRecordChip);
-  if (records.length < chips.length || addedRecords.length < added.length)
+  if (records.length < chips.length || addedRecords.length < added.length) {
     return added;
+  }
+
   return [
     ...records,
     ...addedRecords.filter(
@@ -65,10 +75,10 @@ export const PillSchema = z.object({
   title: z.string(),
 });
 
-/** A mention in the field before its message goes (composer-context KD-2): the reference and the title of its list row. */
+/** A mention in the field before its message goes: the reference and the title of its list row. */
 export type Pill = z.infer<typeof PillSchema>;
 
-/** `added` after `pills`; a thing already mentioned stays once (UXRD MN-01, «Выбор»). */
+/** `added` after `pills`; a thing already mentioned stays once. */
 export const withPills = (
   pills: readonly Pill[],
   added: readonly Pill[],

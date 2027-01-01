@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type {
   AdminUserDetail,
@@ -10,18 +11,19 @@ import type {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
+  IdentityRolesRepository,
   type AccessGrantRow,
   type IdentityRoleRow,
-  IdentityRolesRepository,
   type NewAccessGrantRow,
   type RoleSummaryRow,
-  Db,
 } from '@overture-os/db';
-import { AuditLog } from '../../audit/audit-log';
-import { isUuid } from '../../common/is-uuid';
+
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
 import { takenField } from '../identity-fields';
+
 import { roleRefs, UsersService } from './users.service';
-import { httpError } from '../../common/api-error';
 
 /** The role fields an audit entry keeps in `before`/`after`. */
 const roleState = (
@@ -37,7 +39,7 @@ const roleState = (
   managePlugins: role.managePlugins,
 });
 
-/** The role as the panel lists it: "All users" has no member count, its membership is implicit (KD-5). */
+/** The role as the panel lists it: "All users" has no member count, its membership is implicit. */
 function toRoleSummary(row: RoleSummaryRow): RoleSummary {
   return {
     ...row,
@@ -45,7 +47,7 @@ function toRoleSummary(row: RoleSummaryRow): RoleSummary {
   };
 }
 
-/** The template's grant as the copy's own: same effect, target and quota, held by the new role (AC-37.8). */
+/** The template's grant as the copy's own: same effect, target and quota, held by the new role. */
 function copiedGrant(grant: AccessGrantRow, roleId: string): NewAccessGrantRow {
   return {
     roleId,
@@ -62,14 +64,15 @@ function copiedGrant(grant: AccessGrantRow, roleId: string): NewAccessGrantRow {
 /** A unique violation of the role name (ignoring case) is 409 ROLE_NAME_TAKEN; anything else goes up. */
 function roleNameTaken(error: unknown): never {
   if (takenField(error) === 'roleName') throw httpError('ROLE_NAME_TAKEN');
+
   throw error;
 }
 
 /**
- * Roles and their assignment, only by an administrator (FR-06, AC-06.1). The built-in
+ * Roles and their assignment, only by an administrator. The built-in
  * "Super administrator" cannot be deleted, renamed or lose the admin, a training or the plugin right; "All users"
- * cannot be renamed, deleted, given the admin, a training or the plugin right, assigned or taken: 409 BUILTIN_ROLE (KD-6,
- * DC-15; training KD-8; access-levels KD-5, AC-38.2). Every change writes `admin_change` with before and after.
+ * cannot be renamed, deleted, given the admin, a training or the plugin right, assigned or taken: 409 BUILTIN_ROLE.
+ * Every change writes `admin_change` with before and after.
  */
 @Injectable()
 export class RolesService {
@@ -90,39 +93,52 @@ export class RolesService {
   /** One role with its users; "All users" lists none. 404 ROLE_NOT_FOUND. */
   async detail(roleId: string): Promise<RoleDetail> {
     const role = await this.findOr404(roleId);
+
     const members =
       role.builtinKind === 'everyone' ? [] : await this.roles.members(role.id);
+
     return { ...toRoleSummary(role), members };
   }
 
   /**
    * A role without the admin right and without users; with `copyFrom` it gets a copy of every grant of the
    * template — server levels with their marks, model grants with quotas — in the same transaction as the role and
-   * its audit (AC-37.8). 409 ROLE_NAME_TAKEN; 404 ROLE_NOT_FOUND and 409 BUILTIN_ROLE for the template.
+   * its audit. 409 ROLE_NAME_TAKEN; 404 ROLE_NOT_FOUND and 409 BUILTIN_ROLE for the template.
    */
   async create(actorId: string, body: CreateRoleBody): Promise<RoleSummary> {
     const startedAt = Date.now();
+
     const template =
       body.copyFrom === undefined
         ? undefined
         : await this.findOr404(body.copyFrom);
-    if (template?.builtinKind === 'super_admin')
+
+    if (template?.builtinKind === 'super_admin') {
       throw this.refuseBuiltin(actorId, template.id, 'copy');
+    }
+
     const { role, copied } = await this.db
       .transaction(async () => {
         const created = await this.roles.insert(body.name);
+
         const grants =
-          template === undefined ? [] : await this.grants.ofRole(template.id);
+          template === undefined
+            ? []
+            : await this.grants.list({ roleId: template.id });
+
         await this.grants.insertMany(
-          grants.map((grant) => copiedGrant(grant, created.id)),
+          grants.map(({ grant }) => copiedGrant(grant, created.id)),
         );
+
         await this.recordRoleChange(actorId, created.id, null, {
           ...roleState(created),
           ...(template === undefined ? {} : { copyFrom: template.id }),
         });
+
         return { role: created, copied: grants.length };
       })
       .catch(roleNameTaken);
+
     this.logger.info('role created', {
       actorId,
       roleId: role.id,
@@ -131,6 +147,7 @@ export class RolesService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       id: role.id,
       name: role.name,
@@ -152,18 +169,23 @@ export class RolesService {
     const startedAt = Date.now();
     const role = await this.findOr404(roleId);
     const renamed = body.name !== undefined && body.name !== role.name;
+
     const rights = [
       body.isAdmin,
       body.trainOwn,
       body.trainAny,
       body.managePlugins,
     ];
+
     const rightTaken = rights.includes(false);
     const rightGiven = rights.includes(true);
-    if (role.builtinKind === 'super_admin' && (renamed || rightTaken))
+    if (role.builtinKind === 'super_admin' && (renamed || rightTaken)) {
       throw this.refuseBuiltin(actorId, role.id, 'update');
-    if (role.builtinKind === 'everyone' && (renamed || rightGiven))
+    }
+    if (role.builtinKind === 'everyone' && (renamed || rightGiven)) {
       throw this.refuseBuiltin(actorId, role.id, 'update');
+    }
+
     const after = {
       name: body.name ?? role.name,
       isAdmin: body.isAdmin ?? role.isAdmin,
@@ -171,12 +193,14 @@ export class RolesService {
       trainAny: body.trainAny ?? role.trainAny,
       managePlugins: body.managePlugins ?? role.managePlugins,
     };
+
     await this.db
       .transaction(async () => {
         await this.roles.update(role.id, after);
         await this.recordRoleChange(actorId, role.id, roleState(role), after);
       })
       .catch(roleNameTaken);
+
     this.logger.info('role updated', {
       actorId,
       roleId: role.id,
@@ -185,6 +209,7 @@ export class RolesService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.detail(role.id);
   }
 
@@ -192,12 +217,15 @@ export class RolesService {
   async remove(actorId: string, roleId: string): Promise<void> {
     const startedAt = Date.now();
     const role = await this.findOr404(roleId);
-    if (role.builtinKind !== null)
+    if (role.builtinKind !== null) {
       throw this.refuseBuiltin(actorId, role.id, 'delete');
+    }
+
     await this.db.transaction(async () => {
       await this.roles.delete(role.id);
       await this.recordRoleChange(actorId, role.id, roleState(role), null);
     });
+
     this.logger.info('role deleted', {
       actorId,
       roleId: role.id,
@@ -237,14 +265,17 @@ export class RolesService {
     const startedAt = Date.now();
     await this.users.findOr404(userId);
     const role = await this.findOr404(roleId);
-    if (role.builtinKind === 'everyone')
+    if (role.builtinKind === 'everyone') {
       throw this.refuseBuiltin(actorId, role.id, change);
+    }
+
     const changed = await this.db.transaction(async () => {
       const before = await this.roleRefsOf(userId);
       const has = before.some((held) => held.id === role.id);
       if (has === (change === 'assign')) return false;
       if (change === 'assign') await this.roles.addMember(role.id, userId);
       else await this.roles.removeMember(role.id, userId);
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -254,8 +285,10 @@ export class RolesService {
         after: { roles: await this.roleRefsOf(userId) },
         outcome: 'ok',
       });
+
       return true;
     });
+
     this.logger.info(
       change === 'assign' ? 'role assigned' : 'role unassigned',
       {
@@ -267,6 +300,7 @@ export class RolesService {
         durationMs: Date.now() - startedAt,
       },
     );
+
     return this.users.detail(userId);
   }
 
@@ -305,13 +339,15 @@ export class RolesService {
       action,
       outcome: 'rejected',
     });
+
     return httpError('BUILTIN_ROLE');
   }
 
   /** The role with its user count, or 404 ROLE_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
-  private async findOr404(roleId: string): Promise<RoleSummaryRow> {
+  async findOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
     if (role === undefined) throw httpError('ROLE_NOT_FOUND');
+
     return role;
   }
 }

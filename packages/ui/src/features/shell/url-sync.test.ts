@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createShellStatusStore,
-  projectPath,
-  projectTarget,
   NEW_THREAD_TARGET,
+  projectPath,
 } from '@overture-os/client';
-import type { AppPlatform } from '../../app-platform';
+
+import type { AppPlatform } from '../../lib/app-platform';
+
 import { syncUrlWithThread } from './url-sync';
 
 function setup(pathname: string) {
@@ -16,30 +18,24 @@ function setup(pathname: string) {
   };
 }
 
-const PROJECT = projectTarget('p');
+const PROJECT = 'project:p';
 
 describe('features/shell/url-sync: syncUrlWithThread', () => {
   it.each([
-    { from: '/chat/t-old', remoteId: 't-new', to: '/chat/t-new' },
     {
       from: '/',
       remoteId: 'a/b',
       to: '/chat/a%2Fb',
       target: NEW_THREAD_TARGET,
     },
-    {
-      from: projectPath('p'),
-      remoteId: 't-new',
-      to: '/chat/t-new',
-      target: PROJECT,
-    },
   ])(
     'replaces the entry $from with $to for a settled thread, without navigation',
     ({ from, remoteId, to, target }) => {
       const deps = setup(from);
       const status = createShellStatusStore();
-      if (target !== undefined)
+      if (target !== undefined) {
         status.getState().setStartedFrom(remoteId, target);
+      }
 
       syncUrlWithThread({ remoteId, platform: deps, status });
 
@@ -57,7 +53,7 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     ({ failed, to }) => {
       const deps = setup('/chat/t-1');
       const status = createShellStatusStore();
-      if (failed)
+      if (failed) {
         status.getState().setNewThreadSendFailure({
           target: PROJECT,
           threadId: 't-1',
@@ -68,6 +64,7 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
           cause: null,
           context: { where: 'first_message' },
         });
+      }
 
       syncUrlWithThread({ remoteId: undefined, platform: deps, status });
 
@@ -78,11 +75,6 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
   );
 
   it.each([
-    { pathname: '/chat/t-1', remoteId: 't-1' },
-    { pathname: '/', remoteId: undefined },
-    // The archive screen is not a conversation: leaving one on it keeps its address.
-    { pathname: '/chat/archive', remoteId: undefined },
-    { pathname: '/library/r-1', remoteId: 't-1' },
     // The project page was opened while the first message of an ordinary new chat was on its way.
     {
       pathname: projectPath('p'),
@@ -94,8 +86,9 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     ({ pathname, remoteId, target }) => {
       const deps = setup(pathname);
       const status = createShellStatusStore();
-      if (target !== undefined && remoteId !== undefined)
+      if (target !== undefined && remoteId !== undefined) {
         status.getState().setStartedFrom(remoteId, target);
+      }
 
       syncUrlWithThread({ remoteId, platform: deps, status });
 

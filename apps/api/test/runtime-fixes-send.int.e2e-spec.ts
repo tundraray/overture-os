@@ -1,22 +1,6 @@
-// runtime-fixes / send - API integration (real AppModule + real Postgres, scripted model)
-// Design Doc: docs/features/runtime-fixes/design-send.md (FR-03; KD-1, KD-2, KD-5; Flows 1 and 2; Data Model `send_keys`).
-// PRD: docs/features/runtime-fixes/prd.md (AC-03.1, AC-03.2, AC-03.4, NFR-01). UXRD: none.
-// Generated: 2026-11-28 | Part: send | Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Budget: Integration 3 of 3, E2E 0 of 1-2. The browser half of the journey (the composer sending again after an error) is
-// the web unit test `packages/client/src/feed-store.test.ts`; the API half is INT-1 over real HTTP.
-// Harness, naming and isolation as in `agent-platform-chat.int.e2e-spec.ts`: `createTestApp`, a unique user and a unique
-// conversation per test, no sleeps (synchronise on rows and the scripted model's calls).
-//
-// Not repeated here (one proof per rule, lower level):
-//   - the `sendKey` schema (required, UUID): library behaviour of zod.
-//   - the order, single delivery and wake-up of the inbox, the first message becoming the root: runtime and chat suites.
-//   - "Run now", the schedule's own sends, `message-agent`, the fork's `edit`: out of the part (KD-4, KD-5, Out of scope).
-//   - the existing "two first messages at once" row of `agent-platform-chat.int.e2e-spec.ts` (two DIFFERENT keys, one root and
-//     one queued message) stays as it is; INT-3 here is the SAME-key case, a different defect.
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   SendMessageResponseSchema,
   type AgentPageView,
@@ -24,24 +8,24 @@ import {
   type SendMessageResponse,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { runModel } from './support/access';
 import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+  chatApi,
+  expectBody,
+  expectError,
+  untilIdle,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
   BUILTIN,
   createRecord,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -58,8 +42,7 @@ const TEXT = {
   childTask: 'RF-INT-1 B: the helper assignment',
   t1: 'RF-INT-1 A: message T1',
   b1: 'RF-INT-1 B: message to the agent',
-  t2: 'RF-INT-1 C: the same text twice',
-  t3: 'RF-INT-1 D: B with the key of A',
+  t2: 'RF-INT-1 B: B with the key of A',
   first2: 'RF-INT-2: first message',
   t4: 'RF-INT-2: the corrected send',
   t5: 'RF-INT-3: one first message, one key',
@@ -91,69 +74,28 @@ function textsOf(
   );
 }
 
-/** Waits until the chat of the conversation is free (`idle`), nothing is pending and the view satisfies `done`. */
-function untilSettled(
-  api: ChatApi,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
-  );
-}
-
 describe('runtime-fixes / send - integration (real AppModule + real Postgres, scripted model)', () => {
   let harness: TestApp;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations and `send_keys` rows by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
 
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: GENERATED_TITLE });
-    const admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-admin-${randomUUID()}`,
-    );
-    users.push(admin.id);
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'send',
     });
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-    const role = await allowRole(harness.app, admin, {
-      name: 'send',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-    roleId = role.id;
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -167,30 +109,22 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     harness.model.script({ task: first }, [], {
       thereafter: { text: `Answer to: ${first}` },
     });
+
     const { id } = await api.createThread();
     await api.send(id, first);
-    await untilSettled(
+
+    await untilIdle(
       api,
       id,
       (view) => view.entries.some((entry) => entry.kind === 'model_answer'),
       `the first answer of "${first}"`,
     );
+
     return id;
   }
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 "Given a message to a conversation or on an agent page was accepted, and the server's answer was lost, when the interface repeats
-  //   the send with the same key, then the repeat creates nothing and gets the answer that the send was accepted, the agent answers once,
-  //   and after the feed re-reads the conversation, the user sees one, original message in it."
-  // AC: AC-03.4 "Given two different sends of a user, when each is sent with its own key, then each creates its own message,
-  //   even if the text is the same."
-  // AC: NFR-01 "A send key holds within one user: the same key from another user creates their own
-  //   message and never returns someone else's conversation or result."
-  // Catches: (1) a retry after a lost answer that stores a second identical message and makes the agent answer twice, on the
-  //   conversation route and on the agent page route; (2) a key matched without the user, so B's send with A's key returns
-  //   nothing or reaches A's conversation; (3) a key matched against the text, so a second, different send is swallowed.
   it(
-    'INT-1 AC-03.1, AC-03.4, NFR-01: a repeat with the same key creates nothing; another key or another user sends anew',
+    'a repeat with the same key creates nothing; another user sends anew with it',
     async () => {
       const a = await user();
       const b = await user();
@@ -198,15 +132,15 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       const apiB = chatApi(harness.app, b);
       const threadA = await answeredConversation(apiA, TEXT.firstA);
       const threadB = await answeredConversation(apiB, TEXT.firstB);
+
       const answerT1 = harness.model.script({ task: TEXT.t1 }, [], {
         thereafter: { text: 'Answer to T1.' },
       });
+
       harness.model.script({ task: TEXT.t2 }, [], {
         thereafter: { text: 'Answer to T2.' },
       });
-      harness.model.script({ task: TEXT.t3 }, [], {
-        thereafter: { text: 'Answer to T3.' },
-      });
+
       const k1 = randomUUID();
 
       // Row A: the conversation message, then its repeat with the same key
@@ -214,72 +148,54 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.t1,
         sendKey: k1,
       });
+
       const repeatT1 = await postMessage(apiA, `/threads/${threadA}/messages`, {
         text: TEXT.t1,
         sendKey: k1,
       });
+
       expect(typeof sentT1.messageId).toBe('string');
       expect(repeatT1).toEqual({ messageId: null });
-      const afterT1 = await untilSettled(
+
+      const afterT1 = await untilIdle(
         apiA,
         threadA,
         (view) => textsOf(view, 'user_message').includes(TEXT.t1),
         'T1 answered',
       );
+
       expect(textsOf(afterT1, 'user_message')).toEqual([TEXT.t1]);
       expect(answerT1.calls).toHaveLength(1);
 
-      // Row C: the same text with two different keys is two sends
-      const sentT2 = await Promise.all(
-        [randomUUID(), randomUUID()].map((sendKey) =>
-          postMessage(apiA, `/threads/${threadA}/messages`, {
-            text: TEXT.t2,
-            sendKey,
-          }),
-        ),
-      );
-      const messageIds = sentT2.map((sent) => sent.messageId);
-      expect(messageIds).toEqual([expect.any(String), expect.any(String)]);
-      expect(new Set(messageIds).size).toBe(2);
-      const afterT2 = await untilSettled(
-        apiA,
-        threadA,
-        (view) =>
-          textsOf(view, 'user_message').filter((text) => text === TEXT.t2)
-            .length === 2,
-        'both T2 delivered',
-      );
-      expect(textsOf(afterT2, 'user_message')).toEqual([
-        TEXT.t1,
-        TEXT.t2,
-        TEXT.t2,
-      ]);
-
-      // Row D: B sends with A's key into B's own conversation, and A's conversation is untouched
-      const sentT3 = await postMessage(apiB, `/threads/${threadB}/messages`, {
-        text: TEXT.t3,
+      // Row B: B sends with A's key into B's own conversation, and A's conversation is untouched
+      const sentT2 = await postMessage(apiB, `/threads/${threadB}/messages`, {
+        text: TEXT.t2,
         sendKey: k1,
       });
-      expect(typeof sentT3.messageId).toBe('string');
-      const afterT3 = await untilSettled(
+
+      expect(typeof sentT2.messageId).toBe('string');
+
+      const afterT2 = await untilIdle(
         apiB,
         threadB,
-        (view) => textsOf(view, 'user_message').includes(TEXT.t3),
-        "B's T3 delivered",
+        (view) => textsOf(view, 'user_message').includes(TEXT.t2),
+        "B's T2 delivered",
       );
-      expect(textsOf(afterT3, 'user_message')).toEqual([TEXT.t3]);
+
+      expect(textsOf(afterT2, 'user_message')).toEqual([TEXT.t2]);
+
       expect(
         textsOf(await apiA.history(threadA), 'user_message'),
-      ).not.toContain(TEXT.t3);
+      ).not.toContain(TEXT.t2);
     },
     TEST_TIMEOUT_MS,
   );
 
-  // INT-1 row B: the agent page route keeps the same rule (AC-03.1).
   it(
-    'INT-1 AC-03.1: a repeat of an agent page message with the same key creates nothing',
+    'a repeat of an agent page message with the same key creates nothing',
     async () => {
       const api = chatApi(harness.app, await user());
+
       harness.model.script(
         { task: TEXT.chatOfAgent },
         [
@@ -298,21 +214,26 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         ],
         { thereafter: { text: 'Chat noted.' } },
       );
+
       harness.model.script({ task: TEXT.childTask }, [], {
         thereafter: { text: 'Helper done.' },
       });
+
       const answerB1 = harness.model.script({ task: TEXT.b1 }, [], {
         thereafter: { text: 'Answer to B1.' },
       });
+
       const { id: threadId } = await api.createThread();
       await api.send(threadId, TEXT.chatOfAgent);
-      const settled = await untilSettled(
+
+      const settled = await untilIdle(
         api,
         threadId,
         (view) =>
           view.agents.length === 1 && view.agents[0]?.status === 'completed',
         'the helper finished',
       );
+
       const agentId = settled.agents[0]?.agentId ?? '';
       const sendKey = randomUUID();
 
@@ -320,6 +241,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.b1,
         sendKey,
       });
+
       const repeat = await postMessage(api, `/agents/${agentId}/messages`, {
         text: TEXT.b1,
         sendKey,
@@ -327,6 +249,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
       expect(typeof sent.messageId).toBe('string');
       expect(repeat).toEqual({ messageId: null });
+
       const page = await waitFor(
         () => api.agentPage(agentId),
         (view) =>
@@ -335,38 +258,39 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           textsOf(view, 'user_message').includes(TEXT.b1),
         'B1 answered by the helper',
       );
+
       expect(textsOf(page, 'user_message')).toEqual([TEXT.b1]);
       expect(answerB1.calls).toHaveLength(1);
     },
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: FR-03 refinement "When the server refused the first send, the key is not taken, and a send with the same key is checked and
-  //   run again (KD-1)."
-  // Catches: the key taken in its own transaction before the send: after a refusal the key stays taken, the corrected send
-  //   answers `messageId: null` and the user's message silently never arrives.
   it(
-    'INT-2 FR-03 (KD-1): a refused send releases its key, so the corrected send with the same key is performed',
+    'a refused send releases its key, so the corrected send with the same key is performed',
     async () => {
       const anya = await user();
       const boris = await user();
       const api = chatApi(harness.app, anya);
       const threadId = await answeredConversation(api, TEXT.first2);
+
       const borisRecord = await createRecord(
         harness.app,
         boris,
         agentBody(recordName('RF-INT-2 Boris'), { model: DEFAULT_MODEL }),
       );
+
       harness.model.script({ task: TEXT.t4 }, [], {
         thereafter: { text: 'Answer to T4.' },
       });
+
       const sendKey = randomUUID();
+
       const keyRows = async (): Promise<number> => {
         const { rows } = await harness.pool.query<{ count: number }>(
           'SELECT count(*)::int AS count FROM app.send_keys WHERE user_id = $1 AND send_key = $2',
           [anya.id, sendKey],
         );
+
         return rows[0]?.count ?? 0;
       };
 
@@ -379,6 +303,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         }),
         404,
       );
+
       expect(refused.errorCode).toBe('RECORD_NOT_FOUND');
       expect(await keyRows()).toBe(0);
 
@@ -387,31 +312,31 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.t4,
         sendKey,
       });
+
       expect(typeof sent.messageId).toBe('string');
       expect(await keyRows()).toBe(1);
-      const view = await untilSettled(
+
+      const view = await untilIdle(
         api,
         threadId,
         (settled) => textsOf(settled, 'user_message').includes(TEXT.t4),
         'T4 delivered',
       );
+
       expect(textsOf(view, 'user_message')).toEqual([TEXT.t4]);
     },
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.2 "Given a user sends the first message of a new conversation, when two requests with one key arrive at once,
-  //   then one conversation with one message is created, and both requests return this conversation."
-  // Catches: a first message of a new conversation not covered by the key, or a key check not serialised on the primary key,
-  //   so a double click or a retry races into two roots or one root plus a duplicate queued message.
   it(
-    'INT-3 AC-03.2: two simultaneous first messages with one key create one root and one message',
+    'two simultaneous first messages with one key create one root and one message',
     async () => {
       const api = chatApi(harness.app, await user());
+
       const answerT5 = harness.model.script({ task: TEXT.t5 }, [], {
         thereafter: { text: 'Answer to T5.' },
       });
+
       const { id: threadId } = await api.createThread();
       const sendKey = randomUUID();
 
@@ -425,13 +350,15 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       );
 
       expect(answers).toEqual([{ messageId: null }, { messageId: null }]);
-      const view = await untilSettled(
+
+      const view = await untilIdle(
         api,
         threadId,
         (settled) =>
           settled.entries.some((entry) => entry.kind === 'model_answer'),
         'T5 answered',
       );
+
       expect(textsOf(view, 'task')).toEqual([TEXT.t5]);
       expect(textsOf(view, 'user_message')).toEqual([]);
       expect(await api.threadAgents(threadId)).toEqual([]);

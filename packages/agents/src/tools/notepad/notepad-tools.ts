@@ -1,6 +1,8 @@
+import { z } from 'zod';
+
 import {
-  DocumentRefSchema,
   documentLine,
+  DocumentRefSchema,
   NOTEPAD_APPEND_TOOL,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_LIST_TOOL,
@@ -13,21 +15,27 @@ import type {
   NotepadScope,
   SettingsRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
 
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine } from '../../start';
 import {
   linesOf,
-  PageArgsShape,
   pageAnswer,
+  PageArgsShape,
   readPage,
 } from '../results/large-result';
-import { REPORT_BLOCK_RULE } from '../presentation/report-block';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
-import { type DocumentEdit, editDocument } from './edit-document';
-import type { NotepadDocuments } from './notepad-documents';
+import {
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
 
-/** The most past documents `notepad_past` lists (KD-6). */
+import { editDocument, type DocumentEdit } from './edit-document';
+import type { NotepadDocuments } from './notepad-documents';
+import { REPORT_BLOCK_RULE } from './report-block';
+
+/** The most past documents `notepad_past` lists. */
 const PAST_DOCUMENTS_MAX = 30;
 
 /** The longest part of a document one call should carry, in characters: well within the answer limit of a model. */
@@ -60,6 +68,7 @@ const CreateArgsSchema = z.object({
     .default(false)
     .describe('true — the document is the full result for the user'),
 });
+
 type CreateArgs = z.infer<typeof CreateArgsSchema>;
 
 const AppendArgsSchema = z.object({
@@ -69,6 +78,7 @@ const AppendArgsSchema = z.object({
   ),
   text: z.string().describe('The text to add'),
 });
+
 type AppendArgs = z.infer<typeof AppendArgsSchema>;
 
 const ReplaceArgsSchema = z.object({
@@ -87,12 +97,14 @@ const ReplaceArgsSchema = z.object({
     .string()
     .describe('The new text of the section or the fragment; empty removes it'),
 });
+
 type ReplaceArgs = z.infer<typeof ReplaceArgsSchema>;
 
 const ReadArgsSchema = z.object({
   document: documentNumber,
   ...PageArgsShape,
 });
+
 type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
 const NoArgsSchema = z.object({});
@@ -109,9 +121,9 @@ const CREATE_DESCRIPTION = [
   REPORT_BLOCK_RULE,
 ].join(' ');
 
-/** How a write behaves once the user edited the document (KD-3). */
+/** How a write behaves when its change waits for a decision. */
 const PROPOSAL_RULE =
-  'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
+  'Once a person has edited a document or it is open to other people, a change goes into its proposal, which waits for a decision.';
 
 const APPEND_DESCRIPTION = `Add text to a document of your notepad by its number: to its end, or right after a section with its subsections when section names its heading. ${PART_RULE} The answer gives the new size, never the text. ${PROPOSAL_RULE} ${REPORT_BLOCK_RULE}`;
 
@@ -132,38 +144,38 @@ const LIST_DESCRIPTION =
 const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this user, most recently changed first; read one with notepad_read.`;
 
 /**
- * The notepad the caller works in (design-notepad.md KD-3; document-coediting KD-6): the whole tree for a
- * conversation's root, the deep agent's run for itself and for the subagent it started. Only from the caller, never
- * from the arguments.
+ * The notepad the caller works in: the whole tree for a conversation's root, the deep agent's run for itself and for
+ * the subagent it started. Only from the caller, never from the arguments.
  */
 function scopeOf(caller: ToolCaller): NotepadScope {
   if (caller.root) return { rootId: caller.rootId };
   if (caller.run.subagent === null) return { runId: caller.agentId };
-  if (caller.parentId === null)
+  if (caller.parentId === null) {
     throw new Error(
       `Subagent ${caller.agentId} has no parent deep agent to keep a notepad`,
     );
+  }
+
   return { runId: caller.parentId };
 }
 
-/** Past documents are the deep agent's only (design-notepad.md KD-6), never a subagent's or the chat agent's. */
+/** Past documents are the deep agent's only, never a subagent's or the chat agent's. */
 function readsPast(caller: ToolCaller): boolean {
   return !caller.root && caller.run.subagent === null;
 }
 
-/** The log fields of a call's arguments, as the model wrote them: the number, the title, whether a section is named and lengths, never texts. */
-function loggedNotepadArgs(
-  args: Record<string, unknown>,
-): Record<string, unknown> {
-  const lengthOf = (value: unknown) =>
-    typeof value === 'string' ? value.length : null;
+/** The fields of the six tools' arguments the log reads. */
+type LoggedNotepadArgs = Partial<CreateArgs & AppendArgs & ReplaceArgs>;
+
+/** The log fields of a call's arguments: the number, the title, whether a section is named and lengths, never texts. */
+function loggedNotepadArgs(args: LoggedNotepadArgs): Record<string, unknown> {
   return {
-    document: typeof args.document === 'number' ? args.document : null,
-    bySection: typeof args.section === 'string',
-    title: typeof args.title === 'string' ? args.title : null,
-    textLength: lengthOf(args.text),
-    oldLength: lengthOf(args.old),
-    newLength: lengthOf(args.new),
+    document: args.document ?? null,
+    bySection: args.section !== undefined,
+    title: args.title ?? null,
+    textLength: args.text?.length ?? null,
+    oldLength: args.old?.length ?? null,
+    newLength: args.new?.length ?? null,
   };
 }
 
@@ -173,15 +185,14 @@ function replacementOf({
   old,
   new: text,
 }: ReplaceArgs): DocumentEdit | null {
-  if (section !== undefined && old === undefined)
+  if (section !== undefined && old === undefined) {
     return { kind: 'replace_section', section, new: text };
-  if (old !== undefined && section === undefined)
+  }
+  if (old !== undefined && section === undefined) {
     return { kind: 'replace', old, new: text };
-  return null;
-}
+  }
 
-function refused(text: string): ToolRunResult {
-  return { kind: 'refused', reason: 'invalid_arguments', text };
+  return null;
 }
 
 function notFound(document: number): ToolRunResult {
@@ -199,35 +210,29 @@ function written(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: `${documentLine(document)}\nSize: ${sizeOf(text)}`,
-  };
+  return done(`${documentLine(document)}\nSize: ${sizeOf(text)}`);
 }
 
-/** The answer of a write that landed in the proposal (DC-3): the same first line, then what happened. */
+/** The answer of a write that landed in the proposal: the same first line, then what happened. */
 function proposed(
   document: { id: number; title: string },
   text: string,
 ): ToolRunResult {
-  return {
-    kind: 'done',
-    outcome: 'success',
-    text: [
+  return done(
+    [
       documentLine(document),
-      "The user has edited this document, so the change waits in its proposal for the user's decision; " +
-        'the saved text did not change.',
+      'A person has edited this document, it is open to other people, or a proposal already waits, so the change waits ' +
+        "in its proposal for the user's decision; the saved text did not change. Further changes go into " +
+        'the same proposal.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
-  };
+  );
 }
 
 /**
- * The six notepad tools (design-notepad.md KD-2, KD-3, KD-5, KD-6; Contract). Each runs
- * in the step's commit, so a document changes with the call's `tool_result` or not at all. The notepad comes from
- * the caller; a document number of the arguments is looked up only in that notepad or under the KD-6 rule of past
- * documents. A write lands only when the document is unchanged since the tool read it.
+ * The six notepad tools. Each runs in the step's commit, so a document changes with the call's `tool_result` or not at
+ * all. The notepad comes from the caller; a document number of the arguments is looked up only in that notepad or under
+ * the rule of past documents. A write lands only when the document is unchanged since the tool read it.
  */
 export function createNotepadTools(deps: {
   readonly documentRows: DocumentsRepository;
@@ -244,7 +249,7 @@ export function createNotepadTools(deps: {
   const { documentRows, documents, settingsRows } = deps;
 
   /** A notepad tool: its call runs on the caller's notepad. */
-  function notepadTool<Args extends Record<string, unknown>>(tool: {
+  function notepadTool<Args extends LoggedNotepadArgs>(tool: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;
@@ -268,7 +273,7 @@ export function createNotepadTools(deps: {
     };
   }
 
-  /** Reads the notepad's document and writes the edit through the one rule of changing a document (KD-5). */
+  /** Reads the notepad's document and writes the edit through the one rule of changing a document. */
   async function edit(
     document: number,
     change: DocumentEdit,
@@ -277,13 +282,16 @@ export function createNotepadTools(deps: {
   ): Promise<ToolRunResult> {
     const row = await documentRows.findInNotepad(scope, document);
     if (row === undefined) return notFound(document);
+
     const write = await documents.writeByAgent(row, change, caller.agentId);
     if (write.kind === 'refused') return refused(write.text);
-    if (write.kind === 'stale')
+    if (write.kind === 'stale') {
       return refused(
         `Document ${document} changed in a parallel step since it was read; repeat the change.`,
       );
+    }
     if (write.kind === 'proposed') return proposed(row, write.text);
+
     return written(row, write.text);
   }
 
@@ -294,7 +302,8 @@ export function createNotepadTools(deps: {
     async run(args, scope, caller) {
       const decision = editDocument('', { kind: 'append', text: args.text });
       if (decision.kind === 'refused') return refused(decision.text);
-      // The chat agent's document belongs to the conversation's root (KD-6).
+
+      // The chat agent's document belongs to the conversation's root.
       const row = await documents.create({
         conversationId: 'runId' in scope ? scope.runId : scope.rootId,
         title: args.title,
@@ -303,6 +312,7 @@ export function createNotepadTools(deps: {
         report: args.report,
         authorId: caller.agentId,
       });
+
       return written(row, decision.text);
     },
   });
@@ -344,8 +354,9 @@ export function createNotepadTools(deps: {
     description: READ_DESCRIPTION,
     argsSchema: ReadArgsSchema,
     async run(args, scope, caller) {
-      // Past documents are read without a proposal (AC-02.4).
+      // Past documents are read without a proposal.
       const own = await documentRows.findInNotepad(scope, args.document);
+
       const row =
         own ??
         (readsPast(caller)
@@ -354,7 +365,9 @@ export function createNotepadTools(deps: {
               args.document,
             )
           : undefined);
+
       if (row === undefined) return notFound(args.document);
+
       const proposal = own?.proposalText ?? null;
       const page = await readPage(settingsRows, proposal ?? row.text, args);
       return pageAnswer(page, args.offset, [
@@ -376,15 +389,18 @@ export function createNotepadTools(deps: {
     argsSchema: NoArgsSchema,
     async run(_args, scope) {
       const rows = await documentRows.listNotepad(scope);
-      if (rows.length === 0)
+      if (rows.length === 0) {
         return { kind: 'done', outcome: 'empty', text: 'The notepad is empty' };
+      }
+
       const text = rows
         .map(
           (row) =>
             `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+
+      return done(text);
     },
   });
 
@@ -398,19 +414,23 @@ export function createNotepadTools(deps: {
         { runId: caller.agentId, ownerId: caller.ownerId },
         PAST_DOCUMENTS_MAX,
       );
-      if (rows.length === 0)
+
+      if (rows.length === 0) {
         return {
           kind: 'done',
           outcome: 'empty',
           text: 'There are no past documents; a temporary deep agent never has any.',
         };
+      }
+
       const text = rows
         .map(
           (row) =>
             `${row.id}. ${row.title} — ${row.description} (changed ${row.updatedAt.toISOString()})`,
         )
         .join('\n');
-      return { kind: 'done', outcome: 'success', text };
+
+      return done(text);
     },
   });
 

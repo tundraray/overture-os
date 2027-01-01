@@ -9,14 +9,7 @@ export {
   withoutQueryParamsText,
   type LogFields,
   type LogLevel,
-  type LogRecord,
-  type LogSink,
   type Logger,
-  type LoggerOptions,
 } from './logger';
-export {
-  consoleSink,
-  SENTRY_DATA_COLLECTION,
-  sentrySink,
-  type SentrySdk,
-} from './sinks';
+export { isSecretLabel } from './secret-label';
+export { consoleSink, SENTRY_DATA_COLLECTION, sentrySink } from './sinks';

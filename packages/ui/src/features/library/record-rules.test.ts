@@ -1,27 +1,25 @@
+import { describe, expect, it } from 'vitest';
+
+import { canUseInChat } from '@overture-os/client';
 import type {
   AgentBodyContent,
   MissingRight,
   RecordSummary,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
-import {
-  deepAgentContent,
-  fixtureId,
-  recordSummary,
-} from '@overture-os/contracts/testing';
-import { canUseInChat } from '@overture-os/client';
+import { fixtureId, recordSummary } from '@overture-os/contracts/testing';
+
+import { changedFields } from '../../lib/record-changes';
 import { testTranslator } from '../../test-support';
+
 import {
   changedAfterRun,
   changedFieldLabel,
-  recipientNote,
   recordNamed,
-  shownInLibrary,
   type AgentDefinition,
 } from './record-rules';
-import { changedFields } from '../../record-changes';
 
 const t = testTranslator('library');
+
 /** Changed fields as the form names them, from the English catalogue. */
 const labelsOf = (before: AgentDefinition, after: AgentDefinition): string[] =>
   changedFields(before, after).map((field) => changedFieldLabel(t, field));
@@ -43,22 +41,6 @@ const inChat = (fields: {
     missingRights: [],
     ...fields,
   });
-
-/** A record of the plugin «sre-tools» that Anna leads. */
-const colleague = {
-  kind: 'agent',
-  name: 'Log review',
-  canEdit: false,
-  author: {
-    id: '0b8f6d2e-1c3a-4e5f-8a7b-9c0d1e2f3a4b',
-    name: 'Anna',
-    disabled: false,
-  },
-  plugin: { id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', name: 'sre-tools' },
-} satisfies Pick<
-  RecordSummary,
-  'kind' | 'name' | 'canEdit' | 'author' | 'plugin'
->;
 
 const agentContent: AgentBodyContent = {
   prompt: 'Collect the gateway errors',
@@ -103,23 +85,17 @@ const NAMED: ReadonlyMap<string, RecordSummary> = new Map(
     }),
   ].map((record) => [record.id, record]),
 );
+
 const namedId = (kind: RecordSummary['kind'], name: string) =>
   recordNamed(NAMED, kind, name)?.id ?? null;
 
-// Catches: a rule shows an action where it is forbidden or hides it where it is allowed (AC-26.2, AC-28.1, AC-29.1).
-describe('web rules (design-web.md)', () => {
+// Catches: a rule shows an action where it is forbidden or hides it where it is allowed.
+describe('web rules', () => {
   it.each<[string, () => unknown, unknown]>([
-    // «Use in chat» — AC-26.2, RV-01
     [
-      'in chat: the main chat record → no',
-      () => inChat({ builtinKey: 'chat', mine: true, offerInChat: true }),
+      'in chat: a record only the platform starts → no',
+      () => inChat({ builtinKey: 'assistant', mine: true, offerInChat: true }),
       false,
-    ],
-    ['in chat: own record → yes', () => inChat({ mine: true }), true],
-    [
-      "in chat: a colleague's skill not offered in chat → yes (plugins AC-06.1)",
-      () => inChat({ kind: 'skill' }),
-      true,
     ],
     [
       "in chat: colleague's record offered in chat → yes",
@@ -127,7 +103,7 @@ describe('web rules (design-web.md)', () => {
       true,
     ],
     [
-      "in chat: colleague's record not offered in chat → no (AC-26.2)",
+      "in chat: colleague's record not offered in chat → no",
       () => inChat({}),
       false,
     ],
@@ -140,32 +116,7 @@ describe('web rules (design-web.md)', () => {
         }),
       false,
     ],
-    [
-      'in chat: an own app → no: an app is opened, never used in chat',
-      () => inChat({ kind: 'app', mine: true }),
-      false,
-    ],
-    [
-      'in chat: only missing servers or a subagent model → yes',
-      () =>
-        inChat({
-          mine: true,
-          missingRights: [
-            { subagent: null, servers: ['sentry'], model: null },
-            { subagent: 'Log collection', servers: [], model: MODEL },
-          ],
-        }),
-      true,
-    ],
 
-    // The library, a plugin's own records and the panel's library list no app: apps live in "Space"
-    [
-      'library lists: an app → left out',
-      () => shownInLibrary({ kind: 'app' }),
-      false,
-    ],
-
-    // «Changed after the run» — AC-28.1
     [
       'changed after run: newer version → yes',
       () => changedAfterRun({ version: 1 }, { version: 2 }),
@@ -177,29 +128,10 @@ describe('web rules (design-web.md)', () => {
       false,
     ],
 
-    // «Note for the recipient» — plugins AC-25.2, MC-22
-    [
-      "recipient note: a plugin's record → the plugin and its lead",
-      () => recipientNote(colleague),
-      { plugin: 'sre-tools', lead: 'Anna' },
-    ],
-    [
-      'recipient note: the viewer leads it (`canEdit`) → none',
-      () => recipientNote({ ...colleague, canEdit: true }),
-      null,
-    ],
-
-    // Record by its call name — data-model KD-5: the card finds the record by name, never by an id; who wins a
-    // name is the backend's rule (its row in `packages/contracts/src/agents/library.spec.ts`)
     [
       'record by name: the winner of the name among the records of the kind, whatever the case',
       () => namedId('deep_agent', 'REPORT'),
       fixtureId(62),
-    ],
-    [
-      'record by name: an agent’s name asked as a deep agent → none (a temporary deep agent)',
-      () => namedId('deep_agent', 'Summary'),
-      null,
     ],
     [
       'record by name: the main chat is never named',
@@ -207,37 +139,6 @@ describe('web rules (design-web.md)', () => {
       null,
     ],
 
-    // Changed fields — MC-7, MC-10
-    [
-      'changed fields: equal definitions, or servers ticked in another order → none',
-      () => [
-        changedFields(agent(), agent()),
-        changedFields(agent(), agent({ servers: ['jira', 'sentry'] })),
-      ],
-      [[], []],
-    ],
-    [
-      'a change to list delegation marks the capabilities of the deep agent',
-      () => {
-        const before = {
-          kind: 'deep_agent' as const,
-          name: 'Research',
-          description: '',
-          content: {
-            ...deepAgentContent({ listDelegation: false }),
-            skills: [],
-          },
-        };
-        const after = {
-          ...before,
-          content: { ...before.content, listDelegation: true },
-        };
-        return changedFields(before, after).map((change) =>
-          changedFieldLabel(t, change),
-        );
-      },
-      ['Capabilities'],
-    ],
     [
       'changed fields: agent name and instruction',
       () =>

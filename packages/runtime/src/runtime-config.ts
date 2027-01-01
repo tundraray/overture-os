@@ -12,22 +12,17 @@ const integer = (fallback: number, min: number) =>
     z.coerce.number().int().min(min).default(fallback),
   );
 
-/** Runtime settings (design-runtime.md): env names and defaults. */
+/** Runtime settings: env names and defaults. */
 const RuntimeEnvSchema = z.object({
   RUNTIME_WORKERS: onOff('on'),
   RUNTIME_CONCURRENCY: integer(16, 1),
   RUNTIME_POLL_MS: integer(500, 1),
-  RUNTIME_NOTIFY: onOff('on'),
-  RUNTIME_REAPER_MS: integer(5_000, 1),
+  RUNTIME_REAPER_MS: integer(5000, 1),
   RUNTIME_MAX_RECOVERIES: integer(3, 0),
-  RUNTIME_STEP_MS: integer(900_000, 1_000),
-  RUNTIME_SHUTDOWN_GRACE_MS: integer(5_000, 0),
+  RUNTIME_STEP_MS: integer(900_000, 1000),
+  RUNTIME_SHUTDOWN_GRACE_MS: integer(5000, 0),
   DB_POOL_MAX: integer(10, 1),
   INBOX_PAYLOAD_MAX_BYTES: integer(1_048_576, 1),
-  // Passed through unparsed: its only parser is crash-points.ts.
-  RUNTIME_CRASH_AT: z.preprocess(unsetWhenEmpty, z.string().optional()),
-  // Crash points never fire under `production`; the package itself reads no environment.
-  NODE_ENV: z.preprocess(unsetWhenEmpty, z.string().optional()),
 });
 
 export interface RuntimeConfig {
@@ -36,8 +31,6 @@ export interface RuntimeConfig {
   /** `RUNTIME_CONCURRENCY`: steps one instance runs at once. */
   concurrency: number;
   pollMs: number;
-  /** `RUNTIME_NOTIFY`: `off` — polling only, no NOTIFY wake-ups of the dispatcher. */
-  notify: boolean;
   /** `RUNTIME_REAPER_MS`: period of the recovery sweeper. */
   reaperMs: number;
   /** `RUNTIME_MAX_RECOVERIES`: losses of one step in a row before the task fails. */
@@ -48,14 +41,10 @@ export interface RuntimeConfig {
   dbPoolMax: number;
   /** `INBOX_PAYLOAD_MAX_BYTES`: max UTF-8 size of a message payload. */
   inboxPayloadMaxBytes: number;
-  /** Raw `<point>[:n]`, unset by default. */
-  crashAt: string | undefined;
-  /** `NODE_ENV` of the process: `production` disables `crashAt`. */
-  nodeEnv: string | undefined;
 }
 
 /**
- * Parses Runtime settings from the variables the composition root hands over (ADR-0004: only it
+ * Parses Runtime settings from the variables the composition root hands over (only it
  * reads the environment). Unknown keys are ignored; an invalid value throws, naming the variable.
  * `dbPoolMax` is parsed here too, but the composition root passes it to `createDatabase`.
  */
@@ -67,21 +56,20 @@ export function parseRuntimeConfig(
     const problems = result.error.issues.map(
       (issue) => `${issue.path.join('.')}: ${issue.message}`,
     );
+
     throw new Error(`Invalid runtime settings — ${problems.join('; ')}`);
   }
+
   const s = result.data;
   return {
     workers: s.RUNTIME_WORKERS === 'on',
     concurrency: s.RUNTIME_CONCURRENCY,
     pollMs: s.RUNTIME_POLL_MS,
-    notify: s.RUNTIME_NOTIFY === 'on',
     reaperMs: s.RUNTIME_REAPER_MS,
     maxRecoveries: s.RUNTIME_MAX_RECOVERIES,
     stepMs: s.RUNTIME_STEP_MS,
     shutdownGraceMs: s.RUNTIME_SHUTDOWN_GRACE_MS,
     dbPoolMax: s.DB_POOL_MAX,
     inboxPayloadMaxBytes: s.INBOX_PAYLOAD_MAX_BYTES,
-    crashAt: s.RUNTIME_CRASH_AT,
-    nodeEnv: s.NODE_ENV,
   };
 }

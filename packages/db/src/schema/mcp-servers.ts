@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
+import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
+
 import {
   McpServerModeSchema,
   type McpToolSettings,
 } from '@overture-os/contracts';
-import { sql } from 'drizzle-orm';
-import { boolean, check, text, timestamp } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import {
   createdAt,
@@ -23,7 +25,7 @@ export const mcpServers = app.table(
     enabled: boolean('enabled').notNull().default(false),
     /** Tools as the tool set is built from them without network; null until first listed. */
     tools: externalJsonb('tools'),
-    /** Administrator's settings by tool name: optional `enabled: false` and `readOnly` (access-levels KD-2). */
+    /** Administrator's settings by tool name: optional `enabled: false` and `readOnly`. */
     toolSettings: externalJsonb('tool_settings')
       .$type<McpToolSettings>()
       .notNull()
@@ -43,7 +45,7 @@ export const mcpServers = app.table(
     oauthClientId: text('oauth_client_id'),
     /** Null when the authorization server issued no secret. */
     oauthClientSecret: text('oauth_client_secret'),
-    /** The administrator's note on the server as a source (mcp-source-notes KD-1); empty when there is none. */
+    /** The administrator's note on the server as a source; empty when there is none. */
     note: externalText('note').notNull().default(''),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

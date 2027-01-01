@@ -1,30 +1,33 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { LoaderCircleIcon, SquareIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { AgentNode } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
 
 import type { RunningScript } from '@overture-os/client';
-import { AgentTreeSection } from '../../../agent-tree';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
+import type { AgentNode } from '@overture-os/contracts';
+
 import {
+  agentStatusGlyph,
+  Button,
+  StatusGlyph,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../../tooltip';
-import { prefersReducedMotion } from '../../../motion';
-import { StatusGlyph } from '../../../status-glyph';
-import { useSecondsSince } from '../../../use-seconds-since';
-import { agentStatusGlyph } from '../../../agent-status';
-import { formatRunMinutes } from '../../../formats';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useOpenAgent, useFeed } from '../feed/feed-context';
-import { useLogger } from '../../../app-platform';
+} from '../../../elements';
+import {
+  cn,
+  focusShellTarget,
+  formatRunMinutes,
+  prefersReducedMotion,
+  useLogger,
+  useSecondsSince,
+} from '../../../lib';
+import { useComposerFocusTarget } from '../../../lib/shell';
+import { AgentTreeSection } from '../../../shared';
+import { useFeed, useOpenAgent } from '../feed/feed-context';
 
 /** A script that ended dissolves in 150 ms. */
 const LEAVE_MS = 150;
@@ -42,21 +45,25 @@ function useWithLeaving(scripts: readonly RunningScript[]): ShownScript[] {
   if (tracked.scripts !== scripts) {
     const ids = new Set(scripts.map(({ id }) => id));
     const gone = ({ id }: RunningScript) => !ids.has(id);
+
     current = {
       scripts,
       leaving: prefersReducedMotion()
         ? []
         : [...tracked.leaving.filter(gone), ...tracked.scripts.filter(gone)],
     };
+
     setTracked(current);
   }
 
   useEffect(() => {
     if (tracked.leaving.length === 0) return;
+
     const timer = setTimeout(
       () => setTracked((state) => ({ ...state, leaving: [] })),
       LEAVE_MS,
     );
+
     return () => clearTimeout(timer);
   }, [tracked.leaving]);
 
@@ -103,6 +110,7 @@ export function ConversationAgents({
     </AgentTreeSection>
   );
 }
+
 /** The list's button after `button`, else the one before it; null when it stands alone. */
 function neighbourOf(button: HTMLElement): HTMLElement | null {
   const buttons = [
@@ -110,6 +118,7 @@ function neighbourOf(button: HTMLElement): HTMLElement | null {
       .closest('ul')
       ?.querySelectorAll<HTMLElement>('li:not([inert]) button') ?? []),
   ];
+
   const at = buttons.indexOf(button);
   return buttons[at + 1] ?? buttons[at - 1] ?? null;
 }
@@ -129,9 +138,11 @@ function ScriptItem({ script }: { script: RunningScript }) {
 
   const stop = async (button: HTMLElement) => {
     if (feed === null) return;
+
     // Taken before the request: after it the script's own button is gone from the list.
     const neighbour = neighbourOf(button);
     setStopping(true);
+
     try {
       await feed.stopScript(script.id);
     } catch {
@@ -140,14 +151,17 @@ function ScriptItem({ script }: { script: RunningScript }) {
       toast.error(t('stopFailed'));
       return;
     }
+
     setStopping(false);
     // The user may have moved the focus while the request was on its way.
     const active = document.activeElement;
     if (active !== button && active !== document.body) return;
     // The neighbour may have ended while the request was on its way.
-    if (neighbour?.isConnected && neighbour.closest('[inert]') === null)
+    if (neighbour?.isConnected && neighbour.closest('[inert]') === null) {
       neighbour.focus();
-    else focusShellTarget(field, logger);
+    } else {
+      focusShellTarget(field, logger);
+    }
   };
 
   return (

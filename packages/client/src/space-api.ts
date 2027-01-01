@@ -9,6 +9,7 @@ import {
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 /** A document, a file or a picture as the routes of sharing and deleting name it. */
@@ -22,6 +23,7 @@ export const spaceApi = {
   page: ({ group, filter, cursor }: SpaceQuery): Promise<SpacePage> => {
     const params = new URLSearchParams({ group, filter });
     if (cursor !== undefined) params.set('cursor', cursor);
+
     return apiRequest({
       path: `/api/space?${params.toString()}`,
       schema: SpacePageSchema,

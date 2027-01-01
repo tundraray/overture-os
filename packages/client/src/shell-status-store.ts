@@ -1,25 +1,35 @@
-import type { NotificationLevel } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { LibraryErrorContext } from './library-error-context';
+
+import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
+
 import type { ComposerFile, SeedTarget } from './composer-seed';
 
 export type HistoryStatus =
   'loading' | 'ready' | 'not_found' | 'load_failed' | 'deleted';
 
+/** What the sender knows of a refused message that the refusal does not say. */
+export type SendContext = {
+  /** `test_run` — a message for the trainer, refused as its start. */
+  where: 'message' | 'first_message' | 'test_run';
+  /** The kind and name of the only record chosen for the message; in a trainer's conversation, the trained agent's name. */
+  kind?: RecordKind;
+  name?: string;
+};
+
 /**
  * A message that did not go: its text and tiles, its send key — the next send from the composer repeats it
  * if the message is unchanged — and the refusal with what the sender knew of it; the composer words the
- * notice under the field in the interface language (`describeLibraryError`). A failed upload of a waiting message
- * has no notice of its own: the failed tile's line stands under the field (conversation-files KD-3).
+ * notice under the field in the interface language (`sendRefusalText`). A failed upload of a waiting message
+ * has no notice of its own: the failed tile's line stands under the field.
  */
 export type SendFailure = {
   text: string;
-  /** The message's tiles as their uploads left them; the field gets them back with the text (conversation-files KD-1). */
+  /** The message's tiles as their uploads left them; the field gets them back with the text. */
   files: readonly ComposerFile[];
   uploadFailed: boolean;
   sendKey: string;
   cause: unknown;
-  context: LibraryErrorContext;
+  context: SendContext;
 };
 
 /**
@@ -40,7 +50,7 @@ export type ShellStatusState = {
   history: Readonly<Record<string, HistoryStatus>>;
   /** The last `list({ after })` call failed. */
   loadMoreFailed: boolean;
-  /** A title poll is running for the thread, keyed by remoteId. */
+  /** The thread waits for its title from the server, keyed by remoteId. */
   titleWaiting: Readonly<Record<string, true>>;
   /** Local activity time (ms since epoch) of a thread list item, keyed by item id. */
   activityAt: Readonly<Record<string, number>>;
@@ -51,7 +61,7 @@ export type ShellStatusState = {
   newThreadSendFailure: NewThreadSendFailure | null;
   /**
    * A conversation's notification level saved from this tab, keyed by remoteId, with the level its row was listed
-   * with at the save (live-feed KD-7): the row shows the saved level until the list reads the row anew.
+   * with at the save: the row shows the saved level until the list reads the row anew.
    */
   savedLevels: Readonly<Record<string, SavedLevel>>;
   /** The new chat each conversation created in this tab was started in, until the conversation opens at its own address. */
@@ -135,7 +145,7 @@ export const rowLevel = (
   listed: NotificationLevel | null,
   saved: SavedLevel | undefined,
 ): NotificationLevel | null =>
-  saved !== undefined && saved.listed === listed ? saved.level : listed;
+  saved?.listed === listed ? saved.level : listed;
 
 export type ShellStatusStore = StoreApi<ShellStatusState>;
 
@@ -144,6 +154,7 @@ const without = <T>(
   key: string,
 ): Readonly<Record<string, T>> => {
   if (!(key in record)) return record;
+
   const next = { ...record };
   delete next[key];
   return next;
@@ -174,7 +185,8 @@ export function createShellStatusStore(): ShellStatusStore {
       ),
     setTitleWaiting: (remoteId, waiting) =>
       set((state) => {
-        if ((state.titleWaiting[remoteId] === true) === waiting) return state;
+        if (Boolean(state.titleWaiting[remoteId]) === waiting) return state;
+
         return {
           titleWaiting: waiting
             ? { ...state.titleWaiting, [remoteId]: true }
@@ -227,6 +239,7 @@ export function createShellStatusStore(): ShellStatusStore {
         const added = threads.filter(
           ({ id, projectId }) => state.projectOf[id] !== projectId,
         );
+
         return added.length === 0
           ? state
           : {

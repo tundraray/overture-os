@@ -1,74 +1,76 @@
 'use client';
 
+import { AuiConfig, Tools } from '@assistant-ui/react';
+import { createElement } from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { createStore } from 'zustand/vanilla';
+
 import {
-  createAwaitingCountStore,
-  type AwaitingCountStore,
-  createThreadFeed,
-  sourceOfKey,
-  type SearchStore,
   besideTabOf,
+  createAwaitingCountStore,
+  createComposerSeed,
+  createCurrentUserStore,
+  createFeedModelsRead,
+  createFeedStore,
+  createFeedTargetStore,
+  createListIndex,
+  createLiveStore,
+  createMcpConnectionsStore,
+  createNotificationCentreStore,
   createPanelStore,
+  createPlacesStore,
+  createSearchStore,
+  createShellStatusStore,
+  createSpendStore,
+  createTabRelay,
+  createThreadFeed,
+  createThreadListAdapter,
   followProjects,
   isFocusInPanel,
-  type PanelStore,
-  createLiveStore,
-  type LiveStore,
-  type OpenEventSource,
-  createTabRelay,
-  type TabRelay,
-  describeApiError,
-  threadsApiClient,
-  type ThreadsApiClient,
-  createNotificationCentreStore,
-  type NotificationCentreStore,
-  createMcpConnectionsStore,
-  createCurrentUserStore,
-  createFeedStore,
-  type FeedStore,
   launchNodesOf,
-  statusOf,
-  createSpendStore,
-  createListIndex,
-  type ListIndex,
-  createSearchStore,
-  createFeedTargetStore,
-  createComposerSeed,
-  type ComposerSeed,
-  returnMessage,
-  createShellStatusStore,
-  type ShellStatusStore,
-  createThreadListAdapter,
-  createPlacesStore,
-  type OperationNotifier,
-  createFeedModelsRead,
-  userApi,
   libraryApi,
   projectsApi,
+  returnMessage,
+  sourceOfKey,
+  statusOf,
+  threadsApiClient,
+  userApi,
+  type AwaitingCountStore,
+  type ComposerSeed,
+  type CurrentUserStore,
+  type FeedStore,
+  type ListIndex,
+  type LiveStore,
+  type NotificationCentreStore,
+  type OperationNotifier,
+  type PanelStore,
+  type SearchStore,
+  type ShellStatusStore,
+  type TabRelay,
+  type ThreadsApiClient,
 } from '@overture-os/client';
 import type { Project, RecordSummary } from '@overture-os/contracts';
-import { createElement } from 'react';
-import { AuiConfig, Tools } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import { createStore } from 'zustand/vanilla';
-import { createLeaveGuard } from '../../documents/leave-guard';
-import { createEditDrafts } from '../../documents/edit-drafts';
+
 import {
   announcerWhile,
   createAnnouncerStore,
   type AnnouncerStore,
-} from '../../announcer-store';
-import type {
-  Handoff,
-  HandoffState,
-  ShellServices,
-  ThreadFeeds,
-} from '../../lib/shell/shell-services';
-import type { NotificationsStore } from '../../lib/shell/notifications';
+  type AppLogger,
+} from '../../lib';
+import {
+  createEditDrafts,
+  createLeaveGuard,
+  noteThreadMessageAccepted,
+  type Handoff,
+  type HandoffState,
+  type NotificationsStore,
+  type ShellSections,
+  type ShellServices,
+  type ThreadFeeds,
+} from '../../lib/shell';
 import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
-import type { AppLogger } from '../../app-platform';
-import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
-import type { ShellSections } from '../../lib/shell/shell-slots';
+
 import { createShellSlots } from './shell-slots';
 
 function createHandoff(): Handoff {
@@ -76,20 +78,11 @@ function createHandoff(): Handoff {
 
   return Object.assign(store, {
     put: (page: string): void => store.setState({ page }),
-    take: (page: string): boolean => {
-      const handed = store.getState().page;
-      if (handed === null) return false;
-      store.setState({ page: null });
-      return handed === page;
-    },
+    clear: (): void => store.setState({ page: null }),
   });
 }
 
 export type CreateShellServicesOptions = {
-  /** Opens the live stream; a test passes its own source (jsdom has no `EventSource`). */
-  openEventSource?: OpenEventSource;
-  /** The page navigation `navigate` uses; a test passes its own (jsdom does not navigate). */
-  location?: Pick<Location, 'assign'>;
   /** Decides whether both live streams stay open while the page is hidden; by default the tab relay does for the main one. */
   relay?: TabRelay;
   logger: AppLogger;
@@ -101,7 +94,7 @@ export type CreateShellServicesOptions = {
 
 type ThreadNoticeKey = keyof OperationNotifier;
 
-/** A thread operation's notice, translated where the toast renders, so it follows the interface language (KD-5). */
+/** A thread operation's notice, translated where the toast renders, so it follows the interface language. */
 function ThreadOperationNotice({ notice }: { notice: ThreadNoticeKey }) {
   return useTranslations('shell.thread')(notice);
 }
@@ -141,6 +134,7 @@ const notify: OperationNotifier = {
 
 type ThreadFeedsDeps = {
   api: ThreadsApiClient;
+  currentUser: CurrentUserStore;
   status: ShellStatusStore;
   live: LiveStore;
   besideLive: LiveStore;
@@ -154,7 +148,7 @@ type ThreadFeedsDeps = {
 };
 
 /**
- * A feed store's announcer (feed-widgets UXRD, Accessibility «Объявления»): the beside conversation speaks only while
+ * A feed store's announcer: the beside conversation speaks only while
  * focus is in the panel, so two feeds are never read aloud at once; any other conversation speaks as before.
  */
 function feedAnnouncer(
@@ -169,13 +163,14 @@ function feedAnnouncer(
 }
 
 /**
- * Each store follows the live streams (design-web.md, KD-2; live-feed design-web.md, KD-1): its root agent's records,
+ * Each store follows the live streams: its root agent's records,
  * its state and its row re-read it, its deletion marks it deleted without a read — from the main stream alone, so
  * nothing happens twice; `ready` and the answer's text parts reach it from either stream, only while that stream
- * watches it, because a `thread:` stream carries the parts of that conversation's root alone (design-beside.md, KD-3).
+ * watches it, because a `thread:` stream carries the parts of that conversation's root alone.
  */
 function createThreadFeeds({
   api,
+  currentUser,
   status,
   live,
   besideLive,
@@ -188,6 +183,7 @@ function createThreadFeeds({
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
   const streams = [live, besideLive];
+
   const watches = (stream: LiveStore, remoteId: string): boolean =>
     stream.getState().target === `thread:${remoteId}`;
 
@@ -195,6 +191,7 @@ function createThreadFeeds({
     forThread: (remoteId, itemId = remoteId) => {
       const known = feeds.get(remoteId);
       if (known !== undefined) return known.store;
+
       const store = createFeedStore({
         source: { kind: 'thread', threadId: remoteId },
         api,
@@ -205,16 +202,24 @@ function createThreadFeeds({
           noteThreadMessageAccepted({ status, notifications }, itemId),
         onNotSent: (message) => returnMessage(composerSeed, remoteId, message),
         projectId: () => projectOf(remoteId) ?? undefined,
+        isAssistant: currentUser.isAssistant,
       });
+
       const receive = createThreadFeed(remoteId, {
         hasHistory() {
           const { loaded, view } = store.getState();
-          return !loaded || view !== null;
+          // The assistant's empty conversation may have begun on another device while the stream was down.
+          return (
+            !loaded ||
+            view !== null ||
+            currentUser.getState().user?.assistant.threadId === remoteId
+          );
         },
         load: store.load,
         deleted: () => status.getState().setHistory(remoteId, 'deleted'),
         applyDelta: store.applyDelta,
       });
+
       const unsubscribers = [
         live.onChange(
           {
@@ -232,6 +237,7 @@ function createThreadFeeds({
           }),
         ]),
       ];
+
       feeds.set(remoteId, {
         store,
         release: () => {
@@ -239,21 +245,26 @@ function createThreadFeeds({
           store.dispose();
         },
       });
+
       // A conversation created in this tab (`initialize()` marked it ready) exists on the server only from its
       // first message: a read before that would be 404. The accepted send reads the feed.
       if (status.getState().history[remoteId] !== 'ready') void store.load();
+
       return store;
     },
     known: (remoteId) => feeds.get(remoteId)?.store,
     isAnswering: (target) => {
       if (target === null) return false;
+
       const source = sourceOfKey(target);
-      if (source.kind === 'thread')
+      if (source.kind === 'thread') {
         return (
           statusOf(
             feeds.get(source.threadId)?.store.getState().view ?? null,
           ) === 'working'
         );
+      }
+
       return [...feeds.values()].some(
         ({ store }) =>
           launchNodesOf(store.getState().view?.children ?? [], [
@@ -270,42 +281,46 @@ function createThreadFeeds({
 
 /** Builds the shell's dependencies once per provider mount: wiring, no React state. */
 export function createShellServices({
-  openEventSource,
-  location,
   relay,
   logger,
   notifications,
   sections,
 }: CreateShellServicesOptions): ShellServices {
   const apiClient = threadsApiClient;
+
   const currentUser = createCurrentUserStore({
     read: userApi.me,
     logger,
   });
+
   const status = createShellStatusStore();
   const announcer = createAnnouncerStore();
+
   const live = createLiveStore({
-    openEventSource,
     announcer,
     logger,
     relay: relay ?? createTabRelay({ currentUser, logger }),
     isAnswering: (target) => feeds.isAnswering(target),
   });
+
   const besideLive = createLiveStore({
-    openEventSource,
     announcer: createAnnouncerStore(),
     logger,
     relay,
     isAnswering: (target) => feeds.isAnswering(target),
   });
+
   const panel = createPanelStore({
     logger,
     storage: () => window.localStorage,
     currentUser,
   });
+
   const composerSeed = createComposerSeed({ currentUser, logger });
+
   const feeds = createThreadFeeds({
     api: apiClient,
+    currentUser,
     status,
     live,
     besideLive,
@@ -317,6 +332,7 @@ export function createShellServices({
       listAdapter.createdCustom(remoteId)?.projectId ?? null,
     logger,
   });
+
   const places = createPlacesStore({
     api: apiClient,
     notify: (notice) => notify[notice](),
@@ -324,13 +340,16 @@ export function createShellServices({
     status,
     feeds,
   });
+
   const listAdapter = createThreadListAdapter({
     api: apiClient,
     logger,
     status,
     live,
     places,
+    isAssistant: currentUser.isAssistant,
   });
+
   let awaitingCount: AwaitingCountStore | undefined;
   let notificationCentre: NotificationCentreStore | undefined;
   let libraryIndex: ListIndex<RecordSummary> | undefined;
@@ -342,6 +361,15 @@ export function createShellServices({
   const feedTargets = createFeedTargetStore();
   const leaveGuard = createLeaveGuard();
   const slots = createShellSlots(sections);
+
+  const makeSearch = (archived?: boolean) =>
+    createSearchStore({
+      api: apiClient,
+      feedTargets,
+      panel,
+      logger,
+      archived,
+    });
 
   return {
     apiClient,
@@ -355,20 +383,10 @@ export function createShellServices({
     get awaitingCount() {
       awaitingCount ??= createAwaitingCountStore({
         api: apiClient,
-        subscribe: (read) => {
-          const stopChanges = live.onChange(
-            { kinds: ['state', 'deleted'] },
-            read,
-          );
-          const stopReady = live.onReady(read);
-          return () => {
-            stopChanges();
-            stopReady();
-          };
-        },
-        onError: (error) =>
-          logger.warn('awaiting count read failed', describeApiError(error)),
+        live,
+        logger,
       });
+
       return awaitingCount;
     },
     get notificationCentre() {
@@ -377,6 +395,7 @@ export function createShellServices({
         live,
         logger,
       });
+
       return notificationCentre;
     },
     get libraryIndex() {
@@ -385,6 +404,7 @@ export function createShellServices({
         label: 'library',
         logger,
       });
+
       return libraryIndex;
     },
     get projects() {
@@ -394,46 +414,27 @@ export function createShellServices({
           label: 'projects',
           logger,
         });
+
         live.onReady(projects.refresh);
         followProjects({ projects, status, feedOf: feeds.known });
       }
+
       return projects;
     },
     get search() {
-      search ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
+      search ??= makeSearch();
       return search;
     },
     get archiveSearch() {
-      archiveSearch ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-        archived: true,
-      });
+      archiveSearch ??= makeSearch(true);
       return archiveSearch;
     },
     get paletteSearch() {
-      paletteSearch ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
+      paletteSearch ??= makeSearch();
       return paletteSearch;
     },
     get conversationFind() {
-      conversationFind ??= createSearchStore({
-        api: apiClient,
-        feedTargets,
-        panel,
-        logger,
-      });
+      conversationFind ??= makeSearch();
       return conversationFind;
     },
     feedTargets,
@@ -447,13 +448,13 @@ export function createShellServices({
     panel,
     places,
     listAdapter,
-    // Every feed's runtime renders tool calls by the registry's records (feed-widgets KD-1), and an MCP call with a
-    // widget and no record by the MCP App slot (chat-forms KD-5).
+    // Every feed's runtime renders tool calls by the registry's records, and an MCP call with a
+    // widget and no record by the MCP App slot.
     auiConfig: AuiConfig({
       tools: Tools({ toolkit: slots.feedTools, mcpApp: McpAppSlot() }),
     }),
     // `window` is read at the call: the services are also built during server rendering.
-    navigate: (url) => (location ?? window.location).assign(url),
+    navigate: (url) => window.location.assign(url),
     slots,
   };
 }

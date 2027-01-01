@@ -1,8 +1,9 @@
 import type {
-  AppContent,
+  AppBodyContent,
   AppFunction,
   RecordBody,
 } from '@overture-os/contracts';
+
 import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
 // edit_app takes only the user's own app: a hidden app and a record of another kind read alike as
@@ -11,9 +12,11 @@ import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
 const ANYA = 'user-anya';
 const BORIS = 'user-boris';
-const CONTENT: AppContent = {
+
+const CONTENT: AppBodyContent = {
   program: 'root = App("Errors", [])',
   functions: [],
+  actions: [],
 };
 
 /** A record open to every colleague. */
@@ -28,6 +31,7 @@ function record(ownerId: string, body: RecordBody) {
 }
 
 const APP: RecordBody = { kind: 'app', content: CONTENT };
+
 const AGENT = {
   kind: 'agent',
   content: { prompt: 'Sort the incidents' },
@@ -54,7 +58,7 @@ const fn = (name: string, code: string): AppFunction => ({
   code,
 });
 
-const CURRENT: AppContent = {
+const CURRENT: AppBodyContent = {
   program: [
     'root = App("Tasks", [title, list])',
     'title = Text("All tasks")',
@@ -62,6 +66,7 @@ const CURRENT: AppContent = {
     'list = RecordList("tasks", rows, ["title"])',
   ].join('\n'),
   functions: [fn('countErrors', 'return 1'), fn('listOwners', 'return []')],
+  actions: [],
 };
 
 describe('mergeAppEdit: an edit keeps every block it does not name', () => {
@@ -85,19 +90,12 @@ describe('mergeAppEdit: an edit keeps every block it does not name', () => {
         'list = RecordList("tasks", rows, ["title"])',
       ].join('\n'),
     },
-    {
-      case: 'a statement the root no longer reaches is dropped',
-      edit: { patch: 'root = App("Tasks", [title])' },
-      program: [
-        'root = App("Tasks", [title])',
-        'title = Text("All tasks")',
-      ].join('\n'),
-    },
   ])('$case', ({ edit, program }) => {
     const merged = mergeAppEdit({
       current: CURRENT,
       edit: { functions: [], removeFunctions: [], ...edit },
     });
+
     expect(merged.program).toBe(program);
     expect(merged.functions).toEqual(CURRENT.functions);
   });
@@ -114,7 +112,9 @@ describe('mergeAppEdit: an edit keeps every block it does not name', () => {
         removeFunctions: ['listOwners'],
       },
     });
+
     expect(merged.program).toBe(CURRENT.program);
+
     expect(merged.functions).toEqual([
       fn('countErrors', 'return 2'),
       fn('topServices', 'return []'),

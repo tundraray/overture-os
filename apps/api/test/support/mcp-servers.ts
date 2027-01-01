@@ -1,7 +1,7 @@
 import { inject } from 'vitest';
 
 /**
- * Names of the test run in the registries shared with the developer (design-mcp-connect.md, KD-7). The tests
+ * Names of the test run in the registries shared with the developer. The tests
  * run on the developer's database, whose registry holds the developer's own `logs`, `backoffice` and `tracker`
  * (`seed:mcp`), so a test never registers those names: every server of a test run is `<source>-t<runId>`,
  * where the suite's global setup makes `runId` (six hex digits), hands it over through `provide`, and deletes

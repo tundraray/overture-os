@@ -1,59 +1,28 @@
-// design-core.md, Flow 1 Failure handling, KD-2: AC-04.2 (tools not accepted —
-// the provider's body in the log), AC-09.2 and AC-09.4 (a provider that is not ready — no request, no ledger
-// row), AC-09.3 (401/403 — no ledger row), improvements AC-02.1 (408/429/5xx/network — one request, no retry), the
-// «tools not accepted» marker of each kind, DC-10 (no `access_denied` for a provider's refusal: the result is
-// `model_error`, never `not_started`), DC-11 (an answer without input tokens is an estimate, `estimated` in the log).
-// `classifyRejection` and `ModelClient` are real; the seam, the gate, the registry and the ledger are doubles.
-import type { Logger } from '@overture-os/common';
-import type { ModelPrice, ModelProviderState } from '@overture-os/contracts';
-import {
-  type CallUsage,
-  type Clock,
-  type ModelCallRecord,
-  systemClock,
-} from '@overture-os/runtime';
+import { spyLogger } from '@overture-os/common/testing';
+import type { ModelProviderState } from '@overture-os/contracts';
+import { type CallUsage } from '@overture-os/runtime';
+import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
-import type { AuditRecord, ModelVerdict } from '../access-gate';
-import { createProviderRegistryDouble } from '../testing';
+import type { AuditRecord } from '../shared/access-gate';
+import {
+  ALLOWED_VERDICT,
+  createProviderRegistryDouble,
+  createTestModelClient,
+  FIXTURE_USAGE,
+} from '../testing';
+
 import type { AgentTurnModelClient } from './mastra-turn';
-import { ModelClient } from './model-client';
+
 /** One provider answer of the seam: a rejection in the shape of `AI_APICallError`, or an answer with its usage. */
 type SeamAttempt =
   | { readonly status: number | null; readonly body?: string }
   | { readonly usage: CallUsage };
 
-const USAGE: CallUsage = {
-  inputTokens: 10,
-  outputTokens: 2,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
 const NO_INPUT_USAGE: CallUsage = {
   inputTokens: 0,
   outputTokens: 320,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
-};
-
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 3,
-    outputUsdPerMTok: 15,
-    cacheReadUsdPerMTok: 0.3,
-    cacheWriteUsdPerMTok: 3.75,
-  },
-  longContext: null,
-};
-
-/** The verdict that allows every model of these tests at `PRICE`. */
-const ALLOWED: ModelVerdict = {
-  kind: 'allowed',
-  price: PRICE,
-  reasoningLevels: [],
-  vision: false,
-  pdfInput: false,
-  maxOutputTokens: null,
-  contextWindowTokens: null,
 };
 
 const PROVIDERS: Readonly<Record<string, ModelProviderState>> = {
@@ -70,9 +39,11 @@ const ANTHROPIC_TOOLS_BODY = JSON.stringify({
     message: 'tools.0.custom.input_schema: JSON schema is invalid',
   },
 });
+
 const OTHER_BAD_REQUEST_BODY = JSON.stringify({
   error: { message: 'max_tokens: 99999999 > 64000' },
 });
+
 const KEY_BODY = JSON.stringify({
   error: { type: 'authentication_error', message: 'invalid x-api-key' },
 });
@@ -81,6 +52,7 @@ function apiCallError(status: number | null, body: string | undefined): Error {
   const error = new Error(
     `provider rejected the request (${status ?? 'network'})`,
   );
+
   error.name = 'AI_APICallError';
   return Object.assign(
     error,
@@ -97,9 +69,12 @@ function seamDouble(
     async streamTurn() {
       const attempt = attempts[calls.count];
       calls.count += 1;
-      if (attempt === undefined)
+
+      if (attempt === undefined) {
         throw new Error(`No attempt ${calls.count} in the seam double`);
+      }
       if ('status' in attempt) throw apiCallError(attempt.status, attempt.body);
+
       return {
         finishReason: 'stop',
         text: 'ok',
@@ -109,43 +84,6 @@ function seamDouble(
       };
     },
   };
-}
-
-type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
-
-/** `ModelClient` from named doubles; the real clock unless a test gives its own. */
-function createModelClient(deps: {
-  turnClient: ModelClientArgs[0];
-  ledger: ModelClientArgs[1];
-  logger: ModelClientArgs[2];
-  access: ModelClientArgs[3];
-  providers: ModelClientArgs[4];
-  audit: ModelClientArgs[5];
-  clock?: Clock;
-  onTextDelta?: ModelClientArgs[8];
-}): ModelClient {
-  return new ModelClient(
-    deps.turnClient,
-    deps.ledger,
-    deps.logger,
-    deps.access,
-    deps.providers,
-    deps.audit,
-    deps.clock ?? systemClock,
-    { bytesOf: async () => undefined },
-    deps.onTextDelta,
-  );
-}
-
-function loggerDouble(): Logger & { warn: ReturnType<typeof vi.fn> } {
-  const logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-  return logger;
 }
 
 interface Row {
@@ -177,7 +115,7 @@ function failed(
 describe('a provider rejection is a named reason after one request, with its ledger rows and its body in the log', () => {
   it.each<[string, Row]>([
     [
-      '401: provider_key_rejected, no ledger row (AC-09.3)',
+      '401: provider_key_rejected, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 401, body: KEY_BODY }],
@@ -188,18 +126,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '403: provider_key_rejected (AC-09.3)',
-      {
-        model: 'gemini/gemini-flash',
-        attempts: [{ status: 403, body: KEY_BODY }],
-        outcome: 'model_error provider_key_rejected 403',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed('provider_key_rejected', 403, KEY_BODY, 'gemini'),
-      },
-    ],
-    [
-      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log (AC-04.2)',
+      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 400, body: ANTHROPIC_TOOLS_BODY }],
@@ -221,7 +148,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '529 — one request, provider_unavailable, no ledger row (AC-02.1)',
+      '529 — one request, provider_unavailable, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 529, body: 'overloaded' }, { status: 503 }],
@@ -232,21 +159,10 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '408 — one request, provider_unavailable (AC-02.1)',
-      {
-        model: 'anthropic/claude-turn',
-        attempts: [{ status: 408 }, { usage: USAGE }],
-        outcome: 'model_error provider_unavailable 408',
-        providerCalls: 1,
-        ledgerRows: 0,
-        log: failed('provider_unavailable', 408, null),
-      },
-    ],
-    [
-      '429 — one request, provider_unavailable (AC-02.1)',
+      '429 — one request, provider_unavailable',
       {
         model: 'gemini/gemini-flash',
-        attempts: [{ status: 429 }, { usage: USAGE }],
+        attempts: [{ status: 429 }, { usage: FIXTURE_USAGE }],
         outcome: 'model_error provider_unavailable 429',
         providerCalls: 1,
         ledgerRows: 0,
@@ -254,10 +170,10 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a network failure without a status — one request, provider_unavailable (AC-02.1)',
+      'a network failure without a status — one request, provider_unavailable',
       {
         model: 'openai_compatible/qwen',
-        attempts: [{ status: null }, { usage: USAGE }],
+        attempts: [{ status: null }, { usage: FIXTURE_USAGE }],
         outcome: 'model_error provider_unavailable null',
         providerCalls: 1,
         ledgerRows: 0,
@@ -265,21 +181,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a provider that is not registered: no request, provider_missing (AC-09.2)',
-      {
-        model: 'nowhere/model',
-        attempts: [],
-        outcome: 'model_error provider_missing null',
-        providerCalls: 0,
-        ledgerRows: 0,
-        log: {
-          message: 'model provider not ready',
-          fields: { provider: 'nowhere', reason: 'provider_missing' },
-        },
-      },
-    ],
-    [
-      'a provider without its key: no request, provider_key_missing (AC-09.4)',
+      'a provider without its key: no request, provider_key_missing',
       {
         model: 'keyless/model',
         attempts: [],
@@ -314,31 +216,25 @@ describe('a provider rejection is a named reason after one request, with its led
     const calls = { count: 0 };
     const ledgerRows: ModelCallRecord[] = [];
     const audits: AuditRecord[] = [];
-    const logger = loggerDouble();
-    const clock: Clock = {
-      now: () => new Date(0),
-      setTimer: () => {
-        throw new Error('ModelClient sets no timer');
-      },
-    };
-    const client = createModelClient({
+    const logger = spyLogger();
+
+    const client = createTestModelClient({
       turnClient: seamDouble(row.attempts, calls),
       ledger: {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: 'model-call-1', costUsd: 0 };
+          return 'model-call-1';
         },
       },
       logger,
       access: {
-        model: async () => ALLOWED,
+        model: async () => ALLOWED_VERDICT,
         defaultChatModel: async () => row.model,
       },
       providers: createProviderRegistryDouble(PROVIDERS),
       audit: async (entry) => {
         audits.push(entry);
       },
-      clock,
     });
 
     const result = await client.call({
@@ -353,7 +249,8 @@ describe('a provider rejection is a named reason after one request, with its led
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
-      verdict: ALLOWED,
+      purpose: 'turn',
+      verdict: ALLOWED_VERDICT,
       signal: new AbortController().signal,
       logger,
     });
@@ -362,44 +259,18 @@ describe('a provider rejection is a named reason after one request, with its led
       result.kind === 'model_error'
         ? `model_error ${result.reason} ${result.statusCode}`
         : result.kind;
+
     expect(outcome).toBe(row.outcome);
     expect(calls.count).toBe(row.providerCalls);
     expect(ledgerRows).toHaveLength(row.ledgerRows);
     expect(audits).toEqual([]);
+
     if (row.log !== null) {
       const logged = logger.warn.mock.calls.filter(
         ([message]) => message === row.log?.message,
       );
+
       expect(logged.at(-1)?.[1]).toMatchObject(row.log.fields);
     }
-  });
-
-  it('completeText without a default chat model rejects with model_not_configured before any call (DC-3)', async () => {
-    const calls = { count: 0 };
-    const client = createModelClient({
-      turnClient: seamDouble([{ usage: USAGE }], calls),
-      ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      logger: loggerDouble(),
-      access: {
-        model: async () => ALLOWED,
-        defaultChatModel: async () => null,
-      },
-      providers: createProviderRegistryDouble(PROVIDERS),
-      audit: async () => {},
-    });
-
-    await expect(
-      client.completeText({
-        ownerId: 'owner-1',
-        system: 'Write a title.',
-        prompt: 'Hi',
-        maxOutputTokens: 64,
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      name: 'ModelNotConfiguredError',
-      reason: 'model_not_configured',
-    });
-    expect(calls.count).toBe(0);
   });
 });

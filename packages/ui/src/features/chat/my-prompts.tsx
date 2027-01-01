@@ -1,42 +1,46 @@
 'use client';
 
-import { STAR_ICON_CLASS } from '../../message-actions';
-import { Button } from '../../button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import { Skeleton } from '../../skeleton';
+import { SearchIcon, StarIcon } from 'lucide-react';
 import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '../../use-debounced-value';
-import { MarkedTextView } from '../../marked-text';
-import { Segments } from '../../segments';
-import { ComposerActionRow } from '../../composer-add-menu';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
-import { describeApiError } from '@overture-os/client';
-import {
-  useEffect,
-  useEffectEvent,
   useId,
   useRef,
   useState,
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import type { PromptHistoryRow } from '@overture-os/contracts';
-import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { usePagedResource, type PagedResource } from '../../use-resource';
-import { formatListTime } from '../../formats';
+import { describeApiError } from '@overture-os/client';
+import type { PromptHistoryRow } from '@overture-os/contracts';
+
+import {
+  Button,
+  ComposerActionRow,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  MarkedTextView,
+  Segments,
+  Skeleton,
+  STAR_ICON_CLASS,
+} from '../../elements';
+import {
+  cn,
+  formatListTime,
+  useDebouncedValue,
+  useLoadOnView,
+  useLogger,
+  usePagedResource,
+  USER_SEARCH_DELAY_MS,
+  type PagedResource,
+} from '../../lib';
+import { useConversationName, useShellServices } from '../../lib/shell';
 
 /**
- * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
- * server; a chosen row's text goes to the composer. The body mounts with the open dialog, so each open starts on
- * «All conversations» with an empty search.
+ * «Мои промпты»: the user's sent texts, starred first, searched by the server; a chosen row's text goes to the
+ * composer. The body mounts with the open dialog, so each open starts on «All conversations» with an empty search.
  */
 
 type Scope = 'all' | 'thread';
@@ -46,7 +50,7 @@ const SCOPES: readonly Scope[] = ['all', 'thread'];
 /** Marks a row's button: ↑/↓ move between these, ↓ from the search field goes to the first. */
 const ROW_ATTRIBUTE = 'data-prompt-row';
 
-/** How much of the text starts a row's accessible name (my-prompts.md, Accessibility «Список»). */
+/** How much of the text starts a row's accessible name. */
 const ROW_NAME_TEXT_MAX = 80;
 
 export function MyPromptsAction({ onClick }: { onClick: () => void }) {
@@ -71,9 +75,12 @@ export function insertPrompt(
     field instanceof HTMLTextAreaElement
       ? [field.selectionStart, field.selectionEnd]
       : [current.length, current.length];
+
   setText(current.slice(0, start) + text + current.slice(end));
+
   requestAnimationFrame(() => {
     if (!(field instanceof HTMLTextAreaElement)) return;
+
     field.focus();
     field.setSelectionRange(start + text.length, start + text.length);
   });
@@ -86,7 +93,7 @@ type MyPromptsDialogProps = {
   threadId: string | null;
   /** A row was chosen: its text, as sent. The dialog closes itself. */
   onChoose: (text: string) => void;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 
@@ -140,6 +147,7 @@ function PromptsBody({
   const [scope, setScope] = useState<Scope>('all');
   const q = useDebouncedValue(typed.trim(), USER_SEARCH_DELAY_MS);
   const scopedThread = scope === 'thread' ? (threadId ?? undefined) : undefined;
+
   const list = usePagedResource(
     async (cursor) => {
       const page = await apiClient.listPrompts({
@@ -147,31 +155,38 @@ function PromptsBody({
         threadId: scopedThread,
         cursor: cursor ?? undefined,
       });
+
       return { items: page.prompts, nextCursor: page.nextCursor };
     },
     `${scopedThread ?? ''}:${q}`,
     'web-prompts',
-    useReadErrors(),
   );
+
   const listRef = useRef<HTMLDivElement>(null);
+
   const rows = (): HTMLElement[] => [
     ...(listRef.current?.querySelectorAll<HTMLElement>(`[${ROW_ATTRIBUTE}]`) ??
       []),
   ];
 
-  // my-prompts.md, Accessibility «Клавиатура»: ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
+  // ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'ArrowDown') return;
+
     const first = rows()[0];
     if (first === undefined) return;
+
     event.preventDefault();
     first.focus();
   };
+
   const onListKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+
     const all = rows();
-    const at = all.findIndex((row) => row === event.target);
+    const at = all.indexOf(event.target as HTMLElement);
     if (at === -1) return;
+
     event.preventDefault();
     const next = at + (event.key === 'ArrowDown' ? 1 : -1);
     if (next < 0) searchRef.current?.focus();
@@ -234,7 +249,7 @@ function PromptsList({
   onChoose: (text: string) => void;
 }) {
   const t = useTranslations('chat.prompts');
-  if (list.status === 'loading')
+  if (list.status === 'loading') {
     return (
       <div className="flex flex-col gap-0.5" aria-busy>
         {[0, 1, 2].map((index) => (
@@ -242,7 +257,8 @@ function PromptsList({
         ))}
       </div>
     );
-  if (list.status === 'error')
+  }
+  if (list.status === 'error') {
     return (
       <div
         role="status"
@@ -254,7 +270,8 @@ function PromptsList({
         </Button>
       </div>
     );
-  if (list.items.length === 0)
+  }
+  if (list.items.length === 0) {
     return searched ? (
       <p
         role="status"
@@ -269,6 +286,7 @@ function PromptsList({
         <p className="text-muted-foreground">{t('emptyHint')}</p>
       </div>
     );
+  }
 
   const starred = list.items.filter((row) => row.starred);
   const sent = list.items.filter((row) => !row.starred);
@@ -292,6 +310,7 @@ function PromptGroup({
 }) {
   const id = useId();
   if (rows.length === 0) return null;
+
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
       <span id={id} className="text-muted-foreground text-caption font-medium">
@@ -314,6 +333,7 @@ function PromptGroup({
 function useSetStar() {
   const { apiClient } = useShellServices();
   const logger = useLogger();
+
   return async (
     { threadId, seq }: PromptHistoryRow,
     starred: boolean,
@@ -330,14 +350,15 @@ function useSetStar() {
         seq,
         starred,
       });
+
       throw error;
     }
   };
 }
 
 /**
- * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next search
- * or open (my-prompts.md, States); a refused one turns back and says so under the row.
+ * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next
+ * search or open; a refused one turns back and says so under the row.
  */
 function PromptRow({
   row,
@@ -348,29 +369,35 @@ function PromptRow({
 }) {
   const t = useTranslations('chat.prompts');
   const tStar = useTranslations('chat.star');
-  const tShell = useTranslations('shell');
+  const conversationName = useConversationName();
   const format = useFormatter();
   const setStar = useSetStar();
   const [starred, setStarred] = useState(row.starred);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const title =
-    row.threadTitle === '' ? tShell('thread.untitled') : row.threadTitle;
+
+  const title = conversationName({
+    id: row.threadId,
+    title: row.threadTitle,
+  });
+
   const time = formatListTime(format, row.sentAt);
   // The list shows the text on its lines' room: line breaks as spaces, one character each, so the marks stay in place.
-  const flat = row.text.replace(/[\r\n]/g, ' ');
+  const flat = row.text.replaceAll(/[\r\n]/g, ' ');
 
   const toggle = async (): Promise<void> => {
     const next = !starred;
     setStarred(next);
     setFailed(false);
     setSaving(true);
+
     try {
       await setStar(row, next);
     } catch {
       setStarred(!next);
       setFailed(true);
     }
+
     setSaving(false);
   };
 
@@ -418,24 +445,10 @@ function PromptRow({
   );
 }
 
-/** «Loading…» at the end of the list: once it comes into view the next page is read; a failure offers «Try again». */
+/** The end of the list while there is a next page: «Loading…», or «Try again» after a failure. */
 function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
   const t = useTranslations('chat.prompts');
-  const ref = useRef<HTMLParagraphElement>(null);
-  const loadOnView = useEffectEvent(() => list.loadMore());
-  const failed = list.loadMoreError !== undefined;
-
-  useEffect(() => {
-    const line = ref.current;
-    if (line === null || failed) return;
-    const observer = new IntersectionObserver((records) => {
-      if (records.some((record) => record.isIntersecting)) loadOnView();
-    });
-    observer.observe(line);
-    return () => observer.disconnect();
-  }, [failed]);
-
-  if (failed)
+  if (list.loadMoreError !== undefined) {
     return (
       <div
         role="status"
@@ -447,6 +460,15 @@ function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
         </Button>
       </div>
     );
+  }
+
+  return <LoadingRow onView={list.loadMore} />;
+}
+
+/** «Loading…»: once it comes into view the next page is read. */
+function LoadingRow({ onView }: { onView: () => void }) {
+  const t = useTranslations('chat.prompts');
+  const ref = useLoadOnView<HTMLParagraphElement>(onView);
   return (
     <p ref={ref} className="text-muted-foreground py-2 text-center text-ui">
       {t('loading')}

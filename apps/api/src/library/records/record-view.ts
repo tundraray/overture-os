@@ -1,3 +1,4 @@
+import { type RecordHeader, type ResolvedRecord } from '@overture-os/agents';
 import {
   ALL_SERVERS,
   contentParts,
@@ -9,26 +10,33 @@ import {
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { type RecordHeader, type ResolvedRecord } from '@overture-os/agents';
+
 import type { LibraryRecord } from '../library.types';
+
 import {
-  type CompositionView,
-  type PluginParts,
   pluginComposition,
   pluginMissingRights,
+  type CompositionView,
+  type PluginParts,
 } from './plugin-composition';
-import { inPlugin, isMine, isPersonalOf, leadsPlugin } from './plugin-rules';
+import {
+  inPlugin,
+  isMine,
+  isPersonalOf,
+  isShipped,
+  isSystem,
+  leadsPlugin,
+} from './plugin-rules';
 
 /**
- * How a stored record is shown (design-library.md, `RecordSummary`, `RecordDetail`,
- * KD-7): the answer of each route and operation, and the sample of an audit event.
+ * How a stored record is shown: the answer of each route and operation, and the sample of an audit event.
  */
 
 /** Who looks and with what rights; read once per operation. */
 export interface ViewContext {
   readonly viewerId: string;
   readonly isAdmin: boolean;
-  /** The right to lead plugins (plugins KD-7). */
+  /** The right to lead plugins. */
   readonly managePlugins: boolean;
   /** Roles the viewer is in now. */
   readonly roleIds: readonly string[];
@@ -56,7 +64,7 @@ export function recordSummary(
 
 /**
  * `connectedSkills` — the skills of an agent's list as its page names them; a skill and a plugin have none. The
- * one who leads a plugin gets its draft on its page (plugins KD-4).
+ * one who leads a plugin gets its draft on its page.
  */
 export function recordDetail(
   record: LibraryRecord,
@@ -65,10 +73,21 @@ export function recordDetail(
   plugin: PluginParts | null,
 ): RecordDetail {
   const fields = viewFields(record, context, plugin, 'draft');
-  const { body } = record;
+  const body = shownBody(record);
   return isStartable(body)
     ? { ...fields, ...body, connectedSkills }
     : { ...fields, ...body };
+}
+
+/**
+ * The content of a record as any reader gets it: an app of a shipped plugin without its functions, whose code only the
+ * server's runner reads.
+ */
+export function shownBody(record: LibraryRecord): RecordBody {
+  const { body } = record;
+  return body.kind === 'app' && isShipped(record)
+    ? { kind: 'app', content: { ...body.content, functions: [] } }
+    : body;
 }
 
 /** The record has at least one holder: `shared` of a header. */
@@ -80,14 +99,17 @@ export function hasHolders({
   );
 }
 
-/** The name a list gives a plugin's record, `plugin:name` (plugins KD-3); any other record keeps its own. */
-function listedName(record: LibraryRecord): string {
+/** The name a list gives a plugin's record, `plugin:name`; any other record keeps its own. */
+export function listedName(record: {
+  readonly name: string;
+  readonly plugin: { readonly name: string } | null;
+}): string {
   return record.plugin === null
     ? record.name
     : `${record.plugin.name}:${record.name}`;
 }
 
-/** The viewer leads the plugin the record is or belongs to (KD-7). */
+/** The viewer leads the plugin the record is or belongs to. */
 function leads(record: LibraryRecord, context: ViewContext): boolean {
   return (
     inPlugin(record) &&
@@ -102,7 +124,10 @@ function leads(record: LibraryRecord, context: ViewContext): boolean {
   );
 }
 
-/** A row of `listVisible`: no content; `shared` — the record has at least one holder. */
+/**
+ * A row of `listVisible`: no content but the actions of a shipped plugin's app; `shared` — the record has at least one
+ * holder.
+ */
 export function recordHeader(
   record: LibraryRecord,
   viewerId: string,
@@ -122,7 +147,7 @@ export function resolvedRecord(
 }
 
 /**
- * The before or after sample of an audit event (KD-7): kind, name, owner, version, the switch, the holders by
+ * The before or after sample of an audit event: kind, name, owner, version, the switch, the holders by
  * id and what the action adds — for a copy the original's id, for an enablement its new value. Never the
  * description or the content.
  */
@@ -147,6 +172,7 @@ function headerFields(
   record: LibraryRecord,
   viewerId: string | null,
 ): Omit<RecordHeader, 'kind'> {
+  const { body, plugin } = record;
   return {
     id: record.id,
     name: listedName(record),
@@ -158,13 +184,21 @@ function headerFields(
     mine: viewerId !== null && isMine(record, viewerId),
     shared: hasHolders(record),
     offerInChat: record.offerInChat,
+    ...(body.kind === 'app' && plugin !== null && plugin.key !== null
+      ? {
+          pluginActions: {
+            key: plugin.key,
+            pluginName: plugin.name,
+            actions: body.content.actions,
+          },
+        }
+      : {}),
   };
 }
 
 /**
- * The fields of a row and a page (plugins design-plugins.md): the one who leads a plugin
- * sees its records under their own names, anyone else under `plugin:name`. `view` — what the one who leads a plugin
- * gets of its composition; anyone else gets the release.
+ * The fields of a row and a page: the one who leads a plugin sees its records under their own names, anyone else under
+ * `plugin:name`. `view` — what the one who leads a plugin gets of its composition; anyone else gets the release.
  */
 function viewFields(
   record: LibraryRecord,
@@ -174,7 +208,7 @@ function viewFields(
 ): ViewFields {
   const leader = leads(record, context);
   const personal = isPersonalOf(record, context.viewerId);
-  const system = context.isAdmin && record.ownerId === null;
+  const system = context.isAdmin && isSystem(record);
   const canEdit = personal || leader || system;
   return {
     id: record.id,
@@ -205,14 +239,17 @@ function pluginFields(
   plugin: PluginParts | null,
   view: CompositionView,
 ): Pick<ViewFields, 'enabled' | 'composition' | 'missingRights'> {
-  if (record.body.kind !== 'plugin')
+  if (record.body.kind !== 'plugin') {
     return {
       enabled: null,
       composition: null,
       missingRights: missingRights(record.body, context),
     };
-  if (plugin === null)
+  }
+  if (plugin === null) {
     throw new Error(`plugin ${record.id} is shown without its composition`);
+  }
+
   const release = record.body.content;
   return {
     // Read through the panel condition only by an administrator it is not listed for: not on for him.
@@ -228,8 +265,8 @@ function pluginFields(
 }
 
 /**
- * Whoever may change the record and the panel see the audience whole; anyone else only the roles they are in,
- * without `everyone` and `users` (a plugin's holder: plugins design-plugins.md).
+ * Whoever may change the record and the panel see the audience whole; anyone else only the roles they are in, without
+ * `everyone` and `users` (a plugin's holder).
  */
 function audienceOf(
   record: LibraryRecord,
@@ -237,12 +274,15 @@ function audienceOf(
   canEdit: boolean,
 ): RecordAudience {
   const viewerRoles = new Set(context.roleIds);
+
   const roles = record.holders.roles.map((role) => ({
     ...role,
     member: viewerRoles.has(role.id),
   }));
+
   const whole = canEdit || context.scope === 'panel';
   if (!whole) return { roles: roles.filter((role) => role.member) };
+
   return {
     everyone: record.holders.everyone,
     roles,
@@ -258,9 +298,11 @@ function missingRights(body: RecordBody, context: ViewContext): MissingRight[] {
     const servers = part.servers.filter(
       (server) => server !== ALL_SERVERS && !usable.has(server),
     );
-    // A `null` model lacks nothing here: the start checks the default chat model (KD-5).
+
+    // A `null` model lacks nothing here: the start checks the default chat model.
     const model =
       part.model === null || allowed.has(part.model) ? null : part.model;
+
     return servers.length > 0 || model !== null
       ? [{ subagent: part.subagent, servers, model }]
       : [];

@@ -173,23 +173,42 @@
     "title": "Личная инструкция",
     "args": { "text": "Текст" }
   },
-  "list_schedules": { "title": "Список расписаний", "args": {} },
-  "manage_schedule": {
-    "title": "Расписание",
+  "list_work": { "title": "Обзор дел", "args": {} },
+  "read_work": {
+    "title": "Дело",
+    "args": { "link": "Дело" }
+  },
+  "message_conversation": {
+    "title": "Сообщение в чат",
+    "args": { "link": "Чат", "message": "Сообщение" }
+  },
+  "stop_conversation": {
+    "title": "Остановка чата",
+    "args": { "link": "Чат" }
+  },
+  "follow_conversation": {
+    "title": "Слежение за чатом",
+    "args": { "link": "Чат", "follow": "Следить" }
+  },
+  "manage_activity": {
+    "title": "Дело ассистента",
     "args": {
       "action": "Действие",
-      "scheduleId": "Расписание",
-      "name": "Название",
-      "instruction": "Инструкция",
-      "agentId": "Агент",
+      "activity": "Дело",
+      "title": "Название",
+      "goal": "Цель",
+      "entry": "Запись",
+      "status": "Статус",
+      "links": "Ссылки",
       "rule": "Когда",
-      "target": "Ответ",
-      "timeZone": "Часовой пояс"
+      "endDate": "До",
+      "timeZone": "Часовой пояс",
+      "paused": "На паузе"
     }
   },
   "list_tasks": {
     "title": "Список задач",
-    "args": { "status": "Статус", "label": "Метка" }
+    "args": { "state": "Состояние", "q": "Поиск" }
   },
   "manage_task": {
     "title": "Задача",
@@ -197,17 +216,12 @@
       "action": "Действие",
       "taskId": "Задача",
       "title": "Название",
-      "description": "Описание",
-      "parentId": "Родительская задача",
-      "status": "Статус",
-      "priority": "Приоритет",
-      "dueDate": "Срок",
-      "addLabels": "Добавить метки",
-      "removeLabels": "Снять метки",
-      "comment": "Комментарий",
-      "forward": "Передать агенту",
+      "instruction": "Инструкция",
       "agentId": "Агент",
-      "note": "Уточнение"
+      "rule": "Когда",
+      "endDate": "До",
+      "timeZone": "Часовой пояс",
+      "chat": "Чат"
     }
   },
   "read_file": {
@@ -222,5 +236,122 @@
     "title": "Запустить тренера",
     "args": { "description": "Задача", "files": "Файлы" }
   },
-  "present": { "title": "Визуальный отчёт", "args": {} }
+  "past_tasks": {
+    "title": "Посмотреть прошлые задачи",
+    "args": { "profile": "Показать ход работы" }
+  },
+  "read_past_task": {
+    "title": "Прочитать прошлую задачу",
+    "args": { "conversation": "Запуск" }
+  },
+  "read_past_document": {
+    "title": "Прочитать документ прошлой задачи",
+    "args": { "conversation": "Запуск", "document": "Документ" }
+  },
+  "agent_memory": { "title": "Посмотреть память агента", "args": {} },
+  "agent_definition": { "title": "Посмотреть устройство агента", "args": {} },
+  "propose_version": {
+    "title": "Предложить версию",
+    "args": {
+      "from": "На основе версии",
+      "hypothesis": "Гипотеза",
+      "prompt": "Инструкция",
+      "model": "Модель",
+      "servers": "Системы",
+      "maxTurns": "Предел шагов",
+      "scripts": "Скрипты",
+      "procedures": "Процедуры",
+      "skills": "Скиллы",
+      "draftSkills": "Новые скиллы",
+      "newSubagents": "Новые сабагенты",
+      "removeSubagents": "Убрать сабагентов",
+      "subagentPrompts": "Инструкции сабагентов",
+      "subagentModels": "Модели сабагентов",
+      "subagentServers": "Системы сабагентов"
+    }
+  },
+  "check_versions": {
+    "title": "Проверить версии",
+    "args": {
+      "versions": "Версии",
+      "compareWith": "Сравнить с версией",
+      "tasks": "Задачи"
+    }
+  },
+  "list_models": { "title": "Посмотреть модели", "args": {} },
+  "activate_version": {
+    "title": "Включить версию",
+    "args": { "version": "Версия" }
+  },
+  "library_overview": { "title": "Посмотреть библиотеку", "args": {} },
+  "offer_agent": {
+    "title": "Предложить готового агента",
+    "args": { "agentId": "Агент", "why": "Почему подходит" }
+  },
+  "propose_plan": {
+    "title": "Предложить план",
+    "args": {
+      "name": "Имя",
+      "description": "Описание",
+      "servers": "Системы",
+      "tests": "Тесты"
+    }
+  },
+  "create_agent": {
+    "title": "Создать агента",
+    "args": {
+      "name": "Имя",
+      "description": "Описание",
+      "prompt": "Инструкция",
+      "servers": "Системы",
+      "subagents": "Сабагенты"
+    }
+  },
+  "present": { "title": "Визуальный отчёт", "args": {} },
+  "plugin__project_folder__find_files": {
+    "title": "Найти файлы",
+    "args": { "pattern": "Маска пути", "text": "Искомый текст" }
+  },
+  "plugin__project_folder__read_file": {
+    "title": "Прочитать файл",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__write_file": {
+    "title": "Записать файл",
+    "args": {
+      "path": "Файл",
+      "replace": "Заменяемый текст",
+      "text": "Новый текст"
+    }
+  },
+  "plugin__project_folder__run_program": {
+    "title": "Запустить программу",
+    "args": { "command": "Команда" }
+  },
+  "plugin__project_folder__add_file": {
+    "title": "Добавить файл в чат",
+    "args": { "path": "Файл" }
+  },
+  "plugin__project_folder__list_changes": {
+    "title": "Список изменений",
+    "args": {}
+  },
+  "cli_command": {
+    "title": "Команда",
+    "args": { "command": "Команда", "reason": "Зачем" }
+  },
+  "cli_read": { "title": "Чтение файла", "args": { "path": "Файл" } },
+  "cli_search": {
+    "title": "Поиск",
+    "args": { "query": "Запрос", "path": "Путь" }
+  },
+  "cli_web": { "title": "Веб", "args": { "query": "Запрос", "url": "Адрес" } },
+  "cli_edit": { "title": "Правка файла", "args": {} },
+  "cli_tasks": { "title": "Список дел", "args": {} },
+  "cli_mcp": { "title": "MCP", "args": {} },
+  "cli_plan": { "title": "План", "args": {} },
+  "cli_question": { "title": "Вопрос", "args": {} },
+  "cli_agent": { "title": "Сабагент", "args": { "task": "Задача" } },
+  "cli_notice": { "title": "Событие", "args": {} },
+  "cli_other": { "title": "Событие", "args": {} }
 }

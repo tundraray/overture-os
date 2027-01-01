@@ -1,10 +1,5 @@
 'use client';
 
-import { Button } from '../../button';
-import { Checkbox } from '../../checkbox';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { evaluate } from '@openuidev/lang-core';
 import {
   useDataSources,
@@ -13,16 +8,21 @@ import {
   type DataSources,
   type ParseResult,
 } from '@openuidev/react-lang';
+import { useState } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   AppStoreDataSchema,
   type AppComponentProps,
   type AppStoreData,
   type AppStoreRecord,
 } from '@overture-os/contracts';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
+
+import { Button, Checkbox, ConfirmDialog, FormError } from '../../elements';
+import { useShellServices } from '../../lib/shell';
+
+import { isActionPlan, mutationOf, useNotSavedText } from './app-controls';
 import { useAppScreen } from './app-screen-context';
-import { isActionPlan, useNotSavedText } from './app-controls';
 import { failedCall, isFailure, type CallFailure } from './call-outcome';
 
 /** What a row's write does: the operation and data come from the program, the record's id from the row. */
@@ -40,29 +40,34 @@ function rowWriteOf(
   sources: DataSources | null,
 ): RowWrite | null {
   if (!isActionPlan(action)) return null;
-  const step = action.steps.find(
-    (candidate) => candidate.type === 'run' && candidate.refType === 'mutation',
+
+  const mutation = mutationOf(
+    action.steps.find(
+      (candidate) =>
+        candidate.type === 'run' && candidate.refType === 'mutation',
+    ),
+    program,
   );
-  const mutation =
-    step?.type === 'run'
-      ? program?.mutationStatements.find(
-          (statement) => statement.statementId === step.statementId,
-        )
-      : undefined;
+
   if (mutation?.toolAST == null) return null;
+
   const context = {
     getState: (name: string) => sources?.state[name],
     resolveRef: (name: string) => sources?.queries[name]?.data ?? null,
   };
+
   const tool = evaluate(mutation.toolAST, context);
   if (tool === 'store_delete') return { operation: 'store_delete' };
   if (tool !== 'store_update' || mutation.argsAST === null) return null;
+
   const args = evaluate(mutation.argsAST, context);
+
   const data = AppStoreDataSchema.safeParse(
     typeof args === 'object' && args !== null && 'data' in args
       ? args.data
       : undefined,
   );
+
   return data.success ? { operation: 'store_update', data: data.data } : null;
 }
 
@@ -84,6 +89,7 @@ function useRowWrites(collection: string): {
     write: async (id, change) => {
       // A row is drawn only with its data, which the preview never has.
       if (client === null) throw new Error('A row is written in the preview');
+
       try {
         await client.callTool({
           name: change.operation,
@@ -97,6 +103,7 @@ function useRowWrites(collection: string): {
         // The app gone for the viewer turns the whole screen, not the row.
         return isFailure(outcome) ? outcome : null;
       }
+
       announcer
         .getState()
         .announce(
@@ -104,6 +111,7 @@ function useRowWrites(collection: string): {
             ? 'apps.control.deleted'
             : 'apps.control.saved',
         );
+
       const listing = Object.entries(sources?.queries ?? {}).flatMap(
         ([statementId, query]) =>
           query.toolName === 'store_list' &&
@@ -114,6 +122,7 @@ function useRowWrites(collection: string): {
             ? [{ type: 'run' as const, statementId, refType: 'query' as const }]
             : [],
       );
+
       await triggerAction('', undefined, { steps: listing });
       return null;
     },
@@ -130,6 +139,7 @@ class RowWriteError extends Error {
 /** A record's field as one column of its row: text as it is, any other value as its JSON. */
 function cellText(value: unknown): string {
   if (value == null) return '';
+
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
@@ -157,8 +167,10 @@ function RecordRow({
   const [toggled, setToggled] = useState<boolean | null>(null);
   const cells = columns.map((column) => cellText(row[column]));
   const text = cells.join(' · ');
+
   const name =
     cells.find((cell) => cell.trim() !== '') ?? t('record', { id: row.id });
+
   const stored = check === undefined ? false : row[check] === true;
   if (toggled !== null && toggled === stored) setToggled(null);
 
@@ -181,6 +193,7 @@ function RecordRow({
             disabled={writes.disabled || busy}
             onCheckedChange={(next) => {
               setToggled(next);
+
               void run({
                 operation: 'store_update',
                 data: { [check]: next },
@@ -240,6 +253,7 @@ function RecordRow({
           const failed = await writes.write(row.id, {
             operation: 'store_delete',
           });
+
           if (failed !== null) throw new RowWriteError(failed);
         }}
         renderError={(cause) =>
@@ -265,10 +279,12 @@ export function RecordRows({
   const { program } = useAppScreen();
   const sources = useDataSources();
   const writes = useRowWrites(props.collection);
+
   const buttons = (props.actions ?? []).map(({ label, action }) => ({
     label,
     change: rowWriteOf(action, program, sources),
   }));
+
   return (
     <ul className="divide-border divide-y">
       {props.rows.map((row) => (

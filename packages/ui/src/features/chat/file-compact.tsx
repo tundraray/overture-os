@@ -1,21 +1,23 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import type { FileSummary } from '@overture-os/contracts';
 
 import { feedThreadIdOf } from '@overture-os/client';
-import { fileExtension, fileKindIcon } from '../../conversation-file';
-import { formatFileSize } from '../../formats';
+import type { FileSummary } from '@overture-os/contracts';
+
+import { fileExtension, fileKindIcon } from '../../elements';
+import { formatFileSize } from '../../lib';
+
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';
-import { useThreadFiles } from './files-tab';
+import { isFileGone, useThreadFiles } from './files-tab';
 import { useOpenFile } from './open-file';
 
 /**
- * The file an agent saved, in the feed (compact-card.md, «Файл»; conversation-files CF-07): its kind icon, name and
+ * The file an agent saved, in the feed: its kind icon, name and
  * «{size} · {EXTENSION}», and «Скачать» from the feed's conversation; an image, a PDF or a text also gets «Открыть»,
- * which opens it by its kind (file-preview FP-02). It stands right after the call that saved the file (chat-aui-model
- * KD-5) and opens the file itself. A file deleted since — the conversation's list lacks it — says so and does nothing.
+ * which opens it by its kind. It stands right after the call that saved the file and opens the file itself. A file
+ * deleted since — the conversation's list lacks it — says so and does nothing.
  */
 export function FileCompact({ file }: { file: FileSummary }) {
   const t = useTranslations('chat.files.card');
@@ -25,16 +27,18 @@ export function FileCompact({ file }: { file: FileSummary }) {
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   const size = formatFileSize(tFormats, file.size);
   const extension = fileExtension(file.name);
+
   const line =
     extension === ''
       ? t('lineNoExtension', { size })
       : t('line', { size, extension: extension.toUpperCase() });
+
   const Icon = fileKindIcon(file.name);
   const files = useThreadFiles(threadId);
-  const gone =
-    threadId !== null &&
-    files.data?.files.every((one) => one.id !== file.id) === true;
-  if (threadId === null || gone)
+
+  const gone = threadId !== null && isFileGone(files.data, file.id);
+
+  if (threadId === null || gone) {
     return (
       <CompactCard
         Icon={Icon}
@@ -44,6 +48,8 @@ export function FileCompact({ file }: { file: FileSummary }) {
         onOpen={null}
       />
     );
+  }
+
   const route = routeOf(file);
   return route === 'download' ? (
     <CompactCard Icon={Icon} name={file.name} line={line} download={file} />

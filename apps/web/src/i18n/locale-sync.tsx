@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { logger } from '@/lib/logger';
+
 import type { CurrentUserStore } from '@overture-os/client';
 
+import { logger } from '@/lib/logger';
+
 /**
- * DC-3: the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET
+ * the page was drawn from a stale `aos_locale` (the choice changed on another device). `GET
  * /api/auth/me` has already set the fresh cookie, so once the user is read and the choice differs from
- * the page language, the server tree is redrawn — once per shell mount (KD-3). Only that first read
+ * the page language, the server tree is redrawn — once per shell mount. Only that first read
  * decides: a later change of the store is the language section's own save, which refreshes by itself.
  */
 export function LocaleSync({ currentUser }: { currentUser: CurrentUserStore }) {
@@ -25,12 +27,15 @@ export function LocaleSync({ currentUser }: { currentUser: CurrentUserStore }) {
 
   useEffect(() => {
     if (decided.current || user === null) return;
+
     decided.current = true;
     if (user.language === null || user.language === locale) return;
+
     logger.info('locale: profile choice differs from the page, refreshing', {
       page: locale,
       chosen: user.language,
     });
+
     router.refresh();
   }, [user, locale, router]);
 

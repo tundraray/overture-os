@@ -1,0 +1,199 @@
+'use client';
+
+import { BrainIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
+import type { MemoryRecordView } from '@overture-os/contracts';
+
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  FormError,
+  resourceTableState,
+  StateBadge,
+} from '../elements';
+import {
+  cn,
+  failedText,
+  formatDay,
+  useLogger,
+  useRecordDialog,
+  type Resource,
+} from '../lib';
+
+import {
+  MemoryHistoryDialog,
+  type MemoryHistoryFunctions,
+} from './memory-history-dialog';
+
+const DELETE_EVENT = 'memory: record delete';
+
+export type MemoryTableProps = MemoryHistoryFunctions & {
+  /** The hidden caption and Loading's `status` text. */
+  caption: string;
+  memory: Resource<{ records: MemoryRecordView[] }>;
+  /** The screen's empty state. */
+  empty: { title: string; description?: string };
+  /** One `DELETE` of the record; it answers 204 also when the record is gone. */
+  remove: (memoryId: string) => Promise<void>;
+};
+
+/**
+ * Memory records in the server's order (newest change first) as expandable rows; the text is React text only. A record
+ * the agent deleted stays, muted and marked "Deleted"; expanded it says so and opens its history. "Delete" in the row
+ * menu confirms, then the re-read takes the row away and `DataTable` moves focus to the next row's menu; a refusal
+ * stays in the open confirmation. Logs carry ids only, never a record's description or text.
+ */
+export function MemoryTable({
+  caption,
+  memory,
+  empty,
+  remove,
+  history,
+  revert,
+  author,
+}: MemoryTableProps) {
+  const t = useTranslations('library');
+  const tErrors = useTranslations('errors');
+  const format = useFormatter();
+  const logger = useLogger();
+  const deleting = useRecordDialog<MemoryRecordView>();
+  const reading = useRecordDialog<string>();
+
+  async function confirmDelete(record: MemoryRecordView): Promise<void> {
+    const started = performance.now();
+
+    const fields = () => ({
+      memoryId: record.id,
+      durationMs: Math.round(performance.now() - started),
+    });
+
+    try {
+      await remove(record.id);
+      logger.info(DELETE_EVENT, { ...fields(), outcome: 'ok' });
+      toast.success(t('memory.deleted'));
+      memory.reload();
+    } catch (error) {
+      if (isApiRequestError(error)) {
+        logger.warn(`${DELETE_EVENT}: refused`, {
+          ...fields(),
+          ...describeApiError(error),
+        });
+      } else {
+        logger.error(`${DELETE_EVENT}: failed`, { ...fields(), error });
+      }
+
+      throw error;
+    }
+  }
+
+  const state = resourceTableState(memory, t('memory.loadFailed'), (data) => ({
+    rows: data.records.map((record) => ({
+      key: record.id,
+      name: record.description,
+      cells: [
+        // Below 640 px the badge goes under the description, which then keeps the cell's whole width.
+        <span
+          key="record"
+          className="flex min-w-0 items-center gap-x-2 gap-y-0.5 max-sm:flex-wrap"
+        >
+          <span
+            className={cn(
+              'block truncate',
+              record.deleted && 'text-muted-foreground',
+            )}
+            title={record.description}
+          >
+            {record.description}
+          </span>
+          {record.deleted && (
+            <StateBadge state="off">{t('memory.deletedBadge')}</StateBadge>
+          )}
+        </span>,
+        formatDay(format, record.updatedAt),
+      ],
+      text: record.deleted ? (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground">
+          {t('memory.deletedText')}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => reading.show(record.id)}
+          >
+            {t('memory.history')}
+          </Button>
+        </span>
+      ) : (
+        record.text
+      ),
+      actions: [
+        {
+          label: t('memory.history'),
+          onSelect: () => reading.show(record.id),
+        },
+        {
+          label: t('memory.delete'),
+          onSelect: () => deleting.show(record),
+        },
+      ],
+    })),
+    empty: { Icon: BrainIcon, ...empty },
+  }));
+
+  const deleted = deleting.record;
+  const historyOf = reading.record;
+
+  return (
+    <>
+      <DataTable
+        caption={caption}
+        columns={[
+          // 160 px leaves a 360 px screen no room for the date and the «⋯» beside the record.
+          { header: t('memory.columns.record'), narrow: true },
+          { header: t('memory.columns.changed') },
+        ]}
+        state={state}
+        actionsAs="menu"
+      />
+      {deleted !== null && (
+        <ConfirmDialog
+          open={deleting.open}
+          onOpenChange={deleting.onOpenChange}
+          title={t('memory.deleteDialog.title')}
+          body={t('memory.deleteDialog.body', {
+            description: deleted.description,
+          })}
+          confirmLabel={t('memory.delete')}
+          onConfirm={() => confirmDelete(deleted)}
+          renderError={(cause) => (
+            <FormError>{failedText(tErrors, 'delete', cause)}</FormError>
+          )}
+        />
+      )}
+      {historyOf !== null && (
+        <MemoryHistoryDialog
+          key={historyOf}
+          memoryId={historyOf}
+          open={reading.open}
+          onOpenChange={reading.onOpenChange}
+          history={history}
+          revert={revert}
+          author={author}
+          onReverted={memory.reload}
+          finalFocus={() => rowMenu(historyOf)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The «⋯» button of a record's row: focus returns there when its history closes. */
+function rowMenu(memoryId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `tr[data-row-key="${CSS.escape(memoryId)}"] [aria-haspopup="menu"]`,
+  );
+}

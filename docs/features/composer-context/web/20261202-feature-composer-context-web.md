@@ -43,7 +43,7 @@ temporary: true
 - DD KD-3 (первые два абзаца и абзац о цитате), C3 «web — действия с выделением» и абзац под ним, §Risks «Портал панели внутри корня сообщения» — implements
 - DD DC-1, DC-2
 - uxrd.md SQ-01 (вариант «Основная беседа», кнопка «В поле сообщения»), SQ-02, MC-1, Accessibility «Фокус», «Объявления», «Клавиатура без мыши» — reproduce exactly
-- `docs/design-system/components/selection-actions.md` — reproduce exactly: анатомия, оба варианта, состояния, доступность
+- `apps/storybook/src/feed/selection-actions.stories.tsx` — reproduce exactly: анатомия, оба варианта, состояния, доступность
 
 #### Work Items
 - [x] 1. Действия с выделением — один компонент из `ToMainChatPopover` с вариантом по месту. Вариант «Боковой чат» ведёт себя как сегодня: «В основной чат», «Отправлено», строка отказа. Портал панели стоит в корне сообщения сразу после его текста — covers KD-3, DS selection-actions
@@ -86,7 +86,7 @@ temporary: true
 - DD KD-3 (абзацы о «Спросить в стороне» и о цитате кнопки action bar), KD-4, C3 «web — действия с выделением» — implements
 - DD DC-3
 - uxrd.md SQ-01 («Спросить в стороне»), SQ-03, SQ-04, Error Flows «Ветку не сделать» — reproduce exactly: условия кнопки, стиль блока цитаты
-- `docs/design-system/components/selection-actions.md` — состав кнопок по месту
+- `apps/storybook/src/feed/selection-actions.stories.tsx` — состав кнопок по месту
 
 #### Work Items
 - [x] 1. Вариант «Основная беседа» показывает «Спросить в стороне» при тех же условиях, что кнопка action bar ответа: ответ главного агента без вызовов инструментов, и беседу можно ответвить. Во вложенной ленте агента и в сообщении сотрудника — только «В поле сообщения» — covers DC-3, AC-06.2, SQ-01
@@ -175,7 +175,7 @@ temporary: true
 - DD DC-4, DC-7
 - `design-server.md` §Contract Definitions: `POST /api/threads/:threadId/messages`, `GET /api/mentions`, «Ссылка упоминания», «Вариант упоминания», «Пределы» — consumes; имена полей — reproduce exactly
 - uxrd.md MN-01, MN-02 (поле сообщения), MC-3, MC-4, Accessibility «Порядок Tab», «Фокус» — reproduce exactly
-- `docs/design-system/components/mention.md` (вариант «В поле», строки списка) и `record-label.md`, вариант «Чип» — reproduce exactly
+- `apps/storybook/src/feed/mention.stories.tsx` (вариант «В поле», строки списка) и `record-label.stories.tsx`, вариант «Чип» — reproduce exactly
 
 #### Work Items
 - [x] 1. Список после `@` — один список: агенты отбираются синхронно, как сегодня, а беседы, документы и задачи читает `useResource` по тексту после паузы `USER_SEARCH_DELAY_MS` и текущей беседе. Ответ на устаревший текст отброшен. Группы, пояснения строк, «Ищем…», строка ошибки, «Ничего не нашлось» — по MN-01 и MC-3; ошибка читается заново при следующем вводе. Список не выше 320 px; ↑ и ↓ идут через группы, Enter и Tab выбирают, Esc закрывает — covers AC-07.1, KD-2, MN-01
@@ -220,7 +220,7 @@ temporary: true
 - DD DC-5, DC-6
 - `design-server.md` §Contract Definitions: `GET …/history` (`mentions`, `unavailableMentions`), `POST …/fork` (`edit.mentions`), «Упоминание» — consumes
 - uxrd.md MN-03, MN-02 (поле правки), Alternative Flows «Ветка и правка с упоминаниями», MC-4 — reproduce exactly
-- `docs/design-system/components/mention.md`, вариант «В сообщении», состояние «Недоступно» — reproduce exactly
+- `apps/storybook/src/feed/mention.stories.tsx`, вариант «В сообщении», состояние «Недоступно» — reproduce exactly
 
 #### Work Items
 - [x] 1. Сообщение ленты несёт упоминания записи `task` или `user_message` и ждущего сообщения сотрудника, каждое с признаком «сейчас недоступно» по `unavailableMentions`. Оптимистичная запись показывает пилюли из поля, пока беседа не перечитана — covers Flow 1, DC-6
@@ -265,11 +265,11 @@ temporary: true
 - DD DC-8
 - `design-server.md` §Contract Definitions: `GET /api/prompts`, `PUT|DELETE …/messages/:seq/star`, `GET …/history` (`starredSeqs`), «Строка истории» — consumes; размер страницы, порядок, поля — reproduce exactly
 - uxrd.md PM-01 («Мои промпты»), PH-01, PH-02, MC-2, MC-6, MC-7, Accessibility «Фокус» — reproduce exactly
-- `docs/design-system/components/my-prompts.md` — reproduce exactly: ширина, группы, строки, звёздочки, клавиши, состояния; `bottom-sheet.md` — уже 768 px
+- `apps/storybook/src/feed/my-prompts.stories.tsx` — reproduce exactly: ширина, группы, строки, звёздочки, клавиши, состояния; `bottom-sheet.stories.tsx` — уже 768 px
 
 #### Work Items
 - [x] 1. В меню «+» сразу после «Приложить файлы» стоит «Мои промпты» с пояснением MC-2 — в каждом поле с меню «+», в том числе в новой беседе. Пункт открывает окно и фокус в поле не переводит — covers PM-01, MC-2
-- [x] 2. Окно «Мои промпты» по `my-prompts.md`, шириной из DS. Список читает `usePagedResource` по тексту поиска после паузы 300 ms и месту поиска; следующую страницу — при прокрутке к концу. Сегменты «Все беседы» и «Эта беседа» — только в беседе с сообщениями, при открытии выбран первый; в новой беседе `threadId` не передаётся. Состояния загрузки, пустого списка, «Ничего не нашлось» и ошибки с «Повторить» — по MC-7 — covers AC-08.1, KD-7, PH-01
+- [x] 2. Окно «Мои промпты» по `my-prompts.stories.tsx`, шириной из DS. Список читает `usePagedResource` по тексту поиска после паузы 300 ms и месту поиска; следующую страницу — при прокрутке к концу. Сегменты «Все беседы» и «Эта беседа» — только в беседе с сообщениями, при открытии выбран первый; в новой беседе `threadId` не передаётся. Состояния загрузки, пустого списка, «Ничего не нашлось» и ошибки с «Повторить» — по MC-7 — covers AC-08.1, KD-7, PH-01
 - [x] 3. Найденные слова строки — отметки `marks` сервера, нарисованные той же отрисовкой, что совпадение поиска по беседам; своей подсветки на клиенте нет — covers KD-7, AC-04.2
 - [x] 4. Выбор строки вставляет только её текст на место выделения поля в момент выбора: в пустое поле — весь текст. Окно закрывается, фокус в поле, курсор после вставленного, объявление MC-7. Чип, пилюли и плитки поля не меняются — covers AC-08.2, AC-08.3, DC-8
 - [x] 5. Звёздочка строки окна ставит и снимает избранное теми же маршрутами по `threadId` и `seq` строки. При ошибке под строкой — строка ошибки MC-7, строка остаётся на месте до следующего поиска — covers AC-08.4, PH-01
@@ -315,7 +315,7 @@ temporary: true
 - DD DC-13, DC-14, DC-15
 - `design-server.md` §Contract Definitions: `POST …/delayed`, `POST …/delayed/:delayedId/send`, `DELETE …/delayed/:delayedId`, `GET …/history` (`delayed`), «Отложенное сообщение», «Ошибки» — consumes; коды и значения `refusal` — reproduce exactly
 - uxrd.md PM-01 («Отправить позже»), LT-01, LT-02, LT-03, Error Flows (отложенное), MC-2, MC-8, MC-9, Accessibility «Фокус», «Объявления» — reproduce exactly
-- `docs/design-system/components/message-queue.md`, вариант «Отложено» и «Область над композером»; `schedule-rule.md`, «Только дата и время»; `bottom-sheet.md` — reproduce exactly
+- `apps/storybook/src/feed/message-queue.stories.tsx`, вариант «Отложено» и «Область над композером»; `schedule-rule.stories.tsx`, «Только дата и время»; `bottom-sheet.stories.tsx` — reproduce exactly
 
 #### Work Items
 - [x] 1. `threadsApiClient` откладывает, отправляет сейчас и удаляет отложенное сообщение. Тело отложенного сообщения несёт `mentions` и `files`, только когда они не пусты. Функция области переводит `refusal` и коды ошибок создания в тексты MC-9 по DC-14; `DELAYED_NOT_FOUND` строки ошибки не даёт (DC-15) — covers DD §Building-block «Текст отказа», DC-14, DC-15

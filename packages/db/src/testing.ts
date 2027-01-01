@@ -5,9 +5,17 @@ import type { TestProject } from 'vitest/node';
 import { createDatabase, type DatabaseConnection } from './database';
 import { applyMigrations } from './migrate';
 
+export type { Database } from './database';
+export { DATABASE } from './db.tokens';
+export {
+  insertTestPlugin,
+  removeTestPlugin,
+  type TestPlugin,
+} from './testing-plugin';
+
 /**
  * Test support of the Postgres suites of every package (`@overture-os/db/testing`): the database address, a
- * test-unique user, the Vitest global setups and the polling wait. The child processes of the tests load
+ * test-unique user, a shipped plugin, the Vitest global setups and the polling wait. The child processes of the tests load
  * this file under plain `tsx`, outside Vitest: it imports nothing of Vitest but types.
  */
 
@@ -24,33 +32,38 @@ const SETTLE_POLL_MS = 25;
 /**
  * `DATABASE_URL` of the tests, from the process environment only: a test never falls back to the developer's
  * `apps/api/.env`, so an unset address cannot point a suite at the development database. The only place in the
- * tests that reads it (ADR-0004: settings reach `src` as parameters).
+ * tests that reads it (settings reach `src` as parameters).
  */
 export function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
-  if (!url)
+  if (!url) {
     throw new Error(
       'DATABASE_URL is not set: export the address of a test database before running a Postgres suite',
     );
+  }
+
   return url;
 }
 
 /**
  * A fresh, test-unique user: inserts an `identity_users` row with a unique email and login over a short
- * connection and returns its id, so an owner column's foreign key accepts it (data-model design-schema.md KD-4).
+ * connection and returns its id, so an owner column's foreign key accepts it.
  * Rows of one test never meet another test's.
  */
 export async function newUser(): Promise<string> {
   const unique = `e2e-${randomUUID()}`;
+
   const database = createDatabase({
     connectionString: databaseUrl(),
     poolMax: 1,
   });
+
   try {
     const { rows } = await database.pool.query<{ id: string }>(
       'insert into app.identity_users (email, login) values ($1, $2) returning id',
       [`${unique}@test.local`, unique],
     );
+
     return rows[0].id;
   } finally {
     await database.close();
@@ -81,11 +94,13 @@ export function migrateForRun(
     await migrate();
     const runId = randomBytes(3).toString('hex');
     project.provide('mcpRunId', runId);
+
     return async () => {
       const database = createDatabase({
         connectionString: databaseUrl(),
         poolMax: 1,
       });
+
       try {
         await removeRunRows(database.pool, `%-t${runId}`);
       } finally {
@@ -105,18 +120,22 @@ export async function waitFor<T>(
   what: string,
   timeoutMs = 30_000,
 ): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+  // A suite may have set the system time, which stands still then.
+  const deadline = performance.now() + timeoutMs;
   let value = await read();
+
   while (!done(value)) {
-    if (Date.now() >= deadline) {
+    if (performance.now() >= deadline) {
       throw new Error(
         `Timed out after ${timeoutMs} ms waiting for ${what}; last: ${JSON.stringify(
           value instanceof Map ? [...value] : value,
         )}`,
       );
     }
+
     await delay(SETTLE_POLL_MS);
     value = await read();
   }
+
   return value;
 }

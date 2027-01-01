@@ -1,19 +1,20 @@
 import * as Sentry from '@sentry/nestjs';
+
 import {
   consoleSink,
   createLogger,
   rememberSecret,
   sentrySink,
-  type LogLevel,
   type Logger,
+  type LogLevel,
 } from '@overture-os/common';
 
 const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error'];
 
 /**
- * Builds the one application logger: console and Sentry sinks, the settings' secrets redacted
- * (design-runtime.md, KD-6, Security «Sensitive Data Handling»). Model provider keys live in the
- * database; the process's secret memory redacts them (model-providers KD-7). An invalid `LOG_LEVEL`
+ * Builds the one application logger: console and Sentry sinks, the settings' secrets redacted. Model provider keys
+ * live in the
+ * database; the process's secret memory redacts them. An invalid `LOG_LEVEL`
  * stops the start.
  */
 export function createAppLogger(env: NodeJS.ProcessEnv): Logger {
@@ -26,12 +27,14 @@ export function createAppLogger(env: NodeJS.ProcessEnv): Logger {
 
 function readLogLevel(value: string | undefined): LogLevel {
   if (!value) return 'debug';
+
   const level = LOG_LEVELS.find((candidate) => candidate === value);
   if (!level) {
     throw new Error(
       `LOG_LEVEL must be one of ${LOG_LEVELS.join(', ')}, got "${value}"`,
     );
   }
+
   return level;
 }
 
@@ -43,7 +46,9 @@ function collectSecrets(env: NodeJS.ProcessEnv): string[] {
 /** The password of the connection string, as written and decoded; nothing when the URL has none. */
 function databasePassword(databaseUrl: string | undefined): string[] {
   if (!databaseUrl || !URL.canParse(databaseUrl)) return [];
+
   const { password } = new URL(databaseUrl);
   if (!password) return [];
+
   return [password, decodeURIComponent(password)];
 }

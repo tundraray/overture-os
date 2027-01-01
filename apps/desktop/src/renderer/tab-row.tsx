@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   ArchiveIcon,
   BellIcon,
@@ -6,8 +5,10 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   ARCHIVE_PATH,
   isConversationShown,
@@ -25,9 +26,11 @@ import {
   TabsList,
   TabsTrigger,
   TooltipIconButton,
+  useConversationName,
   useShellServices,
   useThreadTitles,
 } from '@overture-os/ui';
+
 import { NEW_CHAT_PATH, type WindowTab, type WindowTabs } from './window-tabs';
 
 const PAGE_ICONS: Partial<Record<string, LucideIcon>> = {
@@ -43,25 +46,30 @@ function useTabNames(): (tab: WindowTab) => string {
   const t = useTranslations('shell');
   const tCentre = useTranslations('notificationCentre');
   const titles = useThreadTitles();
+  const conversationName = useConversationName();
   const { status } = useShellServices();
   const shown = useStore(status);
   const [known, setKnown] = useState(titles);
-  if ([...titles].some(([id, title]) => known.get(id) !== title))
+  if ([...titles].some(([id, title]) => known.get(id) !== title)) {
     setKnown(new Map([...known, ...titles]));
+  }
+
   return ({ address, name }) => {
     const path = pathOf(address);
     const route = parseShellRoute(path);
     const section = sectionOf(route);
-    if (section !== undefined)
+    if (section !== undefined) {
       return route.kind === 'project' && !isProjectShown(shown, route.projectId)
         ? t('notice.projectNotFound.title')
         : (name ?? t(section.label));
+    }
     if (path === NEW_CHAT_PATH) return t('sidebar.newChat');
     if (path === ARCHIVE_PATH) return t('page.archive');
     if (path === NOTIFICATIONS_PATH) return tCentre('title');
+
     const threadId = threadIdOf(path) ?? '';
     return isConversationShown(shown, threadId)
-      ? known.get(threadId) || t('thread.untitled')
+      ? conversationName({ id: threadId, title: known.get(threadId) })
       : t('notice.notFound.title');
   };
 }
@@ -79,9 +87,11 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
     const list = listRef.current;
     const tab = selectedRef.current;
     if (list === null || tab === null) return;
+
     const observer = new ResizeObserver(() =>
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     );
+
     observer.observe(list);
     observer.observe(tab);
     return () => observer.disconnect();
@@ -90,12 +100,14 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
   const close = (key: string): void => {
     const go = (): void => {
       tabs.close(key);
+
       requestAnimationFrame(() =>
         selectedRef.current
           ?.querySelector<HTMLElement>('[role="tab"]')
           ?.focus(),
       );
     };
+
     if (key === active) leaveThenGo(leaveGuard, go);
     else go();
   };
@@ -118,10 +130,12 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
           const { key } = tab;
           const path = pathOf(tab.address);
           const name = nameOf(tab);
+
           const Icon =
             sectionOf(parseShellRoute(path))?.Icon ??
             PAGE_ICONS[path] ??
             MessageSquareIcon;
+
           const closeLabel = t('close', { title: name });
           return (
             <div

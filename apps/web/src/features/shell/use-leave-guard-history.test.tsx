@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import {
   isHeld,
   leaveThenGo,
   SCREEN_EDIT,
-  ShellServicesContext,
   useAppPlatform,
   type AppPlatform,
   type ShellServices,
 } from '@overture-os/ui';
-import { act, renderHook, waitFor } from '@/test/render';
+import { ShellServicesContext } from '@overture-os/ui/testing';
+
 import { TestIntlProvider } from '@/test/intl';
+import { act, renderHook, waitFor } from '@/test/render';
+
 import { createWebShellServices } from './create-web-shell-services';
 import { useLeaveGuardHistory } from './use-leave-guard-history';
 import { WebAppPlatform } from './web-app-platform';
@@ -21,10 +24,12 @@ type LeaveGuard = ShellServices['leaveGuard'];
 const router = vi.hoisted(() => {
   const START_MS = 20;
   let start: ReturnType<typeof setTimeout> | undefined;
+
   const later = (write: () => void) => {
     clearTimeout(start);
     start = setTimeout(write, START_MS);
   };
+
   return {
     cancel: () => clearTimeout(start),
     push: (address: string) =>
@@ -33,10 +38,12 @@ const router = vi.hoisted(() => {
       later(() => window.history.replaceState({ __NA: true }, '', address)),
   };
 });
+
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => router,
 }));
+
 vi.mock('@/i18n/locale-sync', () => ({ LocaleSync: () => null }));
 
 /** Ends the wait of `back`. Its listener is added before the shell's, which stops the event while a change is held. */
@@ -66,6 +73,7 @@ function editAt(from: string) {
   window.addEventListener('popstate', onStep, true);
   const services = createWebShellServices();
   const { leaveGuard } = services;
+
   const { result } = renderHook(
     () => {
       useLeaveGuardHistory();
@@ -81,6 +89,7 @@ function editAt(from: string) {
       ),
     },
   );
+
   act(() => leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: 'Draft' }));
   return { leaveGuard, platform: result };
 }

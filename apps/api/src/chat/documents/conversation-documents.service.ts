@@ -1,8 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { ConversationOperations } from '@overture-os/agents';
 import type { ThreadDocumentsView } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
+
 import { ownedRoot } from '../threads/owned-root';
+
 import { toDocumentSummary } from './document-view';
 
 /** The list of the documents of a conversation's runs, for its owner. */

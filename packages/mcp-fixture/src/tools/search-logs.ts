@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import { pageOf } from '../cursor';
+
 import { defineTool } from './fixture-tool';
 import {
   LogQueryShape,
@@ -41,6 +43,7 @@ export const searchLogsTool = defineTool({
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       records: page.items,

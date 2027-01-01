@@ -1,5 +1,5 @@
-import { type SQL, sql } from 'drizzle-orm';
-import { type AnyPgColumn, customType, timestamp } from 'drizzle-orm/pg-core';
+import { sql, type SQL } from 'drizzle-orm';
+import { customType, timestamp, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 export const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -24,13 +24,17 @@ export const storableText = (text: string): string =>
  */
 export function holdsNul(value: unknown): boolean {
   const pending = [value];
+
   while (pending.length > 0) {
     const next = pending.pop();
     if (typeof next === 'string' && next.includes('\u0000')) return true;
-    if (typeof next === 'object' && next !== null)
-      for (const [key, nested] of Object.entries(next))
+    if (typeof next === 'object' && next !== null) {
+      for (const [key, nested] of Object.entries(next)) {
         pending.push(key, nested);
+      }
+    }
   }
+
   return false;
 }
 
@@ -50,10 +54,11 @@ export const externalText = customType<{ data: string; driverData: string }>({
  * `sql` parameter cast to `jsonb` goes through it: no column type cleans that one.
  */
 export const storableJson = (value: unknown): string =>
-  JSON.stringify(value).replace(
+  JSON.stringify(value).replaceAll(
     /\\(?:u0000|(ud[89a-f][0-9a-f]{2})|.)/g,
     (escape, loneSurrogate?: string) => {
       if (loneSurrogate !== undefined) return '\uFFFD';
+
       return escape === '\\u0000' ? '' : escape;
     },
   );
@@ -76,13 +81,13 @@ export const isWithin = (column: AnyPgColumn, min: number, max: number): SQL =>
   sql`${column} between ${sql.raw(String(min))} and ${sql.raw(String(max))}`;
 
 /**
- * The text a search reads: its first 100 000 characters (conversation-search KD-3). The limit is a SQL
+ * The text a search reads: its first 100 000 characters. The limit is a SQL
  * literal, not a parameter, so a query reads the same expression its index is built on.
  */
 export const searchedText = (text: AnyPgColumn | SQL): SQL =>
   sql`left(${text}, 100000)`;
 
-/** The text search configuration of every search index and query (KD-2), as a SQL literal. */
+/** The text search configuration of every search index and query, as a SQL literal. */
 export const SEARCH_CONFIG = sql.raw(`'russian'::regconfig`);
 
 /** The words of a searched text; every search index and query is built on this one expression. */

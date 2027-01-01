@@ -2,53 +2,56 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { SessionTaskView, ThreadSummary } from '@overture-os/contracts';
-import type { PanelTab, PanelTabKind } from '@overture-os/client';
+
+import {
+  waitingDecisions,
+  type FeedState,
+  type PanelTab,
+  type PanelTabKind,
+} from '@overture-os/client';
 import {
   threadPath,
-  type FeedState,
-  waitingDecisions,
-} from '@overture-os/client';
-import { ForksOverview } from '../../../conversation-forks';
+  type SessionTaskView,
+  type ThreadSummary,
+} from '@overture-os/contracts';
+
 import {
-  AgentsWidget,
-  WaitingWidget,
-  DocumentsWidget,
-  FilesWidget,
-  DelayedWidget,
-} from '../../../conversation-overview';
-import {
-  SchedulesWidget,
-  useThreadSchedules,
-} from '../../schedules/schedules-widget';
-import { TaskWidget } from '../../tracker/task-widget';
-import { ConversationMeterLine } from '../../../conversation-meter';
-import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
-import {
+  ConversationMeterLine,
+  ForksOverview,
   grantedToolItems,
   itemsOfResource,
   itemsOfView,
   OverviewWidget,
+  PANEL_BESIDE_QUERY,
+  PlanCompact,
   PREVIEW_ITEMS,
   widgetHidden,
   type WidgetItems,
-} from '../../../overview-widget';
-import { PlanCompact } from '../../../plan';
-import { orderAgents, withNested } from '../../../agent-tree';
-import { ShellLink } from '../../../shell-link';
+} from '../../../elements';
+import { planTodos, useShellServices } from '../../../lib/shell';
+import {
+  AgentsWidget,
+  DelayedWidget,
+  DocumentsWidget,
+  FilesWidget,
+  orderAgents,
+  PANEL_TAB_ICON,
+  ShellLink,
+  WaitingWidget,
+  withNested,
+} from '../../../shared';
 import { FileOpenTarget } from '../../chat/conversation-file';
-import { useThreadFiles } from '../../chat/files-tab';
 import {
   useFeedRetry,
   useFeedSelector,
-  useOpenTab,
   useOpenAgent,
+  useOpenTab,
 } from '../../chat/feed/feed-context';
-import { usePlanTodos } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useThreadFiles } from '../../chat/files-tab';
+import { TaskWidget, userTasksOf } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
+
 import { GrantedToolsWidget } from './granted-tools-widget';
-import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';
 
 const TASKS_VIEW: PanelTab = { kind: 'tasks' };
@@ -77,12 +80,14 @@ export function OverviewTab({
   views: readonly PanelTab[];
 }) {
   const { threadId } = data;
-  if (threadId === null)
+  if (threadId === null) {
     return (
       <OverviewColumn>
         <OverviewEmpty />
       </OverviewColumn>
     );
+  }
+
   return <ThreadOverview threadId={threadId} data={data} views={views} />;
 }
 
@@ -107,9 +112,11 @@ function ThreadOverview({
   const view = useFeedSelector(selectThreadView, null);
   const failed = useFeedSelector(selectReadFailed, false);
   const read = { view, failed, ...useFeedRetry() };
+
   const fromView = <T,>(
     itemsOf: (view: ThreadView) => readonly T[],
   ): WidgetItems<T> => itemsOfView(read, itemsOf);
+
   const waiting = fromView(waitingDecisions);
   const { feedTargets } = useShellServices();
   const closeShelf = useCloseShelf();
@@ -117,36 +124,37 @@ function ThreadOverview({
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
-  const schedules = useThreadSchedules(threadId);
   const delayed = fromView((thread) => thread.delayed);
-  // The task's title and the forks' count come with the view; their widgets read the rest while they stand.
-  const task = fromView((thread) =>
-    thread.trackerTask === null ? [] : [thread.trackerTask],
-  );
+  // The view names the tasks and counts the forks; their widgets read the rest while they stand.
+  const trackerTasks = fromView(userTasksOf);
+
   const forkCount = fromView(({ thread }) =>
     thread.forkCount === 0 ? [] : [thread.forkCount],
   );
+
   const granted = grantedToolItems(read);
   const offered = new Set<PanelTabKind>(views.map((tab) => tab.kind));
+
   const empty = [
     waiting,
     agents,
     tasks,
     documents,
     files,
-    schedules,
     delayed,
-    task,
+    trackerTasks,
     forkCount,
     granted,
   ].every(widgetHidden);
+
   return (
     <OverviewColumn>
       <WaitingWidget
         widget={waiting}
-        rootAgentId={view?.chat.rootAgentId ?? null}
+        view={view}
         reveal={(decisionId) => {
           closeShelf();
+
           feedTargets.open({
             kind: 'decision',
             source: { kind: 'thread', threadId },
@@ -170,13 +178,14 @@ function ThreadOverview({
           </FileOpenTarget>
         )}
       />
-      <SchedulesWidget widget={schedules} />
       <DelayedWidget widget={delayed} />
-      <TaskWidget widget={task} />
+      <TaskWidget widget={trackerTasks} openerId={view?.trackerTask?.id} />
       <ForksWidget widget={forkCount} threadId={threadId} />
       <GrantedToolsWidget key={threadId} widget={granted} />
       {empty && <OverviewEmpty />}
-      <ConversationMeterLine chat={view?.chat ?? null} />
+      {view?.chat.cli == null && (
+        <ConversationMeterLine chat={view?.chat ?? null} />
+      )}
     </OverviewColumn>
   );
 }
@@ -188,6 +197,7 @@ function useOpenView(
 ): ((button: HTMLElement) => void) | null {
   const openTab = useOpenTab(tab.kind);
   if (!offered || openTab === null) return null;
+
   return (button) => openTab(tab, button);
 }
 
@@ -196,9 +206,14 @@ function useOpenView(
  */
 function useCloseShelf(): () => void {
   const { panel } = useShellServices();
+
   return () => {
-    if (panel.getState().open && !window.matchMedia(PANEL_BESIDE_QUERY).matches)
+    if (
+      panel.getState().open &&
+      !window.matchMedia(PANEL_BESIDE_QUERY).matches
+    ) {
       panel.toggle();
+    }
   };
 }
 
@@ -212,7 +227,6 @@ function PlanWidget({
 }) {
   const t = useTranslations('shell.panel.overview');
   const tViews = useTranslations('shell.panel.views');
-  const planTodos = usePlanTodos();
   return (
     <OverviewWidget
       Icon={PANEL_TAB_ICON.tasks}
@@ -247,8 +261,10 @@ function ForksWidget({
   threadId: string;
 }) {
   if (widget.status !== 'ready') return <ForksFrame widget={widget} />;
+
   const [forkCount] = widget.items;
   if (forkCount === undefined) return null;
+
   return <ForksRead threadId={threadId} forkCount={forkCount} />;
 }
 

@@ -1,36 +1,42 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LoaderCircleIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { describeApiError, userApi } from '@overture-os/client';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { useSidebar } from '../../sidebar';
-import { Button } from '../../button';
-import { DialogPopup } from '../../dialog';
-import { cn } from '../../utils';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { deviceLine, useBrowserTraits } from '../account/device-line';
+
+import { Button, DialogPopup, useSidebar } from '../../elements';
+import { cn, useAppPlatform, useLogger } from '../../lib';
+import {
+  useShellActions,
+  useShellServices,
+  type TourStepName,
+} from '../../lib/shell';
+import {
+  useDeviceLine,
+  useDeviceLineText,
+  type DeviceLine,
+} from '../account/device-line';
+
 import { useShellDialog } from './shell-actions-provider';
 import { TOUR_STEPS, tourOpensItself, visibleAnchor } from './tour-steps';
 
 /** Frames a step's element may be missing before the tour moves on: a re-render may replace it for a moment. */
 const MISSING_FRAMES = 10;
-/** tour-hint.md: the card's width, its gap to the cutout, the cutout's padding and the card's distance to the window's edge. */
+/** The card's width, its gap to the cutout, the cutout's padding and the card's distance to the window's edge. */
 const CARD_WIDTH = 320;
 const CARD_GAP = 12;
 const CUTOUT_PAD = 4;
 const EDGE = 8;
 
 /**
- * KD-2, KD-6: mounted once in the shell. It opens the tour by itself once per load for a user the rule admits,
- * only while no shell window is open, else after it closes (Invariants 1, 2); the palette opens it through `openTour`.
- * The first close of a tour that opened by itself marks it in the store at once and saves it; a failed save is logged
- * and the tour opens again only after a reload (Invariant 3, DC-4). A tour from the palette sends nothing (DC-3).
+ * Mounted once in the shell. It opens the tour by itself once per load for a user the rule admits, only while no shell
+ * window is open, else after it closes; the palette opens it through `openTour`. The first close of a tour that opened
+ * by itself marks it in the store at once and saves it; a failed save is logged and the tour opens again only after a
+ * reload. A tour from the palette sends nothing.
  */
 export function Tour() {
   const logger = useLogger();
@@ -51,6 +57,7 @@ export function Tour() {
       waiting.current = tourOpensItself(user);
     }
     if (!waiting.current || dialog !== null) return;
+
     waiting.current = false;
     auto.current = true;
     logger.info('tour: opened by itself', { userId: user.id });
@@ -62,8 +69,10 @@ export function Tour() {
   const close = (): void => {
     closeShellDialog();
     if (!auto.current) return;
+
     auto.current = false;
     currentUser.setTourDone();
+
     userApi.saveTourDone().then(
       () => logger.info('tour: done saved'),
       (error: unknown) =>
@@ -78,9 +87,9 @@ export function Tour() {
 type AskState = 'idle' | 'asking' | 'answered' | 'refused';
 
 /**
- * TO-01, TO-02: the darkened screen with the step's element in a cutout and the card beside it. The steps are those
- * whose elements are on screen when the tour opens, which the counter counts (D-23); a step whose element is gone is
- * skipped, and with none left the tour closes as after "Done".
+ * The darkened screen with the step's element in a cutout and the card beside it. The steps are those whose elements
+ * are on screen when the tour opens, which the counter counts; a step whose element is gone is skipped, and with none
+ * left the tour closes as after "Done".
  */
 function TourHint({ onClose }: { onClose: () => void }) {
   const logger = useLogger();
@@ -102,6 +111,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
     const frame = requestAnimationFrame(() =>
       setSteps(TOUR_STEPS.filter((name) => visibleAnchor(name) !== null)),
     );
+
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -112,13 +122,16 @@ function TourHint({ onClose }: { onClose: () => void }) {
   // The cutout follows the element; an element gone from the screen moves the tour on.
   useEffect(() => {
     if (step === undefined) return;
+
     let missing = 0;
     let last = '';
     let frame = 0;
+
     const track = (): void => {
       const element = visibleAnchor(step);
       if (element === null) {
         missing += 1;
+
         if (missing >= MISSING_FRAMES) {
           setIndex((current) => current + 1);
           return;
@@ -133,8 +146,10 @@ function TourHint({ onClose }: { onClose: () => void }) {
           setTarget({ box: rect, side });
         }
       }
+
       frame = requestAnimationFrame(track);
     };
+
     frame = requestAnimationFrame(track);
     return () => cancelAnimationFrame(frame);
   }, [step]);
@@ -142,17 +157,19 @@ function TourHint({ onClose }: { onClose: () => void }) {
   // The card's height places it above the composer and keeps it inside the window.
   const measureCard = useCallback((card: HTMLDivElement | null) => {
     if (card === null) return;
+
     const observer = new ResizeObserver(() => setCardHeight(card.offsetHeight));
     observer.observe(card);
     return () => observer.disconnect();
   }, []);
 
-  // The main button keeps the focus from step to step (tour-hint.md, Accessibility).
+  // The main button keeps the focus from step to step.
   useEffect(() => {
     primaryRef.current?.focus();
   }, [index]);
 
-  const device = useNotificationsDevice();
+  const { notifications } = useShellServices();
+  const line = useDeviceLine();
   const { canEnableNotifications } = useAppPlatform();
   if (steps === null || step === undefined || target === null) return null;
 
@@ -162,22 +179,23 @@ function TourHint({ onClose }: { onClose: () => void }) {
   const asking = ask === 'asking';
   const aboutNotifications = step === 'notifications';
   const offersNotifications = canEnableNotifications && aboutNotifications;
-  const canEnable =
-    offersNotifications && ask === 'idle' && device.line === 'default';
+  const canEnable = offersNotifications && ask === 'idle' && line === 'default';
 
   /** The next step whose element is on screen now; none — the tour closes. */
   const next = (): void => {
     const following = steps.findIndex(
       (name, position) => position > index && visibleAnchor(name) !== null,
     );
+
     if (following === -1) onClose();
     else setIndex(following);
   };
 
   const enable = async (): Promise<void> => {
     setAsk('asking');
+
     try {
-      const answer = await device.ask();
+      const answer = await notifications.ask();
       logger.info('tour: notifications answered', { answer });
       setAsk(answer === 'granted' ? 'answered' : 'refused');
     } catch (error) {
@@ -187,12 +205,19 @@ function TourHint({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const primaryLabel = (): string => {
+    if (asking) return t('enabling');
+    if (canEnable) return t('enable');
+
+    return isLast ? t('done') : t('next');
+  };
+
   return (
     <DialogPrimitive.Root
       open
       disablePointerDismissal
       onOpenChange={(open) => {
-        // Esc is "Skip" (D-22); while the browser is being asked the buttons and Esc wait.
+        // Esc is "Skip"; while the browser is being asked the buttons and Esc wait.
         if (!open && !asking) onClose();
       }}
     >
@@ -249,7 +274,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
             )}
           </p>
           {offersNotifications && !canEnable && !asking && (
-            <DeviceStatus line={device.line} refused={ask === 'refused'} />
+            <DeviceStatus line={line} refused={ask === 'refused'} />
           )}
           <div className="mt-4 flex items-center justify-between gap-2">
             <Button
@@ -277,13 +302,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
               {asking && (
                 <LoaderCircleIcon aria-hidden className="animate-spin" />
               )}
-              {asking
-                ? t('enabling')
-                : canEnable
-                  ? t('enable')
-                  : isLast
-                    ? t('done')
-                    : t('next')}
+              {primaryLabel()}
             </Button>
           </div>
         </DialogPopup>
@@ -293,56 +312,35 @@ function TourHint({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * KD-7: the device of the "Notifications" step as the "Notifications" section of "My access" reads it, and the store's `ask()` — without
- * the hook's toast: the tour shows the answer as a line (TO-02).
- */
-function useNotificationsDevice() {
-  const { notifications } = useShellServices();
-  const permission = useStore(notifications, (state) => state.permission);
-  const pushSupported = useStore(notifications, (state) => state.pushSupported);
-  const device = useStore(notifications, (state) => state.device);
-  const browser = useBrowserTraits();
-  return {
-    line: deviceLine({ permission, pushSupported, device, browser }),
-    ask: notifications.ask,
-  };
-}
-
-/**
- * TO-02, the line under the text: a refusal from the tour's button is live-feed MC-3, announced as an alert; any other
- * state is the device line of the section (attention-push MC-1, MC-3, MC-4, live-feed MC-6) or the iPhone hint.
+ * The line under the text: a refusal from the tour's button, announced as an alert; any other state is the device line
+ * of the section or the iPhone hint.
  */
 function DeviceStatus({
   line,
   refused,
 }: {
-  line: ReturnType<typeof deviceLine>;
+  line: DeviceLine;
   refused: boolean;
 }) {
   const t = useTranslations('shell');
-  const tSection = useTranslations('account.notifications');
-  if (refused)
+  const lineText = useDeviceLineText();
+  if (refused) {
     return (
       <p role="alert" className="mt-3 text-caption text-destructive">
         {t('notifications.denied')}
       </p>
     );
+  }
   if (line === 'default') return null;
+
   return (
     <p role="status" className="mt-3 text-caption text-muted-foreground">
-      {line === 'appleHint'
-        ? t('tour.appleHint')
-        : line === 'connected' ||
-            line === 'connecting' ||
-            line === 'failed' ||
-            line === 'tabOnly'
-          ? tSection(`device.${line}`)
-          : tSection(`browser.${line}`)}
+      {line === 'appleHint' ? t('tour.appleHint') : lineText(line)}
     </p>
   );
 }
 
-/** The card's side of the cutout (tour-hint.md): right of the rail and the sidebar, above the composer, below the chrome row. */
+/** The card's side of the cutout: right of the rail and the sidebar, above the composer, below the chrome row. */
 type CardSide = 'right' | 'above' | 'below';
 
 /** The step's element on screen and the card's side of it. */
@@ -351,6 +349,7 @@ type Target = { box: DOMRect; side: CardSide };
 /** The row the element stands in decides the side: the header is the chrome row, whichever step stands there. */
 function cardSide(step: TourStepName, element: HTMLElement): CardSide {
   if (step === 'composer-add') return 'above';
+
   return element.closest('header') === null ? 'right' : 'below';
 }
 
@@ -362,9 +361,12 @@ function cardPlace(side: CardSide, box: DOMRect, height: number): CardPlace {
   const centerY = box.top + box.height / 2;
   const maxLeft = window.innerWidth - EDGE - CARD_WIDTH;
   const maxTop = window.innerHeight - EDGE - height;
+
   const clamp = (value: number, max: number): number =>
     Math.max(EDGE, Math.min(value, max));
+
   const reach = CUTOUT_PAD + CARD_GAP;
+
   switch (side) {
     case 'above':
       return {
@@ -401,11 +403,13 @@ function Arrow({
 }) {
   const base =
     'pointer-events-none absolute size-2.5 -translate-x-1/2 rotate-45 border-border bg-popover';
+
   if (side !== 'right') {
     const left = Math.max(
       ARROW_INSET,
       Math.min(box.left + box.width / 2 - place.left, CARD_WIDTH - ARROW_INSET),
     );
+
     return (
       <span
         aria-hidden
@@ -419,10 +423,12 @@ function Arrow({
       />
     );
   }
+
   const top = Math.max(
     ARROW_INSET,
     Math.min(box.top + box.height / 2 - place.top, height - ARROW_INSET),
   );
+
   return (
     <span
       aria-hidden

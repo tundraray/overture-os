@@ -1,18 +1,9 @@
-// schedules-search-memory / memory-hygiene-web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/schedules-search-memory/design-memory-hygiene.md, Test Strategy UC-5 (the history dialog); UXRD MH-03 (the
-//   conflict warning) and the dialog's own states; PRD AC-17.2, AC-19.2 as the user sees them.
-//
-// Harness (as self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })` with mocked next/navigation; MSW server from
-//   '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of `packages/contracts`
-//   (`AgentMemoryView` with the `deleted` flag, `MemoryHistoryView`, `RevertMemoryBody`). The page under test is the memory page of a
-//   deep agent (`memoryPath(id)`, `packages/ui, features/library/memory-page.tsx` over the shared `memory-table.tsx`).
-// Mock boundary: network (MSW) only.
-//
-// Server-side proofs are not repeated here: who may open the history or revert, the 409 rule itself and the versions' content are
-//   apps/api memory-hygiene MH-3 / MH-4. «My memory» passes the same `MemoryTable` its own history, revert and delete functions; its
-//   «you» author label is a prop of the same dialog and is not a second test.
-// NFR-05 (360 px) is checked in a browser when the screen is built, not here.
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
 
+import { memoryPath } from '@overture-os/client';
 import {
   AgentMemoryViewSchema,
   LibraryErrorCode,
@@ -23,20 +14,17 @@ import {
   type MemoryVersionView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  fixtureTime,
-  fixtureId,
-  threadList,
   deepAgentContent,
+  fixtureId,
+  fixtureTime,
+  threadList,
 } from '@overture-os/contracts/testing';
+
 import { recordDetail } from '@/test/fixtures';
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { memoryPath } from '@overture-os/client';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 const AGENT_ID = fixtureId(91);
@@ -86,20 +74,16 @@ const conflictBody = {
   message: 'The record has a newer version',
 };
 
-describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MSW)', () => {
-  // AC: AC-17.2 "Given the agent deleted a record, when the agent's author opens the memory screen, then they see the deleted record with its history."
-  // AC: AC-19.2 "Given the author opened the history and the agent then changed the record, when the author reverts the record, then the
-  //   revert is refused and the author sees the agent's new version."
-  // Catches: a table that hides deleted rows (the person cannot find what the agent forgot); a dialog that sends a fresh current
-  //   number on revert so the conflict never fires and the agent's newer text is overwritten; a 409 that leaves the old list and no
-  //   warning on screen.
-  it('UC-5: a deleted row opens its history; a revert shows «Restored» on top and the row live again; a second revert answered 409 re-reads the history and shows the conflict warning', async () => {
+describe('memory records on the screen', () => {
+  it('a deleted row opens its history; a revert shows «Restored» on top and the row live again; a second revert answered 409 re-reads the history and shows the conflict warning', async () => {
     // The server's record: created by the agent, then deleted by it.
     let versions = [
       version(1, 'created', FIRST_TEXT),
       version(2, 'deleted', null),
     ];
+
     const reverts: RevertMemoryBody[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library/${AGENT_ID}`, () =>
@@ -127,9 +111,13 @@ describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MS
         async ({ request }) => {
           const body = RevertMemoryBodySchema.parse(await request.json());
           reverts.push(body);
-          if (body.expectedVersion !== versions.length)
+
+          if (body.expectedVersion !== versions.length) {
             return HttpResponse.json(conflictBody, { status: 409 });
+          }
+
           const source = versions.find((v) => v.version === body.version);
+
           versions = [
             ...versions,
             version(
@@ -139,28 +127,33 @@ describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MS
               'Anna Smith',
             ),
           ];
+
           return HttpResponse.json(historyOf(versions));
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: memoryPath(AGENT_ID) });
 
-    // MH-01: the deleted row stays, marked «Deleted»; expanded, it opens its history (MC-16).
+    // the deleted row stays, marked «Deleted»; expanded, it opens its history.
     const row = await screen.findByRole('button', {
       name: new RegExp(`^${DESCRIPTION}`),
     });
+
     expect(row).toHaveTextContent('Deleted');
     await user.click(row);
     expect(screen.queryByText(FIRST_TEXT)).toBeNull();
+
     expect(
       screen.getByText(
         'The agent deleted this record. You can bring it back from its history.',
       ),
     ).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'History' }));
 
-    // MH-02: newest first, the current one marked, the agent's changes signed «agent».
+    // newest first, the current one marked, the agent's changes signed «agent».
     const dialog = await screen.findByRole('dialog');
     const items = await within(dialog).findAllByRole('listitem');
     expect(items).toHaveLength(2);
@@ -174,35 +167,43 @@ describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MS
         name: /^Restore the version of /,
       }),
     );
+
     await vi.waitFor(() =>
       expect(within(dialog).getAllByRole('listitem')).toHaveLength(3),
     );
+
     expect(reverts).toEqual([{ version: 1, expectedVersion: 2 }]);
     const afterRevert = within(dialog).getAllByRole('listitem');
+
     expect(afterRevert[0]).toHaveTextContent(
       /^Restored · Anna Smith · .*Current/,
     );
+
     expect(afterRevert[0]).toHaveTextContent(FIRST_TEXT);
 
     // Meanwhile the agent edits the record: the dialog still shows version 3 on top.
     versions = [...versions, version(4, 'changed', AGENT_TEXT)];
     const oldest = within(dialog).getAllByRole('listitem')[2];
     if (oldest === undefined) throw new Error('no oldest version');
+
     await user.click(
       within(oldest).getByRole('button', { name: /^Restore the version of / }),
     );
 
-    // MH-03: the stale number is refused; the warning stands above the re-read list with the agent's version on top.
+    // the stale number is refused; the warning stands above the re-read list with the agent's version on top.
     expect(
       await within(dialog).findByText(
         'The record changed while its history was open. The new version is on top; if you still need the earlier one, restore it again.',
         { ignore: '[role="status"]' },
       ),
     ).toBeInTheDocument();
+
     expect(reverts[1]).toEqual({ version: 1, expectedVersion: 3 });
+
     await vi.waitFor(() =>
       expect(within(dialog).getAllByRole('listitem')).toHaveLength(4),
     );
+
     const reread = within(dialog).getAllByRole('listitem');
     expect(reread[0]).toHaveTextContent(/^Changed · agent · .*Current/);
     expect(reread[0]).toHaveTextContent(AGENT_TEXT);
@@ -210,6 +211,7 @@ describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MS
     // The table under the dialog was read again after the revert: the row is live.
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
     expect(
       screen.getByRole('button', { name: new RegExp(`^${DESCRIPTION}`) }),
     ).not.toHaveTextContent('Deleted');

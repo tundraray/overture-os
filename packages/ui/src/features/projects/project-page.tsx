@@ -12,27 +12,29 @@ import {
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   describeApiError,
   onNotFound,
   projectApiPath,
+  PROJECTS_PATH,
   projectsApi,
-  projectsPath,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
-import { isNotFound } from '../../admin-errors';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { LinkRowsSkeleton } from '../../link-row';
-import { PageHeader, useTitleOnTab } from '../../page-header';
-import { TabError } from '../../panel-read';
-import { useReadErrors } from '../../read-errors';
-import { useResource, type Resource } from '../../use-resource';
-import { useSidebar } from '../../sidebar';
-import { ThreadTitleField } from '../../thread-title-field';
-import { isFinePointer } from '../../use-media-query';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { useShellServices } from '../../lib/shell/shell-services';
+
+import { TabError, ThreadTitleField, useSidebar } from '../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  isNotFound,
+  useAppPlatform,
+  useLogger,
+  useResource,
+  type Resource,
+} from '../../lib';
+import { useReloadOnAnyChange, useShellServices } from '../../lib/shell';
+import { LinkRowsSkeleton, PageHeader, useTitleOnTab } from '../../shared';
+
 import { ProjectActions } from './project-actions';
 import { ProjectFolder } from './project-folder';
 import { ProjectLists } from './project-lists';
@@ -58,6 +60,7 @@ const ProjectPageContext = createContext<ProjectPage | null>(null);
 export function useProjectPage(): ProjectPage {
   const page = useContext(ProjectPageContext);
   if (page === null) throw new Error('No ProjectPageProvider above');
+
   return page;
 }
 
@@ -75,9 +78,11 @@ export function ProjectPageProvider({
   const t = useTranslations('projects');
   const logger = useLogger();
   const { projects, status } = useShellServices();
+
   const listed = useStore(projects, (state) =>
     projectId === undefined ? undefined : state.records?.get(projectId),
   );
+
   const read = useResource<ProjectView | undefined>(
     () =>
       projectId === undefined
@@ -85,38 +90,45 @@ export function ProjectPageProvider({
         : projectsApi.get(projectId),
     projectId ?? '',
     'projects',
-    useReadErrors(),
   );
+
   const { data, error, reload } = read;
+
   useReloadOnAnyChange(() => {
     if (projectId !== undefined) reload();
   });
 
   useEffect(() => {
     if (projectId === undefined) return;
+
     return onNotFound(({ path, code }) => {
-      if (CLOSED_CODES.has(code) && path !== projectApiPath(projectId))
+      if (CLOSED_CODES.has(code) && path !== projectApiPath(projectId)) {
         reload();
+      }
     });
   }, [projectId, reload]);
 
   // The project was opened to the user or renamed after the list was read: the list is read once more.
   useEffect(() => {
     if (data === undefined) return;
+
     status.getState().setProjectClosed(data.id, false);
     const inList = projects.summaryOf(data.id);
-    if (inList !== undefined && inList?.name !== data.name)
+    if (inList !== undefined && inList?.name !== data.name) {
       void projects.refresh();
+    }
   }, [data, projects, status]);
 
   const { settings } = useSidebar();
+
   useEffect(() => {
     if (data !== undefined) settings.receive(data.id, data.preferences);
   }, [data, settings]);
 
   useEffect(() => {
-    if (projectId !== undefined)
+    if (projectId !== undefined) {
       focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
+    }
   }, [projectId, logger]);
 
   const { newName, rename } = useProjectRename(read);
@@ -127,10 +139,12 @@ export function ProjectPageProvider({
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const titleOnTab = useTitleOnTab();
+
   const closeField = (): void => {
     setRenamingId(null);
     menuRef.current?.focus();
   };
+
   const nameField =
     data !== undefined && name !== undefined && data.id === renamingId ? (
       <ThreadTitleField
@@ -143,13 +157,16 @@ export function ProjectPageProvider({
         onCancel={closeField}
       />
     ) : undefined;
+
   const columnField = titleOnTab ? nameField : undefined;
+
   const page = useMemo(
     () => ({ projectId, columnField, read, missing }),
     // The resource is a new object on every render: its parts say whether it changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [projectId, columnField, read.status, data, error, reload, missing],
   );
+
   return (
     <ProjectPageContext.Provider value={page}>
       {projectId !== undefined && !missing && (
@@ -159,7 +176,7 @@ export function ProjectPageProvider({
           parents={
             name === undefined
               ? []
-              : [{ title: t('title'), href: projectsPath() }]
+              : [{ title: t('title'), href: PROJECTS_PATH }]
           }
           titleField={
             titleOnTab || nameField === undefined ? undefined : (
@@ -200,6 +217,7 @@ function useProjectRename({
   const t = useTranslations('projects');
   const logger = useLogger();
   const { projects } = useShellServices();
+
   const [renamed, setRenamed] = useState<{
     over: ProjectView;
     name: string;
@@ -207,7 +225,9 @@ function useProjectRename({
 
   async function rename(name: string): Promise<void> {
     if (data === undefined) return;
+
     setRenamed({ over: data, name });
+
     try {
       await projectsApi.rename(data.id, name);
       logger.info('projects: renamed', { projectId: data.id });
@@ -218,6 +238,7 @@ function useProjectRename({
         projectId: data.id,
         ...describeApiError(error),
       });
+
       setRenamed(null);
       toast.error(t('renameFailed'));
     }

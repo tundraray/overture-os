@@ -1,24 +1,26 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useRef } from 'react';
+import { toast } from 'sonner';
+
+import { adminRecordPath, audienceApi } from '@overture-os/client';
+import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
 import {
+  AdminForm,
+  AdminSelectField,
+  AdminTextField,
+  builtinRoleName,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  builtinRoleName,
   roleNameRules,
-  AdminForm,
-  AdminSelectField,
-  AdminTextField,
 } from '@overture-os/ui';
-import { useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { toast } from 'sonner';
-import { ROLE_NAME_MAX_LENGTH } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
+
 import { adminApi } from '@/features/admin/admin-api';
-import { adminRecordPath, audienceApi } from '@overture-os/client';
+import { useResource } from '@/hooks/use-resource';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';
@@ -45,7 +47,6 @@ type RoleNameDialogProps = {
 );
 
 /**
- * UXRD AD-17 "New role" (with "Copy from role") and AD-06 "Rename" — one dialog form. A created role
  * opens its own page on "Tools", so the dialog closes by the navigation and focus goes to the new page's `h1`;
  * a renamed role closes the dialog and focus returns to the control that opened it.
  */
@@ -118,10 +119,12 @@ function CreateRoleForm({
   const locale = useLocale();
   const roles = useResource(audienceApi.roles, 'roles:copy');
   const createdRef = useRef<RoleRef | null>(null);
-  // Every role but "Super administrator": its copy is refused (AC-37.8); the chosen one stands even before the read.
+
+  // Every role but "Super administrator": its copy is refused; the chosen one stands even before the read.
   const samples =
     roles.data?.filter((entry) => entry.builtinKind !== 'super_admin') ??
     (copyOf === undefined ? [] : [copyOf]);
+
   const options = [
     { value: NO_COPY, label: t('noCopy') },
     ...samples.map((entry) => ({
@@ -145,12 +148,14 @@ function CreateRoleForm({
         const createdRole = await adminApi.roles.create(
           copyFrom === NO_COPY ? { name } : { name, copyFrom },
         );
+
         createdRef.current = createdRole;
       }}
       submitLabel={t('createSubmit')}
       onSaved={() => {
-        if (createdRef.current !== null)
+        if (createdRef.current !== null) {
           onCreated(createdRef.current.id, createdRef.current.name);
+        }
       }}
       logEvent="admin: role create"
     >

@@ -1,16 +1,52 @@
-import type { ComponentType, ReactNode, Ref } from 'react';
 import type { Toolkit } from '@assistant-ui/react';
-import type { SeedTarget } from '@overture-os/client';
+import type { ComponentType, FC, ReactNode, Ref } from 'react';
+
 import type { ConversationTraining } from '@overture-os/contracts';
-import type {
-  FeedWidgets,
-  feedPartComponents,
-} from '../../features/chat/feed/feed-widgets';
+
+import type { BlockEditor } from '../../documents/block-editor';
+
+import type { FeedWidgets } from './feed-widgets';
+
+export type CommentTextProps = {
+  editor: BlockEditor;
+  textVersion: number | string;
+  blocked: string | null;
+  children: ReactNode;
+};
+
+export type DocumentComments = {
+  count: number;
+  wrapText: (
+    props: CommentTextProps,
+    openList: (() => void) | null,
+  ) => ReactNode;
+  list: (
+    handTo: string | null,
+    onQuote: () => void,
+    onCancel: () => void,
+  ) => ReactNode;
+};
+
+export type CommentOptions = {
+  documentId: number;
+  enabled: boolean;
+  liveThreadId: string | null;
+  updatedAt: string | undefined;
+  onTextChanged: () => void;
+};
+
+/** What a document draws of the chat: the shell gives it, the chat stands above the documents. */
+export type DocumentParts = {
+  Markdown: ComponentType<{ text: string }>;
+  CodeHeader: ComponentType<{
+    language: string | undefined;
+    readCode: () => string | undefined;
+  }>;
+  useCommentsUI: (options: CommentOptions) => DocumentComments;
+};
 
 export type TrainerFooterProps = {
   training: NonNullable<ConversationTraining>;
-  /** The conversation's `composerSeed` target: the model picker stands only where the user writes. */
-  target: SeedTarget | undefined;
   composer: ReactNode;
 };
 
@@ -33,7 +69,7 @@ export type SelfLearningFieldProps = {
 };
 
 export type AdminSidebarNavProps = {
-  /** The right is not known yet: skeleton rows stand in place of the sections (AD-01). */
+  /** The right is not known yet: skeleton rows stand in place of the sections. */
   loading: boolean;
   /** "Back to chat", the drawer's first stop. */
   backRef?: Ref<HTMLAnchorElement>;
@@ -50,8 +86,8 @@ export type ShellSections = {
 };
 
 /**
- * What one area renders of another that may not import it: the feed widget registry and the views of the trainings,
- * filled by the shell (`features/shell/shell-slots.tsx`), and what the app gives.
+ * What one area renders of another that may not import it: the feed widget registry, the views of the trainings and
+ * what documents draw of the chat, filled by the shell (`features/shell/shell-slots.tsx`), and what the app gives.
  */
 export type ShellSlots = ShellSections & {
   /** Chat: the footer of a trainer's conversation around its composer. */
@@ -62,10 +98,16 @@ export type ShellSlots = ShellSections & {
   TrainingBlock: ComponentType<TrainingBlockProps>;
   /** Library: the self-learning switch of a deep agent's editor. */
   SelfLearningField: ComponentType<SelfLearningFieldProps>;
-  /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, schedules', apps', tracker's. */
+  /** Documents: the chat's Markdown and comments. */
+  document: DocumentParts;
+  /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, apps', tracker's. */
   feedWidgets: FeedWidgets;
   /** Chat: the feed's `data-*` parts for assistant-ui, derived once from `feedWidgets`. */
-  feedParts: ReturnType<typeof feedPartComponents>;
+  feedParts: {
+    data: {
+      by_name: Record<string, FC<{ name: string; data: unknown }>>;
+    };
+  };
   /** Chat: the views of tool calls by tool name as assistant-ui's `Toolkit`, derived once from `feedWidgets`. */
   feedTools: Toolkit;
 };

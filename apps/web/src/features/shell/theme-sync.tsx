@@ -2,18 +2,21 @@
 
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
+
+import { effectiveTheme } from '@overture-os/client';
+import { readTheme, useShellServices } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
-import { effectiveTheme, type CurrentUserStore } from '@overture-os/client';
-import { readTheme } from '@overture-os/ui';
 
 /**
- * Theming KD-4: the page was painted from a stale `aos_theme` (the theme changed on another device or in the
- * organisation). Once the user is read and the effective theme differs from the page's, it is applied through
- * `chooseTheme`, which also renews the cookie — once per shell mount. Only that first read decides: a later change
- * of the store is a save of the theme section or the "Appearance" section, which apply the theme themselves.
+ * The page was painted from a stale `aos_theme` (the theme changed on another device or in the organisation). Once the
+ * user is read and the effective theme differs from the page's, it is applied through `chooseTheme`, which also renews
+ * the cookie — once per shell mount. Only that first read decides: a later change of the store is a save of the theme
+ * section or the "Appearance" section, which apply the theme themselves.
  */
-export function ThemeSync({ currentUser }: { currentUser: CurrentUserStore }) {
+export function ThemeSync() {
+  const { currentUser } = useShellServices();
   const user = useStore(currentUser, (state) => state.user);
   const decided = useRef(false);
 
@@ -23,14 +26,17 @@ export function ThemeSync({ currentUser }: { currentUser: CurrentUserStore }) {
 
   useEffect(() => {
     if (decided.current || user === null) return;
+
     decided.current = true;
     const theme = effectiveTheme(user);
     const page = readTheme();
     if (theme === page) return;
+
     logger.info('theme: profile theme differs from the page, applying', {
       page,
       theme,
     });
+
     chooseTheme(theme);
   }, [user]);
 

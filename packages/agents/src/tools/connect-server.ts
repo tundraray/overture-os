@@ -1,16 +1,18 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   CONNECT_SERVER_TOOL,
   McpServerModeSchema,
-  type McpPersonalMode,
   ToolRefusalReasonSchema,
+  type McpPersonalMode,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
-import type { McpAccounts } from '../mcp/mcp-accounts';
-import { descriptionLine } from '../start/chat-listing';
-import type { OutsideAgentTool } from './tool';
+import type { McpAccounts } from '../mcp';
+import { descriptionLine } from '../start';
+
+import { done, refused, type OutsideAgentTool } from './tool';
 import type { ConnectableServer } from './tool-registry';
 
 const DESCRIPTION = [
@@ -71,9 +73,11 @@ export function createConnectServerTool(deps: {
         const listed = caller.connectable.some(
           ({ server }) => server === args.server,
         );
+
         const card = listed
           ? await deps.accounts.connectCard(caller.ownerId, args.server)
           : undefined;
+
         logger.info('connection card reviewed', {
           agentId: caller.agentId,
           rootId: caller.rootId,
@@ -83,26 +87,25 @@ export function createConnectServerTool(deps: {
           outcome: card === undefined ? 'no_access' : 'card',
           mode: card?.mode,
         });
+
         return card === undefined
-          ? {
-              kind: 'refused',
-              reason: ToolRefusalReasonSchema.enum.no_access,
-              text: noAccessText(args.server),
-            }
+          ? refused(
+              noAccessText(args.server),
+              ToolRefusalReasonSchema.enum.no_access,
+            )
           : { kind: 'card', content: card };
       },
       editableArgs: false,
     },
     async execute({ args, answers }) {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
-      // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
-      return answers !== undefined
-        ? { kind: 'done', outcome: 'success', text: connectedText(args.server) }
-        : {
-            kind: 'refused',
-            reason: ToolRefusalReasonSchema.enum.unattended,
-            text: unattendedText(args.server),
-          };
+      // that asked nobody, whatever `confirmed` holds.
+      return answers === undefined
+        ? refused(
+            unattendedText(args.server),
+            ToolRefusalReasonSchema.enum.unattended,
+          )
+        : done(connectedText(args.server));
     },
   };
 }
@@ -114,7 +117,7 @@ export interface ConnectDecision {
 }
 
 /**
- * Why a decision does not fit its card (personal-token DC-3), `null` when it does: a token goes only on an
+ * Why a decision does not fit its card, `null` when it does: a token goes only on an
  * `agents.connect` card of a `token` server, and such a card is approved only with a token; `approve: false` is always
  * taken. `mode` is the card's server mode, `null` for a card of another kind.
  */
@@ -122,10 +125,13 @@ export function connectMismatch(
   card: { readonly kind: string; readonly mode: McpPersonalMode | null },
   decision: ConnectDecision,
 ): string | null {
-  if (card.kind !== AGENTS_CONNECT_CONFIRMATION)
+  if (card.kind !== AGENTS_CONNECT_CONFIRMATION) {
     return decision.withToken ? `token on a ${card.kind} card` : null;
-  if (decision.withToken && card.mode !== McpServerModeSchema.enum.token)
+  }
+  if (decision.withToken && card.mode !== McpServerModeSchema.enum.token) {
     return 'token on a card of an oauth server';
+  }
   if (decision.approve && !decision.withToken) return 'approve without a token';
+
   return null;
 }

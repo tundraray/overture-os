@@ -1,37 +1,34 @@
 'use client';
 
-import { Button } from '../button';
-import { cn } from '../utils';
+import { Hand } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
-import { useLogger } from '../app-platform';
-import { ArrowLeft, Hand } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
-import { CAPTION } from './form-parts';
+
+import { Button, CAPTION } from '../elements';
+import { cn, useLogger } from '../lib';
+import { useShellServices } from '../lib/shell';
+
+import { isAccessLost } from './document-access';
+import { BackButton, focusOnAttach } from './document-parts';
 import { diffTextLines, keptText } from './line-diff';
 import { DiffSummary, TextDiff } from './text-diff';
-import { isAccessLost } from './document-access';
-import type { EditableDocument } from '@overture-os/client';
-import { useDocumentPlatform } from './document-platform';
-import {
-  describeDocumentError as describeApiError,
-  isDocumentRequestError as isApiRequestError,
-} from './document-platform';
 
 const DECIDE_EVENT = '[web-feed] document proposal';
 
 export type Decision = 'accept' | 'reject';
 
-/** The message of a gone proposal takes focus once drawn. */
-const focusOnAttach = (element: HTMLElement | null): void => {
-  element?.focus();
-};
-
 /**
- * The proposal block above the text (agent-report.md, part 12; document-coediting DE-05): who suggests and when, the
+ * The proposal block above the text: who suggests and when, the
  * line about a save after the proposal, the summary of the same comparison the view «Proposal» shows, and «Review
  * changes». It appears, updates and leaves in place; nothing while no proposal waits. Both texts come from the same
- * read (design-web.md, «предложение и решение»).
+ * read.
  */
 export function ProposalBlock({
   document,
@@ -45,12 +42,15 @@ export function ProposalBlock({
   const t = useTranslations('agents.documents.proposal');
   const format = useFormatter();
   const { text, proposal, proposalText } = document;
+
   const diff = useMemo(
     () =>
       proposalText === null ? undefined : diffTextLines(text, proposalText),
     [text, proposalText],
   );
+
   if (proposal === null || proposalText === null) return null;
+
   return (
     <section
       aria-label={t('label')}
@@ -128,13 +128,13 @@ export function ProposalView({
   const t = useTranslations('agents.documents');
   const tDiff = useTranslations('common.textDiff');
   const format = useFormatter();
-  const { apiClient } = useDocumentPlatform();
+  const { apiClient } = useShellServices();
   const logger = useLogger();
   const { proposal, proposalText } = document;
-  // The time the view opened on: a later one is «updated» (text-diff.md, «Обновилось»).
+  // The time the view opened on: a later one is «updated».
   const [openedAt] = useState(proposal?.at ?? null);
   const [opened, setOpened] = useState(() => openedOf(document));
-  // The agent extended the proposal while places were dropped: the choice is gone (text-diff.md, «Предложение дополнено»).
+  // The agent extended the proposal while places were dropped: the choice is gone.
   const [extended, setExtended] = useState(false);
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -147,7 +147,9 @@ export function ProposalView({
     setOpened(openedOf(document));
     setChoosing(false);
   }
+
   const replaced = refusedAt !== null && refusedAt !== opened.at;
+
   const diff = useMemo(
     () =>
       proposalText === null
@@ -156,15 +158,10 @@ export function ProposalView({
     [opened.text, proposalText],
   );
 
-  if (proposal === null || proposalText === null || notFound)
+  if (proposal === null || proposalText === null || notFound) {
     return (
       <section className="flex flex-col gap-2">
-        <div>
-          <Button variant="ghost" size="sm" onClick={onBack}>
-            <ArrowLeft aria-hidden className="size-3.5" />
-            {t('versions.backToDocument')}
-          </Button>
-        </div>
+        <BackButton label={t('versions.backToDocument')} onClick={onBack} />
         <p
           ref={focusOnAttach}
           tabIndex={-1}
@@ -174,15 +171,19 @@ export function ProposalView({
         </p>
       </section>
     );
+  }
 
   const dayTime = (iso: string): string =>
     format.dateTime(new Date(iso), 'dayTime');
+
   const places = diff?.places ?? 0;
+
   const kept = new Set(
     Array.from({ length: places }, (_, place) => place).filter(
       (place) => !opened.dropped.has(place),
     ),
   );
+
   const partial = diff !== undefined && places >= 2 && kept.size < places;
   const fields = { documentId: document.id };
   const expectedProposalAt = proposal.at;
@@ -200,22 +201,27 @@ export function ProposalView({
     setDeciding(decision);
     setFailed(null);
     setRefusedAt(null);
+
     try {
       const answer = await request();
       logger.info(DECIDE_EVENT, { ...sent, version: answer.version });
       onDecided(answer, decision);
     } catch (cause) {
-      if (isApiRequestError(cause))
+      if (isApiRequestError(cause)) {
         logger.warn(`${DECIDE_EVENT}: refused`, {
           ...sent,
           ...describeApiError(cause),
         });
-      else logger.error(`${DECIDE_EVENT}: failed`, { ...sent, error: cause });
+      } else {
+        logger.error(`${DECIDE_EVENT}: failed`, { ...sent, error: cause });
+      }
+
       setDeciding(null);
       const codes = ThreadsErrorCodeSchema.enum;
       const code = isApiRequestError(cause) ? cause.code : null;
-      if (code === codes.PROPOSAL_NOT_FOUND) setNotFound(true);
-      else if (code === codes.PROPOSAL_CHANGED) {
+      if (code === codes.PROPOSAL_NOT_FOUND) {
+        setNotFound(true);
+      } else if (code === codes.PROPOSAL_CHANGED) {
         setRefusedAt(expectedProposalAt);
         onRefused();
       } else if (
@@ -234,6 +240,7 @@ export function ProposalView({
 
   const accept = (): void => {
     const expectedVersion = document.version;
+
     void submit('accept', { expectedVersion }, () =>
       apiClient.acceptDocumentProposal(document.id, {
         expectedVersion,
@@ -241,14 +248,18 @@ export function ProposalView({
       }),
     );
   };
+
   const reject = (): void =>
     void submit('reject', {}, () =>
       apiClient.rejectDocumentProposal(document.id, { expectedProposalAt }),
     );
+
   /** The kept places as the user's edit over `expectedVersion`; the proposal goes with the same save. */
   const acceptSelected = (expectedVersion: number): void => {
     if (diff === undefined) return;
+
     const text = keptText(diff, kept);
+
     void submit('accept', { expectedVersion, kept: kept.size, places }, () =>
       apiClient.saveDocument(document.id, {
         text,
@@ -261,9 +272,24 @@ export function ProposalView({
   const toggle = (place: number): void => {
     const dropped = new Set(opened.dropped);
     if (!dropped.delete(place)) dropped.add(place);
+
     setExtended(false);
     setRefusedAt(null);
     setOpened({ ...opened, dropped });
+  };
+
+  const updateNote = () => {
+    if (replaced) return { text: t('proposal.changed'), alert: true };
+    if (extended) return { text: tDiff('extended'), alert: true };
+    if (proposal.at === openedAt) return null;
+
+    return {
+      text: t('proposal.updated', {
+        agent: proposal.writer,
+        at: dayTime(proposal.at),
+      }),
+      alert: false,
+    };
   };
 
   return (
@@ -276,21 +302,7 @@ export function ProposalView({
         at: dayTime(proposal.at),
       })}
       back={{ label: t('versions.backToDocument'), onBack }}
-      update={
-        replaced
-          ? { text: t('proposal.changed'), alert: true }
-          : extended
-            ? { text: tDiff('extended'), alert: true }
-            : proposal.at === openedAt
-              ? null
-              : {
-                  text: t('proposal.updated', {
-                    agent: proposal.writer,
-                    at: dayTime(proposal.at),
-                  }),
-                  alert: false,
-                }
-      }
+      update={updateNote()}
       selection={
         diff !== undefined && places >= 2
           ? { kept, onToggle: toggle }
@@ -300,12 +312,12 @@ export function ProposalView({
         deciding,
         choosing,
         failed,
-        onAccept: () =>
-          partial
-            ? acceptSelected(opened.version)
-            : proposal.afterSave
-              ? setChoosing(true)
-              : accept(),
+        onAccept: () => {
+          if (partial) return acceptSelected(opened.version);
+          if (proposal.afterSave) return setChoosing(true);
+
+          return accept();
+        },
         onReject: reject,
         onTakeProposal: () =>
           partial ? acceptSelected(document.version) : accept(),

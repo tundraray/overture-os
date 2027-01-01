@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { signalConversation } from '@overture-os/agents';
+import { z } from 'zod';
+
+import { signalChange } from '@overture-os/agents';
 import {
+  SPACE_PAGE_SIZE,
+  SpaceDocumentSchema,
+  SpaceItemSchema,
   type ItemAudience,
   type ItemAudienceBody,
   type ProjectView,
-  SPACE_PAGE_SIZE,
   type SharedItemKind,
-  SpaceDocumentSchema,
-  SpaceItemSchema,
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
@@ -16,22 +18,23 @@ import {
   DocumentsRepository,
   FilesRepository,
   RuntimeTasksRepository,
+  SpaceRepository,
   type SharedSubject,
   type SpacePosition,
-  SpaceRepository,
   type SpaceRow,
 } from '@overture-os/db';
-import { z } from 'zod';
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
+
+import { AuditLog } from '../audit';
 import {
   CursorTimeSchema,
   decodeCursor,
-  encodeCursor,
-} from '../common/opaque-cursor';
-import { personName } from '../common/person-name';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { assertViewOnly, Audiences } from '../library/records/audiences';
+  httpError,
+  pageOf,
+  personName,
+} from '../common';
+import { IdentityDirectory } from '../identity';
+import { assertViewOnly, Audiences } from '../library';
+
 import { ItemAccess, itemNotFound, liveThreadId } from './item-access';
 
 const SpaceCursorSchema = z.strictObject({
@@ -81,7 +84,7 @@ export class SpaceService {
     private readonly items: SpaceRepository,
     private readonly documents: DocumentsRepository,
     private readonly files: FilesRepository,
-    /** The sender of the conversation's own events (`signalConversation`). */
+    /** The sender of the conversation's own events (`signalChange`). */
     private readonly signals: RuntimeTasksRepository,
     private readonly access: ItemAccess,
     private readonly audiences: Audiences,
@@ -100,25 +103,26 @@ export class SpaceService {
         : decodeCursor(cursor, SpaceCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
+
     const viewer = await this.identity.viewerOf(viewerId);
     const query = { viewer, group, filter };
+
     const [rows, total] = await Promise.all([
       this.items.page(query, after, SPACE_PAGE_SIZE + 1),
       this.items.count(query),
     ]);
-    const shown = rows.slice(0, SPACE_PAGE_SIZE);
-    const last = shown.at(-1);
+
+    const { page, nextCursor } = pageOf(
+      rows,
+      SPACE_PAGE_SIZE,
+      ({ updatedMs, kind, id }) =>
+        ({ at: updatedMs, kind, id }) satisfies SpacePosition,
+    );
+
     return {
-      items: shown.map((row) => SpaceItemSchema.parse(itemFields(row))),
+      items: page.map((row) => SpaceItemSchema.parse(itemFields(row))),
       total,
-      nextCursor:
-        last === undefined || rows.length === shown.length
-          ? null
-          : encodeCursor({
-              at: last.updatedMs,
-              kind: last.kind,
-              id: last.id,
-            } satisfies SpacePosition),
+      nextCursor,
     };
   }
 
@@ -150,15 +154,18 @@ export class SpaceService {
   ): Promise<ItemAudience> {
     const item = await this.owned(actor.id, kind, id);
     if (kind === 'file') assertViewOnly(body);
+
     const after = await this.db.transaction(async () => {
       const circle = await this.audiences.replace({
         isAdmin: actor.isAdmin,
         subject: item.subject,
         body,
       });
+
       await this.audit('space_audience', actor.id, item, circle);
       return circle.after;
     });
+
     return this.audiences.named(after);
   }
 
@@ -168,20 +175,22 @@ export class SpaceService {
    */
   async delete(actor: Actor, kind: SharedItemKind, id: string): Promise<void> {
     const item = await this.owned(actor.id, kind, id);
+
     await this.db.transaction(async () => {
       const before = await this.audiences.of(item.subject);
-      if ('documentId' in item.subject)
+      if ('documentId' in item.subject) {
         await this.documents.delete(item.subject.documentId);
-      else if ('fileId' in item.subject)
+      } else if ('fileId' in item.subject) {
         await this.files.delete(item.subject.fileId);
-      if (item.liveThreadId !== null)
-        await signalConversation(this.signals, {
+      }
+      if (item.liveThreadId !== null) {
+        await signalChange(this.signals, {
           ownerId: item.ownerId,
-          event: {
-            type: 'change',
-            data: { threadId: item.liveThreadId, kind: 'documents' },
-          },
+          threadId: item.liveThreadId,
+          kind: 'documents',
         });
+      }
+
       await this.audit('space_delete', actor.id, item, {
         before,
         after: null,
@@ -202,8 +211,10 @@ export class SpaceService {
       kind === 'document'
         ? await this.ownedDocument(actorId, id)
         : await this.ownedFile(actorId, id);
+
     const viewer = await this.identity.viewerOf(actorId);
     if (!(await this.items.isMine(viewer, item))) throw itemNotFound(kind);
+
     return item;
   }
 
@@ -246,6 +257,7 @@ export class SpaceService {
       ownerId: item.ownerId,
       ...holders,
     });
+
     return this.auditLog.record({
       kind,
       actor: actorId,

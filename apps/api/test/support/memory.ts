@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   platformMessages,
   type ScriptedReply,
@@ -10,13 +12,13 @@ import {
   type CreateRecordBody,
   type MyMemoryView,
 } from '@overture-os/contracts';
-import { randomUUID } from 'node:crypto';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './access';
 import { chatApi, expectBody, type ChatApi } from './api';
 import { createTestApp, type TestApp } from './createTestApp';
@@ -51,7 +53,7 @@ export interface MemoryWorld {
   readonly harness: TestApp;
   readonly admin: Session;
   readonly role: RunRole;
-  /** `managePlugins` (plugins KD-7): the author of a shared agent leads the plugin it is given through. */
+  /** `managePlugins`: the author of a shared agent leads the plugin it is given through. */
   readonly leads: RunRole;
   readonly model: string;
   readonly made: { readonly users: string[]; readonly roles: string[] };
@@ -65,6 +67,7 @@ export async function openMemoryWorld(model: string): Promise<MemoryWorld> {
   harness.model.completeText({ text: 'Memory' });
   const made = { users: [] as string[], roles: [] as string[] };
   const restores: (() => Promise<void>)[] = [];
+
   const close = async () => {
     try {
       try {
@@ -80,29 +83,37 @@ export async function openMemoryWorld(model: string): Promise<MemoryWorld> {
       await harness.close();
     }
   };
+
   try {
     const admin = await seedSuperAdmin(
       harness.app,
       `e2e-memory-admin-${randomUUID().slice(0, 8)}`,
     );
+
     made.users.push(admin.id);
+
     restores.push(
       await useRunModels(harness.app, admin, {
         chat: { id: model, ...HAIKU_TEST_PRICES },
       }),
     );
+
     restores.push(await pointBuiltinsAt(harness.app, admin, model));
+
     const role = await allowRole(harness.app, admin, {
       name: 'memory',
       models: [model],
       servers: [],
     });
+
     made.roles.push(role.id);
+
     const leads = await allowRole(harness.app, admin, {
       name: 'memory-leads',
       models: [],
       servers: [],
     });
+
     made.roles.push(leads.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
     return { harness, admin, role, leads, model, made, close };
@@ -137,7 +148,7 @@ export interface AgentRef {
 }
 
 /**
- * A self-learning deep agent of `author` given to `users` (plugins KD-1, KD-6): `author` joins the world's lead role,
+ * A self-learning deep agent of `author` given to `users`: `author` joins the world's lead role,
  * copies his agent into a plugin of his, releases it and gives it to `users`; he and they turn it on. Returns the
  * plugin's copy — the one agent every run of the case starts, by `<plugin>:<name>`.
  */
@@ -149,16 +160,20 @@ export async function sharedAgent(
   const { app } = world.harness;
   await world.leads.add(author);
   const body = deepAgentBody(recordName('Memory'), world.model);
+
   const record = await createRecord(app, author, {
     ...body,
     content: { ...body.content, selfLearning: true },
   } satisfies CreateRecordBody);
+
   const { records } = await shareThroughPlugin(app, author, [record.id], {
     userIds: users.map((user) => user.id),
     enabledBy: [author, ...users],
   });
+
   const [copy] = records;
   if (copy === undefined) throw new Error('no copy in the plugin');
+
   return { id: copy.id, name: listedNameOf(copy) };
 }
 
@@ -203,22 +218,27 @@ export async function runAgent(
   readonly results: readonly ToolResult[];
 }> {
   const { harness } = world;
+
   const script = harness.model.script(
     { task: briefTask(run.question) },
     run.answers,
   );
+
   const api: ChatApi = chatApi(harness.app, run.session);
+
   const started = await startDeepAgentInChat(harness.model, api, {
     record: run.record,
     question: run.question,
     chatTask: `Start: ${run.question}`,
   });
+
   await untilAgentStatus(
     api,
     started.threadId,
     started.deepAgentId,
     'completed',
   );
+
   const page = await api.agentPage(started.deepAgentId);
   return {
     latestState: script.calls.map(

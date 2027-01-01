@@ -1,9 +1,12 @@
-import type { LogFields, Logger, LogLevel } from '@overture-os/common';
 import { screen } from '@testing-library/react';
 import type { SetupServer } from 'msw/node';
-import { afterEach, expect, onTestFinished, vi, type Mock } from 'vitest';
+import { afterEach, expect, onTestFinished } from 'vitest';
 
-// Test support of the admin panel's integration tests (design-admin.md, Test Strategy). This module must not import
+import type { LogFields, Logger, LogLevel } from '@overture-os/common';
+
+import { apiError } from './api-error';
+
+// Test support of the admin panel's integration tests. This module must not import
 // `@/lib/logger`: the logger mock below loads it from inside `vi.mock('@/lib/logger', ...)`.
 
 // ---------------------------------------------------------------------------------------------------
@@ -31,6 +34,7 @@ const ADMIN_PATH = /^\/api\/admin(\/|$)/;
 async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   if (text === '') return null;
+
   return request.headers.get('content-type')?.includes('application/json')
     ? JSON.parse(text)
     : text;
@@ -42,25 +46,32 @@ async function readBody(request: Request): Promise<unknown> {
  */
 export function trackRequests(server: SetupServer): TrackedRequests {
   const requests: RecordedRequest[] = [];
+
   const listener = ({ request }: { request: Request }): void => {
     const url = new URL(request.url);
+
     const entry: RecordedRequest = {
       method: request.method,
       path: url.pathname,
       search: url.search,
       body: null,
     };
+
     requests.push(entry);
+
     if (request.body !== null) {
       void readBody(request.clone()).then((body) => {
         entry.body = body;
       });
     }
   };
+
   server.events.on('request:start', listener);
+
   onTestFinished(() => {
     server.events.removeListener('request:start', listener);
   });
+
   return {
     requests,
     adminCount: () =>
@@ -76,7 +87,7 @@ export type LogEntry = { level: LogLevel; message: string; fields: LogFields };
 const entries: LogEntry[] = [];
 
 /** What the code under test wrote through `logger.*` during the current test. */
-export const logRecords: readonly LogEntry[] = entries;
+const logRecords: readonly LogEntry[] = entries;
 
 afterEach(() => {
   entries.length = 0;
@@ -88,6 +99,7 @@ function recordingLogger(bound: LogFields): Logger {
     (message: string, fields?: LogFields): void => {
       entries.push({ level, message, fields: { ...bound, ...fields } });
     };
+
   return {
     debug: at('debug'),
     info: at('info'),
@@ -115,13 +127,17 @@ function stringsOf(
     out.push(value);
     return out;
   }
-  if (value === null || typeof value !== 'object' || seen.has(value))
+  if (value === null || typeof value !== 'object' || seen.has(value)) {
     return out;
+  }
+
   seen.add(value);
+
   if (value instanceof Error) {
     out.push(value.name, value.message, value.stack ?? '');
     stringsOf(value.cause, out, seen);
   }
+
   for (const item of Object.values(value)) stringsOf(item, out, seen);
   return out;
 }
@@ -151,16 +167,20 @@ export function expectNowhere(
 
   const allowed =
     exceptInput === undefined ? null : screen.getByLabelText(exceptInput);
+
   // React mirrors a field's value into its `value` attribute, so the allowed field is cut out of the markup.
   const markup = document.documentElement.outerHTML;
+
   expect(
     allowed === null ? markup : markup.replace(allowed.outerHTML, ''),
     'document markup',
   ).not.toContain(value);
+
   for (const field of document.querySelectorAll<
     HTMLInputElement | HTMLTextAreaElement
   >('input, textarea')) {
     if (field === allowed) continue;
+
     const name = field.getAttribute('aria-label') ?? (field.id || field.name);
     expect(field.value, `value of the field «${name}»`).not.toContain(value);
   }
@@ -189,19 +209,58 @@ export function expectNowhere(
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Clipboard
+// The fake backend and what the page sent to it
+
+/** A contract schema, as far as the fake backend uses it. */
+type BodySchema<Body> = {
+  safeParse: (
+    value: unknown,
+  ) => { success: true; data: Body } | { success: false };
+};
 
 /**
- * Puts a spy at `navigator.clipboard.writeText` (jsdom has no clipboard). Call it after `userEvent.setup()`, which
- * installs its own clipboard on `navigator`.
+ * A change's body read as the API reads it, with the contract's own schema: a body of another shape is answered
+ * `400 VALIDATION_FAILED`, so the row that sent it fails instead of the fake taking whatever came.
  */
-export function stubClipboard(): Mock<Clipboard['writeText']> {
-  const writeText = vi
-    .fn<Clipboard['writeText']>()
-    .mockResolvedValue(undefined);
-  Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText },
-    configurable: true,
-  });
-  return writeText;
+export async function withBody<Body>(
+  request: Request,
+  schema: BodySchema<Body>,
+  answer: (body: Body) => Response,
+): Promise<Response> {
+  const body = schema.safeParse(await request.json());
+  return body.success
+    ? answer(body.data)
+    : apiError(
+        400,
+        'VALIDATION_FAILED',
+        'Request body does not match the contract',
+      );
 }
+
+export type Sent = { method: string; path: string; body: unknown };
+
+export const isAdminRequest = (path: string): boolean => ADMIN_PATH.test(path);
+
+/** The changes (every method but GET) sent to `/api/admin/*` from request number `from` on, with their JSON bodies. */
+export const changesSince = (
+  { requests }: TrackedRequests,
+  from: number,
+): Sent[] =>
+  requests
+    .slice(from)
+    .filter(
+      (request) => isAdminRequest(request.path) && request.method !== 'GET',
+    )
+    .map(({ method, path, body }) => ({ method, path, body }));
+
+/** Bodies of the `method path` requests since request number `from`. */
+export const bodiesSince = (
+  requests: readonly RecordedRequest[],
+  from: number,
+  method: string,
+  path: string,
+): unknown[] =>
+  requests
+    .slice(from)
+    .filter((request) => request.method === method && request.path === path)
+    .map((request) => request.body);

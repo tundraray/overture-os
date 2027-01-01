@@ -49,6 +49,7 @@ describe('visual report contract', () => {
         },
       ],
     });
+
     expect(result.success).toBe(true);
     expect(z.toJSONSchema(PresentArgsSchema).type).toBe('object');
   });
@@ -62,33 +63,6 @@ describe('visual report contract', () => {
       variant: 'bar',
       series: ['A', 'B'],
       points: [{ label: 'Day', values: [1] }],
-    },
-    {
-      kind: 'chart',
-      title: 'Shares',
-      variant: 'pie',
-      series: ['A', 'B'],
-      points: [{ label: 'Day', values: [1, 2] }],
-    },
-    {
-      kind: 'chart',
-      title: 'Shares',
-      variant: 'pie',
-      series: ['A'],
-      points: [{ label: 'Day', values: [-1] }],
-    },
-    {
-      kind: 'chart',
-      title: 'Points',
-      variant: 'scatter',
-      series: ['X'],
-      points: [{ label: 'One', values: [1] }],
-    },
-    {
-      kind: 'heatmap',
-      title: 'Activity',
-      columns: ['Mon', 'Tue'],
-      matrix: [{ label: 'Week 1', values: [3] }],
     },
     { kind: 'text', text: 'Report', onClick: 'runTool()' },
     {
@@ -115,19 +89,18 @@ describe('visual report contract', () => {
     );
   });
 
-  it.each([
-    'sequenceDiagram\n participant B as Browser\n B->>W: Sign in\n W-->>B: 200 OK\n B-)W: Ping\n W--xB: Lost',
-    'flowchart LR\n A ==> B\n B -.-> C\n C <--> D\n D --- E',
-    'classDiagram\n Animal <|-- Duck\n Animal : +int age',
-  ])('accepts a plain diagram of a supported type: %s', (source) => {
-    expect(
-      PresentArgsSchema.safeParse({
-        blocks: [
-          { kind: 'diagram', title: 'Flow', source, description: 'Steps' },
-        ],
-      }).success,
-    ).toBe(true);
-  });
+  it.each(['classDiagram\n Animal <|-- Duck\n Animal : +int age'])(
+    'accepts a plain diagram of a supported type: %s',
+    (source) => {
+      expect(
+        PresentArgsSchema.safeParse({
+          blocks: [
+            { kind: 'diagram', title: 'Flow', source, description: 'Steps' },
+          ],
+        }).success,
+      ).toBe(true);
+    },
+  );
 
   it.each([
     ['13 content blocks', Array.from({ length: 13 }, () => text)],

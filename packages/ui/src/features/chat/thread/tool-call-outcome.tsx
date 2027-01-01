@@ -1,18 +1,19 @@
 'use client';
 
-import { useCallback } from 'react';
-import { useStore } from 'zustand';
-import { useFormatter } from 'use-intl';
 import { useAuiState } from '@assistant-ui/react';
+import { useCallback } from 'react';
+import { useFormatter } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   type McpConnection,
   type RecordKind,
 } from '@overture-os/contracts';
-import { useLogger } from '../../../app-platform';
-import { callTime } from '../../../tool-outcome';
-import { useShellServices } from '../../../lib/shell/shell-services';
+
+import { callTime, useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** Values outside the built contract, each warned about once per page. */
 const warnedValues = new Set<string>();
@@ -25,7 +26,9 @@ export function useWarnUnknownToolValue(): WarnUnknownToolValue {
     (field, value) => {
       const key = `${field}:${String(value)}`;
       if (warnedValues.has(key)) return;
+
       warnedValues.add(key);
+
       logger.warn('[web-feed] tool call carries a value outside the contract', {
         field,
         value: String(value),
@@ -35,7 +38,7 @@ export function useWarnUnknownToolValue(): WarnUnknownToolValue {
   );
 }
 
-/** A call row's time (tool-call.md, part 6): its start, else its end, else its message's; `at` is the ISO moment. */
+/** A call row's time: its start, else its end, else its message's; `at` is the ISO moment. */
 export function useCallTime(artifact: unknown): { at: string; time: string } {
   const messageCreatedAt = useAuiState((s) => s.message.createdAt);
   const format = useFormatter();
@@ -48,14 +51,14 @@ export function useKnownConnections(): readonly McpConnection[] {
   return useStore(mcpConnections, (state) => state.rows);
 }
 
-/** The library's start tools: their refusals name the record (MC-16, MC-17; DC-02, RN-06). */
+/** The library's start tools: their refusals name the record. */
 export const LIBRARY_TOOLS = new Set<string>([
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
 ]);
 
 /**
- * The name a start call gives and the kind it starts (data-model design-agents.md, KD-5): `agent` of
+ * The name a start call gives and the kind it starts: `agent` of
  * `start_agent`, `deepAgent` of `start_deep_agent`; an empty name when the argument is not a string.
  */
 export function libraryCallOf(
@@ -67,8 +70,10 @@ export function libraryCallOf(
       typeof args === 'object' && args !== null
         ? Reflect.get(args, key)
         : undefined;
+
     return typeof value === 'string' ? value : '';
   };
+
   return toolName === START_AGENT_TOOL
     ? { name: arg('agent'), kind: 'agent' }
     : { name: arg('deepAgent'), kind: 'deep_agent' };

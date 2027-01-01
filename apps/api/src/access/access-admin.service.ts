@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
@@ -13,19 +14,17 @@ import {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
   ModelsRepository,
   type AccessGrantWithModelName,
   type GrantHolderQuery,
-  Db,
 } from '@overture-os/db';
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
-import {
-  SettingsService,
-  settingsResponse,
-} from '../settings/settings.service';
+
+import { AuditLog } from '../audit';
+import { httpError, isUuid } from '../common';
+import { IdentityDirectory, RolesService, UsersService } from '../identity';
+import { settingsResponse, SettingsService } from '../settings';
+
 import { foreignFieldsError, modelError } from './access.errors';
 import { AccessService, MODEL_DEFAULTS } from './access.service';
 import {
@@ -63,6 +62,7 @@ function withoutModel(
 function holderOfBody(body: CreateGrantBody): GrantHolderQuery {
   if (body.roleId !== undefined) return { roleId: body.roleId };
   if (body.userId !== undefined) return { userId: body.userId };
+
   throw new Error('grant body without a holder passed the schema');
 }
 
@@ -76,6 +76,7 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
     grant.holder.kind === 'role'
       ? { roleId: grant.holder.id }
       : { userId: grant.holder.id };
+
   // The target passed the purpose rule when the grant was created; the purpose is not read again.
   return {
     ...holder,
@@ -86,15 +87,16 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
 }
 
 /**
- * The admin operations of `access` (design-access.md, C3 api; model-providers design-core.md KD-4..KD-6): the model
- * catalogue, the default models and the model grants. An admin write and its `admin_change` record are one
- * transaction. The gate and the user's reads are `AccessService`.
+ * The admin operations of `access`: the model catalogue, the default models and the model grants. An admin write and
+ * its `admin_change` record are one transaction. The gate and the user's reads are `AccessService`.
  */
 @Injectable()
 export class AccessAdminService {
   constructor(
     private readonly db: Db,
     private readonly identity: IdentityDirectory,
+    private readonly roles: RolesService,
+    private readonly users: UsersService,
     private readonly grants: AccessGrantsRepository,
     private readonly models: ModelsRepository,
     private readonly settings: SettingsService,
@@ -106,10 +108,10 @@ export class AccessAdminService {
   // ---------- Catalogue ----------
 
   /**
-   * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back
-   * (model-catalogue KD-3, Flow 2). `providerKinds` — the kind of each provider the ids name, `null` when none is
-   * registered; the controller reads them from `AgentsProviders.kindsOf`. 422 MODEL_PROVIDER_INVALID (AC-05.2,
-   * AC-05.3) and 409 MODEL_ID_TAKEN, a repeat within the list included, name the model in `model`.
+   * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back.
+   * `providerKinds` — the kind of each provider the ids name, `null` when none is
+   * registered; the controller reads them from `AgentsProviders.kindsOf`. 422 MODEL_PROVIDER_INVALID and 409
+   * MODEL_ID_TAKEN, a repeat within the list included, name the model in `model`.
    */
   async createModels(
     actorId: string,
@@ -118,12 +120,15 @@ export class AccessAdminService {
   ): Promise<CatalogModel[]> {
     const created = await this.db.transaction(async () => {
       const models: CatalogModel[] = [];
+
       for (const added of body.models) {
         const providerKind = providerKinds.get(modelProvider(added.id)) ?? null;
+
         const rule = modelAdditionRule({
           purpose: added.purpose,
           providerKind,
         });
+
         if (rule.kind === 'invalid') {
           this.logger.info('access change refused', {
             actorId,
@@ -134,12 +139,15 @@ export class AccessAdminService {
             outcome: 'refused',
             reason: rule.reason,
           });
+
           throw modelError('MODEL_PROVIDER_INVALID', added.id, rule.reason);
         }
+
         const row = await this.models.insert(
           added.id,
           modelColumnsOf(newCatalogModel(added)),
         );
+
         if (row === undefined) {
           this.logger.info('access change refused', {
             actorId,
@@ -149,19 +157,26 @@ export class AccessAdminService {
             outcome: 'refused',
             reason: 'id_taken',
           });
+
           throw modelError('MODEL_ID_TAKEN', added.id);
         }
+
         const model = toCatalogModel(row);
         await this.audit(actorId, 'model', model.id, null, model);
         models.push(model);
       }
+
       return models;
     });
-    for (const model of created)
-      this.logger.info(
-        'access changed',
-        changeFields(actorId, 'model', model.id, 'create'),
-      );
+
+    this.logger.info('access changed', {
+      actorId,
+      objectType: 'model',
+      objectIds: created.map((model) => model.id),
+      action: 'create',
+      outcome: 'ok',
+    });
+
     return created;
   }
 
@@ -174,33 +189,41 @@ export class AccessAdminService {
     const updated = await this.db.transaction(async () => {
       const before = toCatalogModelOrUndefined(await this.models.find(id));
       if (before === undefined) throw httpError('MODEL_NOT_FOUND');
+
       const rule = modelUpdateRule(before, body);
-      if (rule.kind === 'invalid')
+      if (rule.kind === 'invalid') {
         throw foreignFieldsError(before.purpose, rule.foreignFields);
+      }
+
       const after = toCatalogModel(
         await this.models.update(rule.after.id, modelColumnsOf(rule.after)),
       );
+
       await this.audit(actorId, 'model', id, before, after);
       return after;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'model', id, 'update'),
     );
+
     return updated;
   }
 
   /**
    * The model's grants go by cascade; a default that names it is cleared in the same transaction by the settings
-   * service's conditional replace, without its own audit (data-model DC-7). 404 MODEL_NOT_FOUND.
+   * service's conditional replace, without its own audit. 404 MODEL_NOT_FOUND.
    */
   async deleteModel(actorId: string, id: string): Promise<void> {
     await this.db.transaction(async () => {
       const deleted = toCatalogModelOrUndefined(await this.models.delete(id));
       if (deleted === undefined) throw httpError('MODEL_NOT_FOUND');
+
       await this.clearDefault(id);
       await this.audit(actorId, 'model', id, deleted, null);
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'model', id, 'delete'),
@@ -215,9 +238,9 @@ export class AccessAdminService {
   }
 
   /**
-   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null` (AC-06.2,
-   * Invariant 3), checked before the write in the transaction in which `SettingsService` writes the key with its
-   * `admin_change` record. 422 MODEL_DEFAULT_INVALID with the rejected id.
+   * PUT /api/admin/model-defaults: each value is a catalogue model of its purpose or `null`, checked before the write
+   * in the transaction in which `SettingsService` writes the key with its `admin_change` record. 422
+   * MODEL_DEFAULT_INVALID with the rejected id.
    */
   async setModelDefaults(
     actorId: string,
@@ -234,10 +257,13 @@ export class AccessAdminService {
           reason: rule.reason,
           model: rule.model,
         });
+
         throw modelError('MODEL_DEFAULT_INVALID', rule.model, rule.reason);
       }
+
       return this.settings.write(MODEL_DEFAULTS, body, actorId);
     });
+
     return settingsResponse(after);
   }
 
@@ -248,16 +274,11 @@ export class AccessAdminService {
     if (
       cleared.chatModel === value.chatModel &&
       cleared.embeddingModel === value.embeddingModel
-    )
+    ) {
       return;
-    if (!(await this.settings.replaceIf(MODEL_DEFAULTS, value, cleared)))
-      this.logger.warn(
-        'default model not cleared: defaults changed meanwhile',
-        {
-          model,
-          objectType: MODEL_DEFAULTS,
-        },
-      );
+    }
+
+    await this.settings.replaceIf(MODEL_DEFAULTS, value, cleared);
   }
 
   /** The values of the body that name a model, with their catalogue rows read in the write's transaction. */
@@ -268,6 +289,7 @@ export class AccessAdminService {
       { purpose: 'chat', model: body.chatModel },
       { purpose: 'embedding', model: body.embeddingModel },
     ] as const;
+
     return Promise.all(
       wanted.flatMap(({ purpose, model }) =>
         model === null
@@ -287,7 +309,7 @@ export class AccessAdminService {
 
   /**
    * The model grants of a role or a user by creation time; the rows of access levels are not
-   * grants here (access-levels KD-6). 404 ROLE_NOT_FOUND, USER_NOT_FOUND.
+   * grants here. 404 ROLE_NOT_FOUND, USER_NOT_FOUND.
    */
   async listGrants(holder: GrantHolderQuery): Promise<Grant[]> {
     await this.holderOr404(holder);
@@ -296,32 +318,42 @@ export class AccessAdminService {
   }
 
   /**
-   * Checks the grant fully before writing, so a refusal saves nothing (DC-2): 422 GRANT_INVALID (an
-   * embedding model among its reasons, DC-5), 404 ROLE_NOT_FOUND/USER_NOT_FOUND, 422
+   * Checks the grant fully before writing, so a refusal saves nothing: 422 GRANT_INVALID (an
+   * embedding model among its reasons), 404 ROLE_NOT_FOUND/USER_NOT_FOUND, 422
    * GRANT_TARGET_UNKNOWN, 409 GRANT_EXISTS.
    */
   async createGrant(actorId: string, body: CreateGrantBody): Promise<Grant> {
     const targetModel = await this.access.findModel(body.target.model);
+
     const rules = grantRules({
       ...body,
       modelPurpose: targetModel?.purpose ?? null,
     });
-    if (rules.kind === 'invalid')
+
+    if (rules.kind === 'invalid') {
       throw httpError('GRANT_INVALID', rules.reason);
+    }
+
     await this.holderOr404(holderOfBody(body));
-    if (targetModel === undefined)
+
+    if (targetModel === undefined) {
       throw httpError('GRANT_TARGET_UNKNOWN', 'model_unknown');
+    }
+
     const created = await this.db.transaction(async () => {
       const id = await this.grants.insert(grantColumnsOf(body));
       if (id === undefined) throw httpError('GRANT_EXISTS');
+
       const grant = await this.grantOr404(id);
       await this.audit(actorId, 'grant', id, null, grant);
       return grant;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', created.id, 'create'),
     );
+
     return created;
   }
 
@@ -334,17 +366,21 @@ export class AccessAdminService {
     const updated = await this.db.transaction(async () => {
       const before = await this.grantOr404(id);
       const rules = grantRules(ruleInputOf(before, quotaUsd));
-      if (rules.kind === 'invalid')
+      if (rules.kind === 'invalid') {
         throw httpError('GRANT_INVALID', rules.reason);
+      }
+
       await this.grants.updateQuota(id, quotaUsd);
       const after = await this.grantOr404(id);
       await this.audit(actorId, 'grant', id, before, after);
       return after;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', id, 'update'),
     );
+
     return updated;
   }
 
@@ -355,6 +391,7 @@ export class AccessAdminService {
       await this.grants.delete(id);
       await this.audit(actorId, 'grant', id, before, null);
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', id, 'delete'),
@@ -362,8 +399,8 @@ export class AccessAdminService {
   }
 
   /**
-   * `admin_change` with the before and after samples in the transaction of the write it records (design-access.md,
-   * Contract Definitions), as identity does: a write without its record is rolled back.
+   * `admin_change` with the before and after samples in the transaction of the write it records, as identity does: a
+   * write without its record is rolled back.
    */
   private audit(
     actorId: string,
@@ -383,13 +420,16 @@ export class AccessAdminService {
     });
   }
 
-  /** A level row is no grant of this route: 404 like a missing one (access-levels KD-6). */
+  /** A level row is no grant of this route: 404 like a missing one. */
   private async grantOr404(id: string): Promise<Grant> {
     const stored = isUuid(id) ? await this.grants.find(id) : undefined;
-    if (stored === undefined || !isModelGrant(stored))
+    if (stored === undefined || !isModelGrant(stored)) {
       throw httpError('GRANT_NOT_FOUND');
+    }
+
     const [grant] = await this.named([toStoredGrant(stored)]);
     if (grant === undefined) throw new Error(`grant ${id} lost its holder`);
+
     return grant;
   }
 
@@ -398,32 +438,25 @@ export class AccessAdminService {
     const roles = await this.identity.roleNames(
       grants.flatMap(({ holder }) => (holder.kind === 'role' ? holder.id : [])),
     );
+
     const names = new Map(roles.map((role) => [role.id, role.name]));
     return grants.map((grant) => {
       const { kind, id } = grant.holder;
       if (kind === 'user') return { ...grant, holder: { kind, id } };
+
       const name = names.get(id);
       // The FK keeps the role of a grant in place.
-      if (name === undefined)
+      if (name === undefined) {
         throw new Error('access_grants row has a broken holder');
+      }
+
       return { ...grant, holder: { kind, id, name } };
     });
   }
 
   private async holderOr404(holder: GrantHolderQuery): Promise<void> {
-    if ('roleId' in holder) {
-      const { roleIds } = await this.identity.existing({
-        roleIds: [holder.roleId],
-        userIds: [],
-      });
-      if (roleIds.length === 0) throw httpError('ROLE_NOT_FOUND');
-      return;
-    }
-    const { userIds } = await this.identity.existing({
-      roleIds: [],
-      userIds: [holder.userId],
-    });
-    if (userIds.length === 0) throw httpError('USER_NOT_FOUND');
+    if ('roleId' in holder) await this.roles.findOr404(holder.roleId);
+    else await this.users.findOr404(holder.userId);
   }
 }
 

@@ -1,5 +1,7 @@
-import { z } from 'zod';
 import type { McpClientLike } from '@openuidev/react-lang';
+import { z } from 'zod';
+
+import { appsApi, describeApiError } from '@overture-os/client';
 import {
   AppPathSegmentSchema,
   AppStoreOperationSchema,
@@ -9,10 +11,12 @@ import {
   StoreUpdateArgsSchema,
   type AppStoreOperation,
 } from '@overture-os/contracts';
-import { appsApi, describeApiError } from '@overture-os/client';
-import type { AppLogger } from '../../app-platform';
+
+import type { AppLogger } from '../../lib';
+
 import type { CallLog } from './call-log';
 import { failedCall, succeededCall } from './call-outcome';
+import type { PluginCalls } from './plugin-calls';
 
 /** The answers that refuse a call for what it asks, not for a fault: logged as refused. */
 const REFUSAL_CODES: ReadonlySet<string> = new Set([
@@ -20,6 +24,8 @@ const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'RECORD_NOT_FOUND',
   'APP_RECORD_NOT_FOUND',
   'APP_FUNCTION_NOT_FOUND',
+  'ACTION_NOT_FOUND',
+  'PLUGIN_OFF',
   'VALIDATION_FAILED',
   'APP_CONSENT_REQUIRED',
 ]);
@@ -33,6 +39,7 @@ type CallKind =
 export function callKindOf(name: string): CallKind {
   const operation = AppStoreOperationSchema.safeParse(name);
   if (operation.success) return { kind: 'store', operation: operation.data };
+
   return { kind: name.startsWith('mcp__') ? 'tool' : 'function' };
 }
 
@@ -49,7 +56,7 @@ function callValue(
   switch (call.kind) {
     case 'function':
       return appsApi
-        .runFunction(appId, AppPathSegmentSchema.parse(name), args)
+        .runFunction(appId, AppPathSegmentSchema.parse(name), { args })
         .then(({ value }) => value);
     case 'tool':
       return appsApi.callTool(appId, AppPathSegmentSchema.parse(name), args);
@@ -71,7 +78,8 @@ function callValue(
 
 /**
  * The call client of one open app: the renderer's tool provider for the program's Query and Mutation, and the web's
- * own writes of a record list's row. Each call's outcome goes to the app's call log. A failed call is logged once,
+ * own writes of a record list's row. In a shipped plugin's app `plugin` runs them: a Mutation presses an action and a
+ * Query reads. Each call's outcome goes to the app's call log. A failed call is logged once,
  * here, without its arguments or data, and rethrown.
  *
  * It has the shape of an MCP client because that is the renderer's provider for calls by any name; the renderer
@@ -79,32 +87,41 @@ function callValue(
  */
 export function appCallClient({
   appId,
+  plugin,
   log,
   logger,
 }: {
   appId: string;
+  plugin: PluginCalls | null;
   log: CallLog;
   logger: AppLogger;
 }): McpClientLike {
   return {
     async callTool({ name, arguments: args = {} }) {
       // Before any await: a control takes the last started call for the one its step has just made.
-      const end = log.getState().start(name, args);
+      const started = log.getState().start(name, args);
       const call = callKindOf(name);
+
       try {
-        const value = await callValue(appId, call, name, args);
-        end(succeededCall(value, call.kind === 'tool'));
+        const value = await (plugin === null
+          ? callValue(appId, call, name, args)
+          : plugin(name, args, started.isClaimed));
+
+        started.end(succeededCall(value, call.kind === 'tool'));
         return { content: [], structuredContent: value };
       } catch (error) {
-        end(failedCall(error));
+        started.end(failedCall(error));
         const { status, code } = describeApiError(error);
         const fields = { appId, call: name, status, code };
         if (
           error instanceof z.ZodError ||
           (code !== undefined && REFUSAL_CODES.has(code))
-        )
+        ) {
           logger.warn('apps: call refused', fields);
-        else logger.error('apps: call failed', { ...fields, error });
+        } else {
+          logger.error('apps: call failed', { ...fields, error });
+        }
+
         throw error;
       }
     },

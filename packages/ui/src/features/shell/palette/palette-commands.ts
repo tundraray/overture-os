@@ -4,8 +4,8 @@ import {
   ArrowRightIcon,
   FileDownIcon,
   FileUpIcon,
-  FoldVerticalIcon,
   FolderInputIcon,
+  FoldVerticalIcon,
   KeyboardIcon,
   LinkIcon,
   PanelLeftIcon,
@@ -22,47 +22,43 @@ import {
   SquareStackIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
+
 import {
   ADMIN_SECTION_IDS,
   adminPath,
-  libraryPath,
-  schedulesPath,
+  LIBRARY_PATH,
   spacePath,
-  trackerPath,
   type AdminSection,
   type PanelTabKind,
 } from '@overture-os/client';
-import { foldForMatch } from '../../../fold-for-match';
-import type { Shortcut } from '../../../keyboard-shortcuts';
-import { PROJECT_ICON } from '../../../project-icon';
+import { ACCOUNT_PATH, TRACKER_PATH } from '@overture-os/contracts';
+
+import { foldForMatch, PROJECT_ICON, type Shortcut } from '../../../lib';
+
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
 export type GoTarget =
-  | 'chats'
-  | 'tasks'
-  | 'library'
-  | 'space'
-  | 'schedules'
-  | 'account'
-  | { admin: AdminSection };
+  'chats' | 'tasks' | 'library' | 'space' | 'account' | { admin: AdminSection };
 
-/**
- * A command of the palette (history-organisation KD-5): each one is the action of an existing button or menu item, so
- * it carries only which action and, for a toggle, what it does now.
- */
-export type PaletteCommand =
-  | { kind: 'find-in-conversation' }
-  | { kind: 'pin' }
-  | { kind: 'unpin' }
-  | { kind: 'move' }
-  | { kind: 'archive' }
-  | { kind: 'restore' }
-  | { kind: 'rename' }
-  | { kind: 'export' }
-  | { kind: 'copy-link' }
-  | { kind: 'compact' }
+/** A command of the conversation on screen; it carries that conversation. */
+export type ThreadCommand = {
+  kind:
+    | 'find-in-conversation'
+    | 'pin'
+    | 'unpin'
+    | 'move'
+    | 'archive'
+    | 'restore'
+    | 'rename'
+    | 'export'
+    | 'copy-link'
+    | 'compact';
+  threadId: string;
+};
+
+/** A command that needs no conversation. */
+export type GeneralCommand =
   | { kind: 'new-chat' }
   | { kind: 'import' }
   | { kind: 'open-projects' }
@@ -78,6 +74,12 @@ export type PaletteCommand =
   | { kind: 'go'; target: GoTarget }
   | { kind: 'setting'; label: SettingsLabel };
 
+/**
+ * A command of the palette: each one is the action of an existing button or menu item, so it carries only which action
+ * and, for a toggle, what it does now.
+ */
+export type PaletteCommand = ThreadCommand | GeneralCommand;
+
 type PaletteGroupId = 'thread' | 'general' | 'views' | 'goTo' | 'settings';
 
 export type PaletteGroup = {
@@ -85,13 +87,20 @@ export type PaletteGroup = {
   commands: PaletteCommand[];
 };
 
-/** Where the palette was opened (HO-11): it decides which commands the groups hold. */
+/** Where the palette was opened: it decides which commands the groups hold. */
 export type PaletteContext = {
   /**
    * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
-   * `compactable` — the view offers "Compact context" (context-compaction KD-10).
+   * `compactable` — the view offers "Compact context"; `assistant` — the permanent
+   * conversation with the assistant, which keeps its place and its name.
    */
-  thread: { pinned: boolean; archived: boolean; compactable: boolean } | null;
+  thread: {
+    id: string;
+    pinned: boolean;
+    archived: boolean;
+    compactable: boolean;
+    assistant: boolean;
+  } | null;
   /**
    * A conversation's screen with the panel: "Open panel"/"Hide panel", the views of the menu «+» and whether a closed
    * tab can be reopened.
@@ -110,25 +119,26 @@ export type PaletteContext = {
 export function commandKey(command: PaletteCommand): string {
   if (command.kind === 'view') return `view:${command.view}`;
   if (command.kind === 'setting') return `setting:${command.label}`;
-  if (command.kind === 'go')
+  if (command.kind === 'go') {
     return `go:${typeof command.target === 'string' ? command.target : `admin:${command.target.admin}`}`;
+  }
+
   return command.kind;
 }
 
 /** Where a "Go to" command leads. */
 export function goTargetPath(target: GoTarget): string {
   if (typeof target !== 'string') return adminPath(target.admin);
+
   switch (target) {
     case 'chats':
       return '/';
     case 'tasks':
-      return trackerPath();
+      return TRACKER_PATH;
     case 'library':
-      return libraryPath();
+      return LIBRARY_PATH;
     case 'space':
       return spacePath();
-    case 'schedules':
-      return schedulesPath();
     case 'account':
       return ACCOUNT_PATH;
   }
@@ -139,11 +149,28 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'tasks',
   'library',
   'space',
-  'schedules',
   'account',
 ];
 
-/** The palette's groups for where it was opened (HO-11, AC-10.5, AC-10.6); a group without commands is left out. */
+/** The commands a conversation offers, in the order of the group. */
+function threadCommandKinds({
+  pinned,
+  archived,
+  compactable,
+  assistant,
+}: NonNullable<PaletteContext['thread']>): ThreadCommand['kind'][] {
+  const kinds: ThreadCommand['kind'][] = ['find-in-conversation'];
+  // An archived conversation keeps its place until it is restored: no pin and no section.
+  if (!archived && !assistant) kinds.push(pinned ? 'unpin' : 'pin', 'move');
+  if (!assistant) kinds.push(archived ? 'restore' : 'archive', 'rename');
+
+  kinds.push('export', 'copy-link');
+  if (compactable) kinds.push('compact');
+
+  return kinds;
+}
+
+/** The palette's groups for where it was opened; a group without commands is left out. */
 export function paletteGroups({
   thread,
   panel,
@@ -153,21 +180,11 @@ export function paletteGroups({
   const threadCommands: PaletteCommand[] =
     thread === null
       ? []
-      : [
-          { kind: 'find-in-conversation' },
-          // An archived conversation keeps its place until it is restored: no pin and no section.
-          ...(thread.archived
-            ? []
-            : [
-                { kind: thread.pinned ? 'unpin' : 'pin' } as const,
-                { kind: 'move' } as const,
-              ]),
-          { kind: thread.archived ? 'restore' : 'archive' },
-          { kind: 'rename' },
-          { kind: 'export' },
-          { kind: 'copy-link' },
-          ...(thread.compactable ? [{ kind: 'compact' } as const] : []),
-        ];
+      : threadCommandKinds(thread).map((kind) => ({
+          kind,
+          threadId: thread.id,
+        }));
+
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },
     { kind: 'import' },
@@ -181,8 +198,10 @@ export function paletteGroups({
     { kind: 'shortcuts' },
     { kind: 'tour' },
   ];
+
   const views: PaletteCommand[] =
     panel === null ? [] : panel.views.map((view) => ({ kind: 'view', view }));
+
   const goTo: PaletteCommand[] = [
     ...RAIL_TARGETS.map((target) => ({ kind: 'go', target }) as const),
     ...(admin
@@ -191,9 +210,11 @@ export function paletteGroups({
         )
       : []),
   ];
+
   const settings: PaletteCommand[] = SETTINGS_INDEX.filter(
     (entry) => admin || !entry.admin,
   ).map((entry) => ({ kind: 'setting', label: entry.label }));
+
   const groups: PaletteGroup[] = [
     { id: 'thread', commands: threadCommands },
     { id: 'general', commands: general },
@@ -201,11 +222,12 @@ export function paletteGroups({
     { id: 'goTo', commands: goTo },
     { id: 'settings', commands: settings },
   ];
+
   return groups.filter((group) => group.commands.length > 0);
 }
 
 /**
- * The commands whose name holds the typed text (command-palette.md, «Ввод»); a group left empty goes. An empty query
+ * The commands whose name holds the typed text; a group left empty goes. An empty query
  * keeps every command.
  */
 export function filterGroups(
@@ -215,6 +237,7 @@ export function filterGroups(
 ): PaletteGroup[] {
   const folded = foldForMatch(query.trim());
   if (folded === '') return groups.filter((group) => group.commands.length > 0);
+
   return groups
     .map((group) => ({
       id: group.id,

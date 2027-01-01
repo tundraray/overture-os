@@ -6,11 +6,13 @@ import {
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
+import { defer, finalize, map, type Observable } from 'rxjs';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { EventsQuerySchema, type EventsQuery } from '@overture-os/contracts';
-import { defer, finalize, map, type Observable } from 'rxjs';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
+
+import { ZodValidationPipe, type AuthedRequest } from '../../common';
+
 import { parseWatch } from './live-filter';
 import { LiveHub } from './live-hub';
 
@@ -18,7 +20,7 @@ import { LiveHub } from './live-hub';
 const RETRY_MS = 2000;
 
 /**
- * `GET /events?watch` (design-chat.md, Contract Definitions): the owner's SSE stream of `ready`, `tree`,
+ * `GET /events?watch` (Contract Definitions): the owner's SSE stream of `ready`, `tree`,
  * `delta` and `ping` events (`LiveEventSchema`). An unknown or foreign `watch` is not an error — the
  * stream just carries no parts. Connecting and disconnecting are logged with `ownerId` and `watch`.
  */

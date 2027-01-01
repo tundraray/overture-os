@@ -1,8 +1,16 @@
 'use client';
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  isApiRequestError,
+  recordPath,
+  selectAgent,
+  type FeedStore,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   ThreadsErrorCodeSchema,
@@ -10,31 +18,26 @@ import {
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
-import { toast } from 'sonner';
 
 import {
-  isApiRequestError,
-  recordPath,
-  type FeedStore,
-  selectAgent,
-} from '@overture-os/client';
-import {
-  AgentHeader,
   AgentControlButton,
-  restartRefusalKey,
   agentControlOf,
-  STOP,
+  AgentHeader,
   RESTART,
-} from '../../agent-controls';
-import { agentDescription } from '../../builtin-name';
-import { useAppPlatform } from '../../app-platform';
-import type { AgentsTranslator } from '../../translators';
+  restartRefusalKey,
+  STOP,
+} from '../../elements';
+import {
+  agentDescription,
+  useAppPlatform,
+  type AgentsTranslator,
+} from '../../lib';
+import { leaveTo, useShellServices } from '../../lib/shell';
+import { startRefusal } from '../../shared';
 import { runRecord } from '../chat/cards/launch-context';
-import { useLiveRecord } from '../library/record-label';
+import { useCli } from '../chat/cli/use-cli';
 import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
-import { describeLibraryError } from '../library/library-errors';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useLiveRecord } from '../library/record-label';
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -55,8 +58,8 @@ async function runControl(
 }
 
 /**
- * RN-03, MC-17: what "Start over" of a library run says and whether it can go. The new start takes
- * the live version; a record gone from the read list cannot start. An unread list says nothing yet.
+ * What "Start over" of a library run says and whether it can go. The new start takes the live version; a record gone
+ * from the read list cannot start. An unread list says nothing yet.
  */
 function restartHint(
   t: AgentsTranslator,
@@ -64,11 +67,13 @@ function restartHint(
   live: RecordSummary | null | undefined,
 ): { text: string; blocked: boolean } | null {
   if (record === null || live === undefined) return null;
-  if (live === null)
+  if (live === null) {
     return {
       text: t('header.restartUnavailable', { kind: record.kind }),
       blocked: true,
     };
+  }
+
   return {
     text: t('header.restartVersion', { version: live.version }),
     blocked: false,
@@ -77,8 +82,8 @@ function restartHint(
 
 /**
  * The one control button of an agent's chat, by its status, and the notices of its failure. The button is a single
- * element that changes its label, so focus stays on it after "Stop" (UXRD, focus order). In a container narrower than
- * 448 px the control is in the «⋯» menu. No optimistic status: it follows what the store read.
+ * element that changes its label, so focus stays on it after "Stop". In a container narrower than 448 px the control is
+ * in the «⋯» menu. No optimistic status: it follows what the store read.
  */
 function AgentControl({
   agent,
@@ -92,34 +97,46 @@ function AgentControl({
   onRestarted: (agentId: string) => void;
 }) {
   const feed = useFeed();
-  if (feed === null)
+  if (feed === null) {
     throw new Error('AgentControl must be used inside AgentFeedProvider');
+  }
 
   const platform = useAppPlatform();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
+  // The plugin of a CLI has its name.
+  const { cli } = useCli();
+
   const training = useFeedSelector(
     (state) => state.view?.training ?? null,
     null,
   );
+
   // One command at a time: a second press while the first is in flight does nothing.
   const busy = useRef(false);
 
   const control = agentControlOf(agent.status, training);
   const hadControl = useRef(false);
+
   useLayoutEffect(() => {
     const had = hadControl.current;
     hadControl.current = control !== null;
+
     // A stopped test run has no control left: focus that was on "Stop" goes to the title.
-    if (had && control === null && document.activeElement === document.body)
+    if (had && control === null && document.activeElement === document.body) {
       titleRef.current?.focus();
+    }
   }, [control, titleRef]);
+
   const record = runRecord(agent);
   const live = useLiveRecord(record?.recordId ?? null);
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
   const { leaveGuard } = useShellServices();
 
-  /** KD-6 toast; a refused start (409 `START_REFUSED`) says why by MC-16 and offers the record when it is the model. */
+  /**
+   * The toast of a failed control; a refused start (409 `START_REFUSED`) says why and offers the record when it is the
+   * model.
+   */
   const notifyFailure = (error: unknown): void => {
     if (
       control === RESTART &&
@@ -127,31 +144,35 @@ function AgentControl({
       isApiRequestError(error) &&
       error.code === ThreadsErrorCodeSchema.enum.START_REFUSED
     ) {
-      const refused = describeLibraryError(t, error, {
-        where: 'restart',
+      const refused = startRefusal(t, error, {
         kind: record.kind,
         own: live?.mine === true,
       });
+
       const open = () =>
         leaveTo({
           platform,
           leaveGuard,
           address: recordPath(record.recordId),
         });
+
       toast.error(
         refused.text,
         refused.open
           ? { action: { label: tAgents('header.open'), onClick: open } }
           : undefined,
       );
+
       return;
     }
+
     const refusal =
       control === RESTART && isApiRequestError(error)
-        ? restartRefusalKey(error.code)
+        ? restartRefusalKey(error)
         : null;
+
     if (refusal) {
-      toast.error(tAgents(refusal));
+      toast.error(tAgents(refusal, { plugin: cli }));
       return;
     }
     if (control !== null) toast.error(tAgents(`header.${control.name}Failed`));
@@ -159,13 +180,16 @@ function AgentControl({
 
   const onControl = (): void => {
     if (control === null || busy.current || hint?.blocked === true) return;
+
     busy.current = true;
+
     const run =
       control === STOP
         ? () => feed.stop()
         : async () => {
             onRestarted((await feed.restart()).agentId);
           };
+
     void runControl(feed, notifyFailure, run).finally(() => {
       busy.current = false;
     });

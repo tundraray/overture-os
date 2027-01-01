@@ -99,7 +99,7 @@ temporary: true
 #### Contracts
 - `docs/features/context-window/uxrd.md` CW-01 (место, ширина, ввод, значение, стирание, состояния), CW-02 (ячейки по назначению, вложенная строка длинных запросов), KD-1, KD-2, Alternative и Error Flows, Accessibility — implements
 - UXRD §Content and Microcopy MC-1, MC-2 — reproduce exactly: ru и en тексты подписи, подсказки, ошибки, шапки и пустых значений
-- `docs/design-system/components/settings-form.md` (вариант «Форма диалога»), `data-table.md` — reproduce exactly
+- `apps/storybook/src/controls/settings-form.stories.tsx` (вариант «Форма диалога»), `data-table.stories.tsx` — reproduce exactly
 - DD C2 (абзац о `web`) и §Contract Definitions «Поле модели чата» — consumes: что уходит в теле создания и правки
 
 #### Work Items

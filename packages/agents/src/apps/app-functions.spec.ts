@@ -1,27 +1,20 @@
-import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
-import type { Logger } from '@overture-os/common';
 import { describe, expect, it, vi } from 'vitest';
-import type { AgentsConfig } from '../config';
-import type { McpApps, McpAppToolAnswer } from '../mcp/mcp-apps';
+
+import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
+import { silentLogger } from '@overture-os/common/testing';
+
+import type { McpApps, McpAppToolAnswer } from '../mcp/calls/mcp-apps';
+import type { AgentsConfig } from '../shared/config';
+
 import { AppFunctions } from './app-functions';
 import type { AppStore } from './app-store';
-
-function silentLogger(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-  return logger;
-}
 
 /** A runner whose script reads a collection, then writes a record; it returns what each call answered. */
 function readThenWrite(): CodeRunner {
   return {
     run: async (request) => {
       const signal = new AbortController().signal;
+
       const answers: RequestAnswer[] = [
         await request.onRequest(
           {
@@ -42,6 +35,7 @@ function readThenWrite(): CodeRunner {
           signal,
         ),
       ];
+
       return {
         status: 'returned',
         value: JSON.stringify(answers.map((answer) => answer.kind)),
@@ -51,16 +45,19 @@ function readThenWrite(): CodeRunner {
   };
 }
 
-// A trial runs a function before its version is saved: it may read the app's store but never write it.
-// Catches a trial that creates, changes or deletes the records of a user's app while an agent is still building it.
+// A trial and a function that only reads may read the app's store but never write it.
+// Catches a trial that changes the records of a user's app while an agent is still building it, and a reading action
+// that changes data without the user's consent.
 describe('AppFunctions', () => {
   it.each([
     { mode: 'run' as const, written: 1, answers: ['value', 'value'] },
+    { mode: 'read' as const, written: 0, answers: ['value', 'error'] },
     { mode: 'trial' as const, written: 0, answers: ['value', 'error'] },
   ])(
     'a $mode reads the store and writes $written records',
     async ({ mode, written, answers }) => {
       const list = vi.fn(() => Promise.resolve([]));
+
       const create = vi.fn(() =>
         Promise.resolve({
           id: 'r1',
@@ -68,13 +65,14 @@ describe('AppFunctions', () => {
           updatedAt: '2026-12-16T00:00:00.000Z',
         }),
       );
+
       const functions = new AppFunctions(
         readThenWrite(),
         { codeRun: { memoryMb: 64 } } as AgentsConfig,
         { list, create } as unknown as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
-        silentLogger(),
+        silentLogger,
       );
 
       const run = {
@@ -83,10 +81,11 @@ describe('AppFunctions', () => {
         input: {},
         signal: new AbortController().signal,
       };
+
       const answer =
-        mode === 'run'
-          ? await functions.run(run)
-          : (await functions.trial(run)).answer;
+        mode === 'trial'
+          ? (await functions.trial(run)).answer
+          : await functions[mode](run);
 
       expect(answer).toEqual({ kind: 'value', value: answers });
       expect(list).toHaveBeenCalledTimes(1);
@@ -104,6 +103,7 @@ describe('AppFunctions', () => {
             { op: 'search', id: 1, query: 'issues' },
             new AbortController().signal,
           );
+
           return {
             status: 'returned',
             value: JSON.stringify(answer.kind),
@@ -111,14 +111,16 @@ describe('AppFunctions', () => {
           };
         },
       };
+
       const functions = new AppFunctions(
         runner,
         { codeRun: { memoryMb: 64 } } as AgentsConfig,
         {} as AppStore,
         {} as McpApps,
         () => Promise.resolve(),
-        silentLogger(),
+        silentLogger,
       );
+
       const run = {
         scope: { appId: 'app-1', viewerId: 'user-1' },
         fn: { name: 'find', description: 'Finds tools', code: '' },
@@ -157,14 +159,20 @@ describe('AppFunctions', () => {
       { kind: 'failed', reason: 'transport_failure' },
       new Promise<never>(() => {}),
     ];
+
     const read: RequestAnswer[] = [];
+
     const runner: CodeRunner = {
       run: async (request) => {
         const call = (name: string, signal: AbortSignal) =>
           request.onRequest({ op: 'call', id: 1, name, args: {} }, signal);
+
         const open = new AbortController().signal;
-        for (let i = 0; i < 4; i += 1)
+
+        for (let i = 0; i < 4; i += 1) {
           read.push(await call('mcp__jira__search', open));
+        }
+
         await call('store_create', open);
         const stopped = new AbortController();
         void call('mcp__logs__search', stopped.signal);
@@ -178,6 +186,7 @@ describe('AppFunctions', () => {
         };
       },
     };
+
     const functions = new AppFunctions(
       runner,
       { codeRun: { memoryMb: 64 } } as AgentsConfig,
@@ -186,7 +195,7 @@ describe('AppFunctions', () => {
         callTool: vi.fn(() => Promise.resolve(answers.shift())),
       } as unknown as McpApps,
       () => Promise.resolve(),
-      silentLogger(),
+      silentLogger,
     );
 
     const trial = await functions.trial({
@@ -200,6 +209,7 @@ describe('AppFunctions', () => {
       { kind: 'value', value: { data: { issues: [1] } } },
       { kind: 'value', value: 'Unknown field sprnt' },
     ]);
+
     expect(trial).toEqual({
       answer: {
         kind: 'failed',

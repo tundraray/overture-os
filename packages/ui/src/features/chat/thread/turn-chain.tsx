@@ -1,36 +1,37 @@
 'use client';
 
-import { useMemo, type FC, type ReactNode } from 'react';
 import {
   MessagePrimitive,
   useAuiState,
   useMessageTiming,
   type PartState,
 } from '@assistant-ui/react';
+import { useMemo, type FC, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { endsTurn } from '@overture-os/contracts';
+
 import { FEED_PART, feedSeqOf, launchOf } from '@overture-os/client';
-import { field } from '../../../tool-outcome';
+import { endsTurn } from '@overture-os/contracts';
+
 import {
+  ActivitySummary,
   awaits,
   eventOf,
   STEP_LINES,
   turnEndOf,
-  ActivitySummary,
-} from '../../../activity-summary';
-import { RunActivitySteps } from '../../../run-activity';
+} from '../../../elements';
+import { field } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import type { LaunchCall } from '../../../shared';
 import { SubagentBlock } from '../cards/subagent-block';
-import type { LaunchCall } from '../../../subagent-block';
-import { standsAlone } from '../feed/feed-widgets';
 import { useFeedSelector } from '../feed/feed-context';
+import { standsAlone } from '../feed/feed-widgets';
 import { useOpenOnMark } from '../feed/search-target';
-import { useShellServices } from '../../../lib/shell/shell-services';
 
 type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 /** A part as the rules below read it: its type and the fields the feed build put on it. */
 type TurnPart = { readonly type: string };
 
-/** The group paths of a turn's message (chat-aui-model KD-2). */
+/** The group paths of a turn's message. */
 type TurnGroupKey =
   'group-chain' | 'group-steps' | 'group-reasoning' | `group-launch-${number}`;
 
@@ -43,23 +44,23 @@ const LAUNCH_PREFIX = 'group-launch-';
 export const isLaunchGroup = (type: string): boolean =>
   type.startsWith(LAUNCH_PREFIX);
 
-/** The agents a call launched (KD-4): `launchOf` its artifact; none for any other call. */
+/** The agents a call launched: `launchOf` its artifact; none for any other call. */
 const launchedOf = (part: TurnPart): readonly string[] =>
   part.type === 'tool-call'
     ? (launchOf({ artifact: Reflect.get(part, 'artifact') })?.agentIds ?? [])
     : [];
 
-/** The step's subagent block a part joins: a launch call's or a step document's `stepSeq` (KD-2, KD-5). */
+/** The step's subagent block a part joins: a launch call's or a step document's `stepSeq`. */
 const launchPath = (stepSeq: unknown): readonly TurnGroupKey[] => [
   `${LAUNCH_PREFIX}${Number(stepSeq)}`,
 ];
 
 /**
- * A part's group path in its turn's message (KD-2): reasoning, the general call row, a source and a step line are the
+ * A part's group path in its turn's message: reasoning, the general call row, a source and a step line are the
  * steps of the turn's one chain, which the collapsed chain hides whole. A launch call and a document its step's agents
  * named join the step's subagent block. The turn's text, a result — a call its record draws as a card or an answer,
- * the file `save_file` saved, a trainer's or a report's card — the waiting call, the trainer's training-round line
- * (MC-15) and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
+ * the file `save_file` saved, a check's or a report's card — the waiting call
+ * and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
  * chain (`stepsFirst`). `alone` — the call's record draws it on its own (`standsAlone`).
  */
 export function turnPathOf(
@@ -77,25 +78,32 @@ export function turnPathOf(
       return NO_GROUP;
     case 'tool-call': {
       if (awaits(part)) return NO_GROUP;
-      if (launchedOf(part).length > 0)
+      if (launchedOf(part).length > 0) {
         return launchPath(field(Reflect.get(part, 'artifact'), 'stepSeq'));
+      }
+
       return alone ? NO_GROUP : STEPS;
     }
     case 'data': {
       const event = eventOf(part);
-      if (event !== null)
+      if (event !== null) {
         return endsTurn({ kind: 'event', content: { event } })
           ? NO_GROUP
           : STEPS;
+      }
+
       const name: unknown = Reflect.get(part, 'name');
       const data: unknown = Reflect.get(part, 'data');
+
       const stepSeq: unknown =
         typeof data === 'object' && data !== null
           ? Reflect.get(data, 'stepSeq')
           : undefined;
-      if (name === FEED_PART.document && typeof stepSeq === 'number')
+
+      if (name === FEED_PART.document && typeof stepSeq === 'number') {
         return launchPath(stepSeq);
-      if (name === FEED_PART.trainingRound) return NO_GROUP;
+      }
+
       return STEP_LINES.has(name) ? STEPS : NO_GROUP;
     }
     default:
@@ -115,7 +123,7 @@ export function stepsFirst<Part extends TurnPart>(
   return [...parts.filter(inChain), ...parts.filter((part) => !inChain(part))];
 }
 
-/** The `groupBy` of a turn's message, built once per feed from the registry of views (KD-2). */
+/** The `groupBy` of a turn's message, built once per feed from the registry of views. */
 export function useTurnGroupBy() {
   const { tools } = useShellServices().slots.feedWidgets;
   const feedKind = useFeedSelector((state) => state.view?.kind ?? null, null);
@@ -142,7 +150,7 @@ const useGroupParts = (group: ThreadGroupPart): readonly PartState[] =>
   );
 
 /**
- * The turn's chain (run-activity.md; TL-01, TL-02): the summary, then along the guide line the step segments, which only
+ * The turn's chain: the summary, then along the guide line the step segments, which only
  * the open chain shows, and the results, which stay in view. A chain of one step is that step's own row:
  * the summary hides and the step shows, in the same tree, so open rows survive a second step. A search target among its
  * steps opens it. `thought` — what the agent thinks about now: the going turn's summary while no call runs.
@@ -155,6 +163,7 @@ export const TurnChain: FC<{
   const parts = useGroupParts(group);
   const end = useAuiState((s) => turnEndOf(s.message));
   const turnTiming = useMessageTiming();
+
   const [open, setOpen] = useOpenOnMark((mark) =>
     parts.some(
       (part) =>
@@ -182,14 +191,10 @@ export const TurnChain: FC<{
   );
 };
 
-/** The steps the collapsed chain hides (group-steps). */
-export const ChainSteps: FC<{ children: ReactNode }> = ({ children }) => (
-  <RunActivitySteps>{children}</RunActivitySteps>
-);
-
 /** A launch call of the group as the block reads it; any other part of the group — a step's document — is none. */
 function launchCallOf(part: PartState): LaunchCall | null {
   if (part.type !== 'tool-call') return null;
+
   const launch = launchOf(part);
   return launch === null
     ? null
@@ -202,7 +207,7 @@ function launchCallOf(part: PartState): LaunchCall | null {
 }
 
 /**
- * The subagent block of one step (`group-launch-{stepSeq}`; KD-3, TL-04 – TL-06): the list of the agents its launch
+ * The subagent block of one step: the list of the agents its launch
  * calls started, then the documents their reports named. The launch calls' own views draw nothing.
  */
 export const LaunchGroup: FC<{
@@ -210,9 +215,11 @@ export const LaunchGroup: FC<{
   children: ReactNode;
 }> = ({ group, children }) => {
   const parts = useGroupParts(group);
+
   const calls = useMemo(
     () => parts.flatMap((part) => launchCallOf(part) ?? []),
     [parts],
   );
+
   return <SubagentBlock calls={calls}>{children}</SubagentBlock>;
 };

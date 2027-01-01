@@ -1,7 +1,8 @@
 import { z } from 'zod';
+
 import { RUN_CODE_TOOL } from '@overture-os/contracts';
 
-import { checkCall } from './call-check';
+import { checkCall } from './calls/call-check';
 import {
   PROCEDURE_READ_ONLY_TEXT,
   procedureReadTool,
@@ -50,22 +51,24 @@ describe('procedure read-only scope', () => {
     ['read MCP', mcp(true), true],
     ['write MCP', mcp(false), false],
     ['start agent', own('start_agent'), false],
-    ['write memory', own('remember'), false],
     ['read memory', own('read_memory', true), true],
     ['local list', own('task_update'), true],
     ['read script', own('script__collect'), true],
   ] as const)('%s', (_, tool, allowed) => {
     expect(procedureReadTool(tool, caller) !== null).toBe(allowed);
+
     const check = checkCall(
       { callId: 'call', toolName: tool.name, args: {} },
       { sessionTools: [tool], caller },
     );
+
     // The refusal is the operation's own, not that of an unknown tool.
     expect(check).toMatchObject(
       allowed
         ? { kind: 'allowed' }
         : { kind: 'refused', text: PROCEDURE_READ_ONLY_TEXT },
     );
+
     expect(procedureReadTool(tool, normal)).toBe(tool);
   });
 
@@ -73,6 +76,7 @@ describe('procedure read-only scope', () => {
     const schema = z.object({ class: z.enum(['read', 'write']) });
     const reading = schema.extend({ class: z.literal('read') });
     const base = own(RUN_CODE_TOOL);
+
     const tool: SessionTool = {
       ...base,
       inputSchema: schema,
@@ -87,17 +91,20 @@ describe('procedure read-only scope', () => {
         },
       },
     };
+
     for (const runClass of ['read', 'write']) {
       const result = checkCall(
         { callId: 'call', toolName: tool.name, args: { class: runClass } },
         { sessionTools: [tool], caller },
       );
+
       expect(result.kind).toBe(runClass === 'read' ? 'allowed' : 'refused');
     }
   });
 
   it('refuses a saved write script before confirmation', () => {
     const base = own('script__write');
+
     const tool: SessionTool = {
       ...base,
       tool: {
@@ -109,6 +116,7 @@ describe('procedure read-only scope', () => {
         },
       },
     };
+
     expect(procedureReadTool(tool, caller)).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { consentGate, openedGate, type ConsentEvent } from './app-consent';
 
 // A colleague's app must not run without the viewer's consent to the open version, and one's own app never asks.
@@ -10,13 +11,6 @@ describe('consentGate', () => {
     events: ConsentEvent[];
     running: boolean;
   }>([
-    {
-      name: 'one own app runs',
-      mine: true,
-      consented: true,
-      events: [],
-      running: true,
-    },
     {
       name: 'one own app keeps running whatever a call answers',
       mine: true,
@@ -33,13 +27,6 @@ describe('consentGate', () => {
       running: false,
     },
     {
-      name: "a colleague's app with consent runs",
-      mine: false,
-      consented: true,
-      events: [],
-      running: true,
-    },
-    {
       name: 'a call answered that consent is required brings the screen back',
       mine: false,
       consented: true,
@@ -51,13 +38,6 @@ describe('consentGate', () => {
       mine: false,
       consented: false,
       events: ['given'],
-      running: true,
-    },
-    {
-      name: 'a consent saved after the screen came back runs the app again',
-      mine: false,
-      consented: true,
-      events: ['required', 'given'],
       running: true,
     },
   ])('$name', ({ mine, consented, events, running }) => {

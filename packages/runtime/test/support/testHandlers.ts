@@ -1,18 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import type { Db } from '@overture-os/db';
-import type {
-  ChildTask,
-  StepContext,
-  StepResult,
-  TaskHandler,
-} from '@overture-os/runtime';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { Db } from '@overture-os/db';
+import type { StepContext, StepResult } from '@overture-os/runtime';
+
+import type { ChildTask, TaskHandler } from '../../src/steps/step-contract';
+
 /**
  * Test handlers of the runtime: plain objects, so the in-process tests and the child process of
- * E2E-1 run the same code. A scripted step writes one row to the handler's own table through its
+ * the kill tests run the same code. A scripted step writes one row to the handler's own table through its
  * `commit`, so a row exists exactly when the step's commit transaction did.
  */
 
@@ -59,12 +57,15 @@ export interface Gate {
 export function createGate(): Gate {
   let markReached: () => void = () => undefined;
   let markOpen: () => void = () => undefined;
+
   const reached = new Promise<void>((resolve) => {
     markReached = resolve;
   });
+
   const opened = new Promise<void>((resolve) => {
     markOpen = resolve;
   });
+
   return {
     reached,
     open: () => markOpen(),
@@ -73,11 +74,14 @@ export function createGate(): Gate {
       return new Promise<void>((resolve, reject) => {
         const onAbort = () =>
           reject(new Error(`step left the gate: ${String(signal.reason)}`));
+
         if (signal.aborted) {
           onAbort();
           return;
         }
+
         signal.addEventListener('abort', onAbort, { once: true });
+
         void opened.then(() => {
           signal.removeEventListener('abort', onAbort);
           resolve();
@@ -101,6 +105,7 @@ export function createGateBook(): GateBook {
         gate = createGate();
         gates.set(key, gate);
       }
+
       return gate;
     },
   };
@@ -130,7 +135,6 @@ export interface SeenMessage {
   seq: number;
   kind: string;
   payload: unknown;
-  revive: boolean;
 }
 
 /** What a step's context held when the handler was called. */
@@ -170,7 +174,6 @@ function viewOf(ctx: StepContext): StepView {
       seq: message.seq,
       kind: message.kind,
       payload: message.payload,
-      revive: message.revive,
     })),
   };
 }
@@ -192,6 +195,7 @@ export function boundToDb(handler: TaskHandler, db: Db): TaskHandler {
         const result = await handler.step(ctx);
         const { commit } = result;
         if (!commit) return result;
+
         return {
           ...result,
           commit: (effects) => handlerDb.run(db, () => commit(effects)),
@@ -208,10 +212,12 @@ export function boundToDb(handler: TaskHandler, db: Db): TaskHandler {
 export function writeHandlerRow(ctx: StepContext, note: string | null) {
   return async () => {
     const db = handlerDb.getStore();
-    if (!db)
+    if (!db) {
       throw new Error(
         'writeHandlerRow called outside a handler bound by boundToDb',
       );
+    }
+
     await db.client.execute(sql`
       INSERT INTO ${sql.raw(HANDLER_ROWS_TABLE)} (task_id, step_no, attempt, resumed_after_loss, note)
       SELECT task_id, ${ctx.stepNo}, attempt, ${ctx.resumedAfterLoss}, ${note}
@@ -223,15 +229,19 @@ export function writeHandlerRow(ctx: StepContext, note: string | null) {
 export function scriptedHandler(options: ScriptedHandlerOptions): TaskHandler {
   const { type, steps, note, seen } = options;
   if (steps.length === 0) throw new Error(`Handler ${type} has no steps`);
+
   return {
     type,
     inputSchema: z.record(z.string(), z.unknown()),
     async step(ctx: StepContext): Promise<StepResult> {
       const scripted = steps[Math.min(ctx.stepNo, steps.length - 1)];
       seen?.push(viewOf(ctx));
-      if (scripted.gate)
+
+      if (scripted.gate) {
         await scripted.gate.pass(scripted.deaf ? DEAF_SIGNAL : ctx.signal);
+      }
       if (scripted.outcome === 'throw') throw scripted.error;
+
       const writeRow = writeHandlerRow(ctx, note ?? null);
       if (scripted.outcome === 'ask') {
         const { kind, payload } = scripted;
@@ -243,6 +253,7 @@ export function scriptedHandler(options: ScriptedHandlerOptions): TaskHandler {
           },
         };
       }
+
       return { ...outcomeOf(scripted), commit: writeRow };
     },
   };
@@ -254,8 +265,8 @@ const AWAITED_SPAWNED_NOTE = 'spawned:awaited';
 export interface AwaitingParentOptions {
   type: string;
   /**
-   * Step `n` creates `groups[n]` as awaited children and waits for them (KD-2); a step past the end
-   * creates none and waits for messages.
+   * Step `n` creates `groups[n]` as awaited children and waits; a step past the end creates none and
+   * waits.
    */
   groups: readonly (readonly ChildTask[])[];
   /** Receives the view of every step's context, in call order. */
@@ -275,14 +286,19 @@ export function awaitingParentHandler(
     async step(ctx: StepContext): Promise<StepResult> {
       seen?.push(viewOf(ctx));
       const group = groups[ctx.stepNo];
-      if (!group)
+      if (!group) {
         return { outcome: 'wait', commit: writeHandlerRow(ctx, null) };
+      }
+
       return {
         outcome: 'wait',
         commit: async (effects) => {
           const ids: string[] = [];
-          for (const child of group)
+
+          for (const child of group) {
             ids.push(await effects.spawn({ ...child, awaited: true }));
+          }
+
           // Set, not pushed: a repeated commit transaction overwrites what a rolled-back one left.
           spawned?.set(ctx.stepNo, ids);
           await writeHandlerRow(ctx, AWAITED_SPAWNED_NOTE)();

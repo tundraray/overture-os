@@ -7,6 +7,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@milkdown/kit/prose/state';
+
 import type { TextKind } from './block-kinds';
 import { turnedInto } from './turn-into';
 
@@ -25,10 +26,15 @@ export function chosenBlock({ selection }: EditorState): Block | null {
 export function currentBlock(state: EditorState): Block {
   const chosen = chosenBlock(state);
   if (chosen !== null) return chosen;
+
   const { $head } = state.selection;
-  for (let depth = $head.depth; depth > 0; depth -= 1)
-    if (depth === 1 || $head.node(depth).type.name === 'table')
+
+  for (let depth = $head.depth; depth > 0; depth -= 1) {
+    if (depth === 1 || $head.node(depth).type.name === 'table') {
       return { pos: $head.before(depth), node: $head.node(depth) };
+    }
+  }
+
   // The whole document is selected.
   const last = state.doc.child(state.doc.childCount - 1);
   return { pos: state.doc.content.size - last.nodeSize, node: last };
@@ -59,19 +65,23 @@ export function moveBlock(
   const from = $pos.index();
   const { parent } = $pos;
   if (to === from || to < 0 || to >= parent.childCount) return null;
+
   const order = parent.children.toSpliced(from, 1).toSpliced(to, 0, node);
   if (!parent.type.validContent(Fragment.from(order))) return null;
+
   const tr = closeHistory(state.tr).delete(pos, pos + node.nodeSize);
   const at = tr.doc.resolve($pos.start()).posAtIndex(to);
   tr.insert(at, node);
   const { selection } = state;
+
   const inside = (place: number): boolean =>
     place > pos && place < pos + node.nodeSize;
+
   if (
     selection instanceof TextSelection &&
     inside(selection.anchor) &&
     inside(selection.head)
-  )
+  ) {
     tr.setSelection(
       TextSelection.create(
         tr.doc,
@@ -79,7 +89,10 @@ export function moveBlock(
         selection.head - pos + at,
       ),
     );
-  else chooseBlock(tr, at);
+  } else {
+    chooseBlock(tr, at);
+  }
+
   return tr.scrollIntoView();
 }
 
@@ -91,9 +104,12 @@ export function removeBlock(
   const $pos = state.doc.resolve(pos);
   const end = pos + node.nodeSize;
   const tr = closeHistory(state.tr);
-  if ($pos.parent.childCount === 1)
+  if ($pos.parent.childCount === 1) {
     tr.replaceWith(pos, end, state.schema.nodes.paragraph.create());
-  else tr.delete(pos, end);
+  } else {
+    tr.delete(pos, end);
+  }
+
   return tr.setSelection(Selection.near(tr.doc.resolve(pos))).scrollIntoView();
 }
 
@@ -105,11 +121,13 @@ export function turnInto(
 ): Transaction {
   const blocks = turnedInto(node, kind);
   const size = blocks.reduce((sum, block) => sum + block.nodeSize, 0);
+
   const tr = closeHistory(state.tr).replaceWith(
     pos,
     pos + node.nodeSize,
     blocks,
   );
+
   return tr
     .setSelection(Selection.near(tr.doc.resolve(pos + size - 1), -1))
     .scrollIntoView();
@@ -124,13 +142,17 @@ export function verbatimBeside(
   direction: -1 | 1,
 ): number | null {
   if (!(selection instanceof TextSelection) || !selection.empty) return null;
+
   const { $head } = selection;
   const edge = direction === -1 ? 0 : $head.parent.content.size;
   if ($head.parentOffset !== edge) return null;
+
   const $edge = $head.doc.resolve(
     direction === -1 ? $head.before() : $head.after(),
   );
+
   const beside = direction === -1 ? $edge.nodeBefore : $edge.nodeAfter;
   if (beside?.type.name !== 'verbatim') return null;
+
   return direction === -1 ? $edge.pos - beside.nodeSize : $edge.pos;
 }

@@ -1,6 +1,8 @@
 import type {
   AgentVersion,
   BuiltinKey,
+  PluginAction,
+  PluginKey,
   RecordAuthor,
   RecordBody,
   RecordKind,
@@ -10,9 +12,9 @@ import type {
 } from '@overture-os/contracts';
 
 /**
- * Row of `listVisible(viewerId)`; `version` and `versionId` — the number and the id of the active version;
- * `shared` — the record has at least one holder. `listVisible` lists them by name without case, agents of
- * one name earliest created first (the name winner of KD-5 takes the first of several colleagues' agents).
+ * Row of `listVisible(viewerId)`; `version` and `versionId` — the number and the id of the active version; `shared` —
+ * the record has at least one holder. `listVisible` lists them by name without case, agents of one name earliest
+ * created first (the winner of a name takes the first of several colleagues' agents).
  */
 export type RecordHeader = {
   id: string;
@@ -26,6 +28,12 @@ export type RecordHeader = {
   mine: boolean;
   shared: boolean;
   offerInChat: boolean;
+  /** The shipped plugin an app belongs to and the actions the app declares; absent on every other record. */
+  pluginActions?: {
+    key: PluginKey;
+    pluginName: string;
+    actions: readonly PluginAction[];
+  };
 };
 
 /**
@@ -38,22 +46,27 @@ export type AttachableSkill = {
   versionId: string;
 };
 
+/** What the user may call the agent of a shipped CLI plugin: its own name, or `plugin:name` as his list shows it. */
+export interface CliAgentNames {
+  readonly plain: string;
+  readonly listed: string;
+}
+
 /** Answer of `resolve`: the header and the content of its active version. */
 export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
 /** A resolved record that starts: an agent or a deep agent, never a skill. */
 export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
 
 /**
- * The catalogue of agents and deep agents as the runtime sees it (data-model design-agents.md, the
- * `RecordLibrary` port; ADR-0016, ADR-0017). A read for a viewer is made on behalf of the user who starts the
- * run, so the agent's author does not decide the start: an agent the viewer may not see, a deleted and an
- * unknown one all answer `null`. Each answer carries the id and the number of the agent's active version.
- * `apps/api` implements it with `LibraryService`; the tests use `createLibraryDouble`.
+ * The catalogue of agents and deep agents as the runtime sees it (the `RecordLibrary` port). A read for a viewer is
+ * made on behalf of the user who starts the run, so the agent's author does not decide the start: an agent the viewer
+ * may not see, a deleted and an unknown one all answer `null`. Each answer carries the id and the number of the agent's
+ * active version. `apps/api` implements it with `LibraryService`.
  */
 export interface RecordLibrary {
   /**
    * The record by its id, with its active version: a restart, a message's chip, a record's mark, its memory.
-   * A skill comes back too; every start path answers it as a missing record (agent-guidance KD-5).
+   * A skill comes back too; every start path answers it as a missing record.
    */
   resolve(viewerId: string, recordId: string): Promise<ResolvedRecord | null>;
   /** The default agent with this key and its active version: it exists always, read without a visibility check. */
@@ -70,6 +83,8 @@ export interface RecordLibrary {
   ): Promise<AttachableSkill[]>;
   /** Headers of every agent the viewer sees, by name, agents of one name earliest created first. */
   listVisible(viewerId: string): Promise<RecordHeader[]>;
+  /** The names of the shipped agents that work in a CLI on the user's computer, whether or not anyone turned them on. */
+  cliAgentNames(): Promise<CliAgentNames[]>;
   /**
    * A version by its id, read without a visibility check: the start checked it, and a version never
    * changes. A conversation's version always exists (its foreign key keeps it).
@@ -99,6 +114,7 @@ export function ownerReads(
   const listed = new Set(
     headers.flatMap((header) => (header.kind === 'skill' ? [header.id] : [])),
   );
+
   return (skill) =>
     listed.has(skill.recordId) || (skill.draft && skill.ownerId === ownerId);
 }
@@ -114,6 +130,7 @@ export async function pinnedSkills(
   ownerId: string,
 ): Promise<PinnedSkills> {
   if (pins.length === 0) return { kept: [], skipped: [] };
+
   const versions = await library.skills(pins.map((pin) => pin.versionId));
   const kept = versions.filter(ownerReads(headers, ownerId));
   const keptIds = new Set(kept.map((version) => version.id));
@@ -122,6 +139,7 @@ export async function pinnedSkills(
     kept,
     skipped: pins.flatMap((pin) => {
       if (keptIds.has(pin.versionId)) return [];
+
       const reason = foundIds.has(pin.versionId) ? 'not_listed' : 'missing';
       return [{ ...pin, reason }];
     }),

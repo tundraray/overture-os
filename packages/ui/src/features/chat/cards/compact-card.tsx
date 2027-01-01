@@ -1,35 +1,35 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
 import {
   CircleXIcon,
   DownloadIcon,
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { FileSummary } from '@overture-os/contracts';
 
 import { WORKSPACE_ID } from '@overture-os/client';
-import { FileName } from '../../../conversation-file';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
-import { FileNameSlot } from '../../../file-name';
+import type { FileSummary } from '@overture-os/contracts';
+
+import {
+  Button,
+  FileName,
+  FileNameSlot,
+  Skeleton,
+  TooltipIconButton,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import { useShellServices, type OpenCard } from '../../../lib/shell';
 import { useFileDownload } from '../open-file';
-import { useShellServices } from '../../../lib/shell/shell-services';
 
 /**
- * compact-card.md, States: the work is going on, the item is gone, the item is being read (a skeleton in place of the
- * line), the item did not read (the line is the error).
+ * The work is going on, the item is gone, the item is being read (a skeleton in place of the line), the item did not
+ * read (the line is the error).
  */
 export type CompactCardState =
   'default' | 'working' | 'gone' | 'loading' | 'failed';
-
-/** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill (KD-4). */
-export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
 
 /** The panel's id for `aria-controls` of a control that opens a tab: only while the panel is open. */
 export function usePanelControls(): string | undefined {
@@ -39,14 +39,13 @@ export function usePanelControls(): string | undefined {
 
 /**
  * The card's actions: «Открыть» of an item with a tab; or «Скачать» of a file, alone, or as an icon before «Открыть»
- * of a file that opens (file-preview KD-5).
+ * of a file that opens.
  */
 type CardAction =
   | {
       /** «Открыть»: opens the item's tab; null — the card has no «Открыть» (in a branch). */
       onOpen: OpenCard;
-      /** A kind's own name of «Открыть» (schedule-card.md, Accessibility); MC-6 otherwise. */
-      openLabel?: string;
+      openLabel?: never;
       download?: never;
       opensInPanel?: never;
     }
@@ -54,8 +53,9 @@ type CardAction =
       /** The file «Скачать» saves. */
       download: FileSummary;
       onOpen?: OpenCard;
+      /** A kind's own name of «Открыть»; the common one otherwise. */
       openLabel?: string;
-      /** «Открыть» of the file opens a panel tab, not a new browser tab (file-preview MC-1). */
+      /** «Открыть» of the file opens a panel tab, not a new browser tab. */
       opensInPanel?: boolean;
     };
 
@@ -64,20 +64,23 @@ export type CompactCardProps = {
   name: string;
   /** The line about the item; null while it is not known yet. */
   line: string | null;
+  /** The line shows whole on several rows instead of being cut. */
+  wrapLine?: boolean;
   state?: CompactCardState;
-  /** Rows under the line: a plan card's task rows, an app card's preview. */
+  /** Rows under the line: a plan card's task rows, an app card's preview, a task card's time. */
   children?: ReactNode;
 } & CardAction;
 
 /**
- * The compact card (compact-card.md; feed-widgets FW-04): the kind's icon, the item's name and one line about it, and
- * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it, as an icon
- * before «Открыть» when the file opens. Two lines, one height whatever the state.
+ * The compact card: the kind's icon, the item's name and one line about it, and «Открыть», which opens the full view as
+ * a tab of the panel — or, for a file, «Скачать», which downloads it, as an icon before «Открыть» when the file opens.
+ * Two lines, one height whatever the state.
  */
 export function CompactCard({
   Icon,
   name,
   line,
+  wrapLine = false,
   state = 'default',
   onOpen,
   openLabel,
@@ -114,8 +117,7 @@ export function CompactCard({
             {name}
           </span>
         ) : (
-          // A file's name is cut in the middle, so its extension shows (compact-card.md, «Файл»); the slot is the File
-          // element's (chat-aui-model KD-7).
+          // A file's name is cut in the middle, so its extension shows; the slot is the File element's.
           <FileNameSlot title={name} className="flex font-medium">
             <FileName name={name} />
           </FileNameSlot>
@@ -182,7 +184,11 @@ export function CompactCard({
           <Skeleton className="h-3 w-2/3" />
         ) : (
           <span
-            className={cn('min-w-0 truncate', state === 'working' && 'shimmer')}
+            className={cn(
+              'min-w-0',
+              wrapLine ? 'wrap-break-word' : 'truncate',
+              state === 'working' && 'shimmer',
+            )}
           >
             {line}
           </span>

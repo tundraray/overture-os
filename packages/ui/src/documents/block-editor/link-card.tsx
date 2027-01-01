@@ -1,10 +1,5 @@
 'use client';
 
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { TextPopover } from '../../popover';
-import { linkPolicy } from '../../markdown-policy';
-import { AnswerLink } from '../../answer-link';
 import {
   useEffect,
   useId,
@@ -15,10 +10,14 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { typedHref } from '@overture-os/client';
+
+import { AnswerLink, Button, Input, TextPopover } from '../../elements';
+import { linkPolicy } from '../../lib';
+
 import type { BlockEditor } from './block-editor';
 import type { LinkCard as OpenLinkCard } from './text-menus';
 import { textPlace } from './text-place';
-import { typedHref } from '@overture-os/client';
 
 /** The card under a link: its address to open, change or take away; for a text not a link yet, the address field. */
 export function LinkCard({
@@ -42,6 +41,7 @@ export function LinkCard({
       onClose={menus.close}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
+
         event.preventDefault();
         event.stopPropagation();
         menus.close();
@@ -94,12 +94,14 @@ function AddressForm({
   const inputRef = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState(false);
   useEffect(() => inputRef.current?.select(), []);
+
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     const address = typedHref(inputRef.current?.value ?? '');
     if (address === undefined) setRefused(true);
     else onSubmit(address);
   };
+
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-1">
       <Input

@@ -19,5 +19,4 @@ zod schemas and types for data that crosses a boundary: API request and response
 
 ## More
 
-- [docs/code-system/packages/base.md](../../docs/code-system/packages/base.md)
-- [web-api-client.md](../../docs/code-system/patterns/web-api-client.md)
+- [Code system](../../docs/code-system/README.md)

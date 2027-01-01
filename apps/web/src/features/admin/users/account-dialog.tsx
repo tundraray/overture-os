@@ -1,20 +1,22 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
+import { toast } from 'sonner';
+
 import {
+  accountRules,
+  AdminForm,
+  AdminTextField,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  accountRules,
-  type AccountValues,
-  AdminForm,
-  AdminTextField,
   PasswordField,
+  type AccountValues,
 } from '@overture-os/ui';
-import { useRef } from 'react';
-import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
+
 import { adminApi } from '@/features/admin/admin-api';
 
 const EMPTY: AccountValues = { login: '', name: '', email: '', password: '' };
@@ -27,7 +29,7 @@ type AccountDialogProps = {
 };
 
 /**
- * UXRD AD-16: a local account with its starting password. The form mounts with the dialog's content, so the
+ * a local account with its starting password. The form mounts with the dialog's content, so the
  * password lives only in the open dialog's state and is gone once it closes (Invariant 3).
  */
 export function AccountDialog({
@@ -50,14 +52,18 @@ export function AccountDialog({
       email: email.trim(),
       password,
     });
+
     createdLogin.current = user.login ?? login.trim();
   };
 
   const created = (): void => {
     onOpenChange(false);
-    // DC-4: the notice names the login only, never the password.
-    if (createdLogin.current !== null)
+
+    // the notice names the login only, never the password.
+    if (createdLogin.current !== null) {
       toast.success(t('created', { login: createdLogin.current }));
+    }
+
     createdLogin.current = null;
     onCreated();
   };

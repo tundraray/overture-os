@@ -1,44 +1,47 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  settingsHeading,
-  type Resource,
-  modelUnavailableReason,
-  type Formatter,
-  CAPTION,
-  SavingSwitch,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId, useState } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { toast } from 'sonner';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
+  PRICE_FIELDS,
   type CatalogModel,
   type ModelDefaults,
   type ModelProviderView,
-  PRICE_FIELDS,
   type PriceRates,
 } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  cn,
+  DataTable,
+  modelUnavailableReason,
+  resourceTableState,
+  SavingSwitch,
+  settingsHeading,
+  StateBadge,
+  useRecordDialog,
+  type DataTableColumn,
+  type DataTableRow,
+  type Formatter,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
 
-import { adminApi } from '@/features/admin/admin-api';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
-import { logger } from '@/lib/logger';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { logger } from '@/lib/logger';
+
 import { ModelDialog } from './model-dialog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
   PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));
 
-/** An embedding model has the input price only: output and both cache prices read «—» (MP-03). */
+/** An embedding model has the input price only: output and both cache prices read «—». */
 const embeddingPriceCells = (
   format: Formatter,
   inputUsdPerMTok: number,
@@ -49,27 +52,27 @@ const embeddingPriceCells = (
       : '—',
   );
 
-/** MP-03: the catalogue by id, so the models of one provider stand together. */
+/** The catalogue by id, so the models of one provider stand together. */
 const byId = (
   models: readonly CatalogModel[],
   locale: string,
 ): CatalogModel[] =>
   [...models].sort((a, b) => a.id.localeCompare(b.id, locale));
 
-/**
- * enterprise-access MC-30 with model-providers MC-7: the removal body names the personal denies removed with
- * the model, and a default model adds its consequence.
- */
+/** The removal body names the personal denies removed with the model, and a default model adds its consequence. */
 function removeBodyOf(
   t: ModelsTranslator,
   model: CatalogModel,
   defaults: ModelDefaults | undefined,
 ): string {
   const body = t('catalog.removeBody');
-  if (defaults?.chatModel === model.id)
+  if (defaults?.chatModel === model.id) {
     return `${body} ${t('catalog.defaultChat')}`;
-  if (defaults?.embeddingModel === model.id)
+  }
+  if (defaults?.embeddingModel === model.id) {
     return `${body} ${t('catalog.defaultEmbedding')}`;
+  }
+
   return body;
 }
 
@@ -82,7 +85,7 @@ function Truncated({ text }: { text: string }) {
   );
 }
 
-/** MK-05, MC-5: what turning off a default model stops; `null` — the model is no default. */
+/** What turning off a default model stops; `null` — the model is no default. */
 function offConsequence(
   t: ModelsTranslator,
   model: CatalogModel,
@@ -90,25 +93,21 @@ function offConsequence(
 ): string | null {
   if (defaults?.chatModel === model.id) return t('catalog.offChat');
   if (defaults?.embeddingModel === model.id) return t('catalog.offEmbedding');
+
   return null;
 }
-
-/** A dialog keeps its model while it closes, so its content does not change during the exit animation. */
-type DialogState = { open: boolean; model: CatalogModel | null };
-
-const CLOSED: DialogState = { open: false, model: null };
 
 type CatalogSectionProps = {
   catalog: Resource<CatalogModel[]>;
   /** `undefined` while the providers' read is loading or failed: then no row is marked "No provider". */
   providers: readonly ModelProviderView[] | undefined;
   defaults: ModelDefaults | undefined;
-  /** Re-reads the whole "Models" section after any change of this block (KD-1). */
+  /** Re-reads the whole "Models" section after any change of this block. */
   reloadAll: () => void;
 };
 
 /**
- * UXRD MP-03: the model catalogue with provider, purpose and prices, "Add model", "Edit" and
+ * The model catalogue with provider, purpose and prices, "Add model", "Edit" and
  * "Remove from catalog". The data come from `ModelsScreen`.
  */
 export function CatalogSection({
@@ -123,29 +122,32 @@ export function CatalogSection({
   const headingId = useId();
   const format = useFormatter();
   const needsProviderId = useId();
-  const [editing, setEditing] = useState<DialogState>(CLOSED);
-  const [removing, setRemoving] = useState<DialogState>(CLOSED);
-  const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
+  const editing = useRecordDialog<CatalogModel>();
+  const removing = useRecordDialog<CatalogModel>();
+  const turningOff = useRecordDialog<CatalogModel>();
   const noProviders = providers !== undefined && providers.length === 0;
 
   const removeModel = async (model: CatalogModel): Promise<void> => {
     try {
       await adminApi.models.remove(model.id);
     } catch (error) {
-      // design-admin.md, Error handling: a model already gone is the outcome asked for; the re-read shows it.
+      // A model already gone is the outcome asked for; the re-read shows it.
       if (
         !isApiRequestError(error) ||
         error.code !== AccessErrorCode.MODEL_NOT_FOUND
-      )
+      ) {
         throw error;
+      }
+
       logger.warn('admin: model remove: already gone', describeApiError(error));
     } finally {
       reloadAll();
     }
+
     toast.success(t('catalog.removed'));
   };
 
-  /** MK-05: one field saved in place; the section is read again after the answer, a refusal stays at the switch. */
+  /** One field saved in place; the section is read again after the answer, a refusal stays at the switch. */
   const saveField = async (
     model: CatalogModel,
     body: { main: boolean } | { enabled: boolean },
@@ -161,6 +163,7 @@ export function CatalogSection({
     const missing =
       providers !== undefined &&
       modelUnavailableReason(model.id, providers) === 'provider_missing';
+
     return (
       <span key="provider" className="flex items-center gap-2">
         <Truncated text={model.provider} />
@@ -172,21 +175,23 @@ export function CatalogSection({
   };
 
   /**
-   * CW-02, MC-2, MK-05: the window or the output limit in the page's number format; «not set» without one; «—» for
+   * The window or the output limit in the page's number format; «not set» without one; «—» for
    * an embedding model.
    */
   const tokensCell = (key: string, tokens: number | null | undefined) => {
     if (tokens === undefined) return '—';
-    if (tokens === null)
+    if (tokens === null) {
       return (
         <span key={key} className="text-muted-foreground">
           {t('catalog.noWindow')}
         </span>
       );
+    }
+
     return format.number(tokens);
   };
 
-  /** MK-05: «Main» for a chat model, «—» for an embedding model; «On» for every model, asking first for a default one. */
+  /** «Main» for a chat model, «—» for an embedding model; «On» for every model, asking first for a default one. */
   const switchCells = (model: CatalogModel) => [
     model.purpose === 'chat' ? (
       <SavingSwitch
@@ -210,7 +215,7 @@ export function CatalogSection({
       confirmOff={
         offConsequence(t, model, defaults) === null
           ? undefined
-          : () => setTurningOff({ open: true, model })
+          : () => turningOff.show(model)
       }
     />,
   ];
@@ -294,11 +299,11 @@ export function CatalogSection({
     actions: [
       {
         label: t('dialog.edit'),
-        onSelect: () => setEditing({ open: true, model }),
+        onSelect: () => editing.show(model),
       },
       {
         label: t('catalog.remove'),
-        onSelect: () => setRemoving({ open: true, model }),
+        onSelect: () => removing.show(model),
       },
     ],
   });
@@ -318,8 +323,8 @@ export function CatalogSection({
     }),
   );
 
-  const removed = removing.model;
-  const offModel = turningOff.model;
+  const removed = removing.record;
+  const offModel = turningOff.record;
 
   return (
     <section
@@ -344,7 +349,7 @@ export function CatalogSection({
           aria-describedby={noProviders ? needsProviderId : undefined}
           title={noProviders ? t('addModelNeedsProvider') : undefined}
           onClick={() => {
-            if (!noProviders) setEditing({ open: true, model: null });
+            if (!noProviders) editing.show(null);
           }}
         >
           <PlusIcon aria-hidden />
@@ -370,8 +375,8 @@ export function CatalogSection({
       />
       <ModelDialog
         open={editing.open}
-        onOpenChange={(open) => setEditing((current) => ({ ...current, open }))}
-        model={editing.model}
+        onOpenChange={editing.onOpenChange}
+        model={editing.record}
         providers={providers ?? []}
         defaults={defaults}
         reloadAll={reloadAll}
@@ -379,9 +384,7 @@ export function CatalogSection({
       {offModel !== null && (
         <ConfirmDialog
           open={turningOff.open}
-          onOpenChange={(open) =>
-            setTurningOff((current) => ({ ...current, open }))
-          }
+          onOpenChange={turningOff.onOpenChange}
           title={t('catalog.offTitle', { model: offModel.name })}
           body={offConsequence(t, offModel, defaults) ?? ''}
           confirmLabel={t('catalog.off')}
@@ -392,9 +395,7 @@ export function CatalogSection({
       {removed !== null && (
         <ConfirmDialog
           open={removing.open}
-          onOpenChange={(open) =>
-            setRemoving((current) => ({ ...current, open }))
-          }
+          onOpenChange={removing.onOpenChange}
           title={t('catalog.removeTitle', { name: removed.name })}
           body={removeBodyOf(t, removed, defaults)}
           confirmLabel={t('catalog.remove')}

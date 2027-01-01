@@ -1,27 +1,29 @@
 'use client';
 
-import { fileContentUrl, WORKSPACE_ID } from '@overture-os/client';
+import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { type FC, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { useStore } from 'zustand';
-import { useAuiState, type AssistantState } from '@assistant-ui/react';
+
+import { fileContentUrl, WORKSPACE_ID } from '@overture-os/client';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
-import { FileDownload } from '../../conversation-file';
-import { ConversationFileRow } from '../../conversation-files';
-import { cn } from '../../utils';
+
 import {
+  ConversationFileRow,
+  FileDownload,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../tooltip';
-import { formatFileSize } from '../../formats';
+} from '../../elements';
+import { cn, formatFileSize } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
 import { useOpenFile } from './open-file';
-import { useShellServices } from '../../lib/shell/shell-services';
 
 /**
- * What a press on a file's tile or row does (file-preview FP-01, FP-03; MC-1): an image or a text opens its panel tab,
+ * What a press on a file's tile or row does: an image or a text opens its panel tab,
  * a PDF a new browser tab — a button named for where it goes — and any other file stays the download link.
  */
 export const FileOpenTarget: FC<{
@@ -36,7 +38,7 @@ export const FileOpenTarget: FC<{
   const panelOpen = useStore(panel, (s) => s.open);
   const { routeOf, open, download } = useOpenFile();
   const route = routeOf(file);
-  if (route === 'download')
+  if (route === 'download') {
     return (
       <FileDownload
         href={fileContentUrl(file.id)}
@@ -47,6 +49,8 @@ export const FileOpenTarget: FC<{
         {children}
       </FileDownload>
     );
+  }
+
   return (
     <TooltipProvider>
       <Tooltip>

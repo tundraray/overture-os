@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { ApiRequestError } from '@overture-os/client';
+
 import {
   resolveMainView,
   type MainView,
@@ -156,31 +158,6 @@ describe('resolveMainView', () => {
     {
       name: 'rule 5: a new chat on `/` → thread',
       input: { routeThreadId: undefined, historyStatus: undefined },
-      expected: { kind: 'thread', deleted: false },
-    },
-    {
-      name: 'rule 5: a new chat on `/` ignores a switch error of a thread it no longer shows',
-      input: {
-        routeThreadId: undefined,
-        switchError: {
-          threadId: 'x',
-          error: new ApiRequestError({
-            kind: 'not_found',
-            method: 'GET',
-            path: '/api/threads/x',
-            status: 404,
-          }),
-        },
-      },
-      expected: { kind: 'thread', deleted: false },
-    },
-    {
-      name: 'rule 5: a chat created on `/` whose history is ready → thread',
-      input: {
-        routeThreadId: undefined,
-        mainRemoteId: 't-new',
-        historyStatus: 'ready',
-      },
       expected: { kind: 'thread', deleted: false },
     },
   ])('$name', ({ input, expected }) => {

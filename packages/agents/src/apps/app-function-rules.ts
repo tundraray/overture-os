@@ -8,7 +8,7 @@ import type {
   McpAppRefusalReason,
 } from '@overture-os/contracts';
 
-import type { CodeRunConfig } from '../config';
+import type { CodeRunConfig } from '../shared';
 
 /**
  * The rules of an app function's run: its limits and how its end
@@ -93,8 +93,10 @@ export function appFunctionAnswer(
 ): AppFunctionAnswer {
   if (outcome.status === 'returned') return returnedAnswer(outcome.value);
   if (outcome.reason === 'aborted') return { kind: 'aborted' };
-  if (outcome.reason === 'exception' && refusal !== null)
+  if (outcome.reason === 'exception' && refusal !== null) {
     return { kind: 'refused', ...refusal };
+  }
+
   return {
     kind: 'failed',
     reason: ROUTE_REASONS[outcome.reason],
@@ -105,6 +107,7 @@ export function appFunctionAnswer(
 /** The executor is not trusted: a result that is not JSON is a broken run. */
 function returnedAnswer(json: string | null): AppFunctionAnswer {
   if (json === null) return { kind: 'value', value: null };
+
   try {
     return { kind: 'value', value: JSON.parse(json) as unknown };
   } catch {

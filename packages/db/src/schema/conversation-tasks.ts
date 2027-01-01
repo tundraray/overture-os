@@ -1,4 +1,3 @@
-import { SessionTaskStatusSchema } from '@overture-os/contracts';
 import {
   check,
   integer,
@@ -7,12 +6,15 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+import { SessionTaskStatusSchema } from '@overture-os/contracts';
+
 import { app } from './app';
-import { createdAt, externalText, isOneOf } from './helpers';
 import { conversations } from './conversations';
+import { createdAt, externalText, isOneOf } from './helpers';
 
 /**
- * The task list of a session (deep-agents/design-task-list.md, KD-1, Data Model): one row per task, keyed by
+ * The task list of a session: one row per task, keyed by
  * the session and the task's number, which `conversations.last_task_number` gives and never gives again.
  * Written in the step transaction with the `tool_result` that
  * changed it; deleting the session deletes its tasks.

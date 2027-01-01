@@ -14,15 +14,15 @@ import { history } from '@milkdown/kit/plugin/history';
 import {
   codeBlockSchema,
   commands as commonmarkCommands,
+  plugins as commonmarkPlugins,
+  schema as commonmarkSchema,
   emphasisKeymap,
   hardbreakKeymap,
   headingKeymap,
   imageSchema,
   inlineCodeKeymap,
   listItemKeymap,
-  plugins as commonmarkPlugins,
   remarkPreserveEmptyLinePlugin,
-  schema as commonmarkSchema,
   strongKeymap,
   syncHeadingIdPlugin,
 } from '@milkdown/kit/preset/commonmark';
@@ -30,8 +30,8 @@ import {
   commands as gfmCommands,
   pasteRules as gfmPasteRules,
   plugins as gfmPlugins,
-  remarkGFMPlugin,
   schema as gfmSchema,
+  remarkGFMPlugin,
   tableKeymap,
   taskCheckboxPlugin,
 } from '@milkdown/kit/preset/gfm';
@@ -46,23 +46,25 @@ import {
   setMarkdownSource,
 } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
-} from '../../markdown-classes';
-import { matchShortcut } from '../../keyboard-shortcuts';
-import type { AppLogger } from '../../app-platform';
+  matchShortcut,
+  type AppLogger,
+} from '../../lib';
+
 import { assembleMarkdown } from './assemble-markdown';
 import { readVerbatim } from './block-kinds';
 import { createBlocks, type BlockChange, type Blocks } from './blocks';
 import { codeColours } from './code-colours';
 import { createCommentMarks, type CommentMarks } from './comment-marks';
-import { ownSchemas, imageMarkdown, setNodeClasses } from './node-looks';
+import { imageMarkdown, ownSchemas, setNodeClasses } from './node-looks';
 import { pastePictures } from './paste-pictures';
 import { definedNames, plainCharacters } from './plain-characters';
 import { createTextMenus, type TextMenus } from './text-menus';
 import {
-  DRAWN_CODE,
+  EXACT_SOURCE,
   formulaSchema,
   verbatimSchema,
   verbatimSource,
@@ -127,10 +129,13 @@ function setMarkdownStyle(ctx: Ctx): void {
     tablePipeAlign: false,
     tableCellPadding: true,
   });
+
   ctx.update(remarkStringifyOptionsCtx, (options) => {
     const writeText = options.handlers?.text;
-    if (writeText === undefined || writeText === null)
+    if (writeText === undefined || writeText === null) {
       throw new Error('the serializer has no text handler');
+    }
+
     const text: typeof writeText = (node, parent, state, info) =>
       plainCharacters(writeText(node, parent, state, info), {
         after: info.after,
@@ -143,11 +148,13 @@ function setMarkdownStyle(ctx: Ctx): void {
               ?.source ?? '',
           ),
       });
+
     const handlers = {
       ...options.handlers,
       text,
-      [DRAWN_CODE]: ({ value }: { value: string }) => value,
+      [EXACT_SOURCE]: ({ value }: { value: string }) => value,
     };
+
     return { ...options, bullet: '-' as const, rule: '-' as const, handlers };
   });
 }
@@ -183,6 +190,7 @@ export async function createBlockEditor({
 }: BlockEditorOptions): Promise<BlockEditor> {
   const element = document.createElement('div');
   element.className = 'block-editor';
+
   const state = createStore<BlockEditorState>()(() => ({
     changed: false,
     estimatedLength: markdown.length,
@@ -200,6 +208,7 @@ export async function createBlockEditor({
         apply: (transaction, doc) => {
           const cause: Transaction =
             transaction.getMeta('appendedTransaction') ?? transaction;
+
           return cause.getMeta(markdownSourceKey) === undefined
             ? doc
             : transaction.doc;
@@ -211,10 +220,13 @@ export async function createBlockEditor({
           if (
             savedDoc === undefined ||
             (now.doc === previous.doc && savedDoc === saved.getState(previous))
-          )
+          ) {
             return;
+          }
+
           const savedLength =
             markdownSourceKey.getState(now)?.current?.source.length ?? 0;
+
           state.setState({
             changed: !savedDoc.eq(now.doc),
             estimatedLength:
@@ -225,10 +237,12 @@ export async function createBlockEditor({
         },
       }),
     });
+
     return saved;
   });
 
   let lastId = 0;
+
   /** Has the reading view's components draw into `dom`; the answer takes the place away. */
   const draw = (dom: HTMLElement, shows: Drawn): (() => void) => {
     lastId += 1;
@@ -239,6 +253,7 @@ export async function createBlockEditor({
         drawn: drawn.filter((other) => other !== place),
       }));
   };
+
   const drawnView =
     (showsOf: (node: Node) => Drawn): NodeViewConstructor =>
     (node) => {
@@ -253,6 +268,7 @@ export async function createBlockEditor({
         destroy: draw(dom, showsOf(node)),
       };
     };
+
   /** The code is the editor's text; the header above it is drawn. */
   const codeView: NodeViewConstructor = (first) => {
     let node = first;
@@ -270,6 +286,7 @@ export async function createBlockEditor({
       contentDOM: code,
       update: (next) => {
         if (!next.hasMarkup(node.type, node.attrs, node.marks)) return false;
+
         node = next;
         return true;
       },
@@ -283,10 +300,12 @@ export async function createBlockEditor({
       }),
     };
   };
+
   const verbatimShows = ({ attrs: { raw: text } }: Node): Drawn =>
     readVerbatim(text).kind === 'asIs'
       ? { kind: 'asIs', text }
       : { kind: 'markdown', text, inline: false };
+
   const inlineShows =
     (textOf: (node: Node) => string) =>
     (node: Node): Drawn => ({
@@ -294,6 +313,7 @@ export async function createBlockEditor({
       text: textOf(node),
       inline: true,
     });
+
   const textMenus = createTextMenus(texts.hint);
   const blocks = createBlocks(onBlockChange);
   const commentMarks = createCommentMarks(texts.commented);
@@ -303,6 +323,7 @@ export async function createBlockEditor({
       ctx.set(rootCtx, element);
       ctx.set(defaultValueCtx, markdown);
       ctx.set(preserveSourceCtx, true);
+
       ctx.set(editorViewOptionsCtx, {
         editable: () => editable,
         attributes: {
@@ -314,8 +335,10 @@ export async function createBlockEditor({
               { role: 'document', tabindex: '0' }),
         },
       });
+
       setMarkdownStyle(ctx);
       setNodeClasses(ctx);
+
       // Ctrl+Alt types a character on some keyboards.
       ctx.update(headingKeymap.key, (keys) => ({
         ...keys,
@@ -364,11 +387,17 @@ export async function createBlockEditor({
     .create();
 
   const view = editor.ctx.get(editorViewCtx);
+
   // The shell takes both Ctrl+B and ⌘+B for the sidebar; the library handles only the one of this platform.
   element.addEventListener('keydown', (event) => {
-    if (event.target === view.dom && matchShortcut(event) === 'toggle-sidebar')
+    if (
+      event.target === view.dom &&
+      matchShortcut(event) === 'toggle-sidebar'
+    ) {
       event.preventDefault();
+    }
   });
+
   return {
     element,
     state,

@@ -1,6 +1,8 @@
 import { z } from 'zod';
+
 import { backOfficeOf, ORDER_STATUSES, PAYMENT_METHODS } from '../backoffice';
 import { pageOf } from '../cursor';
+
 import { defineTool } from './fixture-tool';
 import {
   LogQueryShape,
@@ -66,10 +68,12 @@ export const searchOrdersTool = defineTool({
           (args.paymentMethod === undefined ||
             order.paymentMethod === args.paymentMethod),
       );
+
     const page = pageOf(matched, args, dataset);
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       orders: page.items,

@@ -1,44 +1,13 @@
-import {
-  CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
-  TaskEndStatusSchema,
-  TaskStatusSchema,
-} from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
-import type {
-  Db,
-  RuntimeTasksRepository,
-  RuntimeTaskRow,
-} from '@overture-os/db';
-import type { Inbox, InsertedMessage } from '../messaging/inbox';
-import {
-  QUESTION_TASK_TYPE,
-  type StepMessage,
-  type StepSignalReason,
-} from '../steps/step-contract';
-import {
-  type TaskChange,
-  type TaskFailure,
-  type TaskValues,
-  UNFINISHED_STATUSES,
-} from './guarded-transition';
-import type { RunningTaskRegistry } from './running-task.registry';
-import type { TaskEndHookInput, TaskEndHooks } from './task-end-hooks';
+import { TaskStatusSchema } from '@overture-os/contracts';
+import type { RuntimeTaskRow } from '@overture-os/db';
+
+import type { StepMessage } from '../steps/step-contract';
+
+import type { TaskChange, TaskFailure, TaskValues } from './guarded-transition';
+import type { TaskEndStatus } from './task-end-hooks';
 import type { Tasks } from './tasks';
-import { inSavepoint } from './transaction-retry';
 
-const { queued, completed, failed, stopped } = TaskStatusSchema.enum;
-
-/** Services the end of a task writes through. */
-export interface TaskEndDeps {
-  /** The savepoint of each end hook. */
-  db: Db;
-  tasks: Tasks;
-  taskRows: RuntimeTasksRepository;
-  inbox: Inbox;
-  endHooks: TaskEndHooks;
-  logger: Logger;
-}
+const { failed } = TaskStatusSchema.enum;
 
 /**
  * Why a task ended, for its log record: its step (`complete`, `fail`, a handler's exception), a stop
@@ -72,7 +41,7 @@ export interface TaskEndRecord {
 
 /** What a stop of a tree wrote: the stopped rows and their ends, top-down. */
 export interface StoppedTree {
-  /** Their steps in this process are cut off after the commit ({@link cutOff}). */
+  /** Their steps in this process are cut off after the commit (`TaskEnder.cutOff`). */
   readonly stopped: readonly RuntimeTaskRow[];
   readonly ends: readonly TaskEndRecord[];
 }
@@ -119,21 +88,16 @@ export function taskEndLog(end: TaskEndRecord): {
   };
 }
 
-/** What cutting steps off needs: this process's steps. */
-export interface CutOffDeps {
-  running: RunningTaskRegistry;
-}
-
 /** How a task ends. */
 export interface TaskEnd {
-  status: typeof completed | typeof failed | typeof stopped;
+  status: TaskEndStatus;
   /** The outcome of a `completed` task. */
   result?: unknown;
   /** The reason of a `failed` task, or of a stop that says why. */
   failure?: TaskFailure;
   /** Further columns of the same write, e.g. the step counters. */
   fields?: TaskValues;
-  /** `attempt + 1`: the step in flight, if any, is no longer current (Invariant 1). */
+  /** `attempt + 1`: the step in flight, if any, is no longer current. */
   fence?: boolean;
   /**
    * The messages of a step that failed or was lost: the end marks the pending ones delivered, so a `revive`
@@ -161,208 +125,8 @@ export async function writeHeld(
     },
     change,
   );
+
   if (!row) throw new Error(`Write of held task ${task.taskId} matched no row`);
+
   return row;
-}
-
-/**
- * A question asked in the middle of its asker's step (step-handler.md, chat-forms KD-4): the only question
- * no step waits for. The step that asked learns of its end from the tree's signal.
- */
-const isMidStepQuestion = (task: RuntimeTaskRow): boolean =>
-  task.type === QUESTION_TASK_TYPE && task.awaitedStep === null;
-
-/**
- * The child's one end notice in the parent's inbox (KD-2, message `child_finished`): never with
- * `revive`, so it does not wake a finished parent; the parent's wake-up rule reads the child's
- * `awaited_step` and status. A mid-step question writes none: its end neither wakes the asker nor
- * enters its history.
- */
-async function notifyParent(
-  inbox: Inbox,
-  child: RuntimeTaskRow,
-): Promise<InsertedMessage | undefined> {
-  if (child.parentId === null || isMidStepQuestion(child)) return undefined;
-  const finishedAt = child.finishedAt ?? new Date();
-  const status = TaskEndStatusSchema.parse(child.status);
-  const payload: ChildFinishedPayload = {
-    taskId: child.taskId,
-    status,
-    ...(status === completed && { result: child.result }),
-    ...(child.failure !== null && { failure: child.failure as TaskFailure }),
-    durationMs: Math.max(0, finishedAt.getTime() - child.createdAt.getTime()),
-  };
-  return inbox.insertMessage({
-    recipientId: child.parentId,
-    ownerId: child.ownerId,
-    kind: CHILD_FINISHED_KIND,
-    payload,
-    revive: false,
-    finishedChild: { awaitedStep: child.awaitedStep, status },
-  });
-}
-
-/**
- * The one procedure "a task ends → its parent is told" (KD-3, KD-5, Invariant 5), in the caller's
- * transaction: the final status; for a `failed` task the stop of its unfinished
- * descendants, top-down ({@link stopTree}); the delivery of the failed step's messages (`delivers`);
- * every end hook, each in its own savepoint; one
- * `child_finished` to the parent, which wakes it by the wake-up rule (KD-2); and — when the task completed or failed while a message with `revive` arrived — `queued` again
- * (Invariant 9). A stop never revives. `task` is a row the transaction holds
- * ({@link writeHeld}). The caller logs the returned ends after the commit ({@link taskEndLog}).
- */
-export async function endTask(
-  deps: TaskEndDeps,
-  task: RuntimeTaskRow,
-  end: TaskEnd,
-): Promise<EndedTask> {
-  const ended = await writeHeld(deps.tasks, task, {
-    kind: 'set',
-    status: end.status,
-    fields: {
-      ...end.fields,
-      ...(end.status === completed && { result: end.result ?? null }),
-      ...(end.failure !== undefined && { failure: end.failure }),
-    },
-    fence: end.fence,
-  });
-  const descendants: StoppedTree =
-    end.status === failed
-      ? await stopLevels(
-          deps,
-          await deps.taskRows.listChildren([ended.taskId]),
-          'parent_failed',
-        )
-      : { stopped: [], ends: [] };
-  const delivered = await deps.inbox.markDelivered(ended, end.delivers ?? []);
-  await runEndHooks(deps, ended, delivered);
-  const revives =
-    end.status !== stopped && (await deps.inbox.hasPendingRevive(ended.taskId));
-  // The child's own row is written above, before the notice takes the parent's row: a sibling's end
-  // that takes the parent's row after this commit counts this child finished (wake-up rule, KD-2).
-  const notice = await notifyParent(deps.inbox, ended);
-  let row = ended;
-  if (revives) {
-    row = await writeHeld(deps.tasks, ended, {
-      kind: 'set',
-      status: queued,
-      fields: { result: null, failure: null },
-    });
-  }
-  const record: TaskEndRecord = {
-    row,
-    from: task.status,
-    status: end.status,
-    cause: end.cause,
-    failure: end.failure,
-    noticeId: notice?.messageId,
-    parentWoken: notice?.woken ?? false,
-    revived: revives,
-    stoppedIds: descendants.stopped.map((stoppedTask) => stoppedTask.taskId),
-  };
-  return {
-    row,
-    stopped: descendants.stopped,
-    ends: [record, ...descendants.ends],
-  };
-}
-
-/**
- * Every end hook on the ended row, each in its own savepoint (KD-5): a hook that throws rolls back
- * only its writes and is logged, and the end goes on; an error after which the transaction cannot
- * go on is thrown, so the whole end is repeated (KD-7).
- */
-async function runEndHooks(
-  deps: TaskEndDeps,
-  ended: RuntimeTaskRow,
-  delivered: readonly StepMessage[],
-): Promise<void> {
-  const input: TaskEndHookInput = {
-    taskId: ended.taskId,
-    rootId: ended.rootId,
-    parentId: ended.parentId,
-    ownerId: ended.ownerId,
-    type: ended.type,
-    status: TaskEndStatusSchema.parse(ended.status),
-    failure: ended.failure as TaskFailure | null,
-    delivered,
-    finishedAt: ended.finishedAt ?? new Date(),
-  };
-  for (const { name, hook } of deps.endHooks.list()) {
-    const startedAt = Date.now();
-    const outcome = await inSavepoint(deps.db, () => hook(input));
-    if (outcome.ok) continue;
-    deps.logger.error('task end hook failed; its writes rolled back', {
-      hook: name,
-      taskId: ended.taskId,
-      rootId: ended.rootId,
-      ownerId: ended.ownerId,
-      type: ended.type,
-      status: input.status,
-      durationMs: Date.now() - startedAt,
-      error: outcome.error,
-    });
-  }
-}
-
-/**
- * Stops `top` (unless finished) and every unfinished descendant, top-down, level by level, in the
- * caller's transaction; returns the stopped rows, `top` first. Each task is taken by a write of its
- * row as it is now (`Tasks.hold`) and ended; its children are read after that. A commit or a
- * creation that adds a child writes the parent's row too, so it came before the parent's stop, and
- * its child is read here, or it comes after and is refused. `why` is written on `top` only.
- */
-export function stopTree(
-  deps: TaskEndDeps,
-  top: RuntimeTaskRow,
-  why?: TaskFailure,
-): Promise<StoppedTree> {
-  return stopLevels(deps, [top], 'stop', why);
-}
-
-/** {@link stopTree} from a first level of tasks down. */
-async function stopLevels(
-  deps: TaskEndDeps,
-  first: readonly RuntimeTaskRow[],
-  cause: TaskEndCause,
-  /** Why the tasks of the first level are stopped. */
-  why?: TaskFailure,
-): Promise<StoppedTree> {
-  const stoppedTasks: RuntimeTaskRow[] = [];
-  const ends: TaskEndRecord[] = [];
-  for (
-    let level = first;
-    level.length > 0;
-    level = await deps.taskRows.listChildren(level.map((task) => task.taskId))
-  ) {
-    for (const { taskId } of level) {
-      const task = await deps.tasks.hold({ taskId, from: UNFINISHED_STATUSES });
-      if (!task) continue;
-      const ended = await endTask(deps, task, {
-        status: stopped,
-        fields: { recoveries: 0 },
-        fence: true,
-        ...(level === first && why !== undefined && { failure: why }),
-        cause,
-      });
-      stoppedTasks.push(ended.row);
-      ends.push(...ended.ends);
-    }
-  }
-  return { stopped: stoppedTasks, ends };
-}
-
-/**
- * After the commit: cuts off this process's steps of the tasks whose attempt the transaction
- * raised.
- */
-export function cutOff(
-  deps: CutOffDeps,
-  changed: readonly RuntimeTaskRow[],
-  reason: StepSignalReason,
-): void {
-  for (const task of changed) {
-    // Not awaited: the steps end when their handlers answer the signal.
-    void deps.running.abortTask(task.taskId, reason, task.attempt);
-  }
 }

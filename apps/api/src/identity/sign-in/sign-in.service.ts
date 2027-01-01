@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { calculatePKCECodeChallenge } from 'openid-client';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   desktopRedirectUri,
@@ -14,34 +16,33 @@ import {
   type ThemeId,
 } from '@overture-os/contracts';
 import {
-  IdentityProvidersRepository,
-  type IdentityUserRow,
-  IdentityUsersRepository,
   Db,
+  IdentityProvidersRepository,
+  IdentityUsersRepository,
+  type IdentityUserRow,
 } from '@overture-os/db';
-import { calculatePKCECodeChallenge } from 'openid-client';
-import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
-import { SettingsService } from '../../settings/settings.service';
-import type { AuthUser } from '../auth-user';
+
+import { AuditLog, SYSTEM_ACTOR } from '../../audit';
+import { httpError, type AuthUser } from '../../common';
+import { SettingsService } from '../../settings';
 import { normalizeIdentifier } from '../identity-fields';
 import { hashToken, newToken } from '../opaque-token';
+import { SessionStore, type OpenedSession } from '../session/session.store';
+
 import { issueLoginRequest } from './login-request';
 import { OidcSignIn, type ReturnFromProvider } from './oidc-sign-in';
 import { PasswordSignIn } from './password-sign-in';
-import { SessionStore, type OpenedSession } from '../session/session.store';
-import { httpError } from '../../common/api-error';
 
-/** How the user signed in; written to the audit and the log. */
-type SignInMethod = 'password' | 'provider' | 'desktop';
-
-/** One sign-in attempt: what the audit and the log say about it besides the outcome. */
-interface Attempt {
-  method: SignInMethod;
+/** One sign-in attempt: how the user signs in and what the audit and the log say about it besides the outcome. */
+type Attempt = {
   startedAt: number;
   /** Set for a provider sign-in. */
   providerId?: string;
   loginRequestId?: string;
-}
+} & (
+  | { method: 'password' | 'provider' }
+  | { method: 'desktop'; installationId: string }
+);
 
 /** A refused sign-in: its real reason goes to the audit and the log, never to the client. */
 interface Rejection {
@@ -57,8 +58,8 @@ export type ProviderStart =
   | { ok: false; reason: 'provider_unavailable' };
 
 /**
- * An opened session with the user's interface language, for the `aos_locale` cookie (i18n KD-2), and his
- * effective theme — his own, without it the organisation's — for the `aos_theme` cookie (theming KD-3).
+ * An opened session with the user's interface language, for the `aos_locale` cookie, and his effective theme — his own,
+ * without it the organisation's — for the `aos_theme` cookie.
  */
 export interface SignedIn extends OpenedSession {
   language: Language | null;
@@ -76,10 +77,9 @@ export type ProviderSignIn =
   | { ok: false; reason: SignInError };
 
 /**
- * Where every way of signing in meets (C3 api): refuses a disabled provider, a provider answer
- * without an email and a disabled user, finds the user by email or creates one without
- * roles, opens the session, records the sign-in time, and writes the attempt to the audit with its
- * real reason (FR-11).
+ * Where every way of signing in meets: refuses a disabled provider, a provider answer without an email and a disabled
+ * user, finds the user by email or creates one without roles, opens the session, records the sign-in time, and writes
+ * the attempt to the audit with its real reason.
  */
 @Injectable()
 export class SignInService {
@@ -100,11 +100,14 @@ export class SignInService {
     user: AuthUser,
     { port, state, challenge, confirmedUserId }: DesktopAuthorizeBody,
   ): Promise<DesktopAuthorization> {
-    if (user.sessionSource !== SessionSourceSchema.enum.web)
+    if (user.sessionSource !== SessionSourceSchema.enum.web) {
       throw httpError('AUTH_REQUIRED');
+    }
     if (confirmedUserId !== user.id) throw httpError('ACCOUNT_CHANGED');
+
     const code = newToken();
     const redirectUri = desktopRedirectUri(port);
+
     const loginRequestId = await issueLoginRequest(
       this.providers,
       this.logger,
@@ -115,12 +118,14 @@ export class SignInService {
         challenge,
       },
     );
+
     this.logger.info('desktop sign-in authorized', {
       userId: user.id,
       sessionId: user.sessionId,
       loginRequestId,
       outcome: 'ok',
     });
+
     return {
       callbackUrl: `${redirectUri}?${new URLSearchParams({ code, state })}`,
     };
@@ -131,34 +136,42 @@ export class SignInService {
     code,
     redirectUri,
     verifier,
+    installationId,
   }: DesktopExchangeBody): Promise<OpenedSession> {
     const startedAt = Date.now();
     const challenge = await calculatePKCECodeChallenge(verifier);
+
     const session = await this.db.transaction(async () => {
       const request = await this.providers.consumeDesktopLogin({
         codeHash: hashToken(code),
         redirectUri,
         challenge,
       });
+
       const attempt: Attempt = {
         method: 'desktop',
+        installationId,
         startedAt,
         loginRequestId: request?.id,
       };
+
       const user = request && (await this.users.findById(request.userId));
       if (!user) {
         await this.reject({ attempt, reason: 'invalid_desktop_code', user });
         return undefined;
       }
+
       return this.openFor(user, attempt);
     });
+
     if (!session) throw httpError('AUTH_REQUIRED');
+
     return session;
   }
 
   /**
-   * Flow 2: 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike (AC-01.3);
-   * 401 ACCOUNT_DISABLED only after the right password of a disabled user (Invariant 2).
+   * 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike; 401 ACCOUNT_DISABLED only after the right
+   * password of a disabled user.
    */
   async signInWithPassword(login: string, password: string): Promise<SignedIn> {
     const attempt: Attempt = { method: 'password', startedAt: Date.now() };
@@ -167,12 +180,14 @@ export class SignInService {
       await this.reject({ attempt, reason: check.reason, user: check.user });
       throw httpError('INVALID_CREDENTIALS');
     }
+
     const opened = await this.openFor(check.user, attempt);
     if (opened === undefined) throw httpError('ACCOUNT_DISABLED');
+
     return opened;
   }
 
-  /** Flow 1, start: a disabled or unknown provider is refused with `provider_unavailable` (AC-03.2). */
+  /** Starts a provider sign-in: a disabled or unknown provider is refused with `provider_unavailable`. */
   async startWithProvider(
     providerId: string,
     next: string,
@@ -182,6 +197,7 @@ export class SignInService {
       startedAt: Date.now(),
       providerId,
     };
+
     const started = await this.oidcSignIn.start(providerId, next);
     if (!started.ok) {
       await this.reject({
@@ -190,8 +206,10 @@ export class SignInService {
         user: undefined,
         detail: started.detail,
       });
+
       return { ok: false, reason: started.reason };
     }
+
     this.logger.info('provider sign-in started', {
       method: attempt.method,
       providerId,
@@ -199,6 +217,7 @@ export class SignInService {
       outcome: 'ok',
       durationMs: Date.now() - attempt.startedAt,
     });
+
     return {
       ok: true,
       authorizationUrl: started.authorizationUrl,
@@ -207,8 +226,8 @@ export class SignInService {
   }
 
   /**
-   * Flow 1, return: the user with the ID token's email ignoring case, or a new one without roles
-   * (JIT, AC-04.1, AC-04.2, AC-06.1); every refusal carries its reason (Failure handling, AC-11.3).
+   * Finishes a provider sign-in: the user with the ID token's email ignoring case, or a new one without roles (JIT);
+   * every refusal carries its reason.
    */
   async signInWithProvider(
     callback: ReturnFromProvider,
@@ -218,8 +237,10 @@ export class SignInService {
       startedAt: Date.now(),
       providerId: callback.providerId,
     };
+
     const finished = await this.oidcSignIn.finish(callback);
     attempt.loginRequestId = finished.loginRequestId;
+
     if (!finished.ok) {
       await this.reject({
         attempt,
@@ -227,19 +248,24 @@ export class SignInService {
         user: undefined,
         detail: finished.detail,
       });
+
       return { ok: false, reason: finished.reason };
     }
+
     const email = normalizeIdentifier(finished.email ?? '');
     if (email === '') {
       await this.reject({ attempt, reason: 'no_email', user: undefined });
       return { ok: false, reason: 'no_email' };
     }
+
     const user = await this.users.upsertFromProvider({
       email,
       name: finished.name,
     });
+
     const opened = await this.openFor(user, attempt);
     if (opened === undefined) return { ok: false, reason: 'account_disabled' };
+
     return {
       ok: true,
       token: opened.token,
@@ -261,13 +287,17 @@ export class SignInService {
       await this.reject({ attempt, reason: 'account_disabled', user });
       return undefined;
     }
+
     const opened = await this.db.transaction(async () => {
-      const source =
+      const session = await this.sessionStore.open(
+        user.id,
         attempt.method === 'desktop'
-          ? SessionSourceSchema.enum.desktop
-          : SessionSourceSchema.enum.web;
-      const session = await this.sessionStore.open(user.id, source);
-      await this.users.markSignedIn(user.id);
+          ? { source: 'desktop', installationId: attempt.installationId }
+          : { source: 'web', installationId: null },
+      );
+
+      await this.users.update(user.id, { lastSignInAt: new Date() });
+
       await this.auditLog.record({
         kind: 'sign_in',
         actor: user.id,
@@ -276,11 +306,14 @@ export class SignInService {
         after: auditMethod(attempt),
         outcome: 'ok',
       });
+
       return session;
     });
+
     const theme =
       ThemeIdSchema.nullable().parse(user.theme) ??
       (await this.settings.read('appearance_settings')).value.theme;
+
     this.logger.info('sign-in accepted', {
       ...attemptFields(attempt),
       userId: user.id,
@@ -288,6 +321,7 @@ export class SignInService {
       theme,
       outcome: 'ok',
     });
+
     return {
       ...opened,
       language: LanguageSchema.nullable().parse(user.language),
@@ -310,12 +344,13 @@ export class SignInService {
       outcome: 'rejected',
       reason,
     });
+
     this.logger.info('sign-in rejected', {
       ...attemptFields(attempt),
       userId: user?.id ?? null,
       outcome: 'rejected',
       reason,
-      ...(detail === undefined ? {} : { detail }),
+      detail,
     });
   }
 }

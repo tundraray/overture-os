@@ -8,12 +8,15 @@ import { useCallback, useEffect, useRef } from 'react';
  */
 export function useFollowUp(): (follow: () => void) => void {
   const mounted = useRef(false);
+
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
     };
   }, []);
+
   return useCallback((follow) => {
     if (mounted.current) follow();
   }, []);

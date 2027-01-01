@@ -3,6 +3,7 @@ import {
   MEGABYTE,
   ThreadSummarySchema,
 } from '@overture-os/contracts';
+
 import { threadRoute } from './chat-api';
 
 const NOT_IN_FILE_NAME = /[<>:"/\\|?*\p{Cc}]/gu;
@@ -12,15 +13,16 @@ export function exportFileName(
   untitled: string,
 ): string {
   const name = title?.trim() || untitled;
-  return `${name.replace(NOT_IN_FILE_NAME, '-')}.json`;
+  return `${name.replaceAll(NOT_IN_FILE_NAME, '-')}.json`;
 }
 
 export const threadExportPath = (threadId: string): string =>
   `${threadRoute(threadId)}/export`;
 
 export function threadImportSizeRefusal(bytes: number) {
-  if (bytes > MAX_FILE_MB_MAX * MEGABYTE)
+  if (bytes > MAX_FILE_MB_MAX * MEGABYTE) {
     return { code: 'FILE_TOO_LARGE' as const, limitMb: MAX_FILE_MB_MAX };
+  }
 }
 
 export function threadImport(file: File, titleSuffix: string) {

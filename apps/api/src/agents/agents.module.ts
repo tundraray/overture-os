@@ -1,17 +1,21 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import {
-  type AgentsConfig,
   AgentsModule as AgentsPackageModule,
   McpAccounts,
   parseAgentsConfig,
+  type AgentsConfig,
 } from '@overture-os/agents';
 import { BackgroundPasses } from '@overture-os/runtime';
-import { AccessModule } from '../access/access.module';
-import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
-import { IdentityModule } from '../identity/identity.module';
-import { createAppLogger } from '../logging/app-logger';
-import { SettingsModule } from '../settings/settings.module';
+
+import { AccessModule } from '../access';
+import { ASSISTANT_NAMES } from '../i18n';
+import { IdentityModule } from '../identity';
+import { createAppLogger } from '../logging';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../runtime';
+import { SettingsModule } from '../settings';
+
 import { AdminMcpServersController } from './admin-mcp-servers.controller';
 import { AdminModelProvidersController } from './admin-model-providers.controller';
 import { AdminToolResultsController } from './admin-tool-results.controller';
@@ -20,7 +24,7 @@ import { McpAdminService } from './mcp-admin.service';
 import { McpConnectionsController } from './mcp-connections.controller';
 import { ModelProvidersAdminService } from './model-providers-admin.service';
 
-/** The variables of Runtime settings (design-agents.md) that `parseAgentsConfig` checks. */
+/** The variables of Runtime settings that `parseAgentsConfig` checks. */
 const AGENTS_VARIABLES = [
   'AGENT_MAX_DEPTH',
   'MCP_CALL_TIMEOUT_MS',
@@ -35,19 +39,22 @@ const AGENTS_VARIABLES = [
 
 /**
  * Reads the agents settings through `read` (the application's environment) and parses them with
- * `parseAgentsConfig` (ADR-0004: only `apps/api` reads the environment). An invalid value throws naming
- * the variable, which stops the start.
+ * `parseAgentsConfig` (only `apps/api` reads the environment). An invalid value throws naming
+ * the variable, which stops the start. The assistant's default names come from the server's texts.
  */
 function readAgentsSettings(
   read: (name: string) => string | undefined,
 ): AgentsConfig {
-  return parseAgentsConfig(
-    Object.fromEntries(AGENTS_VARIABLES.map((name) => [name, read(name)])),
-  );
+  return {
+    ...parseAgentsConfig(
+      Object.fromEntries(AGENTS_VARIABLES.map((name) => [name, read(name)])),
+    ),
+    assistantNames: ASSISTANT_NAMES,
+  };
 }
 
 /**
- * The agents package in `apps/api` (composition-root.md, design-agents.md C2 `api`, design-chat.md):
+ * The agents package in `apps/api`:
  * the package's module with the settings read from the environment and the ports of
  * `AgentsPortsModule`, over the services of `RuntimeModule` and the pool of `DbModule`. It logs through a
  * logger of its own.
@@ -57,7 +64,7 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
   inject: [ConfigService],
   useFactory: (config: ConfigService) =>
     readAgentsSettings((name) => config.get<string>(name)),
-  // Provider keys reach the mask through the process's secret memory, not a list (KD-7).
+  // Provider keys reach the mask through the process's secret memory, not a list.
   logger: () => createAppLogger(process.env),
 });
 
@@ -94,8 +101,8 @@ export class AgentsModule implements OnModuleInit {
   onModuleInit(): void {
     this.passes.register({
       name: 'mcp-connections',
-      periodMs: SCHEDULE_PASS_PERIOD_MS,
-      pass: () => this.accounts.passDue(SCHEDULE_PASS_BATCH),
+      periodMs: DUE_PASS_PERIOD_MS,
+      pass: () => this.accounts.passDue(DUE_PASS_BATCH),
     });
   }
 }

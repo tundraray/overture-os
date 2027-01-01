@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { ApiRequestError } from '@overture-os/client';
+
 import { addRefusalOf } from './provider-models';
 
 const refusal = (
@@ -17,7 +19,7 @@ const refusal = (
     model,
   });
 
-// AC-16.4: the server's answer to "Add" becomes the row and field it names, the row of a taken model, or the form's.
+// the server's answer to "Add" becomes the row and field it names, the row of a taken model, or the form's.
 describe('addRefusalOf', () => {
   it.each([
     [
@@ -33,13 +35,6 @@ describe('addRefusalOf', () => {
       },
     ],
     [
-      'an embedding price sits at the top of its model',
-      refusal(400, 'VALIDATION_FAILED', {
-        message: 'models.0.inputUsdPerMTok: Required',
-      }),
-      { target: 'field', row: 0, field: 'inputUsdPerMTok', text: 'Required' },
-    ],
-    [
       'a long-request price and the first of several issues',
       refusal(400, 'VALIDATION_FAILED', {
         message:
@@ -53,32 +48,13 @@ describe('addRefusalOf', () => {
       },
     ],
     [
-      'a field the row does not draw is the form error',
-      refusal(400, 'VALIDATION_FAILED', {
-        message: 'models.1.reasoningLevels: Invalid option',
-      }),
-      { target: 'form' },
-    ],
-    [
       'a taken id names the model',
       refusal(409, 'MODEL_ID_TAKEN', { model: 'kimchi/glm-5.3' }),
       { target: 'taken', model: 'kimchi/glm-5.3' },
     ],
     [
-      'a provider that does not take the model is the form error',
-      refusal(422, 'MODEL_PROVIDER_INVALID', { model: 'kimchi/glm-5.3' }),
-      { target: 'form' },
-    ],
-    [
       'an unknown refusal is the form error',
       refusal(500, undefined),
-      {
-        target: 'form',
-      },
-    ],
-    [
-      'a failure without an answer is the form error',
-      new Error('boom'),
       {
         target: 'form',
       },

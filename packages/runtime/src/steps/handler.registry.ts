@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import { QUESTION_TASK_TYPE, type TaskHandler } from './step-contract';
 
 /**
@@ -23,6 +24,7 @@ export class HandlerRegistry {
         `Handler of task type "${handler.type}" is already registered`,
       );
     }
+
     this.handlers.set(handler.type, handler);
   }
 

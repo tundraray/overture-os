@@ -2,9 +2,11 @@
 
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { ACCOUNT_PATH } from '@overture-os/contracts';
-import { threadPath, NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
-import { useAppPlatform, useShellServices, useOpenPath } from '@overture-os/ui';
+
+import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
+import { ACCOUNT_PATH, threadPath } from '@overture-os/contracts';
+import { useAppPlatform, useOpenPath, useShellServices } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 /** The message `/sw.js` posts to a window when its notification is clicked. */
@@ -29,12 +31,14 @@ export function usePushNotifications(openThreadId: string | undefined): void {
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') void notifications.refresh();
     };
+
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [notifications]);
 
   useEffect(() => {
     if (openThreadId === undefined || !('serviceWorker' in navigator)) return;
+
     navigator.serviceWorker
       .getRegistration()
       .then((registration) =>
@@ -54,14 +58,18 @@ export function usePushNotifications(openThreadId: string | undefined): void {
   // Only `navigator.serviceWorker` receives the messages of this site's service worker.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+
     const worker = navigator.serviceWorker;
+
     const open = (path: string): void => {
       focusWindow();
       openPath(path);
     };
+
     const onMessage = (message: MessageEvent<unknown>): void => {
       const click = PushClickSchema.safeParse(message.data);
       if (!click.success) return;
+
       switch (click.data.kind) {
         case 'test':
           logger.info('attention: test push clicked');
@@ -75,9 +83,11 @@ export function usePushNotifications(openThreadId: string | undefined): void {
           logger.info('attention: push clicked', {
             threadId: click.data.threadId,
           });
+
           open(threadPath(click.data.threadId));
       }
     };
+
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
   }, [focusWindow, openPath]);

@@ -1,32 +1,35 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
+import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleMinusIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { ToolCallMessagePartProps } from '@assistant-ui/react';
+import { useTranslations } from 'use-intl';
+
 import type { Form, FormAnswers } from '@overture-os/contracts';
-import { cn } from '../../../utils';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { useAnswerRows } from '../../../question-form/answer-text';
-import { StatusGlyph } from '../../../status-glyph';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { useFeedSelector } from '../feed/feed-context';
-import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
-import { ToolFallback } from '../thread/tool-fallback.aui';
-import { useCallTime } from '../thread/tool-call-outcome';
+
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
+  StatusGlyph,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import { useAnswerRows } from '../../../question-form';
+import { SEARCH_MARK_CLASS } from '../../../shared';
+import { useFeedSelector } from '../feed/feed-context';
+import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
+import { useCallTime } from '../thread/tool-call-outcome';
+import { ToolFallback } from '../thread/tool-fallback.aui';
 
 /**
- * The row of an `ask_user` call once its question closed (question-card.md, «Квитанция в ленте»; chat-forms C3 web,
- * Flow 1): the answers from the closed decision with the same `callId`, never from the result's text. An answered
+ * The row of an `ask_user` call once its question closed:
+ * the answers from the closed decision with the same `callId`, never from the result's text. An answered
  * question shows its answers in one line and, expanded, the pairs «question or field label — answer»; a skipped one
  * and one a stop ended say so. A question still open, or one no decision stands behind, is the general call row.
  */
@@ -44,12 +47,18 @@ export function QuestionReceipt({
       ) ?? null,
     null,
   );
-  if (decision === null || decision.status === 'open')
+
+  if (decision === null || decision.status === 'open') {
     return <ToolFallback {...call} />;
+  }
+
   const answers =
     decision.status === 'resolved' ? decision.resolution?.answers : undefined;
-  if (answers !== undefined)
+
+  if (answers !== undefined) {
     return <AnsweredRow form={form} answers={answers} call={call} />;
+  }
+
   return decision.status === 'resolved' ? (
     <ClosedRow Icon={CircleMinusIcon} text="skipped" call={call} />
   ) : (
@@ -111,21 +120,26 @@ function AnsweredRow({
 }) {
   const t = useTranslations('agents.question.receipt');
   const answerRows = useAnswerRows();
+
   const [open, setOpen] = useOpenOnMark(
     (mark) => mark.callId === call.toolCallId,
   );
+
   const markProps = useCallMarkProps(call.toolCallId);
   const { at, time } = useCallTime(call.artifact);
   const parts = answerRows(form, answers, 'question');
+
   // A step's answers joined by commas; a step without any reads «— no answer».
   const summary = form.steps
     .map((_, index) => {
       const given = parts.flatMap((part) =>
         part.step === index && part.answer !== null ? [part.answer] : [],
       );
+
       return given.length === 0 ? t('noAnswer') : given.join(', ');
     })
     .join(' · ');
+
   return (
     <Collapsible
       {...markProps}

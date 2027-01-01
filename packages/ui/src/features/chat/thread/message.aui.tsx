@@ -1,20 +1,13 @@
 'use client';
 
 import {
-  sourceOfKey,
-  viewSourceKeyOf,
-  feedFileOf,
-  feedSeqOf,
-} from '@overture-os/client';
-import { useTranslations } from 'use-intl';
-import {
   ActionBarPrimitive,
   AuiIf,
-  type AssistantState,
   MessagePrimitive,
   useAui,
   useAuiState,
   useMessageTiming,
+  type AssistantState,
 } from '@assistant-ui/react';
 import {
   createElement,
@@ -24,55 +17,66 @@ import {
   useRef,
   type FC,
 } from 'react';
+import { useTranslations } from 'use-intl';
 import { useShallow } from 'zustand/react/shallow';
 
-import { ChatMessageRow, AnswerRoot } from '../../../chat';
-import { AnswerSourcesContext } from '../../../source-link';
 import {
-  VisualizationPlaceContext,
-  type OpenVisualization,
-  visualizationLanguages,
-} from '../inline-vis/inline-visualization';
-import { cn } from '../../../utils';
+  feedFileOf,
+  feedSeqOf,
+  sourceOfKey,
+  viewSourceKeyOf,
+} from '@overture-os/client';
+
 import {
-  MessageActions,
-  AnswerFooter,
-  TurnTimeCaption,
-  QuoteAction,
   actionVisibility,
-} from '../../../message-actions';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { SourceCaption } from '../../../source-caption';
+  AnswerFooter,
+  AnswerRoot,
+  AnswerSourcesContext,
+  ChatMessageRow,
+  MessageActions,
+  QuoteAction,
+  RunActivitySteps,
+  TurnTimeCaption,
+} from '../../../elements';
+import { cn, outcomeOf } from '../../../lib';
+import { useAssistant, useShellServices } from '../../../lib/shell';
+import {
+  CopyTextButton,
+  SEARCH_MARK_CLASS,
+  SourceCaption,
+} from '../../../shared';
 import { MarkdownText } from '../content/markdown-text';
 import { sourcesBefore } from '../content/source-link';
-import { CallFile } from './call-file';
-import { useMessageMarkProps, useSeqMarkProps } from '../feed/search-target';
-import { ToolFallback } from './tool-fallback.aui';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';
+import { useMessageMarkProps, useSeqMarkProps } from '../feed/search-target';
 import {
-  ChainSteps,
-  LaunchGroup,
-  TurnChain,
-  isLaunchGroup,
-  useTurnGroupBy,
-} from './turn-chain';
-import { outcomeOf } from '../../../tool-outcome';
+  visualizationLanguages,
+  VisualizationPlaceContext,
+  type OpenVisualization,
+} from '../inline-vis/inline-visualization';
+
+import { CallFile } from './call-file';
+import { ComposerPlacementContext } from './composer-placement';
+import { Reasoning, ReasoningBody, ReasoningRoot } from './reasoning.aui';
+import { ReplyErrorBlock } from './reply-error';
+import { answerSeqProps } from './selection-actions';
+import { useSourceCaption } from './source-caption';
+import { feedKindOf, ThreadComponentsContext } from './thread-context';
 import {
   useWarnUnknownToolValue,
   type WarnUnknownToolValue,
 } from './tool-call-outcome';
-import { ReplyErrorBlock } from './reply-error';
-import { Reasoning, ReasoningBody, ReasoningRoot } from './reasoning.aui';
-import { CopyTextButton } from './copy-text-button';
-import { answerSeqProps } from './selection-actions';
-import { ComposerPlacementContext } from './composer-placement';
-import { ThreadComponentsContext, feedKindOf } from './thread-context';
+import { ToolFallback } from './tool-fallback.aui';
+import {
+  isLaunchGroup,
+  LaunchGroup,
+  TurnChain,
+  useTurnGroupBy,
+} from './turn-chain';
 import { thinkingOf, useHeldThought, useThought } from './use-thought';
-import { useSourceCaption } from './source-caption';
 
 /**
- * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);
+ * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row;
  * a report and the document it names stand as two cards in a row.
  */
 export const FeedPartMessage: FC = () => {
@@ -81,7 +85,7 @@ export const FeedPartMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_feed-part"
-      // A card or an event line is no message's text: no selection actions over it (DC-1).
+      // A card or an event line is no message's text: no selection actions over it.
       data-aui-quote-selectable="false"
       {...markProps}
       className={cn('relative flex flex-col gap-2', SEARCH_MARK_CLASS)}
@@ -90,7 +94,8 @@ export const FeedPartMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
-/** TH-08 under a failed reply, with «Try again» where the server takes a retry (turn-context KD-4). */
+
+/** The block under a failed reply, with «Try again» where the server takes a retry. */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
     <ReplyErrorBlock />
@@ -98,27 +103,32 @@ const MessageError: FC = () => (
 );
 
 /**
- * An answer's text: its visualization blocks offer "Open in panel" (feed-widgets FW-08) where the feed can open a tab,
- * by the same rule as a card's «Открыть» (KD-6).
+ * An answer's text: its visualization blocks offer "Open in panel" where the feed can open a tab,
+ * by the same rule as a card's «Открыть».
  */
 const AnswerText: FC = () => {
   const openTab = useOpenTab('visualization');
+
   // Each text of a turn keeps its own entry: its `seq` opens its visualizations and marks it.
   const textId = useAuiState((s) =>
     s.part.type === 'text' ? (s.part.id ?? null) : null,
   );
+
   const intermediate = useAuiState(
     (s) =>
       s.part.type === 'text' && Reflect.get(s.part, 'intermediate') === true,
   );
+
   const parts = useAuiState((s) => s.message.parts);
   const caption = useSourceCaption();
   const sources = useMemo(() => sourcesBefore(parts, textId), [parts, textId]);
   const seq = textId === null ? null : feedSeqOf(textId);
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const open: OpenVisualization | null =
     seq === null || sourceKey === null || openTab === null
       ? null
@@ -134,7 +144,8 @@ const AnswerText: FC = () => {
             },
             button,
           );
-  // Every text of a turn is found and marked by its own `seq` (KD-1); the draft's has none.
+
+  // Every text of a turn is found and marked by its own `seq`; the draft's has none.
   const markProps = useSeqMarkProps(seq);
   return (
     <div data-slot="answer-text" {...markProps} className={SEARCH_MARK_CLASS}>
@@ -151,14 +162,14 @@ const AnswerText: FC = () => {
   );
 };
 
-/** The file `save_file` saved, right after its call (KD-5; conversation-file.md): a picture «Крупная». */
+/** The file `save_file` saved, right after its call: a picture is shown large. */
 const TurnFile: FC = () => {
   const part = useAuiState((s) => s.part);
   const file = useMemo(() => feedFileOf(part), [part]);
   return file === null ? null : <CallFile file={file} size="large" />;
 };
 
-/** The calls of the message that wait for the user: they stand under the chain (TL-03). */
+/** The calls of the message that wait for the user: they stand under the chain. */
 const waitingCallsOf = (
   s: AssistantState,
   warn: WarnUnknownToolValue,
@@ -171,39 +182,61 @@ const waitingCallsOf = (
   );
 
 /**
- * UXRD §Accessibility, «Строка, которая уходит»: focus on a waiting call's row that goes back into the chain once
- * answered follows it — to its row when the chain is open, else to the chain's summary.
+ * Answered follows it — to its row when the chain is open, else to the chain's summary.
  */
 function useFocusFollowsAnsweredCall() {
   const rootRef = useRef<HTMLDivElement>(null);
   const warn = useWarnUnknownToolValue();
   const waiting = useAuiState(useShallow((s) => waitingCallsOf(s, warn)));
   const focused = useRef<string | null>(null);
+
   useLayoutEffect(() => {
     const callId = focused.current;
     const root = rootRef.current;
     if (callId === null || root === null || waiting.includes(callId)) return;
+
     focused.current = null;
+
     if (
       document.activeElement !== null &&
       document.activeElement !== document.body
-    )
+    ) {
       return;
+    }
+
     const target =
       root.querySelector<HTMLElement>(
         `[data-call-id="${CSS.escape(callId)}"] [data-slot="tool-fallback-trigger"]`,
       ) ?? root.querySelector<HTMLElement>('[data-slot="chain-trigger"]');
+
     target?.focus();
   }, [waiting]);
+
   const onFocus = (event: React.FocusEvent) => {
     const callId =
       event.target.closest('[data-call-id]')?.getAttribute('data-call-id') ??
       null;
+
     focused.current =
       callId !== null && waiting.includes(callId) ? callId : null;
   };
+
   return { rootRef, onFocus };
 }
+
+/** The assistant's name over what it did in a turn, one message per turn; any other conversation's answers have none. */
+const AssistantCaption: FC = () => {
+  const assistant = useAssistant();
+
+  const threadId = useFeedSelector(
+    (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
+    null,
+  );
+
+  if (assistant === null || assistant.threadId !== threadId) return null;
+
+  return <SourceCaption text={assistant.name} className="mb-1" />;
+};
 
 const messageThinking = (s: AssistantState) => thinkingOf(s.message);
 
@@ -219,15 +252,18 @@ export const AssistantMessage: FC = () => {
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
   const markProps = useMessageMarkProps();
-  // DC-3: "Ask aside" on a selection cuts its branch only after an answer without tool calls (improvements KD-3), and
+
+  // "Ask aside" on a selection cuts its branch only after an answer without tool calls, and
   // only in the feed whose screen gives that action.
   const { SelectionAction: selectionTakesAnswer } = useContext(
     ThreadComponentsContext,
   );
+
   const answerSeq = useAuiState(toolFreeSeqOf);
   const groupBy = useTurnGroupBy();
   // Held here, not in the chain: the chain mounts again when the draft's reasoning becomes a stored one.
   const thought = useHeldThought(useThought(messageThinking));
+
   const { rootRef: contentRef, onFocus: onContentFocus } =
     useFocusFollowsAnsweredCall();
 
@@ -248,18 +284,21 @@ export const AssistantMessage: FC = () => {
           <MessageError />
         ) : (
           <>
-            {/* The answer starts at the column's text edge; its rows follow the turn's rhythm (foundations, Conversation). Rows are UI,
-              the answer's text sets its own Reading. */}
+            {/* The answer starts at the column's text edge; its rows follow the turn's rhythm. Rows are UI, the
+                answer's text sets its own Reading. */}
             <ChatMessageRow
               role="assistant"
               ref={contentRef}
               onFocus={onContentFocus}
               data-slot="aui_assistant-message-content"
             >
+              <AssistantCaption />
               <MessagePrimitive.GroupedParts groupBy={groupBy}>
                 {({ part, children }) => {
-                  if (isLaunchGroup(part.type) && 'indices' in part)
+                  if (isLaunchGroup(part.type) && 'indices' in part) {
                     return <LaunchGroup group={part}>{children}</LaunchGroup>;
+                  }
+
                   switch (part.type) {
                     case 'group-chain':
                       return (
@@ -268,10 +307,11 @@ export const AssistantMessage: FC = () => {
                         </TurnChain>
                       );
                     case 'group-steps':
-                      return <ChainSteps>{children}</ChainSteps>;
+                      return <RunActivitySteps>{children}</RunActivitySteps>;
                     case 'group-reasoning': {
                       const running =
                         part.status.type === 'running' || isDraftReasoning;
+
                       return (
                         <ReasoningRoot streaming={running}>
                           <ReasoningBody
@@ -292,7 +332,7 @@ export const AssistantMessage: FC = () => {
                     case 'file':
                       return <TurnFile />;
                     case 'source':
-                      // A call's row draws its sources (KD-6): the part itself shows nothing.
+                      // A call's row draws its sources: the part itself shows nothing.
                       return <></>;
                     case 'data':
                       return <FeedDataPart name={part.name} data={part.data} />;
@@ -314,7 +354,7 @@ export const AssistantMessage: FC = () => {
               <MessageError />
             </ChatMessageRow>
 
-            {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
+            {/* The row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
               finished reply without text has no row at all («Reply without text»). Its first icon stands on the text's
               edge: the 28 px button centres a 16 px icon (36 and 20 px under a finger). */}
             <AuiIf condition={hasActionRow}>
@@ -331,8 +371,8 @@ export const AssistantMessage: FC = () => {
 };
 
 /**
- * EL-09: the reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this
- * row alone, not the message or the feed (DD §Risks); the first second reads «Reasoning».
+ * The reasoning row of the draft while the model reasons counts its seconds itself, so the tick re-renders this row
+ * alone, not the message or the feed; the first second reads «Reasoning».
  */
 
 // A reply with no parts that is not being generated (e.g. the stub an error before the first token
@@ -340,7 +380,7 @@ export const AssistantMessage: FC = () => {
 const isBlankReply = (s: AssistantState) =>
   s.message.parts.length === 0 && s.message.status?.type !== 'running';
 
-/** The text of the final answer: the message's text parts without a step's intermediate text (chat-aui-model KD-2). */
+/** The text of the final answer: the message's text parts without a step's intermediate text. */
 const answerTextOf = (parts: AssistantState['message']['parts']): string =>
   parts
     .flatMap((part) =>
@@ -369,7 +409,7 @@ const reasonsInDraft = (s: AssistantState) =>
   );
 
 /**
- * TH-10: the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
+ * The action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
  * message shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse pointer always
  * shows it. Hidden by opacity only — never display:none or visibility:hidden.
  */
@@ -390,7 +430,7 @@ export const MessageCopy: FC = () => {
   );
 };
 
-/** The history number of the turn's final answer without tool calls, the only boundary a branch takes (KD-3). */
+/** The history number of the turn's final answer without tool calls, the only boundary a branch takes. */
 export const toolFreeSeqOf = (s: AssistantState): number | null => {
   const custom = s.message.metadata.custom;
   return custom['kind'] === 'answer' && typeof custom['answerSeq'] === 'number'
@@ -399,8 +439,9 @@ export const toolFreeSeqOf = (s: AssistantState): number | null => {
 };
 
 /**
- * "Quote" (composer-context KD-9, SQ-05) right after "Copy", on a message with text in a feed with a field: the
- * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's path
+ * "Quote" right after "Copy", on a message with text in a feed with a field: the
+ * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's
+ * path
  * to what the selection panel does.
  */
 export const MessageQuote: FC = () => {
@@ -408,6 +449,7 @@ export const MessageQuote: FC = () => {
   const place = useContext(ComposerPlacementContext)?.quote ?? null;
   const messageId = useAuiState((s) => s.message.id);
   if (place === null) return null;
+
   return (
     <AuiIf condition={hasVisibleText}>
       <QuoteAction
@@ -426,7 +468,7 @@ const MessageTime: FC = () => (
   />
 );
 
-/** AC-07.2: no message of the feed has its actions while the feed's own agent works. */
+/** No message of the feed has its actions while the feed's own agent works. */
 const AssistantActionBar: FC = () => {
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();

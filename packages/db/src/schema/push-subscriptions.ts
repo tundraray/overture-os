@@ -1,18 +1,13 @@
-import { type Language, LanguageSchema } from '@overture-os/contracts';
-import {
-  check,
-  index,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, index, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+
+import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { app } from './app';
 import { isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * A browser's push subscription (attention-push design-server.md, Data Model, KD-2): one row per browser, the
+ * A browser's push subscription: one row per browser, the
  * endpoint unique, so one browser belongs to at most one user; a write of the endpoint by another user
  * moves the row to them. Goes with the user by cascade; not tied to a sign-in session.
  */
@@ -30,10 +25,6 @@ export const pushSubscriptions = app.table(
     auth: text('auth').notNull(),
     /** The interface language of the tab that last wrote the subscription; the language of the push texts. */
     language: text('language').$type<Language>().notNull(),
-    /** The time of the last write. */
-    writtenAt: timestamp('written_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
   },
   (t) => [
     uniqueIndex('push_subscriptions_endpoint_key').on(t.endpoint),

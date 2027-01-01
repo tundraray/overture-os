@@ -1,15 +1,17 @@
 'use client';
 
+import type { McpAppHostContext } from '@assistant-ui/react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import type { McpAppHostContext } from '@assistant-ui/react';
+
+import { apiRequest } from '@overture-os/client';
 import {
   McpAppResourceListSchema,
   McpAppResourceSchema,
   McpAppToolResultSchema,
 } from '@overture-os/contracts';
-import { apiRequest } from '@overture-os/client';
-import { subscribeThemeChange } from '../../../theme-change';
+
+import { subscribeThemeChange } from '../../../lib';
 
 /** The route every request of a widget in the agent's conversation goes to (chat-forms, «Операции»). */
 export const mcpAppsPath = (agentId: string): string =>
@@ -40,11 +42,12 @@ export async function fetchThroughApi(
     body: jsonBodyOf(init),
     schema: McpAppAnswerSchema,
   });
+
   return Response.json(answer);
 }
 
 /**
- * The theme values the widget's page gets (mcp-app-frame.md, «Что страница получает от темы»), under the MCP Apps
+ * The theme values the widget's page gets, under the MCP Apps
  * host style names, read from `<html>` in this order.
  */
 const THEME_VALUES = [
@@ -75,8 +78,10 @@ export function useMcpAppHostContext(): McpAppHostContext | undefined {
     readThemeSnapshot,
     serverSnapshot,
   );
+
   return useMemo(() => {
     if (snapshot === '') return undefined;
+
     const [mode, ...values] = snapshot.split('\n');
     return {
       theme: mode === 'dark' ? 'dark' : 'light',

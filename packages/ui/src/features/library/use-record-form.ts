@@ -1,6 +1,9 @@
 import { useMemo, useReducer } from 'react';
+
 import type { RecordAudience } from '@overture-os/contracts';
-import { type ChangedField } from '../../record-changes';
+
+import type { ChangedField } from '../../lib';
+
 import { type LibraryErrorText } from './library-errors';
 import {
   definitionOf,
@@ -10,11 +13,10 @@ import {
 } from './record-rules';
 
 /**
- * State of the record editor's form (an agent or a skill) (design-web.md, KD-3, «State Transitions and Invariants»). The
- * saved record and the typed values are kept apart: "has changes", the conflict's fields and "Undo"
- * are comparisons of two values, never flags. No action but the author's own replaces the typed values
- * (Invariant 1), and a save carries only the version the edit started from or the one the author
- * accepted in a conflict (Invariant 2).
+ * State of the record editor's form (an agent or a skill). The saved record and the typed values are kept apart: "has
+ * changes", the conflict's fields and "Undo" are comparisons of two values, never flags. No action but the author's own
+ * replaces the typed values, and a save carries only the version the edit started from or the one the author accepted
+ * in a conflict.
  */
 
 type Phase = 'editing' | 'saving' | 'saved' | 'conflict';
@@ -27,7 +29,7 @@ export type RecordFormState = {
   readonly values: EditorDefinition;
   readonly phase: Phase;
   readonly error: LibraryErrorText | null;
-  /** The record saved elsewhere after a 409; `null` when its read failed (MC-10 without fields). */
+  /** The record saved elsewhere after a 409; `null` when its read failed (the conflict then lists no fields). */
   readonly conflictSaved: EditorRecord | null;
   /** What "Undo" puts back after "Discard changes" or "Take the saved version". */
   readonly undo: EditorDefinition | null;
@@ -55,7 +57,7 @@ export type RecordFormAction =
   /** "Undo". */
   | { type: 'restore' };
 
-export function initialRecordForm(init: RecordFormInit): RecordFormState {
+function initialRecordForm(init: RecordFormInit): RecordFormState {
   const saved = 'saved' in init ? init.saved : null;
   const base = 'saved' in init ? definitionOf(init.saved) : init.blank;
   return {
@@ -87,7 +89,7 @@ function settle(
   };
 }
 
-export function recordFormReducer(
+function recordFormReducer(
   state: RecordFormState,
   action: RecordFormAction,
 ): RecordFormState {
@@ -120,14 +122,17 @@ export function recordFormReducer(
         phase === 'saving' ||
         phase === 'conflict' ||
         editorChanges(base, values).length > 0
-      )
+      ) {
         return state;
+      }
+
       return action.record.version === saved.version
         ? { ...settle(state, action.record, undo), phase }
         : { ...settle(state, action.record, null), phase: 'editing' };
     }
     case 'shared':
       if (state.saved === null) return state;
+
       return {
         ...state,
         saved: { ...state.saved, audience: action.audience },
@@ -145,6 +150,7 @@ export function recordFormReducer(
       // Without the saved record its version is unknown: the edit's own version goes again, and a new 409 re-reads it.
       const accepted = state.conflictSaved;
       if (accepted === null) return { ...state, phase: 'saving', error: null };
+
       return {
         ...state,
         saved: accepted,
@@ -156,12 +162,14 @@ export function recordFormReducer(
     }
     case 'takeSaved':
       if (state.conflictSaved === null) return state;
+
       return {
         ...settle(state, state.conflictSaved, state.values),
         phase: 'editing',
       };
     case 'restore':
       if (state.undo === null) return state;
+
       return { ...state, values: state.undo, undo: null };
   }
 }
@@ -175,18 +183,18 @@ export type RecordFormView = {
   changed: ChangedField[];
   /** The version a save carries; `null` for a new record. */
   version: number | null;
-  /** MC-10: the record saved elsewhere and the fields it changed against the version the edit started from. */
+  /** The record saved elsewhere and the fields it changed against the version the edit started from. */
   conflict: { saved: EditorRecord | null; fields: ChangedField[] } | null;
 };
 
-export function recordFormView(state: RecordFormState): RecordFormView {
+function recordFormView(state: RecordFormState): RecordFormView {
   const changed = editorChanges(state.base, state.values);
+
+  const typed = changed.length > 0 ? 'changed' : 'clean';
+
   const status: RecordFormStatus =
-    state.phase === 'editing'
-      ? changed.length > 0
-        ? 'changed'
-        : 'clean'
-      : state.phase;
+    state.phase === 'editing' ? typed : state.phase;
+
   const conflict =
     state.phase === 'conflict'
       ? {
@@ -197,6 +205,7 @@ export function recordFormView(state: RecordFormState): RecordFormView {
               : editorChanges(state.base, definitionOf(state.conflictSaved)),
         }
       : null;
+
   return { status, changed, version: state.saved?.version ?? null, conflict };
 }
 
@@ -207,6 +216,7 @@ export function useRecordForm(init: RecordFormInit) {
     init,
     initialRecordForm,
   );
+
   const view = useMemo(() => recordFormView(state), [state]);
   return { state, view, dispatch };
 }

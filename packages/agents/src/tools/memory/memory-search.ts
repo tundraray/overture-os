@@ -1,4 +1,7 @@
-import { type Logger, rememberSecret } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
+import { rememberSecret, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
   SEARCH_MEMORY_TOOL,
@@ -7,19 +10,18 @@ import {
 import {
   MemoriesRepository,
   MemoryVectorsRepository,
-  type SearchableMemoryRow,
   SettingsRepository,
+  type SearchableMemoryRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import { MASK_SECRETS } from '../../agents.tokens';
 import {
   AgentsEmbeddings,
   EMBEDDING_BATCH_SIZE,
   type EmbedRequest,
-} from '../../model/embeddings/embeddings';
-import type { MemoryTarget, OutsideAgentTool } from '../tool';
+} from '../../model';
+import { MASK_SECRETS } from '../../shared';
+import { done, type MemoryTarget, type OutsideAgentTool } from '../tool';
+
 import { indexLine, NO_MEMORY, visibleMemories } from './memory-tools';
 import { QdrantError, QdrantVectors } from './qdrant-vectors';
 import type { VectorOperation, VectorStore } from './vector-store';
@@ -31,6 +33,7 @@ const SEARCH_LIMIT = 10;
 const VECTOR_TEXT_MAX = 2000;
 
 const NOTHING_FOUND = 'No memory records found.';
+
 const SEARCH_UNAVAILABLE =
   'Memory search is unavailable now. Work from your memory index.';
 
@@ -90,7 +93,7 @@ interface SearchStore {
 }
 
 /**
- * Memory search by meaning (derived-vector-index.md). Postgres decides what a run may get: the search reads the
+ * Memory search by meaning. Postgres decides what a run may get: the search reads the
  * records visible to the run and works with their ids only, so an id the vector store names outside that set never
  * reaches the model. A record's vector is derived data, computed here when the store has none for the record's
  * current version on the search's model, and saved at once, outside the step's commit. The vectors are kept in the
@@ -118,9 +121,11 @@ export class MemorySearch {
   async search(request: MemorySearchRequest): Promise<string> {
     const startedAt = Date.now();
     const store = await this.store(request);
+
     const records = await this.memoryRows.searchable(
       visibleMemories(request.memory),
     );
+
     const finished = (
       outcome: SearchOutcome['outcome'],
       counted: { model: string | null; computed: number; found: number },
@@ -131,15 +136,18 @@ export class MemorySearch {
       visible: records.length,
       durationMs: Date.now() - startedAt,
     });
+
     const result: SearchOutcome =
       records.length === 0
         ? { outcome: 'nothing', model: null, computed: 0 }
         : await this.searchIn(records, store.vectors, request);
+
     const fields = finished(result.outcome, {
       model: result.model,
       computed: result.computed,
       found: result.outcome === 'found' ? result.lines.length : 0,
     });
+
     if (result.outcome === 'unavailable') {
       request.logger.warn('memory search finished', {
         ...fields,
@@ -147,8 +155,10 @@ export class MemorySearch {
         reason: result.reason,
         ...(result.refusedBy.source === 'store' ? { host: store.host } : {}),
       });
+
       return SEARCH_UNAVAILABLE;
     }
+
     request.logger.info('memory search finished', fields);
     return result.outcome === 'found' ? result.lines.join('\n') : NOTHING_FOUND;
   }
@@ -165,12 +175,16 @@ export class MemorySearch {
       'vector_store_settings',
       (await this.settingsRows.read('vector_store_settings')).value,
     );
+
     // The saved key stays in the value while Postgres is chosen: it is remembered on every read.
     if (typeof qdrant?.apiKey === 'string') rememberSecret(qdrant.apiKey);
-    if (store === 'postgres')
+    if (store === 'postgres') {
       return { kind: 'postgres', vectors: this.postgresVectors, host: null };
-    if (qdrant === null)
+    }
+    if (qdrant === null) {
       throw new Error('The Qdrant store is chosen without its address');
+    }
+
     const { url, apiKey } = qdrant;
     const host = new URL(url).origin;
     return {
@@ -210,19 +224,25 @@ export class MemorySearch {
       });
 
     const asked = await embed([this.maskSecrets(request.query)], 'query');
-    if (asked.kind === 'unavailable')
+    if (asked.kind === 'unavailable') {
       return unavailable(asked.model, asked.reason, 0);
+    }
+
     const [question] = asked.vectors;
-    if (question === undefined)
+    if (question === undefined) {
       throw new Error('The embeddings service answered no vector');
+    }
+
     // The model that answered the question is the model of the whole search.
     const operation: VectorOperation = {
       model: asked.model,
       dimensions: asked.dimensions,
     };
+
     const memoryIds = records.map((record) => record.id);
     // The vectors computed and saved so far: a refusal of the store still reports them.
     let computed = 0;
+
     try {
       const storedVersions = new Map(
         (await vectors.stored(operation, memoryIds)).map((stored) => [
@@ -230,17 +250,22 @@ export class MemorySearch {
           stored.version,
         ]),
       );
+
       const stale = records.filter((record) =>
         needsVector(record, storedVersions),
       );
+
       // One call of the service per batch: each answered batch is saved before the next is asked for.
       for (let start = 0; start < stale.length; start += EMBEDDING_BATCH_SIZE) {
         const batch = stale.slice(start, start + EMBEDDING_BATCH_SIZE);
         const answered = await embed(batch.map(vectorText), 'document');
-        if (answered.kind === 'unavailable')
+        if (answered.kind === 'unavailable') {
           return unavailable(operation.model, answered.reason, computed);
-        if (answered.model !== operation.model)
+        }
+        if (answered.model !== operation.model) {
           return unavailable(operation.model, 'model_changed', computed);
+        }
+
         await vectors.upsert(
           operation,
           batch.flatMap((record, index) => {
@@ -256,6 +281,7 @@ export class MemorySearch {
                 ];
           }),
         );
+
         computed += batch.length;
       }
 
@@ -264,17 +290,21 @@ export class MemorySearch {
         vector: question,
         limit: SEARCH_LIMIT,
       });
+
       const byId = new Map(records.map((record) => [record.id, record]));
+
       const lines = nearest.flatMap(({ memoryId }) => {
         const record = byId.get(memoryId);
         return record === undefined ? [] : [indexLine(record)];
       });
+
       return lines.length === 0
         ? { outcome: 'nothing', model: operation.model, computed }
         : { outcome: 'found', lines, model: operation.model, computed };
     } catch (error) {
       // Only a refusal of Qdrant is an answer; any other error fails the call.
       if (!(error instanceof QdrantError)) throw error;
+
       return {
         outcome: 'unavailable',
         reason: error.reason,
@@ -308,6 +338,7 @@ const SearchArgsSchema = z.object({
     .max(500)
     .describe('What to look for, in your own words.'),
 });
+
 type SearchArgs = z.infer<typeof SearchArgsSchema>;
 
 const SEARCH_DESCRIPTION =
@@ -333,6 +364,7 @@ export function createSearchMemoryTool(deps: {
     loggedArgs: ({ query }) => ({ queryLength: query.length }),
     async execute({ args, caller, signal, logger }) {
       if (caller.memory === null) return NO_MEMORY;
+
       const text = await deps.search.search({
         query: args.query,
         memory: caller.memory,
@@ -341,7 +373,8 @@ export function createSearchMemoryTool(deps: {
         signal,
         logger,
       });
-      return { kind: 'done', outcome: 'success', text };
+
+      return done(text);
     },
   };
 }

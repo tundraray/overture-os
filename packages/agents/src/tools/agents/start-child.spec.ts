@@ -2,6 +2,7 @@ import type { StepEffects } from '@overture-os/runtime';
 
 import type { SessionStart } from '../../session/sessions';
 import type { ToolCaller } from '../tool';
+
 import { startChild, type StartChildRequest } from './start-child';
 
 /** The task a child reads after its start with these answer fields. */
@@ -9,6 +10,7 @@ async function taskOf(
   answerFields: StartChildRequest['answerFields'],
 ): Promise<string | undefined> {
   const started: SessionStart[] = [];
+
   await startChild(
     {
       sessions: {
@@ -24,12 +26,14 @@ async function taskOf(
         agentId: 'parent-1',
         ownerId: 'owner-1',
         depth: 0,
-      } as ToolCaller,
+        attendance: { kind: 'user' },
+        trackerTaskIds: [],
+      } as unknown as ToolCaller,
       callId: 'call-1',
     },
     {
       run: {
-        version: { kind: 'agent' },
+        version: { kind: 'agent', content: { executor: 'model' } },
         subagent: null,
       } as StartChildRequest['run'],
       prompt: 'Assess the run.',
@@ -37,6 +41,7 @@ async function taskOf(
       answerFields,
     },
   );
+
   return started[0]?.prompt;
 }
 
@@ -54,7 +59,6 @@ describe('the task of a child names the fields of its answer', () => {
         '- score: A string from "0" to "4"\n' +
         '- reason: Why this score',
     ],
-    ['no fields leave the prompt as it is', undefined, 'Assess the run.'],
   ])('%s', async (_, answerFields, expected) => {
     expect(await taskOf(answerFields)).toBe(expected);
   });

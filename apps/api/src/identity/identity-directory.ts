@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
+
 import { UserStatusSchema } from '@overture-os/contracts';
 import {
   IdentityRolesRepository,
   IdentityUsersRepository,
   type LibraryViewer,
 } from '@overture-os/db';
-import { isUuid } from '../common/is-uuid';
-import { personName } from '../common/person-name';
+
+import { isUuid, personName } from '../common';
 
 /** Role ids and user ids, read together. */
 export interface HolderIds {
@@ -20,11 +21,10 @@ export interface RoleName {
   readonly name: string;
 }
 
-/** A user as another module shows him: the name, or else the email, and whether he is on. */
-export interface UserName {
+/** A user as another module shows him: the name, or else the email. */
+interface UserName {
   readonly id: string;
   readonly name: string;
-  readonly active: boolean;
 }
 
 /** The rights of a user as his session reads them (`AuthUser`). */
@@ -40,10 +40,9 @@ function uniqueUuids(ids: readonly string[]): string[] {
 }
 
 /**
- * The user for `access` and the owner check (design-identity.md, Contract
+ * The user for `access` and the owner check (Contract
  * Definitions): read at each call, no cache, so a changed role or status counts from the next call.
- * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names nobody and
- * never reaches Postgres.
+ * An id that is not a UUID names nobody and never reaches Postgres.
  */
 @Injectable()
 export class IdentityDirectory {
@@ -53,8 +52,9 @@ export class IdentityDirectory {
   ) {}
 
   /** Ids of the roles the user holds at the moment of the call, "All users" among them; none for an unknown user. */
-  async rolesOf(userId: string): Promise<string[]> {
+  private async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
+
     const roles = await this.roles.ofUser(userId);
     return roles.map((role) => role.id);
   }
@@ -62,21 +62,21 @@ export class IdentityDirectory {
   /** Whether the user is on; `false` for an unknown one. */
   async isActive(userId: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
+
     const user = await this.users.findById(userId);
     return user?.status === UserStatusSchema.enum.active;
   }
 
   /** Who looks: enabled or not and his roles now, read at every operation. */
   async viewerOf(id: string): Promise<LibraryViewer> {
-    // One after another: inside a caller's transaction (a schedule's chip) every read shares one client.
+    // One after another: inside a caller's transaction (a task's chip) every read shares one client.
     const active = await this.isActive(id);
     const roleIds = await this.rolesOf(id);
     return { id, active, roleIds };
   }
 
   /**
-   * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one
-   * (trainer-continue design-server.md, KD-1).
+   * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one.
    */
   async rightsOf(userId: string): Promise<UserRights> {
     const rights = isUuid(userId) ? await this.users.rights(userId) : undefined;
@@ -98,6 +98,7 @@ export class IdentityDirectory {
       this.roles.names(ids.roleIds.filter(isUuid)),
       this.users.names(ids.userIds.filter(isUuid)),
     ]);
+
     return {
       roleIds: roles.map((role) => role.id),
       userIds: users.map((user) => user.id),
@@ -112,13 +113,12 @@ export class IdentityDirectory {
     return this.roles.names(uniqueUuids(roleIds));
   }
 
-  /** The same for users, each with whether he is on. */
+  /** The same for users. */
   async userNames(userIds: readonly string[]): Promise<UserName[]> {
     const users = await this.users.names(uniqueUuids(userIds));
-    return users.map(({ id, name, email, status }) => ({
+    return users.map(({ id, name, email }) => ({
       id,
       name: personName(name, email),
-      active: status === UserStatusSchema.enum.active,
     }));
   }
 }

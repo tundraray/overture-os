@@ -1,15 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
 import { mergeStatements } from '@openuidev/lang-core';
 import { Renderer, type ParseResult } from '@openuidev/react-lang';
-import { useReadErrors } from '../../read-errors';
-import { useResource } from '../../use-resource';
+import { useMemo, useState } from 'react';
+
+import { libraryApi, type AppPreviewSource } from '@overture-os/client';
+
+import { useResource } from '../../lib';
+
 import { appComponentLibrary } from './app-library';
 import { AppScreenContext } from './app-screen-context';
 import { AppContentSlot } from './app-view';
 import { createCallLog } from './call-log';
-import { libraryApi, type AppPreviewSource } from '@overture-os/client';
 
 /**
  * The preview of a program the chat is writing: drawn as it streams in, with no call client,
@@ -34,19 +36,22 @@ function EditPreview({ appId, patch }: { appId: string; patch: string }) {
         ),
     appId,
     'apps',
-    useReadErrors(),
   );
+
   if (current.data == null) return null;
+
   return <PreviewScreen program={mergeStatements(current.data, patch)} />;
 }
 
 function PreviewScreen({ program }: { program: string }) {
   const [log] = useState(createCallLog);
   const [parsed, setParsed] = useState<ParseResult | null>(null);
+
   const screen = useMemo(
     () => ({
       client: null,
       log,
+      plugin: null,
       program: parsed,
       send: null,
       fix: null,
@@ -54,6 +59,7 @@ function PreviewScreen({ program }: { program: string }) {
     }),
     [log, parsed],
   );
+
   return (
     <AppScreenContext.Provider value={screen}>
       <Renderer.Root

@@ -22,5 +22,6 @@ export function toThreadSummary(root: RootSession): ThreadSummary {
     pinned: root.pinnedAt !== null,
     sectionId: root.sectionId,
     archivedAt: root.archivedAt?.toISOString() ?? null,
+    executor: root.executor,
   };
 }

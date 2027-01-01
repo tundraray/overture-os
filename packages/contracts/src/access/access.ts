@@ -1,17 +1,14 @@
 import { z } from 'zod';
 
 import { AgentFailureReasonSchema } from '../agents/agents';
+
 import {
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
   ModelProviderNameSchema,
   ProviderRefusalReasonSchema,
 } from './model-providers';
-import { ApiErrorSchema } from '../conversations/threads';
 
-/**
- * Model catalogue, model defaults, grants and "My access" (design-access.md and design-core.md of
- * model-providers, Contract Definitions).
- */
+/** Model catalogue, model defaults, grants and "My access". */
 
 export const MODEL_NAME_MAX_LENGTH = 80;
 export const MODEL_DESCRIPTION_MAX_LENGTH = 500;
@@ -52,7 +49,7 @@ export type ModelProviderInvalidReason = z.infer<
   typeof ModelProviderInvalidReasonSchema
 >;
 
-/** `reason` of a 422 MODEL_DEFAULT_INVALID; `tools_not_supported` — a chat model that cannot call tools (model-catalogue KD-5). */
+/** `reason` of a 422 MODEL_DEFAULT_INVALID; `tools_not_supported` — a chat model that cannot call tools. */
 export const ModelDefaultInvalidReasonSchema = z.enum([
   'model_unknown',
   'not_chat',
@@ -75,7 +72,7 @@ export type GrantTargetUnknownReason = z.infer<
 const MODEL_ID_MAX_LENGTH = 200;
 
 /**
- * Model ID `<provider>/<name at the provider>`, split at the first slash (ADR-0018). The name is
+ * Model ID `<provider>/<name at the provider>`, split at the first slash. The name is
  * non-empty, has no whitespace or other control character and may hold slashes, as `local/Qwen/Qwen3-32B`.
  */
 export const ModelIdSchema = z
@@ -161,7 +158,7 @@ const chatModelFields = {
 };
 
 /**
- * The reasoning level of a conversation's calls, ascending (model-catalogue KD-1); `off` sends no reasoning setting.
+ * The reasoning level of a conversation's calls, ascending; `off` sends no reasoning setting.
  * The one platform set: the levels a model supports are the same values without `off`.
  */
 export const ReasoningLevelSchema = z.enum([
@@ -175,7 +172,7 @@ export const ReasoningLevelSchema = z.enum([
 ]);
 export type ReasoningLevel = z.infer<typeof ReasoningLevelSchema>;
 
-/** A reasoning level a model supports: a platform level other than `off` (model-catalogue KD-1). */
+/** A reasoning level a model supports: a platform level other than `off`. */
 export const ModelReasoningLevelSchema = ReasoningLevelSchema.exclude(['off']);
 export type ModelReasoningLevel = z.infer<typeof ModelReasoningLevelSchema>;
 
@@ -192,9 +189,9 @@ export function ascendingLevels(
 }
 
 /**
- * The level a call goes on (model-catalogue runtime KD-1): `off` (no reasoning setting) for a model
- * without levels; the requested level when the model has it; else the nearest model level below it,
- * or the model's lowest level when none is below. `off` is below every level.
+ * The level a call goes on: `off` (no reasoning setting) for a model without levels; the requested level when the model
+ * has it; else the nearest model level below it, or the model's lowest level when none is below. `off` is below every
+ * level.
  */
 export function sentReasoningLevel(
   requested: ReasoningLevel,
@@ -203,24 +200,27 @@ export function sentReasoningLevel(
   const sorted = ascendingLevels(levels);
   const lowest = sorted[0];
   if (lowest === undefined) return 'off';
+
   const below = sorted.filter(
     (level) => levelRank(level) <= levelRank(requested),
   );
+
   return below.at(-1) ?? lowest;
 }
 
 /**
- * The level a new conversation starts on (model-catalogue runtime KD-3): `medium` when the model has
- * it, else its lowest level; `off` for a model without levels.
+ * The level a new conversation starts on: `medium` when the model has it, else its lowest level; `off` for a model
+ * without levels.
  */
 export function recommendedReasoningLevel(
   levels: readonly ModelReasoningLevel[],
 ): ReasoningLevel {
   if (levels.includes('medium')) return 'medium';
+
   return ascendingLevels(levels)[0] ?? 'off';
 }
 
-/** The levels a chat model supports, all different; empty — the model does not reason (model-catalogue KD-1). */
+/** The levels a chat model supports, all different; empty — the model does not reason. */
 const ReasoningLevelsSchema = z
   .array(ModelReasoningLevelSchema)
   .refine((levels) => new Set(levels).size === levels.length, {
@@ -238,7 +238,7 @@ export const TokenCountSchema = z
   .max(INT4_MAX)
   .nullable();
 
-/** The chat model can call tools (model-catalogue KD-5); `true` by default. */
+/** The chat model can call tools; `true` by default. */
 const ToolCallingMarkSchema = z.boolean();
 
 /** The chat model reads PDF files; `false` by default. */
@@ -251,16 +251,13 @@ const ModelDescriptionSchema = z
   .max(MODEL_DESCRIPTION_MAX_LENGTH)
   .nullable();
 
-/** A main chat model: the user's menu shows it first (model-catalogue KD-6). */
+/** A main chat model: the user's menu shows it first. */
 const MainMarkSchema = z.boolean();
 
-/** The model may be called; a disabled model is refused by the access verdict (model-catalogue KD-4). */
+/** The model may be called; a disabled model is refused by the access verdict. */
 const EnabledMarkSchema = z.boolean();
 
-/**
- * The model sees images: image bytes go into its calls (conversation-files design-server.md, KD-4); `false` by
- * default. An embedding model has no such field.
- */
+/** The model sees images: image bytes go into its calls; `false` by default. An embedding model has no such field. */
 const VisionMarkSchema = z.boolean();
 
 const embeddingModelFields = {
@@ -289,8 +286,7 @@ export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
   z.object({
     ...embeddingModelFields,
     /**
-     * Present only to refuse them: the embedding branch otherwise drops unknown keys silently (model-catalogue
-     * AC-03.5, context-window AC-01.4).
+     * Present only to refuse them: the embedding branch otherwise drops unknown keys silently.
      */
     reasoningLevels: z.never().optional(),
     vision: z.never().optional(),
@@ -307,7 +303,7 @@ export type CreateCatalogModelBody = z.infer<
 >;
 
 /**
- * Body of POST /api/admin/models: the models added in one transaction, all or none (model-catalogue KD-3). An
+ * Body of POST /api/admin/models: the models added in one transaction, all or none. An
  * error names its model by the path `models.<index>.<field>`.
  */
 export const CreateCatalogModelsBodySchema = z.object({
@@ -402,7 +398,7 @@ export type UpdateCatalogModelBody = z.infer<
 const ReportedPriceSchema = UsdPerMTokSchema.nullable();
 
 /**
- * One model of a provider's list (model-catalogue KD-2): what the provider reported, in the catalogue's fields. A
+ * One model of a provider's list: what the provider reported, in the catalogue's fields. A
  * value it did not report is `null`; the marks and levels of a chat model are then those of a model added by hand
  * (`NEW_CHAT_MODEL_FIELDS`). An embedding model carries only its id and name.
  */
@@ -476,7 +472,7 @@ export type UpdateModelDefaultsBody = z.infer<
 export const GrantEffectSchema = z.enum(['allow', 'deny']);
 export type GrantEffect = z.infer<typeof GrantEffectSchema>;
 
-/** `server_read`: the read tools of a server (access-levels KD-1). */
+/** `server_read`: the read tools of a server. */
 export const GrantTargetKindSchema = z.enum([
   'server',
   'server_read',
@@ -485,23 +481,19 @@ export const GrantTargetKindSchema = z.enum([
 ]);
 export type GrantTargetKind = z.infer<typeof GrantTargetKindSchema>;
 
+/** Target of a grant as the admin sends it: only a model; servers go by levels. */
 const modelTarget = z.object({
   kind: z.literal('model'),
   model: ModelIdSchema,
 });
 
-/** Target of a grant as the admin sends it: only a model (access-levels KD-6; servers go by levels). */
-export const GrantTargetBodySchema = modelTarget;
-export type GrantTargetBody = z.infer<typeof GrantTargetBodySchema>;
-
 /** Target of a grant in a response: the model with its catalogue name. */
-export const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
+const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
 
-export const GrantHolderSchema = z.discriminatedUnion('kind', [
+const GrantHolderSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('role'), id: z.uuid(), name: z.string() }),
   z.object({ kind: z.literal('user'), id: z.uuid() }),
 ]);
-export type GrantHolder = z.infer<typeof GrantHolderSchema>;
 
 /** Row of GET /api/admin/grants (by creation time). */
 export const GrantSchema = z.object({
@@ -527,7 +519,7 @@ export const CreateGrantBodySchema = z
     roleId: z.uuid().optional(),
     userId: z.uuid().optional(),
     effect: GrantEffectSchema,
-    target: GrantTargetBodySchema,
+    target: modelTarget,
     quotaUsd: QuotaUsdBodySchema.optional(),
   })
   .refine(
@@ -546,7 +538,7 @@ export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
 
 /**
  * Why a chat model may not be called now (`unavailableReason` of "My access"): its provider is not ready, or the
- * model is disabled (model-catalogue KD-4).
+ * model is disabled.
  */
 export const ModelUnavailableReasonSchema = z.enum([
   ...ProviderRefusalReasonSchema.options,
@@ -571,9 +563,7 @@ export const MyModelSchema = z.object({
   exhausted: z.boolean(),
   /** The levels the model supports, ascending; empty — the model does not reason. */
   reasoningLevels: z.array(ModelReasoningLevelSchema),
-  vision: VisionMarkSchema,
   toolCalling: ToolCallingMarkSchema,
-  contextWindowTokens: TokenCountSchema,
   description: ModelDescriptionSchema,
   main: MainMarkSchema,
 });
@@ -586,7 +576,7 @@ export const MyModelsSchema = z.object({
   models: z.array(MyModelSchema),
   /**
    * The model a new conversation with the main agent starts on when its first message names none: the model of the
-   * active version of the `chat` agent, else the default chat model; `null` — neither is set (turn-context KD-2).
+   * active version of the `chat` agent, else the default chat model; `null` — neither is set.
    * Rights and the provider are not checked: the model may be missing from `models`.
    */
   startModel: z.string().min(1).nullable(),
@@ -604,7 +594,7 @@ export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
 
 /**
  * Why a model choice is refused (`reason` of 409 MODEL_REFUSED): the `AccessGate` verdict on the model, the
- * `unavailableReason` (`model_disabled` among them), or a level the model does not have (model-catalogue runtime KD-7).
+ * `unavailableReason` (`model_disabled` among them), or a level the model does not have.
  */
 export const ModelRefusedReasonSchema = z.enum([
   ...AgentFailureReasonSchema.extract([
@@ -619,10 +609,3 @@ export const ModelRefusedReasonSchema = z.enum([
   'reasoning_not_supported',
 ]);
 export type ModelRefusedReason = z.infer<typeof ModelRefusedReasonSchema>;
-
-/** 409 MODEL_REFUSED of PUT /api/threads/:threadId/model and of a first message with a choice. */
-export const ModelRefusedErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal('MODEL_REFUSED'),
-  reason: ModelRefusedReasonSchema,
-});
-export type ModelRefusedError = z.infer<typeof ModelRefusedErrorSchema>;

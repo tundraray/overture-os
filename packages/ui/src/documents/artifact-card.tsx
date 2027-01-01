@@ -1,22 +1,22 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-artifact-card` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of artifact-card.md: the registry's `paper` surface is our `--card` with its border, its `mono` caption is
+// theme roles: the registry's `paper` surface is our `--card` with its border, its `mono` caption is
 // Caption, its shimmer is our `ShimmerLabel`. Changed: the root is a button that opens the artifact, or a group that
 // does not; the count is a ready phrase (characters, not words); the line can start with a state icon; the lift and
 // scale on hover and press are our hover and press fills; the text being written can stand under the line.
-
-import { cn } from '../utils';
-import { useId, type ReactNode } from 'react';
 import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
-import { ShimmerLabel } from './form-parts';
+import { useId, type ReactNode } from 'react';
+
+import { ShimmerLabel } from '../elements';
+import { cn } from '../lib';
 
 /** The line under the title: the artifact's meta line, or "Writing…" with the count while it is written. */
 export type ArtifactCardLine =
   | { kind: 'meta'; text: string; icon?: ReactNode }
   | { kind: 'writing'; label: string; count: string };
 
-/** How the card opens its artifact (artifact-card.md, Accessibility); null — the card does not open. */
+/** How the card opens its artifact; null — the card does not open. */
 export type ArtifactCardOpen = {
   /** The button's accessible name. */
   label: string;
@@ -42,6 +42,7 @@ export function ArtifactCard({
   children?: ReactNode;
 }) {
   const lineId = useId();
+
   const body = (
     <>
       <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
@@ -81,6 +82,7 @@ export function ArtifactCard({
       </span>
     </>
   );
+
   const header =
     'flex h-[50px] w-full min-w-0 items-center gap-3 px-3 text-left touch:h-[54px]';
 

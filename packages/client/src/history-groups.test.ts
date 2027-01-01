@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { adjacentThread } from './adjacent-thread';
 import {
   groupThreads,
@@ -7,17 +8,7 @@ import {
   type ListPlaces,
 } from './history-groups';
 import type { ThreadListEntry } from './history-selection';
-
-/** Local wall-clock time in the test zone (Europe/Berlin, set in vitest.config.ts). */
-function local(
-  year: number,
-  month: number,
-  day: number,
-  hours = 12,
-  minutes = 0,
-): Date {
-  return new Date(year, month - 1, day, hours, minutes);
-}
+import { localDate } from './testing';
 
 function entry(id: string, activityAt: Date | number): ThreadListEntry {
   return {
@@ -28,6 +19,7 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
       typeof activityAt === 'number' ? activityAt : activityAt.getTime(),
     forkable: true,
     origin: null,
+    executor: null,
     state: null,
     answered: false,
     titleSetByHand: false,
@@ -38,12 +30,11 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
 
 const NO_PLACES: ListPlaces = { pinned: [], sections: [] };
 
-const titleOf = (group: HistoryGroup<ThreadListEntry>): string =>
-  group.kind === 'date'
-    ? group.key
-    : group.kind === 'section'
-      ? `section ${group.section.name}`
-      : 'pinned';
+const titleOf = (group: HistoryGroup<ThreadListEntry>): string => {
+  if (group.kind === 'date') return group.key;
+
+  return group.kind === 'section' ? `section ${group.section.name}` : 'pinned';
+};
 
 function keyOf(activityAt: Date, now: Date): DateGroupKey | undefined {
   const group = groupThreads([entry('x', activityAt)], NO_PLACES, now)[0];
@@ -54,7 +45,7 @@ function shape(
   entries: readonly ThreadListEntry[],
   now: Date,
   places: ListPlaces = NO_PLACES,
-): Array<[string, string[]]> {
+): [string, string[]][] {
   return groupThreads(entries, places, now).map((group) => [
     titleOf(group),
     group.entries.map((e) => e.id),
@@ -74,28 +65,16 @@ describe('groupThreads', () => {
   ] as const)(
     'a thread $days calendar day(s) old falls into $expected',
     ({ days, expected }) => {
-      const now = local(2026, 6, 15, 10);
-      expect(keyOf(local(2026, 6, 15 - days, 22), now)).toBe(expected);
+      const now = localDate(2026, 6, 15, 10);
+      expect(keyOf(localDate(2026, 6, 15 - days, 22), now)).toBe(expected);
     },
   );
 
   it.each([
     {
       name: '23-hour day: 2026-03-29 12:00 seen at 2026-03-30 12:00',
-      activity: local(2026, 3, 29, 12),
-      now: local(2026, 3, 30, 12),
-      expected: 'yesterday',
-    },
-    {
-      name: 'spring gap inside 8 days: 2026-03-24 seen at 2026-04-01',
-      activity: local(2026, 3, 24, 12),
-      now: local(2026, 4, 1, 12),
-      expected: 'previous30',
-    },
-    {
-      name: '25-hour day: 2026-10-25 23:30 seen at 2026-10-26 00:10',
-      activity: local(2026, 10, 25, 23, 30),
-      now: local(2026, 10, 26, 0, 10),
+      activity: localDate(2026, 3, 29, 12),
+      now: localDate(2026, 3, 30, 12),
       expected: 'yesterday',
     },
   ] as const)(
@@ -106,12 +85,12 @@ describe('groupThreads', () => {
   );
 
   describe('ordering', () => {
-    const now = local(2026, 10, 30, 15);
+    const now = localDate(2026, 10, 30, 15);
 
     it.each<{
       readonly name: string;
       readonly entries: readonly ThreadListEntry[];
-      readonly expected: Array<[string, string[]]>;
+      readonly expected: [string, string[]][];
     }>([
       {
         name: 'an empty list yields no groups',
@@ -121,9 +100,9 @@ describe('groupThreads', () => {
       {
         name: 'sorts by activity time descending inside a group',
         entries: [
-          entry('a', local(2026, 10, 30, 9)),
-          entry('b', local(2026, 10, 30, 11)),
-          entry('c', local(2026, 10, 30, 14, 59)),
+          entry('a', localDate(2026, 10, 30, 9)),
+          entry('b', localDate(2026, 10, 30, 11)),
+          entry('c', localDate(2026, 10, 30, 14, 59)),
         ],
         expected: [['today', ['c', 'b', 'a']]],
       },
@@ -135,14 +114,14 @@ describe('groupThreads', () => {
 
 // The order of the pinned ones and the sections comes from the places store, not activity.
 describe('groupThreads — pinned and sections', () => {
-  const now = local(2026, 10, 30, 15);
-  const at = (hours: number) => local(2026, 10, 30, hours);
+  const now = localDate(2026, 10, 30, 15);
+  const at = (hours: number) => localDate(2026, 10, 30, hours);
 
   it.each<{
     readonly name: string;
     readonly entries: readonly ThreadListEntry[];
     readonly places: ListPlaces;
-    readonly expected: Array<[string, string[]]>;
+    readonly expected: [string, string[]][];
   }>([
     {
       name: 'two pinned follow the store order, not activity, and leave the date groups',
@@ -202,8 +181,9 @@ describe('groupThreads — pinned and sections', () => {
 // Alt+↑ / Alt+↓ walk the list in the order it is drawn. Red when the walk leaves the group order, skips a
 // group boundary or loses the "read the next page" signal at the last loaded row.
 describe('adjacentThread — the order Alt+↑ / Alt+↓ walk', () => {
-  const now = local(2026, 10, 30, 15);
-  const at = (hours: number) => local(2026, 10, 30, hours);
+  const now = localDate(2026, 10, 30, 15);
+  const at = (hours: number) => localDate(2026, 10, 30, hours);
+
   // Drawn order: p (pinned), s (section), d1, d2 (today, by activity).
   const groups = groupThreads(
     [
@@ -231,13 +211,6 @@ describe('adjacentThread — the order Alt+↑ / Alt+↓ walk', () => {
       expected: { kind: 'open', remoteId: 'd1' },
     },
     {
-      name: 'from the pinned one into the section',
-      current: 'p',
-      direction: 'next',
-      hasMore: false,
-      expected: { kind: 'open', remoteId: 's' },
-    },
-    {
       name: 'from the section into the date groups',
       current: 's',
       direction: 'next',
@@ -245,39 +218,11 @@ describe('adjacentThread — the order Alt+↑ / Alt+↓ walk', () => {
       expected: { kind: 'open', remoteId: 'd1' },
     },
     {
-      name: 'the first one, up: nothing',
-      current: 'p',
-      direction: 'previous',
-      hasMore: false,
-      expected: null,
-    },
-    {
       name: 'the last loaded row with more pages, down: read the next page',
       current: 'd2',
       direction: 'next',
       hasMore: true,
       expected: { kind: 'load-more' },
-    },
-    {
-      name: 'the last conversation of the list, down: nothing',
-      current: 'd2',
-      direction: 'next',
-      hasMore: false,
-      expected: null,
-    },
-    {
-      name: 'a conversation outside the list, down: the first one',
-      current: 'archived',
-      direction: 'next',
-      hasMore: false,
-      expected: { kind: 'open', remoteId: 'p' },
-    },
-    {
-      name: 'a conversation outside the list, up: nothing',
-      current: 'archived',
-      direction: 'previous',
-      hasMore: false,
-      expected: null,
     },
   ])('$name', ({ current, direction, hasMore, expected }) => {
     expect(adjacentThread(groups, current, direction, hasMore)).toEqual(

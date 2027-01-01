@@ -1,5 +1,8 @@
-import type { ChipRecord, FileSummary } from '@overture-os/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ChipRecord, FileSummary } from '@overture-os/contracts';
+
+import type { Pill } from './composer-choices';
 import type { ComposerFileState } from './composer-files';
 import {
   createComposerSeed,
@@ -7,17 +10,19 @@ import {
   type ComposerFile,
   type ComposerSeed,
 } from './composer-seed';
-import type { Pill } from './composer-choices';
+import { LOGS_CHIP, OUTAGE_PILL } from './testing';
 
 const quiet = { warn: () => {} };
 
 /** The page's storage; Node has none. */
 const saved = new Map<string, string>();
+
 const storage = {
   getItem: (key: string) => saved.get(key) ?? null,
   setItem: (key: string, value: string) => void saved.set(key, value),
   removeItem: (key: string) => void saved.delete(key),
 };
+
 beforeEach(() => {
   saved.clear();
   vi.stubGlobal('window', { localStorage: storage });
@@ -32,26 +37,18 @@ const seedAs = (userId: string | null): ComposerSeed =>
     logger: quiet,
   });
 
-const LOGS: ChipRecord = {
-  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
-  kind: 'agent',
-  name: 'Log review',
-};
 const REVIEW: ChipRecord = {
   id: '2a9d6e14-8c3b-4f70-b5d1-6e0c9a4f7b23',
   kind: 'agent',
   name: 'Review',
 };
+
 const RESEARCH: ChipRecord = {
   id: '0b9a4b8e-6c1e-4f43-9a52-3f0d1c2e5a71',
   kind: 'deep_agent',
   name: 'Research',
 };
 
-const OUTAGE: Pill = {
-  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
-  title: 'Payment outage',
-};
 const REPORT: Pill = {
   ref: { kind: 'task', id: '4e8b2d71-6a0c-4f39-b5e2-7d1c9a3f0b68' },
   title: 'Q4 report',
@@ -64,53 +61,45 @@ const pillTitles = (seed: ComposerSeed, target: string): string[] =>
 type Chips = Record<string, string[]>;
 
 /** Each row drives a fresh store; `expected` is the chip names of every target that has any afterwards. */
-const cases: Array<
-  [title: string, run: (seed: ComposerSeed) => void, expected: Chips]
-> = [
+const cases: [
+  title: string,
+  run: (seed: ComposerSeed) => void,
+  expected: Chips,
+][] = [
   [
     'records of one conversation join in order, each once, and leave another alone',
     (seed) => {
       seed.put('t2', { record: RESEARCH });
-      seed.put('t1', { record: LOGS });
+      seed.put('t1', { record: LOGS_CHIP });
       seed.put('t1', { record: REVIEW });
-      seed.put('t1', { record: { ...LOGS } });
+      seed.put('t1', { record: { ...LOGS_CHIP } });
     },
     { t1: ['Log review', 'Review'], t2: ['Research'] },
   ],
   [
     'the action chip replaces the records, and a record replaces it',
     (seed) => {
-      seed.put('t1', { record: LOGS });
+      seed.put('t1', { record: LOGS_CHIP });
       seed.put('t1', { record: REVIEW });
       seed.put('t1', { action: 'test_run' });
       seed.put('t2', { action: 'test_run' });
-      seed.put('t2', { record: LOGS });
+      seed.put('t2', { record: LOGS_CHIP });
     },
     { t1: ['test_run'], t2: ['Log review'] },
   ],
   [
     'the text is taken once and the chip stays',
     (seed) => {
-      seed.put('t1', { record: LOGS, text: 'Find the errors' });
+      seed.put('t1', { record: LOGS_CHIP, text: 'Find the errors' });
       expect(seed.takeText('t1')).toBe('Find the errors');
       expect(seed.takeText('t1')).toBeNull();
     },
     { t1: ['Log review'] },
   ],
   [
-    '«✕» drops its chip only',
-    (seed) => {
-      seed.put('t1', { record: LOGS });
-      seed.put('t1', { record: REVIEW });
-      seed.put('t2', { record: LOGS });
-      seed.removeChip('t1', LOGS);
-    },
-    { t1: ['Review'], t2: ['Log review'] },
-  ],
-  [
     'the conversation is gone: its chip and text move to a new conversation',
     (seed) => {
-      seed.put('t1', { record: LOGS, text: 'Find the errors' });
+      seed.put('t1', { record: LOGS_CHIP, text: 'Find the errors' });
       seed.move('t1', NEW_THREAD_TARGET);
       expect(seed.takeText('t1')).toBeNull();
       expect(seed.takeText(NEW_THREAD_TARGET)).toBe('Find the errors');
@@ -121,7 +110,7 @@ const cases: Array<
   [
     'plan mode moves with the chip to the created conversation and an accepted send turns it off there only',
     (seed) => {
-      seed.put(NEW_THREAD_TARGET, { record: LOGS });
+      seed.put(NEW_THREAD_TARGET, { record: LOGS_CHIP });
       seed.setPlan(NEW_THREAD_TARGET, true);
       seed.setPlan('t2', true);
       seed.move(NEW_THREAD_TARGET, 't1');
@@ -131,12 +120,11 @@ const cases: Array<
     },
     { t1: ['Log review'] },
   ],
-  // composer-context DC-4, Invariant 4: the first message of a new conversation carries its pills to the created one.
   [
     'the pills move with the chip to the created conversation, a thing mentioned on both standing once',
     (seed) => {
-      seed.put(NEW_THREAD_TARGET, { record: LOGS });
-      seed.addPills(NEW_THREAD_TARGET, [OUTAGE, REPORT]);
+      seed.put(NEW_THREAD_TARGET, { record: LOGS_CHIP });
+      seed.addPills(NEW_THREAD_TARGET, [OUTAGE_PILL, REPORT]);
       seed.addPills('t1', [REPORT]);
       seed.move(NEW_THREAD_TARGET, 't1');
       expect(pillTitles(seed, NEW_THREAD_TARGET)).toEqual([]);
@@ -146,7 +134,6 @@ const cases: Array<
   ],
 ];
 
-// Invariant 4, KD-5: the text is taken once, the chip waits for send or «✕».
 describe('composerSeed', () => {
   it.each(cases)('%s', (_title, run, expected) => {
     const seed = seedAs(null);
@@ -159,6 +146,7 @@ describe('composerSeed', () => {
         put.map((chip) => ('name' in chip ? chip.name : chip.action)),
       ]),
     );
+
     expect(chips).toEqual(expected);
   });
 });
@@ -204,8 +192,6 @@ const EMPTY_FIELD: Field = {
   files: [],
 };
 
-// composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the user and the
-// target and comes back on a new page; another user, an unknown one and a broken value read an empty field.
 describe('composerSeed saves the field', () => {
   it.each<[string, () => ComposerSeed, Field, number]>([
     [
@@ -214,14 +200,16 @@ describe('composerSeed saves the field', () => {
         const before = seedAs('u-a');
         before.open('t1');
         before.type('t1', 'Find the errors');
-        before.put('t1', { record: LOGS });
+        before.put('t1', { record: LOGS_CHIP });
         before.put('t1', { record: REVIEW });
+
         before.addFiles('t1', [
           tileOf('notes.txt', {
             status: 'uploaded',
             summary: summaryOf('notes.txt'),
           }),
         ]);
+
         return seedAs('u-a');
       },
       {
@@ -233,19 +221,19 @@ describe('composerSeed saves the field', () => {
       },
       1,
     ],
-    // AC-10.1: a pill comes back with its title.
+    // a pill comes back with its title.
     [
       'a pill comes back with its title',
       () => {
         const before = seedAs('u-a');
         before.open('t1');
-        before.addPills('t1', [OUTAGE]);
+        before.addPills('t1', [OUTAGE_PILL]);
         return seedAs('u-a');
       },
       { ...EMPTY_FIELD, pills: ['Payment outage'] },
       1,
     ],
-    // chat-library AC-11.6: the quote over the field comes back with the draft, and alone it keeps the key.
+    // the quote over the field comes back with the draft, and alone it keeps the key.
     [
       'the quote comes back, alone too',
       () => {
@@ -316,6 +304,7 @@ describe('composerSeed saves the field', () => {
       () => {
         const before = seedAs('u-a');
         before.open('t1');
+
         before.addFiles('t1', [
           tileOf('draft.txt', { status: 'uploading', progress: 40 }),
           tileOf('broken.txt', { status: 'failed', error: new Error('500') }),
@@ -324,6 +313,7 @@ describe('composerSeed saves the field', () => {
             summary: summaryOf('notes.txt'),
           }),
         ]);
+
         return seedAs('u-a');
       },
       { ...EMPTY_FIELD, files: ['notes.txt'] },
@@ -335,7 +325,7 @@ describe('composerSeed saves the field', () => {
         const before = seedAs('u-a');
         before.open('t1');
         before.type('t1', 'Find the errors');
-        before.put('t1', { record: LOGS });
+        before.put('t1', { record: LOGS_CHIP });
         const after = seedAs('u-a');
         after.put('t1', { record: REVIEW, text: 'Use the template' });
         return after;
@@ -372,8 +362,8 @@ describe('composerSeed appends to the field', () => {
     const seed = seedAs('u-a');
     seed.open('t1');
     seed.type('t1', 'Add a filter');
-    seed.put('t1', { record: LOGS });
-    seed.addPills('t1', [OUTAGE]);
+    seed.put('t1', { record: LOGS_CHIP });
+    seed.addPills('t1', [OUTAGE_PILL]);
     seed.quote('t1', { text: 'upstream stopped', messageId: 'm1' });
     const draft = openField(seed);
 

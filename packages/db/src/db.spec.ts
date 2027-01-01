@@ -1,5 +1,5 @@
-import { Db } from './db';
 import type { Database } from './database';
+import { Db } from './db';
 
 /** A database whose `transaction` hands the callback a distinct handle, nested ones included. */
 function fakeDatabase(name: string): Database {
@@ -8,6 +8,7 @@ function fakeDatabase(name: string): Database {
     transaction: (cb: (tx: unknown) => unknown) =>
       cb(fakeDatabase(`${name}>tx`)),
   };
+
   return handle as unknown as Database;
 }
 
@@ -19,14 +20,17 @@ describe('Db', () => {
     expect(nameOf(db.client)).toBe('db');
 
     let captured = () => '';
+
     await db.transaction(async () => {
       captured = () => nameOf(db.client);
       expect(captured()).toBe('db>tx');
       // A nested transaction joins the open one, a savepoint nests in it.
       await db.transaction(async () => expect(nameOf(db.client)).toBe('db>tx'));
+
       await db.savepoint(async () =>
         expect(nameOf(db.client)).toBe('db>tx>tx'),
       );
+
       expect(nameOf(db.client)).toBe('db>tx');
     });
 
@@ -39,9 +43,11 @@ describe('Db', () => {
     let late: Promise<string> = Promise.resolve('');
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
+
     await db.transaction(async () => {
       late = gate.then(() => nameOf(db.client));
     });
+
     release();
     expect(await late).toBe('db');
   });

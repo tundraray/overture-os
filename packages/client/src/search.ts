@@ -1,15 +1,16 @@
-import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { ConversationMatch } from '@overture-os/contracts';
 
 import { describeApiError } from './api-request';
 import type { FeedTargetStore } from './feed-target-store';
 import type { PanelStore } from './panel-store';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** Pause after the last keystroke before a search starts (UXRD SR-01). */
+/** Pause after the last keystroke before a search starts. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** The field searches from this many characters after trimming (UXRD SR-01, `ConversationSearchQuery.q`). */
+/** The field searches from this many characters after trimming. */
 const SEARCH_MIN_LENGTH = 2;
 
 /** `idle` while the field holds fewer than SEARCH_MIN_LENGTH characters; `failed` — the last search failed. */
@@ -19,14 +20,14 @@ export type SearchState = {
   /** The field's text as typed. */
   query: string;
   status: SearchStatus;
-  /** Matches of the last applied answer, newest first; they stay while a new search runs (UXRD Screen 5). */
+  /** Matches of the last applied answer, newest first; they stay while a new search runs. */
   matches: readonly ConversationMatch[];
   nextCursor: string | null;
   loadingMore: boolean;
   loadMoreFailed: boolean;
-  /** `matchKey` of the last opened match (the opened state, search-result.md); lives until the field is cleared. */
+  /** `matchKey` of the last opened match; lives until the field is cleared. */
   openedKey: string | null;
-  /** The conversation searched alone (chat-elements KD-5): the find bar's; null — every conversation. */
+  /** The conversation searched alone: the find bar's; null — every conversation. */
   threadId: string | null;
 };
 
@@ -43,14 +44,14 @@ export type SearchStore = StoreApi<SearchState> & {
   open: (match: ConversationMatch, position: number) => void;
   /**
    * Searches only `threadId` from now on, or every conversation again with null; either way the text, the matches and
-   * the opened match go (chat-elements KD-5). Only the find bar's instance calls it.
+   * the opened match go. Only the find bar's instance calls it.
    */
   scope: (threadId: string | null) => void;
 };
 
 type SearchInput = {
   api: Pick<ThreadsApiClient, 'searchConversations'>;
-  /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
+  /** The shell's one feed target: every instance of the search store sets it. */
   feedTargets: Pick<FeedTargetStore, 'open'>;
   /** A match of a sub-agent opens that agent's tab in its conversation's panel. */
   panel: Pick<PanelStore, 'open'>;
@@ -58,11 +59,11 @@ type SearchInput = {
     'info' | 'warn',
     (message: string, fields: Record<string, unknown>) => void
   >;
-  /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
+  /** Searches only the archived conversations: the archive screen's instance. */
   archived?: boolean;
 };
 
-/** Identifies a found place: one place is one match (DD KD-5). */
+/** Identifies a found place: one place is one match. */
 export function matchKey(match: ConversationMatch): string {
   return [
     match.place,
@@ -74,13 +75,13 @@ export function matchKey(match: ConversationMatch): string {
 
 const trimmed = (query: string): string => query.trim();
 
-/** The field holds a searchable text: matches stand in place of the conversation list (UXRD SR-01). */
+/** The field holds a searchable text: matches stand in place of the conversation list. */
 export const isSearchActive = (state: SearchState): boolean =>
   trimmed(state.query).length >= SEARCH_MIN_LENGTH;
 
 /**
- * Store of a conversation search (DD KD-7): field text, matches and the opened match. The shell has an instance per
- * place that searches; an opened match goes to the shared feed target.
+ * Store of a conversation search: field text, matches and the opened match. The shell has an instance per place that
+ * searches; an opened match goes to the shared feed target.
  */
 export function createSearchStore({
   api,
@@ -99,6 +100,7 @@ export function createSearchStore({
     openedKey: null,
     threadId: null,
   }));
+
   const { getState: get, setState: set } = store;
 
   /** The query options of every page: the conversation searched alone, when there is one. */
@@ -109,7 +111,7 @@ export function createSearchStore({
 
   /**
    * A page's matches. A scoped search drops the title: it is not a place in the feed, so the find bar neither counts
-   * nor opens it (chat-elements Flow 2).
+   * nor opens it.
    */
   const placesOf = (
     matches: readonly ConversationMatch[],
@@ -126,6 +128,7 @@ export function createSearchStore({
 
   const cancelTimer = (): void => {
     if (timer !== undefined) clearTimeout(timer);
+
     timer = undefined;
   };
 
@@ -133,33 +136,42 @@ export function createSearchStore({
     cancelTimer();
     const q = trimmed(get().query);
     if (q.length < SEARCH_MIN_LENGTH) return;
+
     requestNo += 1;
     const number = requestNo;
     searched = q;
     set({ status: 'loading', loadingMore: false, loadMoreFailed: false });
     const started = performance.now();
+
     try {
       const page = await api.searchConversations(q, {
         archived,
         ...scopeOf(),
       });
+
       if (number !== requestNo) return;
+
       const matches = placesOf(page.matches);
       set({ status: 'ready', matches, nextCursor: page.nextCursor });
-      // The find bar opens the newest match at once, and with none drops the old mark (conversation-find.md, States).
+      // The find bar opens the newest match at once, and with none drops the old mark.
       if (get().threadId === null) return;
+
       const [newest] = matches;
       if (newest === undefined) {
         set({ openedKey: null });
         feedTargets.open(null);
-      } else open(newest, 1);
+      } else {
+        open(newest, 1);
+      }
     } catch (error) {
       if (number !== requestNo) return;
-      // The query text is the user's own words: never logged (DD §Security).
+
+      // The query text is the user's own words: never logged.
       logger.warn('conversation search failed', {
         durationMs: Math.round(performance.now() - started),
         ...describeApiError(error),
       });
+
       set({ status: 'failed' });
     }
   }
@@ -168,6 +180,7 @@ export function createSearchStore({
     cancelTimer();
     requestNo += 1;
     searched = '';
+
     set({
       status: 'idle',
       matches: [],
@@ -190,6 +203,7 @@ export function createSearchStore({
       cancelTimer();
       return;
     }
+
     cancelTimer();
     timer = setTimeout(() => void search(), SEARCH_DEBOUNCE_MS);
   }
@@ -197,16 +211,20 @@ export function createSearchStore({
   async function loadMore(): Promise<void> {
     const { status, nextCursor, loadingMore } = get();
     if (status !== 'ready' || nextCursor === null || loadingMore) return;
+
     const number = requestNo;
     set({ loadingMore: true, loadMoreFailed: false });
     const started = performance.now();
+
     try {
       const page = await api.searchConversations(searched, {
         cursor: nextCursor,
         archived,
         ...scopeOf(),
       });
+
       if (number !== requestNo) return;
+
       set((state) => ({
         matches: [...state.matches, ...placesOf(page.matches)],
         nextCursor: page.nextCursor,
@@ -214,29 +232,35 @@ export function createSearchStore({
       }));
     } catch (error) {
       if (number !== requestNo) return;
+
       logger.warn('conversation search load more failed', {
         durationMs: Math.round(performance.now() - started),
         ...describeApiError(error),
       });
+
       set({ loadingMore: false, loadMoreFailed: true });
     }
   }
 
   function open(match: ConversationMatch, position: number): void {
     set({ openedKey: matchKey(match) });
+
     if (match.place === 'title') {
-      // A title match opens its conversation as usual: no feed target, so the open is logged here (DD §Security).
+      // A title match opens its conversation as usual: no feed target, so the open is logged here.
       logger.info('conversation search match opened', {
         place: match.place,
         position,
         found: true,
       });
+
       feedTargets.open(null);
       return;
     }
     // Focus is left to the found place, which the agent's feed focuses once it is drawn.
-    if (match.agent !== null)
+    if (match.agent !== null) {
       panel.open(match.threadId, { kind: 'agent', ...match.agent }, null, null);
+    }
+
     feedTargets.open({
       kind: 'place',
       source:

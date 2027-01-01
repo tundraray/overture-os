@@ -11,7 +11,7 @@ pnpm install
 pnpm db:up                                   # only the postgres service of infra/docker-compose.yml, published on the host by infra/docker-compose.dev.yml (POSTGRES_PORT=5433 pnpm db:up when 5432 is taken)
 cp apps/api/.env.example apps/api/.env
 pnpm --filter api build                      # one bundle in apps/api/dist: the app, the packages' source, the CLI entries, the migrations
-pnpm --filter api db:migrate                 # applies the migrations; the app only checks them
+pnpm --filter api db:migrate                 # applies the migrations; the app never does
 printf '%s' '<password>' | pnpm --filter api identity:super-admin --login admin --name Admin --email admin@example.com
 pnpm --filter api dev                        # http://localhost:4000/api
 ```
@@ -68,7 +68,7 @@ Tests: `pnpm --filter api test` (unit) and `pnpm --filter api test:e2e` (needs P
 
 ### e2e tests and the database
 
-- The e2e suites run against the Postgres in `DATABASE_URL` (process environment first, otherwise `apps/api/.env`). The app refuses to start on pending migrations, so the suite's global setup (`test/support/migrate.global-setup.ts`) applies them once before any test file boots the app, through the same `applyMigrations` from `@overture-os/db` as `pnpm db:migrate`.
+- The e2e suites run against the Postgres in `DATABASE_URL` (process environment first, otherwise `apps/api/.env`). The app does not apply migrations, so the suite's global setup (`test/support/migrate.global-setup.ts`) applies them once before any test file boots the app, through the same `applyMigrations` from `@overture-os/db` as `pnpm db:migrate`.
 - The suites replace the model client with the test double and start their own fixture process (`createTestApp({ mcpServers })`), register its servers under per-run names and set their own `RUNTIME_WORKERS`, and give their users rights to the run's model and servers in the database; they make no paid calls.
 - Migration tests live in `packages/db`.
 - Run Postgres suites one at a time, never in parallel against the same database: runtime workers (relay, reaper) touch rows of other tests.
@@ -80,7 +80,7 @@ The image holds the API only, built from `apps/api/Dockerfile` with the reposito
 ```bash
 docker build -f apps/api/Dockerfile -t overture-os-api:local .
 
-# Migrations: the same command as `pnpm db:migrate`; the server only checks them and refuses to start on pending ones
+# Migrations: the same command as `pnpm db:migrate`; the server never applies them
 docker run --rm -e DATABASE_URL=postgres://<user>:<password>@<host>:5432/<db> \
   overture-os-api:local node dist/migrate-cli.js
 

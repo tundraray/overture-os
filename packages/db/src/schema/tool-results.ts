@@ -1,12 +1,13 @@
 import { index, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
+import { conversations } from './conversations';
 import {
   createdAt,
   externalJsonb,
   externalText,
   searchVector,
 } from './helpers';
-import { conversations } from './conversations';
 
 /**
  * The one place of a call's full result, keyed by the call of its session's history, with the known secrets masked:
@@ -27,7 +28,7 @@ export const toolResults = app.table(
   },
   (t) => [
     primaryKey({ columns: [t.conversationId, t.callId] }),
-    /** The full results a search finds (conversation-search KD-3). */
+    /** The full results a search finds. */
     index('tool_results_text_search_idx').using('gin', searchVector(t.text)),
   ],
 );

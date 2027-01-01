@@ -1,34 +1,16 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  settingsHeading,
-  type Resource,
-  isNotFound,
-  rereadOnNotFound,
-  formatListTime,
-  CAPTION,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableResult,
-  type DataTableRow,
-  SavingSwitch,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  describeApiError,
+  formatModel,
+  isApiRequestError,
+  startTimer,
+} from '@overture-os/client';
 import {
   modelProvider,
   ModelProviderErrorCode,
@@ -37,28 +19,44 @@ import {
   type ModelProviderCheck,
   type ModelProviderView,
 } from '@overture-os/contracts';
-
 import {
-  formatModel,
-  describeApiError,
-  isApiRequestError,
-  startTimer,
-} from '@overture-os/client';
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  CAPTION,
+  cn,
+  DataTable,
+  formatListTime,
+  isNotFound,
+  rereadOnNotFound,
+  resourceTableState,
+  SavingSwitch,
+  settingsHeading,
+  StateBadge,
+  useRecordDialog,
+  type DataTableColumn,
+  type DataTableResult,
+  type DataTableRow,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { adminApi } from '@/features/admin/admin-api';
 import { providerKindText } from '@/features/admin/models/provider-kind';
 import { logger } from '@/lib/logger';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+
 import { ModelProviderDialog } from './model-provider-dialog';
 import { ProviderModelsDialog } from './provider-models-dialog';
 
 const CHECK_EVENT = 'admin: model provider check';
 
-/** A dialog keeps its provider while it closes, so its content does not change during the exit animation. */
-type DialogState = { open: boolean; provider: ModelProviderView | null };
-
-const CLOSED: DialogState = { open: false, provider: null };
-
-/** MC-6: the line under the row once the server answered the check; `checkedAt` is the formatted time. */
+/** The line under the row once the server answered the check; `checkedAt` is the formatted time. */
 function checkResultOf(
   t: ModelsTranslator,
   name: string,
@@ -94,18 +92,20 @@ function checkResultOf(
   }
 }
 
-/** MC-6, design-web, where it differs from the UXRD: the check never reached an answer about the provider. */
+/** The check never reached an answer about the provider. */
 function checkRefusalOf(
   t: ModelsTranslator,
   name: string,
   error: unknown,
 ): DataTableResult {
   const network = isApiRequestError(error) && error.kind === 'network';
+
   const text = network
     ? t('providers.checkNoConnection')
     : t('providers.checkFailed', {
         message: error instanceof Error ? error.message : String(error),
       });
+
   return {
     state: 'failed',
     text,
@@ -113,7 +113,7 @@ function checkRefusalOf(
   };
 }
 
-/** MC-3: the consequence of switching off the provider of a default model; empty — no confirmation needed. */
+/** The consequence of switching off the provider of a default model; empty — no confirmation needed. */
 function offConsequences(
   t: ModelsTranslator,
   provider: ModelProviderView,
@@ -126,20 +126,25 @@ function offConsequences(
       name: model.name,
     })),
   };
+
   const chat = defaults?.chatModel ?? null;
   const embedding = defaults?.embeddingModel ?? null;
   const phrases: string[] = [];
-  if (chat !== null && modelProvider(chat) === provider.name)
+  if (chat !== null && modelProvider(chat) === provider.name) {
     phrases.push(t('providers.offChat', { model: formatModel(chat, names) }));
+  }
   if (embedding !== null && modelProvider(embedding) === provider.name) {
     phrases.push(
       t('providers.offEmbedding', { model: formatModel(embedding, names) }),
     );
   }
+
   return phrases;
 }
 
-/** MC-3 "Key": the key's last four, "Key needed" when the kind needs one (`keyRequired` from `core`), or "no key". */
+/**
+ * The "Key" cell: the key's last four, "Key needed" when the kind needs one (`keyRequired` from `core`), or "no key".
+ */
 function KeyCell({ provider }: { provider: ModelProviderView }) {
   const t = useTranslations('admin.models.providers');
   if (provider.apiKeySet) {
@@ -163,6 +168,7 @@ function KeyCell({ provider }: { provider: ModelProviderView }) {
       </span>
     );
   }
+
   return <span className="text-muted-foreground">{t('noKey')}</span>;
 }
 
@@ -172,13 +178,13 @@ type ModelProvidersTableProps = {
   defaults: ModelDefaults | undefined;
   /** Names the default models in the switch-off confirmation; `undefined` — they read by id. */
   catalog: readonly CatalogModel[] | undefined;
-  /** Re-reads the whole "Models" section after any change of this block (KD-1). */
+  /** Re-reads the whole "Models" section after any change of this block. */
   reloadAll: () => void;
 };
 
 /**
- * UXRD MP-02, MP-05, MP-07: the model providers in the server's order with key, models count and "On";
- * "Load models" opens the provider's model list (MK-01); the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
+ * The model providers in the server's order with key, models count and "On"; "Load models" opens the provider's model
+ * list; the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
  * the page is open, and re-reads nothing.
  */
 export function ModelProvidersTable({
@@ -191,16 +197,18 @@ export function ModelProvidersTable({
   const headingId = useId();
   const format = useFormatter();
   const sectionRef = useRef<HTMLElement>(null);
-  // The provider dialog (MP-04) opens from "Add provider" and "Edit" with this state.
-  const [editing, setEditing] = useState<DialogState>(CLOSED);
-  const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
-  const [blocked, setBlocked] = useState<DialogState>(CLOSED);
-  const [removing, setRemoving] = useState<DialogState>(CLOSED);
-  // MK-01: the provider whose model list is open; its "Load models" waits until the window closes.
-  const [loading, setLoading] = useState<DialogState>(CLOSED);
+  // The provider dialog opens from "Add provider" and "Edit" with this state.
+  const editing = useRecordDialog<ModelProviderView>();
+  const turningOff = useRecordDialog<ModelProviderView>();
+  const blocked = useRecordDialog<ModelProviderView>();
+  const removing = useRecordDialog<ModelProviderView>();
+  // the provider whose model list is open; its "Load models" waits until the window closes.
+  const loading = useRecordDialog<ModelProviderView>();
+
   const [results, setResults] = useState<
     Readonly<Record<string, DataTableResult>>
   >({});
+
   // The menu item is unavailable while a check runs; this also stops a second start from elsewhere.
   const checking = useRef(new Set<string>());
 
@@ -209,39 +217,48 @@ export function ModelProvidersTable({
       const next = { ...current };
       if (result === null) delete next[name];
       else next[name] = result;
+
       return next;
     });
 
   const checkConnection = async (name: string): Promise<void> => {
     if (checking.current.has(name)) return;
+
     checking.current.add(name);
+
     // Pending first: the `status` region then announces the outcome as a change of its text.
     setResult(name, {
       state: 'pending',
       text: t('providers.checking'),
       announcement: t('providers.checkingName', { name }),
     });
+
     const durationMs = startTimer();
+
     try {
       const check = await adminApi.modelProviders.check(name);
+
       // The provider's `message` is a foreign system's text: it is shown, never logged.
       logger.info(CHECK_EVENT, {
         provider: name,
         result: check.result,
         durationMs: durationMs(),
       });
+
       setResult(
         name,
         checkResultOf(t, name, check, formatListTime(format, new Date())),
       );
     } catch (error) {
       const where = { provider: name, durationMs: durationMs() };
-      if (isApiRequestError(error))
+      if (isApiRequestError(error)) {
         logger.warn(`${CHECK_EVENT}: refused`, {
           ...where,
           ...describeApiError(error),
         });
-      else logger.error(`${CHECK_EVENT}: failed`, { ...where, error });
+      } else {
+        logger.error(`${CHECK_EVENT}: failed`, { ...where, error });
+      }
       if (isNotFound(error)) {
         // The provider is gone: the re-read takes its row away, and the outcome with it.
         setResult(name, null);
@@ -254,13 +271,14 @@ export function ModelProvidersTable({
     }
   };
 
-  /** The notice's "Check connection" (UXRD Accessibility): focus goes to the row's «⋯», then the check runs. */
+  /** The notice's "Check connection": focus goes to the row's «⋯», then the check runs. */
   const checkFromNotice = (name: string): void => {
     sectionRef.current
       ?.querySelector<HTMLElement>(
         `tr[data-row-key="${CSS.escape(name)}"] [aria-haspopup="menu"]`,
       )
       ?.focus();
+
     void checkConnection(name);
   };
 
@@ -268,6 +286,7 @@ export function ModelProvidersTable({
     await rereadOnNotFound(reloadAll)(() =>
       adminApi.modelProviders.update(name, { enabled }),
     );
+
     reloadAll();
   };
 
@@ -275,7 +294,7 @@ export function ModelProvidersTable({
     try {
       await adminApi.modelProviders.remove(name);
     } catch (error) {
-      // Flow 3: a model added after the read — the dialog keeps the refusal, the section shows the new count.
+      // a model added after the read — the dialog keeps the refusal, the section shows the new count.
       if (
         isApiRequestError(error) &&
         error.code === ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS
@@ -285,16 +304,17 @@ export function ModelProvidersTable({
       }
       // A provider already gone is the outcome asked for; the re-read shows it.
       if (!isNotFound(error)) throw error;
+
       logger.warn(
         'admin: model provider remove: already gone',
         describeApiError(error),
       );
     }
+
     reloadAll();
     toast.success(t('providers.removed'));
   };
 
-  // UXRD MC-3.
   const columns: readonly DataTableColumn[] = [
     { header: t('providers.provider') },
     { header: t('providers.kind') },
@@ -307,6 +327,7 @@ export function ModelProvidersTable({
     const consequences = provider.enabled
       ? offConsequences(t, provider, defaults, catalog)
       : [];
+
     return {
       key: provider.name,
       name: provider.name,
@@ -343,7 +364,7 @@ export function ModelProvidersTable({
           logEvent="admin: model provider enable"
           confirmOff={
             consequences.length > 0
-              ? () => setTurningOff({ open: true, provider })
+              ? () => turningOff.show(provider)
               : undefined
           }
         />,
@@ -352,12 +373,12 @@ export function ModelProvidersTable({
         {
           label: t('load.button'),
           inline: true,
-          pending: loading.open && loading.provider?.name === provider.name,
-          onSelect: () => setLoading({ open: true, provider }),
+          pending: loading.open && loading.record?.name === provider.name,
+          onSelect: () => loading.show(provider),
         },
         {
           label: t('providers.edit'),
-          onSelect: () => setEditing({ open: true, provider }),
+          onSelect: () => editing.show(provider),
         },
         {
           label: t('providers.check'),
@@ -368,8 +389,8 @@ export function ModelProvidersTable({
           label: t('providers.remove'),
           onSelect: () =>
             provider.catalogModels > 0
-              ? setBlocked({ open: true, provider })
-              : setRemoving({ open: true, provider }),
+              ? blocked.show(provider)
+              : removing.show(provider),
         },
       ],
       result: results[provider.name],
@@ -389,10 +410,10 @@ export function ModelProvidersTable({
     }),
   );
 
-  const offProvider = turningOff.provider;
-  const blockedProvider = blocked.provider;
-  const removedProvider = removing.provider;
-  const loadedProvider = loading.provider;
+  const offProvider = turningOff.record;
+  const blockedProvider = blocked.record;
+  const removedProvider = removing.record;
+  const loadedProvider = loading.record;
 
   return (
     <section
@@ -413,7 +434,7 @@ export function ModelProvidersTable({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setEditing({ open: true, provider: null })}
+          onClick={() => editing.show(null)}
         >
           <PlusIcon aria-hidden />
           {t('addProvider')}
@@ -427,17 +448,15 @@ export function ModelProvidersTable({
       />
       <ModelProviderDialog
         open={editing.open}
-        onOpenChange={(open) => setEditing((current) => ({ ...current, open }))}
-        provider={editing.provider}
+        onOpenChange={editing.onOpenChange}
+        provider={editing.record}
         reloadAll={reloadAll}
         checkConnection={checkFromNotice}
       />
       {loadedProvider !== null && (
         <ProviderModelsDialog
           open={loading.open}
-          onOpenChange={(open) =>
-            setLoading((current) => ({ ...current, open }))
-          }
+          onOpenChange={loading.onOpenChange}
           provider={loadedProvider}
           defaults={defaults}
           reloadAll={reloadAll}
@@ -446,9 +465,7 @@ export function ModelProvidersTable({
       {offProvider !== null && (
         <ConfirmDialog
           open={turningOff.open}
-          onOpenChange={(open) =>
-            setTurningOff((current) => ({ ...current, open }))
-          }
+          onOpenChange={turningOff.onOpenChange}
           title={t('providers.offTitle', { name: offProvider.name })}
           body={offConsequences(t, offProvider, defaults, catalog).join(' ')}
           confirmLabel={t('providers.off')}
@@ -457,12 +474,7 @@ export function ModelProvidersTable({
         />
       )}
       {blockedProvider !== null && (
-        <AlertDialog
-          open={blocked.open}
-          onOpenChange={(open) =>
-            setBlocked((current) => ({ ...current, open }))
-          }
-        >
+        <AlertDialog open={blocked.open} onOpenChange={blocked.onOpenChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle className="wrap-break-word">
@@ -487,9 +499,7 @@ export function ModelProvidersTable({
       {removedProvider !== null && (
         <ConfirmDialog
           open={removing.open}
-          onOpenChange={(open) =>
-            setRemoving((current) => ({ ...current, open }))
-          }
+          onOpenChange={removing.onOpenChange}
           title={t('providers.removeTitle', { name: removedProvider.name })}
           body={t('providers.removeBody')}
           confirmLabel={t('providers.remove')}

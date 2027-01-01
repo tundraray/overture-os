@@ -1,42 +1,6 @@
 'use client';
 
-import { failedText } from '../../server-text';
-import { Button, buttonVariants } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { StateBadge } from '../../state-badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
-import { AppLink } from '../../app-platform';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { FormWarning } from '../../admin-form';
-import { SavingSwitch } from '../../saving-switch';
-import { focusShellTarget } from '../../focus';
-import { formatDay } from '../../formats';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { recipientNote } from './record-rules';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordLabel } from './record-label';
-import { PageHeader } from '../../page-header';
-import { RecipientNoteView } from './definition-view';
-import { useRecordAction } from './record-action';
-import { DeleteRecordDialog } from './delete-record-dialog';
-import { RollbackRecordDialog } from './rollback-record-dialog';
-import { AudienceButton } from './share-dialog';
+import { LoaderCircle, X } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -45,35 +9,77 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
+  cliExecutorOfRecord,
+  describeApiError,
+  LIBRARY_PATH,
+  libraryApi,
+  recordPath,
+  trackerApi,
+} from '@overture-os/client';
+import {
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_NAME_MAX_LENGTH,
   type CopyResult,
   type PluginComposition,
   type RecordDetail,
   type RecordSummary,
-  LanguageSchema,
 } from '@overture-os/contracts';
-import { ConfirmDialog } from '../../confirm-dialog';
 
-import { useResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
-import { useLogger } from '../../app-platform';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import {
-  describeApiError,
-  schedulesApi,
-  libraryPath,
-  recordPath,
-  libraryApi,
-} from '@overture-os/client';
+  AdminTextField,
+  Button,
+  buttonVariants,
+  CAPTION,
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  FormError,
+  FormWarning,
+  Input,
+  SavingSwitch,
+  StateBadge,
+} from '../../elements';
+import {
+  AppLink,
+  builtinDescription,
+  builtinName,
+  cn,
+  failedText,
+  formatDay,
+  useLogger,
+  useResource,
+} from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, RECORD_KIND_ICON, ShellLink } from '../../shared';
+
 import { validateRecordText } from './agent-fields';
-import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
+import { CliProgram } from './cli-program';
+import { RecipientNoteView, RecordNote } from './definition-view';
+import { DeleteRecordDialog } from './delete-record-dialog';
+import { describeLibraryError } from './library-errors';
+import { PluginActionList } from './plugin-action-list';
+import { AddToPluginDialog, droppedNames } from './plugin-dialogs';
+import { useRecordAction } from './record-action';
+import { MenuTrigger } from './record-card';
+import { RecordLabel } from './record-label';
+import { recipientNote } from './record-rules';
+import { RollbackRecordDialog } from './rollback-record-dialog';
+import { AudienceButton } from './share-dialog';
 import { useHeldRecord } from './use-held-record';
 
 /** What the switch reads of a plugin: its library row, or the plugin's page. */
@@ -82,28 +88,26 @@ type SwitchedPlugin = Pick<
   'id' | 'name' | 'builtinKey' | 'plugin' | 'enabled' | 'composition'
 >;
 
-/** The names of the viewer's schedules that send tasks to the plugin's agents (OF-01). */
-async function schedulesOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
+/** The titles of the viewer's tasks that will run the plugin's agents at their time. */
+async function tasksOfPlugin(plugin: SwitchedPlugin): Promise<string[]> {
   const records = new Set(
     plugin.composition?.records.map((record) => record.id) ?? [],
   );
-  const { schedules } = await schedulesApi.list();
-  return schedules
+
+  const tasks = await trackerApi.list('');
+  return tasks
     .filter(
-      (schedule) =>
-        schedule.state !== 'completed' &&
-        schedule.agent !== null &&
-        records.has(schedule.agent.id),
+      ({ agent, nextRunAt }) =>
+        nextRunAt !== null && agent !== null && records.has(agent.id),
     )
-    .map((schedule) => schedule.name);
+    .map(({ title }) => title);
 }
 
 /**
- * The plugin's switch (design-web.md KD-5; library-row.md; plugin-record.md, part 1): `SavingSwitch` turns the
- * plugin on at once. Off always goes through the plugin's off function: the viewer's schedules on the plugin's agents
- * are read first, and with any of them OF-01 names them before the plugin goes off (AC-27.1). Every change re-reads
- * `libraryIndex`, so the plugin's group and the menu «+» follow without a reload (AC-24.2). A refused read or switch
- * is a Caption under the switch, and the plugin stays on.
+ * The plugin's switch: `SavingSwitch` turns the plugin on at once. Off always goes through the plugin's off function:
+ * the viewer's tasks with a run ahead on the plugin's agents are read first, and with any of them a dialog names them before the
+ * plugin goes off. Every change re-reads `libraryIndex`, so the plugin's group and the menu «+» follow without a
+ * reload. A refused read or switch is a Caption under the switch, and the plugin stays on.
  */
 export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
   const recordAction = useRecordAction();
@@ -113,7 +117,7 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
   const logger = useLogger();
   const locale = LanguageSchema.parse(useLocale());
   const name = builtinName(plugin, locale);
-  const [schedules, setSchedules] = useState<string[] | null>(null);
+  const [taskTitles, setTaskTitles] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
 
@@ -122,30 +126,37 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
       { recordId: plugin.id, kind: 'plugin', action: 'enable', version: null },
       () => libraryApi.setEnabled(plugin.id, enabled),
     );
+
     toast.success(t(enabled ? 'plugin.enabled' : 'plugin.disabled', { name }));
     await libraryIndex.refresh();
   }
 
   async function turnOff(): Promise<void> {
     if (pending) return;
+
     setError(null);
     setPending(true);
+
     try {
-      let names: string[];
+      let titles: string[];
+
       try {
-        names = await schedulesOfPlugin(plugin);
+        titles = await tasksOfPlugin(plugin);
       } catch (cause) {
-        logger.warn('library: plugin schedules read failed', {
+        logger.warn('library: plugin tasks read failed', {
           recordId: plugin.id,
           ...describeApiError(cause),
         });
+
         setError(failedText(tErrors, 'save', cause));
         return;
       }
-      if (names.length > 0) {
-        setSchedules(names);
+
+      if (titles.length > 0) {
+        setTaskTitles(titles);
         return;
       }
+
       try {
         await setEnabled(false);
       } catch (cause) {
@@ -176,12 +187,12 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
         </p>
       )}
       <ConfirmDialog
-        open={schedules !== null}
+        open={taskTitles !== null}
         onOpenChange={(open) => {
-          if (!open) setSchedules(null);
+          if (!open) setTaskTitles(null);
         }}
         title={t('plugin.offTitle', { name })}
-        body={t('plugin.offBody', { names: (schedules ?? []).join(', ') })}
+        body={t('plugin.offBody', { titles: (taskTitles ?? []).join(', ') })}
         confirmLabel={t('plugin.offConfirm')}
         onConfirm={() => setEnabled(false)}
         // `recordAction` has logged the refusal.
@@ -196,19 +207,19 @@ export function PluginSwitch({ plugin }: { plugin: SwitchedPlugin }) {
 /** The plugin as `GET /api/library/:id` answers it. */
 export type PluginRecord = Extract<RecordDetail, { kind: 'plugin' }>;
 
-/** Versions the list shows before "Show all" (plugins UXRD PL-06). */
+/** Versions the list shows before "Show all". */
 const VERSIONS_SHOWN = 5;
 
-/** The kinds of the composition in the order of PL-04; a kind without records is not shown. */
+/** The kinds of the composition in the order they are listed; a kind without records is not shown. */
 const COMPOSITION_KINDS = ['agent', 'deep_agent', 'skill'] as const;
 
 type CompositionRow = PluginComposition['records'][number];
 
 /**
- * The plugin's page `/library/<id>` (plugins UXRD Screen 5; plugin-record.md; design-web.md KD-1 – KD-3): to whom
- * the server gives `canEdit` — the lead and an administrator — the base, the release block, the composition, the
- * systems and the versions; to a recipient the reading of what the plugin holds with its switch. The flags decide
- * every control: the server checks each action (KD-10).
+ * The plugin's page `/library/<id>`: to whom the server gives `canEdit` — the lead and an administrator — the base, the
+ * release block, the composition, the systems and the versions; to a recipient the reading of what the plugin holds
+ * with its switch. The flags decide every control: the server checks each action. A plugin shipped with the platform
+ * reads the same to everyone: its switch, what it holds and its actions.
  */
 export function PluginPage({
   plugin,
@@ -220,42 +231,57 @@ export function PluginPage({
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const { libraryIndex } = useShellServices();
-  // KD-5: the switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
+
+  // The switch stands where the viewer's list holds the plugin; an administrator on another's plugin has none.
   const row = useStore(
     libraryIndex,
     (state) => state.records?.get(plugin.id) ?? null,
   );
-  const [deleting, setDeleting] = useState(false);
-  const logger = useLogger();
-  const name = builtinName(plugin, locale);
 
-  // UXRD, focus order: once the plugin is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [plugin.id, logger]);
+  const [deleting, setDeleting] = useState(false);
+  const name = builtinName(plugin, locale);
+  const shipped = plugin.builtinKey !== null;
+  const enabled = row?.enabled === true;
+
+  const executor = cliExecutorOfRecord(plugin);
+
+  useFocusPageTitle(plugin.id);
+
+  const pluginBody = () => {
+    if (shipped) {
+      return (
+        <>
+          <RecordNote>{t('pluginPage.shippedNote')}</RecordNote>
+          <PluginDefinition plugin={plugin} enabled={enabled} />
+          {executor === null ? (
+            <PluginActionList pluginId={plugin.id} />
+          ) : (
+            <CliProgram executor={executor} />
+          )}
+        </>
+      );
+    }
+
+    return plugin.canEdit ? (
+      <LeadPlugin plugin={plugin} reload={reload} />
+    ) : (
+      <RecipientPlugin plugin={plugin} enabled={enabled} />
+    );
+  };
 
   return (
     <>
       <PageHeader
         title={name}
-        parents={[{ title: t('screen.title'), href: libraryPath() }]}
+        parents={[{ title: t('screen.title'), href: LIBRARY_PATH }]}
       >
-        {plugin.canShare && <AudienceButton record={plugin} onSaved={reload} />}
+        {plugin.canShare && !shipped && (
+          <AudienceButton record={plugin} onSaved={reload} />
+        )}
         {row !== null && <PluginSwitch plugin={row} />}
         {plugin.canDelete && (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('row.actions', { name })}
-                  className="shrink-0"
-                />
-              }
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </DropdownMenuTrigger>
+            <MenuTrigger name={name} />
             <DropdownMenuContent align="end" className="w-auto min-w-45">
               <DropdownMenuItem
                 variant="destructive"
@@ -275,17 +301,13 @@ export function PluginPage({
           leaveToList
         />
       )}
-      <RecordLabel variant="under" summary={plugin} showVersion />
-      {plugin.canEdit ? (
-        <LeadPlugin plugin={plugin} reload={reload} />
-      ) : (
-        <RecipientPlugin plugin={plugin} enabled={row?.enabled === true} />
-      )}
+      <RecordLabel variant="under" summary={plugin} showVersion={!shipped} />
+      {pluginBody()}
     </>
   );
 }
 
-/** The base of a plugin: what the lead edits in the page's form and sends with a release (KD-2). */
+/** The base of a plugin: what the lead edits in the page's form and sends with a release. */
 type Base = { name: string; description: string; servers: readonly string[] };
 
 const baseOf = (plugin: PluginRecord): Base => ({
@@ -300,7 +322,7 @@ const sameBase = (a: Base, b: Base): boolean =>
   a.servers.length === b.servers.length &&
   a.servers.every((server) => b.servers.includes(server));
 
-/** Moves focus to the element once `ready` holds after a re-read (UXRD, focus after actions). */
+/** Moves focus to the element once `ready` holds after a re-read (focus after actions). */
 function useFocusWhen(ready: boolean, target: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (ready) target.current?.focus();
@@ -308,8 +330,8 @@ function useFocusWhen(ready: boolean, target: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The lead's and an administrator's part of the page (PL-02 – PL-06). The base is an unsaved form under `leaveGuard`
- * until "Release version {N}" sends it (KD-2). Every action re-reads the page, and those of KD-3 `libraryIndex` too.
+ * The lead's and an administrator's part of the page. The base is an unsaved form under `leaveGuard` until "Release
+ * version {N}" sends it. Every action re-reads the page, and those that change the library `libraryIndex` too.
  */
 function LeadPlugin({
   plugin,
@@ -336,24 +358,29 @@ function LeadPlugin({
     setShownSaved(saved);
     if (sameBase(form, shownSaved)) setForm(saved);
   }
+
   const dirty = !sameBase(form, saved);
 
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'description', ReactNode>>
   >({});
+
   const [formError, setFormError] = useState<ReactNode>(null);
   const [releasing, setReleasing] = useState(false);
   const [rollingBack, setRollingBack] = useState(false);
   const [adding, setAdding] = useState(false);
+
   const [added, setAdded] = useState<{
     id: string;
     names: string[];
   } | null>(null);
+
   // The version whose "Version {N} is active" takes focus once the re-read shows it.
   const [focusVersion, setFocusVersion] = useState<number | null>(null);
   const activeRef = useRef<HTMLParagraphElement>(null);
   const baseRef = useRef<HTMLDivElement>(null);
   const reasonId = useId();
+  const fieldsId = useId();
   useFocusWhen(focusVersion === plugin.version, activeRef);
 
   const heldName = builtinName(plugin, locale);
@@ -361,8 +388,10 @@ function LeadPlugin({
 
   const active = versions.find((version) => version.active);
   const activeVersion = active?.version ?? plugin.version;
+
   const nextVersion =
     Math.max(activeVersion, ...versions.map((version) => version.version)) + 1;
+
   const rollbackTo = versions
     .map((version) => version.version)
     .filter((version) => version < activeVersion)
@@ -370,28 +399,36 @@ function LeadPlugin({
       (best, version) => (best === null || version > best ? version : best),
       null,
     );
+
   const drafts =
     composition?.records.filter((record) => record.draft !== null).length ?? 0;
+
   const releasable = drafts > 0 || dirty;
   const busy = releasing || rollingBack;
 
   async function release(): Promise<void> {
     if (busy || !releasable) return;
+
     const checked = validateRecordText(form);
     setErrors(checked);
     setFormError(null);
+
     if (Object.keys(checked).length > 0) {
       baseRef.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
+
       return;
     }
+
     const sent: Base = {
       name: form.name.trim(),
       description: form.description.trim(),
       servers: form.servers,
     };
+
     setReleasing(true);
+
     try {
       const result = await recordAction(
         {
@@ -409,20 +446,24 @@ function LeadPlugin({
             content: { servers: [...sent.servers] },
           }),
       );
+
       setForm(sent);
       setFocusVersion(result.version);
       toast.success(tPage('released', { version: result.version }));
       void libraryIndex.refresh();
     } catch (cause) {
-      // `recordAction` has logged the refusal; the form stays, the plugin is re-read (Flow 1).
+      // `recordAction` has logged the refusal; the form stays, the plugin is re-read.
       const refusal = describeLibraryError(tErrors, cause, {
         where: 'plugin_release',
         name: sent.name,
         admin: !plugin.mine,
       });
-      if (refusal.place.at === 'field' && refusal.place.field === 'name')
+
+      if (refusal.place.at === 'field' && refusal.place.field === 'name') {
         setErrors({ name: refusal.text });
-      else setFormError(refusal.text);
+      } else {
+        setFormError(refusal.text);
+      }
     } finally {
       setReleasing(false);
       reload();
@@ -434,6 +475,7 @@ function LeadPlugin({
       id: result.record.id,
       names: droppedNames(result, libraryIndex.getState().records),
     });
+
     void libraryIndex.refresh();
     reload();
   };
@@ -441,7 +483,8 @@ function LeadPlugin({
   return (
     <>
       <div ref={baseRef} className="flex flex-col gap-4">
-        <TextInput
+        <AdminTextField
+          id={`${fieldsId}-name`}
           label={t('fields.name')}
           value={form.name}
           maxLength={RECORD_NAME_MAX_LENGTH}
@@ -451,7 +494,8 @@ function LeadPlugin({
             setErrors((current) => ({ ...current, name: undefined }));
           }}
         />
-        <TextInput
+        <AdminTextField
+          id={`${fieldsId}-description`}
           label={t('fields.description')}
           value={form.description}
           maxLength={RECORD_DESCRIPTION_MAX_LENGTH}
@@ -558,8 +602,8 @@ function LeadPlugin({
 }
 
 /**
- * PL-04: the composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row
- * takes focus and, when the copy lost links, carries MC-18 (Flow 3).
+ * The composition by kind with the draft marks, "Open" and the row's menu. After an addition the new row takes focus
+ * and, when the copy lost links, says so.
  */
 function Composition({
   plugin,
@@ -593,6 +637,7 @@ function Composition({
         COMPOSITION_KINDS.map((kind) => {
           const rows = records.filter((record) => record.kind === kind);
           if (rows.length === 0) return null;
+
           return (
             <div key={kind} className="flex flex-col gap-1">
               <h3 className={cn(CAPTION, 'text-muted-foreground font-medium')}>
@@ -640,8 +685,10 @@ function CompositionLine({
   const [error, setError] = useState<ReactNode>(null);
   const removed = row.draft === 'removed';
   const Icon = RECORD_KIND_ICON[row.kind];
+
   const openLabel =
     row.kind === 'deep_agent' ? tPage('openCard') : tPage('open');
+
   useFocusWhen(lost !== null, lineRef);
 
   async function remove(): Promise<void> {
@@ -657,8 +704,10 @@ function CompositionLine({
 
   async function restore(): Promise<void> {
     if (restoring) return;
+
     setRestoring(true);
     setError(null);
+
     try {
       await recordAction(
         { recordId: row.id, kind: row.kind, action: 'restore', version: null },
@@ -715,24 +764,7 @@ function CompositionLine({
           {openLabel}
         </ShellLink>
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={actionsRef}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('row.actions', { name: row.name })}
-                disabled={restoring}
-                className="shrink-0"
-              />
-            }
-          >
-            {restoring ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <MoreHorizontalIcon aria-hidden />
-            )}
-          </DropdownMenuTrigger>
+          <MenuTrigger ref={actionsRef} name={row.name} pending={restoring} />
           <DropdownMenuContent align="end" className="w-auto min-w-45">
             {removed ? (
               <DropdownMenuItem onClick={() => void restore()}>
@@ -797,9 +829,9 @@ function CompositionLine({
 }
 
 /**
- * PL-05: the systems the plugin's records need, each named by the agents that need it, and those the lead added by
- * hand with «✕». "Add system" offers only the systems the lead may use himself (DD, Out of scope). The hand-added
- * list is part of the base: it goes with the release (KD-2).
+ * The systems the plugin's records need, each named by the agents that need it, and those the lead added by hand with
+ * «✕». "Add system" offers only the systems the lead may use himself. The hand-added list is part of the base: it goes
+ * with the release.
  */
 function Servers({
   composition,
@@ -814,19 +846,17 @@ function Servers({
   const headingId = useId();
   const hintId = useId();
   const inputId = useId();
-  const choices = useResource(
-    libraryApi.choices,
-    'choices',
-    'library',
-    useReadErrors(),
-  );
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
   useReloadOnReconnect(choices);
+
   const needed = new Map(
     (composition?.servers ?? [])
       .filter((server) => server.records.length > 0)
       .map((server) => [server.name, server.records]),
   );
+
   const shown = [...new Set([...needed.keys(), ...servers])].sort();
+
   const offered = (choices.data?.servers ?? []).filter(
     (server) => !shown.includes(server),
   );
@@ -908,7 +938,7 @@ function Servers({
   );
 }
 
-/** PL-06: newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
+/** Newest first, the last five and "Show all"; "Active" at the active one. Lines only inform. */
 function Versions({
   versions,
 }: {
@@ -919,6 +949,7 @@ function Versions({
   const headingId = useId();
   const [all, setAll] = useState(false);
   if (versions.length === 0) return null;
+
   const shown = all ? versions : versions.slice(0, VERSIONS_SHOWN);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
@@ -964,9 +995,8 @@ function Versions({
 }
 
 /**
- * PL-07: the recipient reads the plugin — MC-22, the description, the records by kind (links only while the plugin is
- * on, AC-24.1) and the systems with "not available to you" (AC-19.3). No lead's controls, versions or unreleased records
- * (AC-17.2).
+ * The recipient reads the plugin: who leads it and what it holds. No lead's controls, versions or unreleased
+ * records.
  */
 function RecipientPlugin({
   plugin,
@@ -975,61 +1005,82 @@ function RecipientPlugin({
   plugin: PluginRecord;
   enabled: boolean;
 }) {
-  const t = useTranslations('library');
-  const tPage = useTranslations('library.pluginPage');
   const note = recipientNote(plugin);
-  const records = plugin.composition?.records ?? [];
-  const missing = new Set(
-    plugin.missingRights.flatMap((right) => right.servers),
-  );
-  const servers = (plugin.composition?.servers ?? []).map(
-    (server) => server.name,
-  );
   return (
     <>
       {note !== null && <RecipientNoteView note={note} />}
-      <dl className="flex flex-col gap-3 text-ui">
-        <DefinitionLine term={t('fields.description')}>
-          {plugin.description}
-        </DefinitionLine>
-        {COMPOSITION_KINDS.map((kind) => {
-          const rows = records.filter((record) => record.kind === kind);
-          if (rows.length === 0) return null;
-          return (
-            <DefinitionLine key={kind} term={tPage('kindTitle', { kind })}>
-              {rows.map((row, index) => (
-                <span key={row.id}>
-                  {index > 0 && ' · '}
-                  {enabled ? (
-                    <AppLink
-                      href={recordPath(row.id)}
-                      className="rounded-sm underline underline-offset-2"
-                    >
-                      {row.name}
-                    </AppLink>
-                  ) : (
-                    row.name
-                  )}
-                </span>
-              ))}
-            </DefinitionLine>
-          );
-        })}
-        {servers.length > 0 && (
-          <DefinitionLine term={tPage('serversTitle')}>
-            {servers.map((server, index) => (
-              <span key={server} className="inline-flex items-center gap-1.5">
+      <PluginDefinition plugin={plugin} enabled={enabled} />
+    </>
+  );
+}
+
+/**
+ * What a plugin holds, to read: the description, the records by kind (links only while the plugin is on) and
+ * the systems with "not available to you".
+ */
+function PluginDefinition({
+  plugin,
+  enabled,
+}: {
+  plugin: PluginRecord;
+  enabled: boolean;
+}) {
+  const t = useTranslations('library');
+  const tPage = useTranslations('library.pluginPage');
+  const locale = LanguageSchema.parse(useLocale());
+  const records = plugin.composition?.records ?? [];
+
+  const missing = new Set(
+    plugin.missingRights.flatMap((right) => right.servers),
+  );
+
+  const servers = (plugin.composition?.servers ?? []).map(
+    (server) => server.name,
+  );
+
+  return (
+    <dl className="flex flex-col gap-3 text-ui">
+      <DefinitionLine term={t('fields.description')}>
+        {builtinDescription(plugin, locale)}
+      </DefinitionLine>
+      {COMPOSITION_KINDS.map((kind) => {
+        const rows = records.filter((record) => record.kind === kind);
+        if (rows.length === 0) return null;
+
+        return (
+          <DefinitionLine key={kind} term={tPage('kindTitle', { kind })}>
+            {rows.map((row, index) => (
+              <span key={row.id}>
                 {index > 0 && ' · '}
-                {server}
-                {missing.has(server) && (
-                  <StateBadge state="off">{tPage('unavailable')}</StateBadge>
+                {enabled ? (
+                  <AppLink
+                    href={recordPath(row.id)}
+                    className="rounded-sm underline underline-offset-2"
+                  >
+                    {row.name}
+                  </AppLink>
+                ) : (
+                  row.name
                 )}
               </span>
             ))}
           </DefinitionLine>
-        )}
-      </dl>
-    </>
+        );
+      })}
+      {servers.length > 0 && (
+        <DefinitionLine term={tPage('serversTitle')}>
+          {servers.map((server, index) => (
+            <span key={server} className="inline-flex items-center gap-1.5">
+              {index > 0 && ' · '}
+              {server}
+              {missing.has(server) && (
+                <StateBadge state="off">{tPage('unavailable')}</StateBadge>
+              )}
+            </span>
+          ))}
+        </DefinitionLine>
+      )}
+    </dl>
   );
 }
 

@@ -2,39 +2,27 @@ import type {
   AgentContent,
   ChipRecord,
   DeepAgentContent,
-  ModelPrice,
 } from '@overture-os/contracts';
+import { FIXTURE_PRICE } from '@overture-os/contracts/testing';
 
-import { type AuditRecord, OwnerDisabledError } from '../access-gate';
+import type { RunStart } from '../session/run-start';
+import { OwnerDisabledError, type AuditRecord } from '../shared/access-gate';
 import {
-  type AccessGateDoubleOptions,
   createAccessGateDouble,
   createLibraryDouble,
   createProviderRegistryDouble,
+  type AccessGateDoubleOptions,
   type LibraryDouble,
 } from '../testing';
+
 import {
   auditStartRefusal,
-  type NamedStartRequest,
-  type NamedStartResolution,
   resolveNamedStart,
   resolveStart,
+  type NamedStartRequest,
+  type NamedStartResolution,
   type StartSource,
 } from './resolve-start';
-import type { RunStart } from './run-definition';
-
-// DC-3, DC-4, DC-5, AC-14.1, AC-14.3, AC-14.4 (rule): every kind of start takes its own source — only the
-// built-in and by-id starts ask the library, on behalf of the starter and not the author; a record that is
-// missing, hidden from the starter or of another kind is `record_unavailable`; the run's model is checked by
-// the access gate — out of the catalogue `model_not_connected`, without the right `model_not_allowed` with
-// its id and an audit record; a spent quota does not stop the start.
-// data-model design-agents.md DC-19 (KD-3, R19): the model is the version's, else the caller's, else — only at
-// the root — the system one, else `model_not_configured`; DC-20: a model inherited from the caller is checked
-// like any other, its refusal audited once. DC-24, DC-27 (KD-5, rule): a name starts the agent of the asked kind
-// the starter sees, else a temporary agent — the default agent of that kind under the call's name — for an
-// invisible and a missing name alike; never the chat; the name of a visible agent of the other kind is
-// `other_kind`. The chip of the message a call answers (rule): the name of the chip starts the chosen record, not
-// the winner of the name; another name, or a record the starter does not see, leaves the name rule to decide.
 
 const HAIKU = 'anthropic/claude-haiku-5-5';
 const SONNET = 'anthropic/claude-sonnet-5-5';
@@ -43,21 +31,12 @@ const AUTHOR = '00000000-0000-4000-8000-0000000000a1';
 const COLLEAGUE = '00000000-0000-4000-8000-0000000000e5';
 const STARTER = '00000000-0000-4000-8000-0000000000b2';
 
-const PRICE: ModelPrice = {
-  prices: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.1,
-  },
-  longContext: null,
-};
-
 function agentContent(
   model: string | null,
   agents: string[] = [],
 ): AgentContent {
   return {
+    executor: 'model',
     prompt: 'You help.',
     servers: [],
     model,
@@ -100,9 +79,14 @@ function deepAgentContent(): DeepAgentContent {
 /**
  * The records of a row: the author's agents and deep agent, a colleague's later agent under the name of the
  * author's "Reconcile", and the default agents every user sees — `chat` on `chatModel`, `general-purpose`
- * without a model and the default deep agent.
+ * without a model and the default deep agent; the agent of the shipped plugin Codex, which the starter sees only while
+ * the plugin is on.
  */
-function seed(library: LibraryDouble, chatModel: string | null) {
+function seed(
+  library: LibraryDouble,
+  chatModel: string | null,
+  { codexOn = true } = {},
+) {
   const visibleAgent = (name: string, model: string | null) =>
     library.add({
       kind: 'agent',
@@ -111,7 +95,9 @@ function seed(library: LibraryDouble, chatModel: string | null) {
       everyone: true,
       content: agentContent(model),
     });
+
   const helper = visibleAgent('Reconcile', HAIKU);
+
   // Created later than `helper`: the name rule never starts it.
   const namesake = library.add({
     kind: 'agent',
@@ -120,12 +106,14 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     everyone: true,
     content: agentContent(SONNET),
   });
+
   const hidden = library.add({
     kind: 'agent',
     name: "Anna's draft",
     ownerId: AUTHOR,
     content: agentContent(HAIKU),
   });
+
   const agent = library.add({
     kind: 'agent',
     name: 'Payments review',
@@ -133,6 +121,7 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     everyone: true,
     content: agentContent(HAIKU, [hidden, helper]),
   });
+
   const deepAgent = library.add({
     kind: 'deep_agent',
     name: 'Deep research',
@@ -140,8 +129,10 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     everyone: true,
     content: deepAgentContent(),
   });
+
   const unknownModel = visibleAgent('New model', UNKNOWN_MODEL);
   const noModel = visibleAgent('No model', null);
+
   library.add({
     kind: 'agent',
     name: 'Main chat',
@@ -150,6 +141,7 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     builtinKey: 'chat',
     content: agentContent(chatModel),
   });
+
   const generalPurpose = library.add({
     kind: 'agent',
     name: 'general-purpose',
@@ -158,6 +150,7 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     builtinKey: 'agent',
     content: agentContent(null),
   });
+
   const defaultDeepAgent = library.add({
     kind: 'deep_agent',
     name: 'Deep agent',
@@ -166,7 +159,17 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     builtinKey: 'deep_agent',
     content: deepAgentContent(),
   });
+
+  const codex = library.add({
+    kind: 'agent',
+    name: 'Codex:Codex',
+    ownerId: null,
+    viewers: codexOn ? [STARTER] : [],
+    content: { ...agentContent(null), executor: 'codex' },
+  });
+
   return {
+    codex,
     helper,
     namesake,
     hidden,
@@ -178,6 +181,7 @@ function seed(library: LibraryDouble, chatModel: string | null) {
     defaultDeepAgent,
   };
 }
+
 type Ids = ReturnType<typeof seed>;
 
 /** An earlier run of the hidden record: a fork or a restart repeats it without the library. */
@@ -213,14 +217,19 @@ function outcome(resolution: NamedStartResolution): string {
   if (resolution.kind === 'refused') {
     return `refused ${resolution.reason} ${resolution.model ?? '-'}`;
   }
-  if (resolution.kind === 'other_kind') return `other_kind ${resolution.found}`;
+  if (resolution.kind === 'other_kind' || resolution.kind === 'plugin_off') {
+    return resolution.kind;
+  }
+
   const { run } = resolution;
+  if (resolution.kind === 'cli') return `cli ${run.name} ${run.model}`;
+
   return `${run.version.kind} ${run.name} ${run.model}`;
 }
 
 /** The agent whose version the run started on; `null` — no run. */
 function startedAgent(resolution: NamedStartResolution): string | null {
-  return resolution.kind === 'started' ? resolution.run.version.agentId : null;
+  return 'run' in resolution ? resolution.run.version.agentId : null;
 }
 
 const SPENT: AccessGateDoubleOptions['refusedModels'] = {
@@ -232,6 +241,7 @@ const SPENT: AccessGateDoubleOptions['refusedModels'] = {
     month: '2026-11',
   },
 };
+
 const HAIKU_NOT_ALLOWED: AccessGateDoubleOptions['ownerModelRefusals'] = {
   [STARTER]: { [HAIKU]: { kind: 'refused', reason: 'model_not_allowed' } },
 };
@@ -247,6 +257,8 @@ describe('resolveStart', () => {
     callerModel?: string | null;
     /** The model of the default agent `chat`; Haiku by default. */
     chatModel?: string | null;
+    /** Whether the starter turned on the plugin Codex; on by default. */
+    codexOn?: boolean;
     gate?: Partial<AccessGateDoubleOptions>;
     expected: string;
     /** The records `resolve` was asked for, all on behalf of the starter. */
@@ -289,7 +301,7 @@ describe('resolveStart', () => {
       resolved: (ids) => [ids.agent],
     },
     {
-      // DC-19: the parent's model, not the system one.
+      // the parent's model, not the system one.
       case: 'a child whose agent has no model takes the caller’s model',
       source: (ids) => ({
         kind: 'record',
@@ -302,7 +314,7 @@ describe('resolveStart', () => {
       resolved: (ids) => [ids.noModel],
     },
     {
-      // DC-20: the inherited model is checked for the starter, and its refusal is audited once.
+      // the inherited model is checked for the starter, and its refusal is audited once.
       case: 'an inherited model the starter may not use is refused with the model',
       source: (ids) => ({
         kind: 'record',
@@ -384,19 +396,11 @@ describe('resolveStart', () => {
       agent: (ids) => ids.agent,
     },
     {
-      // DC-24: an agent the author sees and the starter does not is not told apart from a missing one.
+      // an agent the author sees and the starter does not is not told apart from a missing one.
       case: 'a name the starter does not see starts a temporary general-purpose under that name',
       source: () => ({ name: "Anna's draft", kind: 'agent' }),
       callerModel: SONNET,
       expected: `agent Anna's draft ${SONNET}`,
-      resolved: () => [],
-      agent: (ids) => ids.generalPurpose,
-    },
-    {
-      case: 'a name copied as the data envelope shows it is read back, once',
-      source: () => ({ name: 'R&amp;D &amp;lt;draft&gt;', kind: 'agent' }),
-      callerModel: SONNET,
-      expected: `agent R&D &lt;draft> ${SONNET}`,
       resolved: () => [],
       agent: (ids) => ids.generalPurpose,
     },
@@ -417,25 +421,16 @@ describe('resolveStart', () => {
       agent: (ids) => ids.defaultDeepAgent,
     },
     {
-      // DC-27: start_agent with a deep agent's name starts nothing.
+      // start_agent with a deep agent's name starts nothing.
       case: 'the name of a deep agent the starter sees, asked as an agent, is of the other kind',
       source: () => ({ name: 'Deep research', kind: 'agent' }),
       callerModel: HAIKU,
-      expected: 'other_kind deep_agent',
+      expected: 'other_kind',
       resolved: () => [],
     },
     {
       case: 'the name of the chip starts the chosen record, not the winner of the name',
       source: () => ({ name: 'reconcile', kind: 'agent' }),
-      chip: (ids) => ({ id: ids.namesake, kind: 'agent', name: 'Reconcile' }),
-      callerModel: HAIKU,
-      expected: `agent Reconcile ${SONNET}`,
-      resolved: () => [],
-      agent: (ids) => ids.namesake,
-    },
-    {
-      case: 'the id of the chip, given as the name, starts the chosen record under its name',
-      source: (ids) => ({ name: ids.namesake, kind: 'agent' }),
       chip: (ids) => ({ id: ids.namesake, kind: 'agent', name: 'Reconcile' }),
       callerModel: HAIKU,
       expected: `agent Reconcile ${SONNET}`,
@@ -465,6 +460,25 @@ describe('resolveStart', () => {
       resolved: () => [],
       agent: (ids) => ids.helper,
     },
+    ...['Codex'].flatMap((name) => [
+      {
+        case: `the name ${name} starts the CLI, whatever models the starter may use`,
+        source: () => ({ name, kind: 'agent' as const }),
+        callerModel: HAIKU,
+        gate: { ownerModelRefusals: HAIKU_NOT_ALLOWED },
+        expected: 'cli Codex:Codex codex',
+        resolved: () => [],
+        agent: (ids: Ids) => ids.codex,
+      },
+      {
+        case: `the name ${name} starts no other agent while the plugin is off`,
+        source: () => ({ name, kind: 'agent' as const }),
+        codexOn: false,
+        callerModel: HAIKU,
+        expected: 'plugin_off',
+        resolved: () => [],
+      },
+    ]),
     {
       case: 'a spent quota does not stop the start',
       source: (ids) => ({
@@ -483,6 +497,7 @@ describe('resolveStart', () => {
       chip,
       callerModel = null,
       chatModel = HAIKU,
+      codexOn,
       gate,
       expected,
       resolved,
@@ -490,12 +505,13 @@ describe('resolveStart', () => {
       agent,
     }) => {
       const library = createLibraryDouble();
-      const ids = seed(library, chatModel);
+      const ids = seed(library, chatModel, { codexOn });
       const entries: AuditRecord[] = [];
+
       const deps = {
         library,
         access: createAccessGateDouble({
-          prices: { [HAIKU]: PRICE, [SONNET]: PRICE },
+          prices: { [HAIKU]: FIXTURE_PRICE, [SONNET]: FIXTURE_PRICE },
           ...gate,
         }),
         providers: createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -503,6 +519,7 @@ describe('resolveStart', () => {
       };
 
       const start = source(ids);
+
       const resolution = isNamedCall(start)
         ? await resolveNamedStart(
             {
@@ -520,15 +537,22 @@ describe('resolveStart', () => {
           );
 
       expect(outcome(resolution)).toBe(expected);
-      if (agent !== undefined)
+
+      if (agent !== undefined) {
         expect(startedAgent(resolution)).toBe(agent(ids));
+      }
+
       expect(library.resolveCalls).toEqual(
         resolved(ids).map((recordId) => ({ viewerId: STARTER, recordId })),
       );
+
       // The procedure writes nothing; the caller writes the refused model's record once it is the outcome.
       expect(entries).toEqual([]);
-      if (resolution.kind === 'refused')
+
+      if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
+      }
+
       expect(
         entries.map((entry) => `${entry.actor} ${entry.objectId}`),
       ).toEqual(audited.map((model) => `${STARTER} ${model}`));
@@ -538,10 +562,11 @@ describe('resolveStart', () => {
   it('rejects a disabled starter with OwnerDisabledError', async () => {
     const library = createLibraryDouble();
     const ids = seed(library, HAIKU);
+
     const deps = {
       library,
       access: createAccessGateDouble({
-        prices: { [HAIKU]: PRICE },
+        prices: { [HAIKU]: FIXTURE_PRICE },
         refusedOwners: [STARTER],
       }),
       providers: createProviderRegistryDouble({ anthropic: 'ready' }),

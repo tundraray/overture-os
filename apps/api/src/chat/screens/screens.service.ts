@@ -1,16 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { ConversationFiles } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type FileSummary,
   FileSummarySchema,
   MEGABYTE,
+  type FileSummary,
   type MessageContext,
   type Screen,
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
 
-import { ItemAccess, itemNotFound } from '../../space/item-access';
+import { ItemAccess, itemNotFound } from '../../space';
 import { storedSnapshot } from '../mentions/stored-snapshot';
 
 /** What the user had open as the message keeps it, and the file of a snapshot too long for the entry. */
@@ -71,10 +72,13 @@ export class ScreensService {
       String(screen.documentId),
       'edit',
     );
+
     const version = await this.documents.version(item.id, screen.version);
     if (version === undefined) throw itemNotFound('document');
+
     const { title } = item;
     const { text } = version;
+
     const file = await storedSnapshot(this.files, {
       ownerId,
       kind: 'document',
@@ -83,6 +87,7 @@ export class ScreensService {
       maxFileBytes: (await this.files.maxFileMb()) * MEGABYTE,
       snapshotOf: { openDocument: true },
     });
+
     // The snapshot's text never goes to the log.
     this.logger.info('open document snapshot', {
       ownerId,
@@ -91,6 +96,7 @@ export class ScreensService {
       length: text.length,
       fileId: file?.id ?? null,
     });
+
     return {
       screen: {
         ...screen,

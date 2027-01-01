@@ -24,7 +24,6 @@
   "delayedDeleted": "Scheduled message deleted",
   "toolRevoked": "Permission revoked: {tool}",
   "delayedRefused": "Scheduled message not sent: {reason}",
-  "scheduleRefused": "Schedule “{name}” didn't run: {reason}",
   "sectionMoved": "Section “{name}” moved",
   "linkCopied": "Link copied",
   "conversationsFound": "Conversations found: {count}",
@@ -45,5 +44,13 @@
   "commentResolved": "Resolved",
   "commentReopened": "Reopened",
   "commentHanded": "Handed to the agent",
-  "commentDeleted": "Deleted"
+  "commentDeleted": "Deleted",
+  "cliStopping": "Stopping…",
+  "cliOffline": "The computer isn't connected. The rest will appear when the connection returns.",
+  "cliInterrupted": {
+    "user": "Interrupted by you",
+    "desktop_closed": "The turn was interrupted: Desktop was closed.",
+    "turn_lost": "The turn was interrupted: the connection with the program was lost, so how its work ended is unknown. Check the folder and send a message to continue.",
+    "computer_offline": "Interrupted by you. {cli} on the computer will be stopped when the computer is connected again."
+  }
 }

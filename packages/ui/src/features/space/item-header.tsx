@@ -1,24 +1,26 @@
 'use client';
 
-import type { ReactNode, RefObject } from 'react';
 import {
   DownloadIcon,
   MessagesSquareIcon,
   UserPlusIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useOwnerActions, type OwnItem } from './item-actions';
-import { threadPath } from '@overture-os/client';
-import { Button } from '../../button';
+import { threadPath } from '@overture-os/contracts';
+
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useShellActions } from '../../lib/shell/shell-actions';
+} from '../../elements';
+import { useShellActions } from '../../lib/shell';
 import { MenuTrigger } from '../library/record-card';
+
+import { useOwnerActions, type OwnItem } from './item-actions';
 
 type Action = { label: string; run: () => void };
 type IconAction = Action & { Icon: LucideIcon };
@@ -38,17 +40,21 @@ export function ItemHeaderActions({
   onDownload,
 }: Common & { title: string }) {
   const t = useTranslations('space.menu');
+
   const download = {
     label: t('download'),
     Icon: DownloadIcon,
     run: onDownload,
   };
-  if (menu.length === 0)
+
+  if (menu.length === 0) {
     return (
       <Button variant="outline" size="sm" onClick={download.run}>
         {download.label}
       </Button>
     );
+  }
+
   return (
     <HeaderActions
       title={title}

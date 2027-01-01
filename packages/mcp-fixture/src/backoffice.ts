@@ -57,6 +57,7 @@ export function backOfficeOf(dataset: LogDataset): BackOffice {
     backOffice = createBackOffice(dataset);
     backOffices.set(dataset, backOffice);
   }
+
   return backOffice;
 }
 
@@ -88,6 +89,7 @@ function createBackOffice(dataset: LogDataset): BackOffice {
   function firstOrderAtOrAfter(timeMs: number): number {
     let low = 0;
     let high = dataset.orderCount;
+
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
       if (Date.parse(dataset.orderAt(middle).submittedAt) < timeMs) {
@@ -96,6 +98,7 @@ function createBackOffice(dataset: LogDataset): BackOffice {
         high = middle;
       }
     }
+
     return low;
   }
 
@@ -109,13 +112,15 @@ function createBackOffice(dataset: LogDataset): BackOffice {
       const start = firstOrderAtOrAfter(Date.parse(from));
       const end = Math.max(start, firstOrderAtOrAfter(Date.parse(to)));
       const orders: BackOfficeOrder[] = [];
+
       for (let index = start; index < end; index += 1) {
         const indices = paymentIndices(dataset.orderAt(index).orderId);
-        if (indices !== undefined && indices[0] === index) {
+        if (indices?.[0] === index) {
           const { payments: _payments, ...order } = detailsOf(indices);
           orders.push(order);
         }
       }
+
       return orders;
     },
     order(orderId) {
@@ -128,6 +133,7 @@ function createBackOffice(dataset: LogDataset): BackOffice {
 /** Order id to the indices of its payment orders; a drawn id that repeats is one order with several payments. */
 function buildOrderIndex(dataset: LogDataset): Map<string, number[]> {
   const index = new Map<string, number[]>();
+
   for (let orderIndex = 0; orderIndex < dataset.orderCount; orderIndex += 1) {
     const { orderId } = dataset.orderAt(orderIndex);
     const indices = index.get(orderId);
@@ -137,6 +143,7 @@ function buildOrderIndex(dataset: LogDataset): Map<string, number[]> {
       indices.push(orderIndex);
     }
   }
+
   return index;
 }
 

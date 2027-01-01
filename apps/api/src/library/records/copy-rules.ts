@@ -1,16 +1,18 @@
 import {
   ALL_SERVERS,
   contentParts,
-  type ContentPart,
   isStartable,
   pinnedRecordIds,
   RECORD_NAME_MAX_LENGTH,
+  type ContentPart,
   type CopyResult,
   type Language,
   type RecordBody,
   type RecordPin,
 } from '@overture-os/contracts';
-import { TEXTS } from '../../i18n/texts';
+
+import { TEXTS } from '../../i18n';
+
 import { isNameTaken, pinSkills } from './record-content';
 
 const FIRST_NUMBERED_COPY = 2;
@@ -40,11 +42,9 @@ export type CopyPlan = Omit<CopyResult, 'record'> & {
 };
 
 /**
- * The copier's copy of a record (Flow 3; DC-5–DC-7, AC-05.4, AC-05.5): a free name, the servers usable
- * to the copier (all of them for "all systems"), each model replaced by the four steps of Flow 3, and
- * only the agents and the skills the copier sees, each skill pinned to the version he may attach (agent-guidance
- * AC-06.8); what fell out or was replaced is
- * listed. A skill is copied as it is.
+ * The copier's copy of a record: a free name, the servers usable to the copier (all of them for "all systems"), each
+ * model replaced by the rule for an unavailable model, and only the agents and the skills the copier sees, each skill
+ * pinned to the version he may attach; what fell out or was replaced is listed. A skill is copied as it is.
  */
 export function planCopy(input: CopyInput): CopyPlan {
   const name = copyName(
@@ -52,8 +52,9 @@ export function planCopy(input: CopyInput): CopyPlan {
     TEXTS[input.language].recordCopy.suffix,
     input.takenNames,
   );
+
   const { body } = input;
-  if (!isStartable(body))
+  if (!isStartable(body)) {
     return {
       name,
       body,
@@ -62,40 +63,54 @@ export function planCopy(input: CopyInput): CopyPlan {
       removedAgents: [],
       removedSkills: [],
     };
+  }
+
   const removedServers: CopyPlan['removedServers'] = [];
   const replacedModels: CopyPlan['replacedModels'] = [];
+
   const copyPart = (part: ContentPart): CopiedPart => {
     const servers = copyServers(part.servers, input.usableServers);
+
     const removed = part.servers.filter(
       (server) => server !== ALL_SERVERS && !servers.includes(server),
     );
-    if (removed.length > 0)
+
+    if (removed.length > 0) {
       removedServers.push({ subagent: part.subagent, servers: removed });
+    }
     // `null` runs on the default chat model at the start, so it is copied as is.
     if (part.model === null) return { servers, model: null };
+
     const model = replaceModel(part.model, input);
-    if (model !== part.model)
+    if (model !== part.model) {
       replacedModels.push({
         subagent: part.subagent,
         from: part.model,
         to: model,
       });
+    }
+
     return { servers, model };
   };
 
   const [own, ...subagentParts] = contentParts(body).map(copyPart);
-  if (own === undefined)
+  if (own === undefined) {
     throw new Error('a record content without its own part');
+  }
+
   const visibleSkills = new Set(
     input.attachableSkills.map((skill) => skill.recordId),
   );
+
   const sourceSkills = pinnedRecordIds(body.content.skills);
   const removedSkills = sourceSkills.filter((id) => !visibleSkills.has(id));
+
   const skills = pinSkills(
     sourceSkills.filter((id) => visibleSkills.has(id)),
     input.attachableSkills,
     [],
   );
+
   let copy: RecordBody;
   let removedAgents: string[] = [];
   if (body.kind === 'agent') {
@@ -106,12 +121,16 @@ export function planCopy(input: CopyInput): CopyPlan {
     copy = { kind: 'agent', content: { ...content, ...own, agents, skills } };
   } else {
     const { content } = body;
+
     const subagents = content.subagents.map((subagent, index) => {
       const part = subagentParts[index];
-      if (part === undefined)
+      if (part === undefined) {
         throw new Error(`subagent ${subagent.name} without its content part`);
+      }
+
       return { ...subagent, ...part };
     });
+
     copy = {
       kind: 'deep_agent',
       content: { ...content, ...own, subagents, skills },
@@ -139,12 +158,13 @@ function copyServers(
   usable: readonly string[],
 ): string[] {
   if (servers.includes(ALL_SERVERS)) return [...usable];
+
   const usableSet = new Set(usable);
   return servers.filter((server) => usableSet.has(server));
 }
 
 /**
- * Flow 3: kept when allowed, else the default chat model when chosen and allowed, else the first
+ * Kept when allowed, else the default chat model when chosen and allowed, else the first
  * allowed, else kept.
  */
 export function replaceModel(
@@ -155,8 +175,10 @@ export function replaceModel(
   }: Pick<CopyInput, 'allowedModels' | 'defaultModel'>,
 ): string {
   if (allowedModels.includes(model)) return model;
-  if (defaultModel !== null && allowedModels.includes(defaultModel))
+  if (defaultModel !== null && allowedModels.includes(defaultModel)) {
     return defaultModel;
+  }
+
   return allowedModels[0] ?? model;
 }
 
@@ -168,8 +190,10 @@ function copyName(
 ): string {
   const withSuffix = (suffix: string) =>
     `${name.slice(0, RECORD_NAME_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
+
   const first = withSuffix(copySuffix);
   if (!isNameTaken(first, takenNames)) return first;
+
   for (let n = FIRST_NUMBERED_COPY; ; n += 1) {
     const candidate = withSuffix(`${copySuffix} ${n}`);
     if (!isNameTaken(candidate, takenNames)) return candidate;

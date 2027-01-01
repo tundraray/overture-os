@@ -1,47 +1,51 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
 import {
-  type EditorMode,
-  type ModelNames,
-  libraryPath,
+  LIBRARY_PATH,
+  libraryClientOf,
   memoryPath,
   recordPath,
-  libraryClientOf,
+  type EditorMode,
+  type ModelNames,
 } from '@overture-os/client';
-import { Button } from '../../button';
 import {
+  LanguageSchema,
+  pinnedRecordIds,
+  type DeepAgentBodyContent,
+  type RecordDetail,
+} from '@overture-os/contracts';
+
+import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { builtinName } from '../../builtin-name';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { RecordLabel } from './record-label';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { PageHeader } from '../../page-header';
-import { DefinitionView } from './definition-view';
-import { useLogger } from '../../app-platform';
-import { useRecordAction } from './record-action';
-import { useCopyRecord } from './copy-record';
+} from '../../elements';
+import { builtinName } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
+
 import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';
+import { useCopyRecord } from './copy-record';
+import { DefinitionView } from './definition-view';
 import { EditorHeaderActions } from './editor-header';
+import { describeLibraryError } from './library-errors';
+import { useRecordAction } from './record-action';
+import { RecordLabel } from './record-label';
 import { useHeldRecord } from './use-held-record';
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useLocale, useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import {
-  type DeepAgentBodyContent,
-  pinnedRecordIds,
-  type RecordDetail,
-  LanguageSchema,
-} from '@overture-os/contracts';
 
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
@@ -49,16 +53,15 @@ export type DeepAgentCardProps = {
   /** `user` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
   mode: EditorMode;
   record: DeepAgentRecord;
-  /** The viewer's models and default chat model; the panel has none, and models are named by their ids there (as AL-03). */
+  /** The viewer's models and default chat model; the panel has none, and models are named by their ids there. */
   modelNames?: ModelNames;
 };
 
 /**
- * DA-13 the record card (deep-agents UXRD): a deep agent its viewer may change, read-only — no fields and no
- * "Save"; the chat changes it ("Refine in chat"). The header is the editor's (`EditorHeaderActions`), the
- * definition is `DefinitionView` in its on-a-page variant, and "Self-learning" and the scripts (self-learning KD-5) save at
- * once: the whole record by the same `PUT` with the content changed and the version shown (deep-agents design-agent-types.md, C3 web). Text written by
- * other people is rendered as text only.
+ * The record card: a deep agent its viewer may change, read-only — no fields and no "Save"; the chat changes it
+ * ("Refine in chat"). The header is the editor's (`EditorHeaderActions`), the definition is `DefinitionView` in its
+ * on-a-page variant, and "Self-learning" and the scripts save at once: the whole record by the same `PUT` with the
+ * content changed and the version shown. Text written by other people is rendered as text only.
  */
 export function DeepAgentCard({
   mode,
@@ -66,7 +69,6 @@ export function DeepAgentCard({
   modelNames,
 }: DeepAgentCardProps) {
   const recordAction = useRecordAction();
-  const logger = useLogger();
   const system = mode === 'system';
   const client = libraryClientOf(mode);
   const { libraryIndex, slots } = useShellServices();
@@ -82,7 +84,7 @@ export function DeepAgentCard({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   useHeldRecord(scriptOpen, builtinName(record, locale));
-  // A plugin's deep agent its lead or an administrator changes (plugins UXRD PE-01).
+  // A plugin's deep agent its lead or an administrator changes.
   const plugin = record.plugin;
 
   // The card follows a record read again, but not under an open script, list of skills or confirmation of a script's
@@ -92,15 +94,13 @@ export function DeepAgentCard({
     if (opened.version >= record.version) setRecord(opened);
   }
 
-  // UXRD, focus order: once the card is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title', logger);
-  }, [record.id, logger]);
+  useFocusPageTitle(record.id);
 
   async function saveContent(
     change: Partial<DeepAgentBodyContent>,
   ): Promise<void> {
     const { id, name, description, kind, content, version } = record;
+
     const saved = await recordAction(
       { recordId: id, kind, action: 'save', version },
       () =>
@@ -116,15 +116,18 @@ export function DeepAgentCard({
           version,
         }),
     );
+
     show(saved);
     void libraryIndex.refresh();
   }
 
   function show(answer: RecordDetail): void {
-    if (answer.kind !== 'deep_agent')
+    if (answer.kind !== 'deep_agent') {
       throw new Error(
         `library: the deep agent ${answer.id} came back as a ${answer.kind}`,
       );
+    }
+
     setRecord(answer);
   }
 
@@ -137,8 +140,8 @@ export function DeepAgentCard({
           system
             ? [titles.parent('library')]
             : [
-                { title: t('screen.title'), href: libraryPath() },
-                // KD-8: "Library / {plugin} / {name}".
+                { title: t('screen.title'), href: LIBRARY_PATH },
+                // "Library / {plugin} / {name}".
                 ...(plugin === null
                   ? []
                   : [{ title: plugin.name, href: recordPath(plugin.id) }]),
@@ -161,7 +164,7 @@ export function DeepAgentCard({
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} showSource={false} />
         {!system && (
-          // MC-23 on a plugin's deep agent: the chat does not change it (AC-10.6).
+          // A plugin's deep agent: the chat does not change it.
           <p className="text-muted-foreground text-body">
             {plugin === null
               ? t('card.refineHint')
@@ -178,7 +181,7 @@ export function DeepAgentCard({
           </p>
         )}
       </div>
-      {/* A default agent never learns (self-learning KD-4): no switch. */}
+      {/* A default agent never learns: no switch. */}
       {record.builtinKey === null && (
         <>
           <SelfLearningField
@@ -226,9 +229,8 @@ export function DeepAgentCard({
 }
 
 /**
- * SP-02 (agent-guidance UXRD, MC-14, MC-16): "Edit" under the row "Skills" opens "Skills of “{name}”" with the
- * field "Skills"; "Save" saves the list through the card's `saveContent`, closes the window and says so. The
- * field itself keeps the limit (skill-picker.md); a refusal stays at the field.
+ * "Edit" under the row "Skills" opens "Skills of “{name}”" with the field "Skills"; "Save" saves the list through the
+ * card's `saveContent`, closes the window and says so. The field itself keeps the limit; a refusal stays at the field.
  */
 function SkillsDialog({
   record,
@@ -249,9 +251,11 @@ function SkillsDialog({
   const locale = LanguageSchema.parse(useLocale());
   const id = useId();
   const candidates = useFieldCandidates(record.plugin);
+
   const [skills, setSkills] = useState<string[]>(
     pinnedRecordIds(record.content.skills),
   );
+
   const [error, setError] = useState<ReactNode>(undefined);
   const [saving, setSaving] = useState(false);
 
@@ -261,12 +265,15 @@ function SkillsDialog({
       setSkills(pinnedRecordIds(record.content.skills));
       setError(undefined);
     }
+
     onOpenChange(next);
   };
 
   async function save(): Promise<void> {
     if (saving) return;
+
     setSaving(true);
+
     try {
       await onSave(skills);
       onOpenChange(false);

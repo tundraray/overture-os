@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, lte, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { identityLoginRequests, identityProviders } from '../schema';
 
@@ -58,11 +59,7 @@ export class IdentityProvidersRepository {
   /** The enabled providers in creation order, as the sign-in page shows them. */
   listEnabled() {
     return this.db.client
-      .select({
-        id: identityProviders.id,
-        name: identityProviders.name,
-        type: identityProviders.type,
-      })
+      .select({ id: identityProviders.id, name: identityProviders.name })
       .from(identityProviders)
       .where(eq(identityProviders.enabled, true))
       .orderBy(...CREATION_ORDER);
@@ -73,17 +70,21 @@ export class IdentityProvidersRepository {
       .select()
       .from(identityProviders)
       .where(eq(identityProviders.id, id));
+
     return row;
   }
 
-  /** A new provider, always disabled (DC-6). */
+  /** A new provider, always disabled. */
   async insert(values: NewIdentityProviderRow): Promise<IdentityProviderRow> {
     const [row] = await this.db.client
       .insert(identityProviders)
       .values({ ...values, enabled: false })
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_providers insert returned no row');
+    }
+
     return row;
   }
 
@@ -102,12 +103,15 @@ export class IdentityProvidersRepository {
       .insert(identityLoginRequests)
       .values(values)
       .returning({ id: identityLoginRequests.id });
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_login_requests insert returned no row');
+    }
+
     return row.id;
   }
 
-  /** Deletes the request of this `state` and returns it: a second return finds nothing (DC-4). */
+  /** Deletes the request of this `state` and returns it: a second return finds nothing. */
   async consumeProviderLogin(state: string) {
     const [row] = await this.db.client
       .delete(identityLoginRequests)
@@ -121,6 +125,7 @@ export class IdentityProvidersRepository {
         codeVerifier: sql<string>`${identityLoginRequests.codeVerifier}`,
         next: sql<string>`${identityLoginRequests.next}`,
       });
+
     return row;
   }
 
@@ -140,6 +145,7 @@ export class IdentityProvidersRepository {
         id: identityLoginRequests.id,
         userId: sql<string>`${identityLoginRequests.userId}`,
       });
+
     return row;
   }
 
@@ -149,6 +155,7 @@ export class IdentityProvidersRepository {
       .delete(identityLoginRequests)
       .where(lte(identityLoginRequests.expiresAt, sql`now()`))
       .returning({ id: identityLoginRequests.id });
+
     return deleted.length;
   }
 }

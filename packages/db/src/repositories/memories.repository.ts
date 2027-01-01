@@ -1,4 +1,3 @@
-import { MemoryVersionKindSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,9 +6,12 @@ import {
   isNull,
   ne,
   or,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { MemoryVersionKindSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers, memories, memoryVersions } from '../schema';
 
@@ -43,11 +45,10 @@ export interface ListedMemoryRow {
   readonly lastText: string;
 }
 
-/** A live record a memory search reads: its owner, description, current version and that version's text. */
+/** A live record a memory search reads, with its current version and that version's text; `agentId` is `null` for a user's. */
 export interface SearchableMemoryRow {
   readonly id: string;
   readonly agentId: string | null;
-  readonly userId: string | null;
   readonly description: string;
   readonly version: number;
   readonly text: string;
@@ -109,7 +110,7 @@ const CURRENT_COLUMNS = {
 };
 
 /**
- * Drizzle queries of `memories` and `memory_versions` (memory-hygiene KD-1): a record is keyed by owner and
+ * Drizzle queries of `memories` and `memory_versions`: a record is keyed by owner and
  * description, its texts live in immutable versions, the record points to the current one. The version rule
  * (which number comes next, when the pointer moves) is the service's (`MemoryRecords`).
  */
@@ -140,7 +141,6 @@ export class MemoriesRepository {
       .select({
         id: memories.id,
         agentId: memories.agentId,
-        userId: memories.userId,
         description: memories.description,
         version: memoryVersions.version,
         // A live version always has text.
@@ -151,29 +151,22 @@ export class MemoriesRepository {
       .where(visibleTo(visible));
   }
 
-  /** The owner's record of this description with its current version. */
+  /** The owner's record of this id or description with its current version. */
   async current(
     owner: MemoryOwner,
-    description: string,
+    key: { readonly id: string } | { readonly description: string },
   ): Promise<CurrentMemoryRow | undefined> {
-    const [row] = await this.db.client
-      .select(CURRENT_COLUMNS)
-      .from(memories)
-      .innerJoin(memoryVersions, currentVersionOf)
-      .where(and(ownedBy(owner), eq(memories.description, description)));
-    return row;
-  }
+    const keyed =
+      'id' in key
+        ? eq(memories.id, key.id)
+        : eq(memories.description, key.description);
 
-  /** The owner's record of this id with its current version. */
-  async currentById(
-    owner: MemoryOwner,
-    id: string,
-  ): Promise<CurrentMemoryRow | undefined> {
     const [row] = await this.db.client
       .select(CURRENT_COLUMNS)
       .from(memories)
       .innerJoin(memoryVersions, currentVersionOf)
-      .where(and(ownedBy(owner), eq(memories.id, id)));
+      .where(and(ownedBy(owner), keyed));
+
     return row;
   }
 
@@ -192,6 +185,7 @@ export class MemoriesRepository {
             : [memories.userId, memories.description],
       })
       .returning({ id: memories.id });
+
     return row?.id;
   }
 
@@ -204,6 +198,7 @@ export class MemoriesRepository {
         target: [memoryVersions.memoryId, memoryVersions.version],
       })
       .returning({ version: memoryVersions.version });
+
     return rows.length > 0;
   }
 
@@ -225,6 +220,7 @@ export class MemoriesRepository {
         ),
       )
       .returning({ id: memories.id });
+
     return rows.length > 0;
   }
 
@@ -241,6 +237,7 @@ export class MemoriesRepository {
           eq(memoryVersions.version, version),
         ),
       );
+
     return row;
   }
 
@@ -267,6 +264,7 @@ export class MemoriesRepository {
       .orderBy(desc(memoryVersions.version))
       .limit(1)
       .as('last_with_text');
+
     return this.db.client
       .select({
         id: memories.id,

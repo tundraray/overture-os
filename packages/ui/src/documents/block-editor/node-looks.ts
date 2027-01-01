@@ -20,12 +20,14 @@ import {
   tableSchema,
 } from '@milkdown/kit/preset/gfm';
 import type { DOMOutputSpec, Node } from '@milkdown/kit/prose/model';
+
 import {
   BLOCKQUOTE_CLASS,
   BULLET_LIST_CLASS,
   HEADING_CLASSES,
   INLINE_CODE_CLASS,
   LINK_CLASS,
+  linkPolicy,
   LIST_ITEM_CLASS,
   ORDERED_LIST_CLASS,
   PARAGRAPH_CLASS,
@@ -37,8 +39,7 @@ import {
   TABLE_ROW_CLASS,
   TABLE_WRAPPER_CLASS,
   UNSAFE_LINK_CLASS,
-} from '../../markdown-classes';
-import { linkPolicy } from '../../markdown-policy';
+} from '../../lib';
 
 const withClass = (value: string) => () => ({ class: value });
 
@@ -51,9 +52,11 @@ export function setNodeClasses(ctx: Ctx): void {
     paragraphAttr.key,
     withClass(`${PARAGRAPH_CLASS} ${TIGHT_ITEM_TEXT}`),
   );
+
   ctx.set(headingAttr.key, (node) => ({
     class: HEADING_CLASSES[node.attrs.level - 1],
   }));
+
   ctx.set(blockquoteAttr.key, withClass(BLOCKQUOTE_CLASS));
   ctx.set(bulletListAttr.key, withClass(BULLET_LIST_CLASS));
   ctx.set(orderedListAttr.key, withClass(ORDERED_LIST_CLASS));
@@ -92,6 +95,7 @@ export const ownSchemas = [
         ...schema.toMarkdown,
         runner: (state, node) => {
           const { firstChild } = node;
+
           schema.toMarkdown.runner(
             state,
             firstChild?.content.size === 0 && node.childCount > 1
@@ -102,8 +106,10 @@ export const ownSchemas = [
       },
     };
   }),
+  // The library wants a row under the header and adds an empty one on an edit; Markdown has tables of a header alone.
   tableSchema.extendSchema((prev) => (ctx) => ({
     ...prev(ctx),
+    content: 'table_header_row table_row*',
     toDOM: () => [
       'div',
       { class: TABLE_WRAPPER_CLASS },
@@ -167,4 +173,4 @@ export const ownSchemas = [
 
 /** An image node as Markdown, for the reading view to draw as a link. */
 export const imageMarkdown = ({ attrs }: Node): string =>
-  `![${String(attrs.alt).replace(/[\\[\]]/g, '\\$&')}](<${String(attrs.src).replace(/[\\<>]/g, encodeURIComponent)}>)`;
+  `![${String(attrs.alt).replaceAll(/[\\[\]]/g, '\\$&')}](<${String(attrs.src).replaceAll(/[\\<>]/g, encodeURIComponent)}>)`;

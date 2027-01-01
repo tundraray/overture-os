@@ -1,8 +1,10 @@
 'use client';
 
-import { createContext, useContext } from 'react';
 import type { McpClientLike, ParseResult } from '@openuidev/react-lang';
+import { createContext, useContext } from 'react';
+
 import type { CallLog } from './call-log';
+import type { OpenPlugin } from './plugin-calls';
 
 /**
  * A button's message to the conversation: the action's text and the program's context as JSON (`null` — none), and
@@ -28,6 +30,8 @@ export type AppScreen = {
   /** null — the preview of a program being written, which makes no call. */
   client: McpClientLike | null;
   log: CallLog;
+  /** The shipped plugin the app belongs to: its actions the buttons run; `null` — a personal app. */
+  plugin: OpenPlugin | null;
   /** The program as the renderer last parsed it; `null` before the first parse. */
   program: ParseResult | null;
   /**
@@ -46,7 +50,9 @@ export const AppScreenContext = createContext<AppScreen | null>(null);
 
 export function useAppScreen(): AppScreen {
   const screen = useContext(AppScreenContext);
-  if (screen === null)
+  if (screen === null) {
     throw new Error('An app component is drawn outside an app screen');
+  }
+
   return screen;
 }

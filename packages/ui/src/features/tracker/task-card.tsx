@@ -1,51 +1,28 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
-import type { TrackerTaskView } from '@overture-os/contracts';
+import { ClockIcon, PauseIcon } from 'lucide-react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type { TaskCardData } from '@overture-os/client';
+import type { TrackerTaskView, TrackerWhen } from '@overture-os/contracts';
+
 import {
-  trackerApi,
-  trackerTaskPath,
-  type TaskCardData,
-} from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
-import { TabState } from '../../tab-state';
-import { isNotFound } from '../../admin-errors';
-import { useResource, type Resource } from '../../use-resource';
-import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-body';
-import { ShellLink } from '../../shell-link';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
+  formatComingTime,
+  formatDay,
+  isNotFound,
+  TRACKER_ICON,
+  useNow,
+} from '../../lib';
+import type { OpenCard } from '../../lib/shell';
+import { CompactCard } from '../chat/cards/compact-card';
+
+import { ruleText } from './rule-text';
+import { useLiveTask } from './task-pane';
+import { otherZoneLabel } from './time-rule-field';
 
 /**
- * The card's result word (design-extras.md, «Карточка задачи»): a delegation names its agent, a comment says it went
- * to the agent; any other action is its own word.
- */
-function actionWord(
-  t: ReturnType<typeof useTranslations<'tracker'>>,
-  { action, forwarded, agent }: TaskCardData,
-): string {
-  if (action === 'delegate')
-    return agent == null
-      ? t('chatCard.delegatedChat')
-      : t('chatCard.delegatedTo', { name: agent });
-  if (action === 'comment' && forwarded) return t('chatCard.forwarded');
-  return t(`chatCard.${action}`);
-}
-
-/** One tracker task read on mount: the feed's task card and the Overview's «Task». */
-export function useTrackerTask(taskId: string): Resource<TrackerTaskView> {
-  return useResource(
-    () => trackerApi.get(taskId),
-    taskId,
-    'tracker',
-    useReadErrors(),
-  );
-}
-
-/**
- * The card of a successful `manage_task` call (tracker-chat KD-4, AC-07.1 – AC-07.4): the task as it is now, read on
- * show, under it "action · status". A 404 reads as "Task deleted" with the title from the call — a deleted task's card
- * too; «Открыть» still opens the tab, which says the task is gone.
+ * The card of a task the agent created, changed, paused or resumed: what the call did, then the task as it is now.
+ * Until the task is read, and when reading it fails, the card holds what the call says; a deleted task reads so.
  */
 export function TaskCard({
   data,
@@ -54,89 +31,84 @@ export function TaskCard({
   data: TaskCardData;
   onOpen: OpenCard;
 }) {
-  const { taskId, title } = data;
   const t = useTranslations('tracker');
-  const read = useTrackerTask(taskId);
-  const task = read.data ?? null;
-  const deleted = read.status === 'error' && isNotFound(read.error);
-  const name = deleted || task === null ? title : task.title;
-  const line = deleted
-    ? t('chatCard.deleted')
-    : task === null
-      ? null
-      : `${actionWord(t, data)} · ${t(`status.${task.status}`)}`;
+  const { data: task, error } = useLiveTask(data.taskId);
+  if (task === undefined && isNotFound(error)) {
+    return (
+      <CompactCard
+        Icon={TRACKER_ICON}
+        name={data.title}
+        line={t('task.deleted')}
+        state="gone"
+        onOpen={onOpen}
+      />
+    );
+  }
+
+  // The user may have given full access back since the call.
+  const readOnlyNow = data.accessDropped && task?.access !== 'full';
+
+  const line = [
+    readOnlyNow ? t('card.readOnly') : t(`card.${data.action}`),
+    task !== undefined && !timeTells(task) && t(`state.${task.state}`),
+  ]
+    .filter((part) => part !== false)
+    .join(' · ');
+
   return (
     <CompactCard
       Icon={TRACKER_ICON}
-      name={name}
+      name={task?.title ?? data.title}
       line={line}
-      state={deleted ? 'gone' : 'default'}
+      wrapLine={readOnlyNow}
+      state={task?.state === 'in_progress' ? 'working' : 'default'}
       onOpen={onOpen}
-      openLabel={t('chatCard.openLabel', { name })}
-    />
-  );
-}
-
-/**
- * The tab frame of the task's body (tracker-chat KD-5): the title row stands inside the tab with the status,
- * «Delegate», the actions and a link to the task's page; nothing takes focus, a deletion closes the tab, and a 404 is
- * FW-03 «no longer exists». The body is a size container, so the task stacks in one column in a narrow panel.
- */
-export function TaskTab({
-  taskId,
-  conversationId,
-  onClose,
-}: {
-  taskId: string;
-  conversationId: string | null;
-  onClose: () => void;
-}) {
-  const { resource, agents } = useLiveTask(taskId, conversationId);
-  return (
-    <TabState
-      resource={resource}
-      gone="task"
-      isNotFound={isNotFound}
-      onClose={onClose}
     >
-      {(task) => (
-        <div className="@container flex flex-col gap-6">
-          <TaskBody
-            task={task}
-            agents={agents}
-            onChanged={resource.reload}
-            onDeleted={onClose}
-            header={(parts) => <TabTaskHeader {...parts} />}
-          />
-        </div>
+      {task !== undefined && task.when !== null && (
+        <TaskTimeRow task={task} when={task.when} />
       )}
-    </TabState>
+    </CompactCard>
   );
 }
 
-function TabTaskHeader({
-  taskId,
-  title,
-  titleField,
-  badge,
-  actions,
-}: TaskHeaderParts) {
+/** The time row already says these states. */
+const timeTells = ({ state }: TrackerTaskView): boolean =>
+  state === 'scheduled' || state === 'paused';
+
+/** The next run or the pause, the whole rule and its zone if it is not the browser's; a narrow screen wraps the row, so the zone stays in sight. */
+function TaskTimeRow({
+  task: { nextRunAt, paused },
+  when,
+}: {
+  task: TrackerTaskView;
+  when: TrackerWhen;
+}) {
   const t = useTranslations('tracker');
+  const tFormats = useTranslations('formats');
+  const format = useFormatter();
+  const now = useNow();
+
+  const text = [
+    paused && t('state.paused'),
+    nextRunAt !== null && formatComingTime(format, tFormats, nextRunAt, now),
+    ruleText(t, when),
+    when.endDate !== null &&
+      t('task.until', { day: formatDay(format, when.endDate) }),
+    otherZoneLabel(when.timeZone),
+  ]
+    .filter((part) => part !== false)
+    .join(' · ');
+
+  const Icon = paused ? PauseIcon : ClockIcon;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      {titleField ?? (
-        <h2 className="min-w-0 flex-1 truncate text-heading font-semibold">
-          {title}
-        </h2>
-      )}
-      {badge}
-      {actions}
-      <ShellLink
-        href={trackerTaskPath(taskId)}
-        className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
-      >
-        {t('tab.details')}
-      </ShellLink>
-    </div>
+    <p
+      title={text}
+      className="text-muted-foreground flex min-w-0 items-start gap-1 ps-6 text-caption tabular-nums"
+    >
+      <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 truncate first-letter:uppercase max-sm:wrap-break-word max-sm:whitespace-normal">
+        {text}
+      </span>
+    </p>
   );
 }

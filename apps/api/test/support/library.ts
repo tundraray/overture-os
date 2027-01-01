@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   CHAT_BUILTIN_KEY,
   CopyResultSchema,
@@ -17,8 +20,7 @@ import {
   type UpdateRecordBody,
 } from '@overture-os/contracts';
 import type { DatabaseConnection } from '@overture-os/db';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import {
   allowRole,
   catalogueModelIds,
@@ -26,11 +28,11 @@ import {
   runModel,
   useRunModels,
 } from './access';
-import { type ChatApi, chatApi, expectBody } from './api';
+import { chatApi, expectBody, type ChatApi } from './api';
 import { apiRequest, createUser, type Session } from './session';
 
 /**
- * The library of the tests (custom-agents/design-library.md, Contract Definitions): record bodies, the
+ * The library of the tests (Contract Definitions): record bodies, the
  * user's and the panel's calls with their bodies parsed by `@overture-os/contracts`, the walk over every
  * route with a record number, and the audit trail of one record. Record names carry a random suffix, so a
  * suite never collides with the developer's own records.
@@ -95,6 +97,7 @@ export function deepAgentBody(
     procedures: [],
     skills: [],
   };
+
   return {
     kind: 'deep_agent',
     name,
@@ -156,7 +159,7 @@ export function listLibrary(
 }
 
 /**
- * `PATCH /api/admin/roles/:id`, 200: the role's rights to train and to lead plugins (plugins KD-7). Rights are
+ * `PATCH /api/admin/roles/:id`, 200: the role's rights to train and to lead plugins. Rights are
  * read from the role on every request, so a signed-in member has them at once.
  */
 export async function setRoleRights(
@@ -176,10 +179,12 @@ export async function setRoleRights(
     `/admin/roles/${roleId}`,
     rights,
   );
-  if (response.status !== 200)
+
+  if (response.status !== 200) {
     throw new Error(
       `PATCH /admin/roles/${roleId} answered ${response.status}: ${JSON.stringify(response.body)}`,
     );
+  }
 }
 
 /** `POST /api/library` with a plugin's body, 201: an empty plugin of `lead` (an administrator or one with the right). */
@@ -214,6 +219,7 @@ export async function copyIntoPlugin(
     201,
     CopyResultSchema,
   );
+
   return record;
 }
 
@@ -287,9 +293,10 @@ export interface SharedPlugin {
 }
 
 /**
- * What took the place of sharing a record (plugins KD-1, KD-6): `lead` (an administrator or a member of a role
+ * What took the place of sharing a record: `lead` (an administrator or a member of a role
  * with `managePlugins`) makes a plugin, copies his personal records into it and releases it; `sharer` (the lead, or
- * an administrator for roles and "everyone") gives it to the holders, and each of `enabledBy` turns it on. The colleagues
+ * an administrator for roles and "everyone") gives it to the holders, and each of `enabledBy` turns it on. The
+ * colleagues
  * then have the copies in their list, in the released version.
  */
 export async function shareThroughPlugin(
@@ -306,17 +313,23 @@ export async function shareThroughPlugin(
 ): Promise<SharedPlugin> {
   const created = await createPlugin(app, lead, pluginName('plugin'));
   const records: RecordDetail[] = [];
-  for (const recordId of recordIds)
+
+  for (const recordId of recordIds) {
     records.push(await copyIntoPlugin(app, lead, recordId, created.id));
+  }
+
   await releasePlugin(app, lead, created.id);
   await setPluginAudience(app, give.sharer ?? lead, created.id, give);
-  for (const viewer of give.enabledBy)
+
+  for (const viewer of give.enabledBy) {
     await setPluginEnabled(app, viewer, created.id);
+  }
+
   return { plugin: await getRecord(app, lead, created.id), records };
 }
 
 /**
- * The name a model calls the record by: `<plugin>:<name>` for a plugin's record (plugins KD-3), else its own. Takes
+ * The name a model calls the record by: `<plugin>:<name>` for a plugin's record, else its own. Takes
  * the record as its lead reads it (e.g. {@link SharedPlugin.records}); anyone else already reads the joined name.
  */
 export function listedNameOf(record: {
@@ -336,14 +349,14 @@ export function pluginName(base: string): string {
 /** An agent of the built-in rows migration: its constant id, its key and its name. */
 export interface BuiltinRecord {
   readonly id: string;
-  /** `null` — an ordinary system agent (`deep-research`, data-model design-agents.md KD-4). */
+  /** `null` — an ordinary system agent. */
   readonly builtinKey: string | null;
   readonly name: string;
 }
 
 /**
- * The agents of the built-in rows migration (`packages/db/src/migrations/0001_builtin_rows.sql`, data-model
- * design-agents.md KD-4): the three default agents every user sees and `deep-research`, shown to everyone.
+ * The agents of the built-in rows migration: the three default agents every user sees and `deep-research`, shown to
+ * everyone.
  */
 export const BUILTIN = {
   chat: {
@@ -390,8 +403,10 @@ function modelsOf(record: RecordDetail): (string | null)[] {
     record.kind === 'skill' ||
     record.kind === 'plugin' ||
     record.kind === 'app'
-  )
+  ) {
     return [];
+  }
+
   return record.kind === 'agent'
     ? [record.content.model]
     : [
@@ -410,14 +425,16 @@ function withModels(
     description: record.description,
     version: record.version,
   };
+
   if (
     record.kind === 'skill' ||
     record.kind === 'plugin' ||
     record.kind === 'app'
-  )
+  ) {
     throw new Error(
       `Record ${record.id} is a ${record.kind}, which has no model`,
     );
+  }
   if (record.kind === 'agent') {
     return {
       ...fields,
@@ -429,6 +446,7 @@ function withModels(
       },
     };
   }
+
   return {
     ...fields,
     kind: 'deep_agent',
@@ -473,9 +491,11 @@ export async function pointBuiltinsAt(
   model: string,
 ): Promise<() => Promise<void>> {
   const before: RecordDetail[] = [];
+
   for (const { id } of Object.values(BUILTIN)) {
     const record = await panelRecord(app, admin, id);
     before.push(record);
+
     await putSystemRecord(
       app,
       admin,
@@ -483,11 +503,14 @@ export async function pointBuiltinsAt(
       withModels(record, () => model),
     );
   }
+
   return async () => {
     const catalogue = await catalogueModelIds(app, admin);
+
     for (const previous of before) {
       const previousModels = modelsOf(previous);
       const current = await panelRecord(app, admin, previous.id);
+
       await putSystemRecord(
         app,
         admin,
@@ -522,15 +545,19 @@ export async function conversationsSetup(
   admin: Session,
 ): Promise<ConversationsSetup> {
   const model = runModel('claude-haiku-5-5');
+
   const restoreModels = await useRunModels(app, admin, {
     chat: { id: model, ...HAIKU_TEST_PRICES },
   });
+
   const restoreBuiltins = await pointBuiltinsAt(app, admin, model);
+
   const role = await allowRole(app, admin, {
     name: 'conversations',
     models: [model],
     servers: [],
   });
+
   return {
     model,
     roleId: role.id,
@@ -579,5 +606,6 @@ export async function auditOfRecord(
       WHERE object_type = 'library_record' AND object_id = $1 ORDER BY at, id`,
     [recordId],
   );
+
   return rows;
 }

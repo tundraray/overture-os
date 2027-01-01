@@ -5,6 +5,7 @@ const ACTS = ['focus', 'pointerdown', 'keydown'] as const;
 
 function subscribe(onChange: () => void): () => void {
   for (const act of ACTS) window.addEventListener(act, onChange, true);
+
   return () => {
     for (const act of ACTS) window.removeEventListener(act, onChange, true);
   };

@@ -12,25 +12,26 @@ import {
 import { useStore } from 'zustand';
 
 import {
-  sourceKeyOf,
-  type FeedSource,
-  viewSourceKeyOf,
   feedSeqOf,
   messageSeqsOf,
-  type FeedView,
+  sourceKeyOf,
+  viewSourceKeyOf,
+  type FeedSource,
   type FeedTarget,
+  type FeedView,
 } from '@overture-os/client';
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
+
+import { isMobileViewport } from '../../../elements';
+import { useLogger, useOpenTarget } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+
 import { useFeed, useFeedSelector } from './feed-context';
-import { isMobileViewport } from '../../../sidebar';
-import { useOpenTarget } from '../../../use-open-target';
 
 type PlaceTarget = Extract<FeedTarget, { kind: 'place' }>;
 
 /**
- * The feed element an opened match marks (DD KD-7): a message by `seq`, or a tool-call block by `callId`. A new
- * object per opening: blocks compare it by identity to open once for each opening.
+ * The feed element an opened match marks: a message by `seq`, or a tool-call block by `callId`. A new object per
+ * opening: blocks compare it by identity to open once for each opening.
  */
 export type SearchMark = { seq: number | null; callId: string | null };
 
@@ -39,7 +40,7 @@ const SearchMarkContext = createContext<SearchMark | null>(null);
 /** Hands the feed's mark to its messages and tool-call blocks; null — nothing is marked. */
 export const SearchMarkProvider = SearchMarkContext.Provider;
 
-/** The attributes that mark an element and let it take focus programmatically (search-result.md, opening). */
+/** The attributes that mark an element and let it take focus programmatically. */
 const markedProps = (marked: boolean) =>
   marked ? { 'data-search-target': '', tabIndex: -1 } : {};
 
@@ -63,6 +64,7 @@ export function useMessageMarkProps() {
 export function useSeqMarkProps(seq: number | null) {
   const mark = useContext(SearchMarkContext);
   if (seq === null) return {};
+
   return { 'data-seq': seq, ...markedProps(mark?.seq === seq) };
 }
 
@@ -92,12 +94,14 @@ const sourceOf = (view: FeedView): FeedSource =>
 
 /** The element a target points at: the call block of a tool result, else the message of its `seq`. */
 const markOf = ({ seq, callId }: PlaceTarget): SearchMark =>
-  callId !== null ? { seq: null, callId } : { seq, callId: null };
+  callId === null ? { seq, callId: null } : { seq: null, callId };
 
 function selectorOf(mark: SearchMark): string | null {
-  if (mark.callId !== null)
+  if (mark.callId !== null) {
     return `[data-call-id="${CSS.escape(mark.callId)}"]`;
+  }
   if (mark.seq !== null) return `[data-seq="${mark.seq}"]`;
+
   return null;
 }
 
@@ -107,6 +111,7 @@ const firstDrawnSeq = (s: AssistantState): number | null => {
     const [seq] = messageSeqsOf(message);
     if (seq !== undefined) return seq;
   }
+
   return null;
 };
 
@@ -121,11 +126,11 @@ type Applied = {
 
 /**
  * Takes the pending target of the feed's own source from the feed target store once the whole history is drawn, and
- * returns the mark the feed hands down (DD KD-7, Flow 2; history-organisation KD-3). The target is scrolled to the upper
- * third, marked and focused; each opening is logged with its opener and whether the target was found. Without an element
- * (a call drawn as a card) nothing is marked (DC-4). A match older than the feed's first entry first has the feed
- * opened around it (live-feed KD-4), and is marked once the feed draws an entry not newer than it. The mark goes when another place is opened, when the feed shows
- * another source (the screens are not remounted between conversations or agents) and when the feed unmounts.
+ * returns the mark the feed hands down. The target is scrolled to the upper third, marked and focused; each opening is
+ * logged with its opener and whether the target was found. Without an element (a call drawn as a card) nothing is
+ * marked. A match older than the feed's first entry first has the feed opened around it, and is marked once the feed
+ * draws an entry not newer than it. The mark goes when another place is opened, when the feed shows another source (the
+ * screens are not remounted between conversations or agents) and when the feed unmounts.
  */
 export function useFeedSearchMark(
   containerRef: RefObject<HTMLElement | null>,
@@ -135,15 +140,19 @@ export function useFeedSearchMark(
   const feedStore = useFeed();
   const drawnFrom = useAuiState(firstDrawnSeq);
   const openings = useStore(feedTargets, (state) => state.openings);
+
   const view = useFeedSelector(
     (state): FeedView | null => (state.loaded ? state.view : null),
     null,
   );
+
   const drawn = useAuiState(
     (s) => !s.thread.isLoading && s.thread.messages.length > 0,
   );
+
   const source = viewSourceKeyOf(view);
   const [applied, setApplied] = useState<Applied | null>(null);
+
   // A match whose entry the feed is being opened around; `settled` — the reads ended without its window.
   const [jump, setJump] = useState<{
     applied: Applied;
@@ -156,9 +165,11 @@ export function useFeedSearchMark(
   let pending = jump;
   if (seen.source !== source || seen.openings !== openings) {
     setSeen({ source, openings });
+
     const replaced =
       applied !== null &&
       (applied.source !== source || applied.opening !== openings);
+
     if (replaced) setApplied(null);
     if (
       pending !== null &&
@@ -181,16 +192,20 @@ export function useFeedSearchMark(
   // Once the history is drawn, the feed takes its target now and whenever a new one is opened while it stays.
   useEffect(() => {
     if (view === null || !drawn || historyPending) return;
+
     const feedSource = sourceOf(view);
+
     const take = (): void => {
       const taken = feedTargets.take(feedSource, 'place');
       if (taken === null) return;
+
       const next: Applied = {
         mark: markOf(taken),
         target: taken,
         source: sourceKeyOf(feedSource),
         opening: feedTargets.getState().openings,
       };
+
       const { seq } = taken;
       const first = view.entries[0]?.seq;
       if (
@@ -202,32 +217,41 @@ export function useFeedSearchMark(
         setApplied(next);
         return;
       }
+
       setJump({ applied: next, seq, settled: false });
+
       // A failed read keeps the feed (logged by the store): the match is then opened as it is, found or not.
       void feedStore.openAt(seq).then(() => {
         const held = feedStore.getState().view?.entries[0]?.seq;
-        if (held === undefined || held > seq)
+        if (held === undefined || held > seq) {
           setJump((current) =>
             current?.applied === next ? { ...current, settled: true } : current,
           );
+        }
       });
     };
+
     take();
     return feedTargets.subscribe(take);
   }, [feedTargets, feedStore, view, drawn, historyPending]);
 
   const logger = useLogger();
   const logged = useRef<Applied | null>(null);
+
   useEffect(() => {
     if (applied === null) return;
+
     const selector = selectorOf(applied.mark);
+
     const element =
       selector === null
         ? null
         : (containerRef.current?.querySelector<HTMLElement>(selector) ?? null);
+
     if (logged.current !== applied) {
       logged.current = applied;
       const { kind, ...details } = applied.target.opener;
+
       logger.info('feed target opened', {
         opener: kind,
         ...details,
@@ -238,14 +262,19 @@ export function useFeedSearchMark(
       setApplied(null);
       return;
     }
+
     const feed = containerRef.current;
     if (feed === null) return;
-    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed (DC-13). The
-    // find bar keeps focus in its field on every step (conversation-find.md, Accessibility).
+
+    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed. The find bar
+    // keeps focus in its field on every step.
     const { kind } = applied.target.opener;
+
     const keepsFocus =
       kind === 'find' || (kind === 'outline' && !isMobileViewport());
+
     if (!keepsFocus) element.focus({ preventScroll: true });
+
     return alignInUpperThird(element, feed);
   }, [applied, containerRef, logger]);
 
@@ -257,7 +286,8 @@ export function useFeedSearchMark(
  * the stop. A freshly drawn history settles under the scroll: images and widgets take their height as they load,
  * and the viewport scrolls itself to the bottom on growth. So the element is aligned at once and again on every
  * resize of the feed (the first callback comes with observing, after the viewport's own scroll to the bottom in the
- * same frame). Instant: a smooth scroll aims at a position the settling layout moves. Used by a search target and by the "New messages" divider (improvements Flow 3).
+ * same frame). Instant: a smooth scroll aims at a position the settling layout moves. Used by a search target and by
+ * the "New messages" divider.
  */
 export function alignInUpperThird(
   element: HTMLElement,
@@ -265,16 +295,23 @@ export function alignInUpperThird(
 ): () => void {
   const align = () =>
     element.scrollIntoView({ block: 'start', behavior: 'instant' });
+
   align();
   const observer = new ResizeObserver(align);
   observer.observe(feed);
   const gestures = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
   const stop = () => {
     observer.disconnect();
-    for (const gesture of gestures)
+
+    for (const gesture of gestures) {
       window.removeEventListener(gesture, stop, true);
+    }
   };
-  for (const gesture of gestures)
+
+  for (const gesture of gestures) {
     window.addEventListener(gesture, stop, { capture: true, passive: true });
+  }
+
   return stop;
 }

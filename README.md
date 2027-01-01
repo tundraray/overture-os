@@ -216,9 +216,11 @@ POSTGRES_PORT=5433 pnpm db:up
 
 Проверка: шаги с curl из `apps/api/README.md` — сообщение отвечает 202, в потоке `GET /api/events` идут `ready`, `delta` и `tree`.
 
+Каталог интерфейса (`apps/storybook`) запускается командой `pnpm storybook` и открывается на http://localhost:4400; база данных и `apps/api` ему не нужны.
+
 ## База данных, миграции и runtime
 
-Таблицы приложения живут в схеме `app`; модель и миграции — в пакете `@overture-os/db` (ADR-0003, ADR-0004). Приложение при старте только сверяет миграции с журналом и не мигрирует само: на базе с неприменёнными миграциями `apps/api` завершается до открытия порта и называет файлы.
+Таблицы приложения живут в схеме `app`; модель и миграции — в пакете `@overture-os/db` (ADR-0003, ADR-0004). Приложение при старте миграции не применяет и не проверяет: после обновления кода с новой миграцией сначала запустите `pnpm db:migrate`.
 
 | Команда | Что делает |
 |---|---|
@@ -230,10 +232,9 @@ POSTGRES_PORT=5433 pnpm db:up
 | Команда | Что проверяет |
 |---|---|
 | `pnpm --filter @overture-os/db test:e2e` | миграции и домены CHECK схемы `app` |
-| `pnpm --filter @overture-os/runtime test:e2e` | интеграционные тесты runtime и матрицу убийств процесса (дочерний процесс запускается из исходников через `tsx`) |
+| `pnpm --filter @overture-os/runtime test:e2e` | интеграционные тесты runtime и восстановление после убийства процесса (дочерний процесс запускается из исходников через `tsx`) |
 | `pnpm --filter @overture-os/agents test:e2e` | интеграционные тесты агентов и глубоких агентов |
 | `pnpm --filter api test:e2e` | весь e2e-набор `apps/api` (беседы, агенты, решения, живой поток) |
-| `pnpm --filter @overture-os/runtime test:verify` | замеры по требованию: старт зависимой задачи (NFR-01) и время восстановления (NFR-04); в обычный набор не входят |
 
 Настройки runtime — переменные окружения `apps/api` (`apps/api/.env.example`, смысл и правила — [`design-runtime.md`](docs/features/agent-platform/design-runtime.md#runtime-settings)). Неверное значение останавливает старт с именем переменной. Настройки агентов (`AGENT_*`, `MCP_*`) — там же, в `.env.example`.
 
@@ -242,14 +243,12 @@ POSTGRES_PORT=5433 pnpm db:up
 | `RUNTIME_WORKERS` | `on` (`off` — без воркеров) |
 | `RUNTIME_CONCURRENCY` | 16 |
 | `RUNTIME_POLL_MS` | 500 |
-| `RUNTIME_NOTIFY` | `on` |
 | `RUNTIME_REAPER_MS` | 5000 |
 | `RUNTIME_MAX_RECOVERIES` | 3 |
 | `RUNTIME_SHUTDOWN_GRACE_MS` | 5000 |
 | `RUNTIME_STEP_MS` | 900000 (не меньше 1000; предел длительности одного шага) |
 | `DB_POOL_MAX` | 10 |
 | `INBOX_PAYLOAD_MAX_BYTES` | 1048576 |
-| `RUNTIME_CRASH_AT` | не задана (только для тестов) |
 
 ## Проверки качества
 
@@ -257,11 +256,12 @@ POSTGRES_PORT=5433 pnpm db:up
 |---|---|
 | `pnpm lint` | oxlint (`api` и пакеты в `packages/`) и ESLint (`web`); любое предупреждение — ошибка |
 | `pnpm typecheck` | `tsc --noEmit` по всем пакетам, включая тесты (`web` сначала генерирует типы роутов `next typegen`) |
-| `pnpm test:duplicates` | Ищет совпадающие названия и тела тестов, а также повторные строки в `it.each`. Читает исходники без запуска Vitest и подключения к БД. Совпадения проверяйте вручную с учётом входных данных и подготовки теста. |
 | `pnpm build` | сборка приложений: `apps/api` (бандл Nest CLI на rspack, исходники пакетов внутри) и `apps/web` (Next); у пакетов в `packages/` сборки нет |
-| `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` и CI не входит |
+| `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` не входит, CI проверяет его первым |
 | `pnpm knip` | неиспользуемые файлы, экспорты и зависимости ([knip](https://knip.dev)); настройки в `knip.json` |
-| `pnpm check` | `lint`, `typecheck`, `build`, `knip` и `pnpm test` — то же, что гоняет CI (`.github/workflows/ci.yml`) |
+| `pnpm knip:production` | то же без тестов: находит экспорты рабочего кода, которые нужны только тестам |
+| `pnpm duplicates` | повторы кода длиной от 100 токенов ([jscpd](https://jscpd.dev)); настройки в `.jscpd.json` |
+| `pnpm check` | `lint`, `typecheck`, `build`, `pnpm test`, `knip`, `knip:production` и `duplicates` — то же, что гоняет CI (`.github/workflows/ci.yml`) |
 
 Сообщения коммитов пишутся на английском и проверяются [commitlint](https://commitlint.js.org) по [Conventional Commits](https://www.conventionalcommits.org): `type(scope): subject`, например `feat(web): add new chat button` или `fix(api): keep thread title after delete`. Хук `commit-msg` ставит husky при `pnpm install`; в CI проверяются все коммиты PR.
 

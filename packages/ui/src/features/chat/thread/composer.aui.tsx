@@ -1,42 +1,48 @@
 'use client';
 
+import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
+import {
+  useCallback,
+  useId,
+  type FC,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
-  AuiIf,
-  ComposerPrimitive,
-  useAui,
-  useAuiState,
-} from '@assistant-ui/react';
-import {
+  hasOwnOpenCard,
   quotedText,
   type ComposerFile,
   type Pill,
   type SeedTarget,
   type SendFailure,
 } from '@overture-os/client';
-import { useId, type FC, type FormEvent, type ReactNode } from 'react';
-import { FILE_LINE_CLASS } from '../../../attachment-row';
+
 import {
-  ComposerToolbar,
-  ComposerInterruptButton,
-  COMPOSER_INPUT,
   ChatComposer,
-} from '../../../chat';
-import { ComposerQuote } from '../../../message-actions';
-import { focusShellTarget } from '../../../focus';
-import { useFeedSelector } from '../feed/feed-context';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import type { AttachAction } from './composer-file-row';
-import type { AgentMention } from '../../../composer-triggers';
+  COMPOSER_INPUT,
+  ComposerInterruptButton,
+  ComposerQuote,
+  ComposerToolbar,
+  FILE_LINE_CLASS,
+} from '../../../elements';
+import { focusShellTarget, useLogger } from '../../../lib';
+import { useComposerFocusTarget } from '../../../lib/shell';
+import type { AgentMention } from '../../../shared';
+import { CliInterrupt } from '../cli/cli-interrupt';
+import { useCli } from '../cli/use-cli';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+
 import {
-  NO_FILES,
   lastOwnText,
+  NO_FILES,
   useAppendedText,
   useSavedField,
   useSeedText,
   useSendFailure,
 } from './composer-field';
-import { useLogger } from '../../../app-platform';
+import type { AttachAction } from './composer-file-row';
 
 export const NO_PILLS: readonly Pill[] = [];
 
@@ -46,37 +52,37 @@ export const Composer: FC<{
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
-  /** The start of the row's right group: the model picker, where the user writes (trainer-continue KD-4). */
+  /** The start of the row's right group: the model picker, where the user writes. */
   picker?: ReactNode;
   /**
-   * The `@` and `/` lists (improvements IM-12, chat-scheduling KD-6): where «+» is, in the field's `TriggerPopoverRoot`;
+   * The `@` and `/` lists: where «+» is, in the field's `TriggerPopoverRoot`;
    * elsewhere `@` and `/` are plain characters.
    */
   mention?: AgentMention;
   newThreadFailure?: SendFailure | null;
-  /** Backspace in the empty field removes the last pill, else the chip (UXRD KD-2, composer-context MN-02); none without either. */
+  /** Backspace in the empty field removes the last pill, else the chip; none without either. */
   onEmptyBackspace?: () => void;
-  /** The line under the field that describes it: the action chip's cap note (create-and-test MC-2); none without it. */
+  /** The line under the field that describes it: the action chip's cap note; none without it. */
   note?: ReactNode;
   /** The line on what the agent will not see of the open document; it describes the field too. */
   materialNote?: string | null;
   /**
-   * The quota line (chat-elements EL-05), last under the capsule. It may render nothing, so it does not describe the
-   * field: it is announced by itself when it appears.
+   * What stands last under the capsule: the quota line, or a CLI's folder and warning. It may render nothing, so it does
+   * not describe the field: what appears later announces itself.
    */
-  quotaLine?: ReactNode;
-  /** The composer's tiles (conversation-files KD-1): the seeded composer's. */
+  below?: ReactNode;
+  /** The composer's tiles: the seeded composer's. */
   files?: readonly ComposerFile[];
-  /** The row of tiles, under the chip and above the text (CF-04). */
+  /** The row of tiles, under the chip and above the text. */
   fileRow?: ReactNode;
-  /** The refusal and failed-upload lines under the field (CF-05). */
+  /** The refusal and failed-upload lines under the field. */
   fileLines?: ReactNode;
-  /** «Attach» for a paste without text (CF-02); without it a pasted file adds nothing. */
+  /** «Attach» for a paste without text; without it a pasted file adds nothing. */
   onAttach?: AttachAction | null;
   /** The `composerSeed` target the page shows; on a switch the field may still be the previous target's. */
   textTarget?: SeedTarget | undefined;
   /**
-   * The target whose field is saved and restored (composer-context KD-1) and takes its template text once; `undefined`
+   * The target whose field is saved and restored and takes its template text once; `undefined`
    * while the field shown is not yet that target's own.
    */
   savedTarget?: SeedTarget | undefined;
@@ -91,7 +97,7 @@ export const Composer: FC<{
   onEmptyBackspace,
   note,
   materialNote = null,
-  quotaLine,
+  below,
   files = NO_FILES,
   fileRow = null,
   fileLines = null,
@@ -100,28 +106,25 @@ export const Composer: FC<{
   savedTarget,
 }) => {
   const aui = useAui();
-  // The beside conversation's field is its own focus target beside the main one (design-beside.md, KD-5).
+  // The beside conversation's field is its own focus target beside the main one.
   const focusTarget = useComposerFocusTarget();
   const t = useTranslations('chat');
   // Before the seed text: a template text still waiting decides that the saved one is not taken.
   useSavedField(savedTarget);
   useSeedText(savedTarget);
   useAppendedText(savedTarget);
-  const trackerTask = useFeedSelector(
-    (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
-    false,
-  );
-  // RP-01: only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
+
+  // Only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
   const lastOwn = useAuiState((s) =>
-    textTarget === undefined
-      ? null
-      : lastOwnText(s.thread.messages, trackerTask),
+    textTarget === undefined ? null : lastOwnText(s.thread.messages),
   );
+
   const failure = useSendFailure(newThreadFailure, textTarget, savedTarget);
   const sendFailed = failure !== null;
   const failureId = useId();
   const noteId = useId();
   const materialNoteId = useId();
+
   const describedBy = [
     sendFailed && failureId,
     materialNote !== null && materialNoteId,
@@ -129,16 +132,18 @@ export const Composer: FC<{
   ]
     .filter(Boolean)
     .join(' ');
+
   // What disables today's library "Send" by the conversation's state; the text itself is checked by `canSend`.
   const threadBlocked = useAuiState(
     (s) =>
       s.thread.isDisabled ||
       (s.thread.isRunning && !s.thread.capabilities.queue),
   );
+
   const textSendable = useAuiState((s) => s.composer.canSend);
-  // conversation-files KD-3: a message may go while its files upload — it waits in the tray; Invariant 3 — not with a
-  // failed tile.
+  // A message may go while its files upload — it waits in the tray; not with a failed tile.
   const uploadFailed = files.some((file) => file.status === 'failed');
+
   const sendDisabled =
     sendBlocked ||
     threadBlocked ||
@@ -147,11 +152,12 @@ export const Composer: FC<{
 
   /**
    * Every submit of this form comes here: Enter and Ctrl/⌘+Shift+Enter (the field calls `form.requestSubmit()`) and the
-   * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented; it carries
-   * the field's quote, which the runtime puts first in the text (composer-context KD-3). With tiles the form sends by
-   * itself through `thread.append` (conversation-files KD-2): the library's send refuses a message without text, since it
+   * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented; it
+   * carries
+   * the field's quote, which the runtime puts first in the text. With tiles the form sends by
+   * itself through `thread.append`: the library's send refuses a message without text, since it
    * counts only its own attachments; the runtime's send takes the tiles. A quote goes with them only above text: alone
-   * it is no message (SQ-02) and stays over the field.
+   * it is no message and stays over the field.
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
     const withFiles = files.length > 0;
@@ -165,6 +171,7 @@ export const Composer: FC<{
       const sent = quotedText(quote?.text, text);
       aui.composer.setText('');
       if (sent !== null) aui.composer.setQuote(undefined);
+
       aui.thread.append(sent ?? text);
     }
   };
@@ -175,8 +182,8 @@ export const Composer: FC<{
       onSubmit={submit}
     >
       {mention?.lists}
-      {/* The capsule (foundations, Conversation): radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files (conversation-files KD-2).
-          AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
+      {/* The capsule: radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files.
+          The field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <ChatComposer
         toolbar={
           <ComposerToolbar
@@ -191,9 +198,8 @@ export const Composer: FC<{
           />
         }
       >
-        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
-            Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
-            shows the focus. */}
+        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row; `order` keeps the chip
+            and the tiles above it. The field draws no ring of its own: the box shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
           className={COMPOSER_INPUT}
@@ -208,14 +214,16 @@ export const Composer: FC<{
             onAttach === null
               ? undefined
               : (event) => {
-                  // CF-02: text in the clipboard wins; only a clipboard without text attaches its files.
+                  // Text in the clipboard wins; only a clipboard without text attaches its files.
                   const { clipboardData } = event;
                   const pasted = Array.from(clipboardData.files);
                   if (
                     clipboardData.getData('text/plain') !== '' ||
                     pasted.length === 0
-                  )
+                  ) {
                     return;
+                  }
+
                   event.preventDefault();
                   onAttach(pasted);
                 }
@@ -225,9 +233,10 @@ export const Composer: FC<{
           onKeyDown={(event) => {
             // The keys of an open list reach it after this handler: Enter and Tab choose instead of sending.
             mention?.onKeyDown(event);
+
             // With a queue the library sends Ctrl/⌘+Shift+Enter past the form (`composer.send` with `steer`), and the
-            // form is what takes the chip, pills, files and quote: the combination submits the form like Enter
-            // (agent-platform KD-1). A prevented key never reaches the library's own handler.
+            // form is what takes the chip, pills, files and quote: the combination submits the form like Enter. A prevented key
+            // never reaches the library's own handler.
             if (
               event.key === 'Enter' &&
               event.shiftKey &&
@@ -237,14 +246,16 @@ export const Composer: FC<{
               event.currentTarget.form?.requestSubmit();
               return;
             }
+
             const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
               onEmptyBackspace !== undefined &&
               empty
-            )
+            ) {
               onEmptyBackspace();
-            // RP-01, AC-09.1: the empty field takes the last own message; the list is closed in an empty field.
+            }
+            // The empty field takes the last own message; the list is closed in an empty field.
             if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
               event.preventDefault();
               aui.composer.setText(lastOwn);
@@ -252,7 +263,7 @@ export const Composer: FC<{
           }}
         />
         <FieldQuote />
-        {/* MN-02: the chip, then the pills, in one row that wraps. */}
+        {/* The chip, then the pills, in one row that wraps. */}
         {chip !== null && (
           <div className="order-1 flex flex-wrap items-start gap-1.5 px-3 pt-3">
             {chip}
@@ -288,9 +299,10 @@ export const Composer: FC<{
           {note}
         </p>
       )}
-      {quotaLine}
+      {below}
     </ComposerPrimitive.Root>
   );
+
   return mention === undefined ? (
     composer
   ) : (
@@ -301,20 +313,50 @@ export const Composer: FC<{
 };
 
 /**
- * "Interrupt" next to "Send" while the feed's own agent works or waits for a decision (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
- * `onCancel` interrupts this place's agent (agent-platform KD-1). The text in the field stays, and focus goes back to it.
+ * "Interrupt" next to "Send" while the feed's own agent works or waits for a decision: the library's cancel, whose
+ * `onCancel` interrupts this place's agent. The text in the field stays, and focus goes back to it.
+ * It also stands while the assistant is idle with its card open: the library cancels only a running thread, so there it
+ * asks the feed itself.
  */
 const ComposerInterrupt: FC = () => {
   const t = useTranslations('agents');
   const field = useComposerFocusTarget();
   const logger = useLogger();
-  return (
-    <AuiIf condition={(s) => s.thread.isRunning}>
+  const feed = useFeed();
+  const { executor } = useCli();
+  const running = useAuiState((s) => s.thread.isRunning);
+
+  const cardOpen = useFeedSelector(
+    (state) => hasOwnOpenCard(state.view),
+    false,
+  );
+
+  const focusField = useCallback(
+    () => focusShellTarget(field, logger),
+    [field, logger],
+  );
+
+  if (executor !== null) return <CliInterrupt onEnd={focusField} />;
+  if (running) {
+    return (
       <ComposerPrimitive.Cancel
-        onClick={() => focusShellTarget(field, logger)}
+        onClick={focusField}
         render={<ComposerInterruptButton label={t('interrupt')} />}
       />
-    </AuiIf>
+    );
+  }
+  if (feed === null || !cardOpen) return null;
+
+  return (
+    <ComposerInterruptButton
+      type="button"
+      label={t('interrupt')}
+      onClick={() => {
+        // The store logs a refused interrupt.
+        feed.interrupt().catch(() => undefined);
+        focusField();
+      }}
+    />
   );
 };
 

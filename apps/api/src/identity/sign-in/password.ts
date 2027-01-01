@@ -1,12 +1,14 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
-import { IdentityValidationReason } from '@overture-os/contracts';
-import { httpError } from '../../common/api-error';
 
-/** Password length bounds in characters (KD-5); there is no other strength rule. */
+import { IdentityValidationReason } from '@overture-os/contracts';
+
+import { httpError } from '../../common';
+
+/** Password length bounds in characters; there is no other strength rule. */
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 256;
 
-/** argon2id at the OWASP minimum (KD-5): 19 MiB of memory, 2 passes, 1 lane; 16-byte salt. */
+/** argon2id at the OWASP minimum: 19 MiB of memory, 2 passes, 1 lane; 16-byte salt. */
 const ARGON2 = { memoryKib: 19 * 1024, passes: 2, parallelism: 1 } as const;
 const SALT_BYTES = 16;
 const TAG_BYTES = 32;
@@ -60,12 +62,14 @@ export function checkNewPassword(password: string): void {
 /** The argon2id hash of the password with a fresh random salt, parameters kept in the string. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
+
   const tag = await runArgon2({
     password,
     salt,
     ...ARGON2,
     tagBytes: TAG_BYTES,
   });
+
   const { memoryKib, passes, parallelism } = ARGON2;
   return `$argon2id$v=${ARGON2_VERSION}$m=${memoryKib},t=${passes},p=${parallelism}$${toBase64(salt)}$${toBase64(tag)}`;
 }
@@ -75,7 +79,7 @@ let decoyHash: Promise<string> | undefined;
 
 /**
  * Whether the password matches the stored hash, compared in constant time. With no stored hash (an
- * unknown login) a decoy hash is still computed and the answer is `false` (KD-5).
+ * unknown login) a decoy hash is still computed and the answer is `false`.
  */
 export async function verifyPassword(
   password: string,
@@ -86,9 +90,12 @@ export async function verifyPassword(
     await verifyPassword(password, await decoyHash);
     return false;
   }
+
   const match = HASH_FORMAT.exec(stored);
-  if (match === null)
+  if (match === null) {
     throw new Error('stored password hash is not an argon2id PHC string');
+  }
+
   const [
     memoryKib = '',
     passes = '',
@@ -96,7 +103,9 @@ export async function verifyPassword(
     salt = '',
     expected = '',
   ] = match.slice(1);
+
   const expectedTag = Buffer.from(expected, 'base64');
+
   const tag = await runArgon2({
     password,
     salt: Buffer.from(salt, 'base64'),
@@ -105,5 +114,6 @@ export async function verifyPassword(
     parallelism: Number(parallelism),
     tagBytes: expectedTag.length,
   });
+
   return timingSafeEqual(tag, expectedTag);
 }

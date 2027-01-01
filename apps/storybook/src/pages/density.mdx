@@ -1,0 +1,79 @@
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks';
+
+import * as Button from '../controls/button.stories';
+import * as Container from '../layout/page-container.stories';
+
+import { TokenTable } from './specimens';
+
+<Meta title="Rules/Density" />
+
+# Spacing and density
+
+The base unit is 4 px; the scale is 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. There is one density: the same sizes on every
+screen and pointer, except a narrow screen under a finger (below 768 px and a coarse pointer, the `touch:` variant). A
+tablet or a mouse changes nothing. The smallest button on a wide screen is 24 px; only the “×” of a chip, a file tile and a
+panel tab is smaller.
+
+<Markdown>{`
+| Element | Size | Under a finger |
+|---|---|---|
+| Sidebar row: conversation, “New chat”, search, admin section | 32 | 40 |
+| Group label in the sidebar | 28 | 28 |
+| Rail button (rail width) | 24 in 48 | 36 in 60 |
+| Button, field, select | 36; small button 32 | 40 |
+| Button in a header, row actions, pill; message and copy actions | 28 | 36 |
+| Menu item | 32 | 40, with 16 / 24 text |
+| Table row | header 32, row 36 | 40 |
+| Header row of the window | 48 | 48 |
+| Icons | 16; 14 in feed rows, pills and small buttons with text | 20 |`}</Markdown>
+
+<Canvas of={Button.Primary} />
+
+The shell sizes, read from the stylesheet:
+
+<TokenTable
+  tokens={[
+    '--sidebar-row',
+    '--rail-width',
+    '--rail-button',
+    '--chrome-height',
+    '--frame-edge',
+  ]}
+/>
+
+- **Gaps:** 24 px between page sections; 12 px between a section heading and its card, 16 px in the account settings, 4 to
+  8 px over a plain list; 4 px between sidebar rows.
+- **No zebra:** `--border` splits rows, `--state-hover` marks the hovered one.
+- Under an answer, in the main and the side conversation, action buttons show icons only at every width; the name is the
+  tooltip and the accessible name. Buttons wrap to a new line when they do not fit, 8 px apart.
+
+## Columns
+
+One column in the middle of the content card: narrow (768 px of text between 20 px gutters), wide, or the full width.
+Below 768 px the gutter is 16 px.
+
+<TokenTable tokens={['--column-narrow', '--column-wide', '--column-gutter']} />
+
+<Canvas of={Container.Narrow} />
+
+## Conversation
+
+The feed, messages and composer. A conversation beside the main one, in a panel tab, has the same rhythm in a column as
+wide as the tab.
+
+<Markdown>{`
+| What | Size |
+|---|---|
+| Column | The narrow one; the answer starts at the left edge of the text |
+| User's bubble | At the right, at most 70% wide; Reading, 10 × 16 px padding; \`--surface-recessed\` with a \`--border-seam\` edge, radius 2xl |
+| Bubble to the first line of the agent's turn | 48 px |
+| Inside a turn | 8 px between rows; 16 px from a chain, call or reasoning row to the answer text; steps of an open chain touch |
+| End of the answer, with its actions, to the next bubble | 56 px |
+| Composer | Grows from one line; a capsule of radius 3xl, 1 px \`--border\`, \`--shadow-lift\`; inside it, above the text, the quote, then the agent chip and pills |`}</Markdown>
+
+The rhythm is the `feed` and `turn` utilities.
+
+## Narrow screens
+
+Below 1024 px the right panel is a shelf under the page. Below 768 px there is no frame and no cards: the page takes the
+screen, and the sidebar is a shelf under it too. A menu, popover, select and dialog become a [bottom sheet](?path=/docs/components-dialogs-bottom-sheet--docs).

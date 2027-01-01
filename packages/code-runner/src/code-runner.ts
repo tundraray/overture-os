@@ -1,20 +1,22 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import type { Logger } from '@overture-os/common';
+
 import {
+  createFrameDecoder,
+  createOutputLimit,
+  encodeFrame,
+  frameLimitOf,
+  parseExecutorMessage,
   type ExecutorMessage,
   type FailReason,
   type HostMessage,
   type ProtocolViolation,
   type RunLimits,
   type ScriptError,
-  createFrameDecoder,
-  createOutputLimit,
-  encodeFrame,
-  frameLimitOf,
-  parseExecutorMessage,
 } from './executor/protocol';
 
 /** The API process kills the executor this long after the run's time limit (Runtime settings). */
@@ -72,10 +74,6 @@ export interface CodeRunner {
 export interface CodeRunnerOptions {
   maxConcurrent: number;
   logger: Logger;
-  /** The executor entry; tests pass a hostile entry run with the same flags (KD-1). */
-  entryPath?: string;
-  /** Directories the executor may read; each must hold no links leading out (spike). */
-  readPaths?: string[];
 }
 
 interface QuickJsPaths {
@@ -86,7 +84,7 @@ interface QuickJsPaths {
 
 /**
  * The executor entry: `executor/executor-main` next to this module, with this module's own extension. The API
- * build emits it as plain `.js` next to the bundle; from source (tests) Node runs the `.ts` itself, because
+ * build emits it as plain `.js` next to the bundle; from source Node runs the `.ts` itself, because
  * the permission model leaves no room for a loader. `executor/` holds everything the executor imports, so it
  * is its only readable directory besides QuickJS.
  */
@@ -97,13 +95,14 @@ const EXECUTOR_ENTRY = fileURLToPath(
   ),
 );
 
-/** The first Node major whose permission model also denies network (ADR-0011); below it TCP and DNS stay open. */
+/** The first Node major whose permission model also denies network; below it TCP and DNS stay open. */
 const NETWORK_BARRIER_NODE_MAJOR = 26;
 
 /** Throws unless `nodeVersion` (`process.versions.node`) keeps the executor's network barrier. */
 function assertNetworkBarrier(nodeVersion: string): void {
   const major = Number(nodeVersion.split('.')[0]);
   if (major >= NETWORK_BARRIER_NODE_MAJOR) return;
+
   throw new Error(
     `Node ${nodeVersion} cannot run the code executor: its permission model leaves network open; Node ${NETWORK_BARRIER_NODE_MAJOR} or later is required`,
   );
@@ -111,23 +110,24 @@ function assertNetworkBarrier(nodeVersion: string): void {
 
 export function createCodeRunner(options: CodeRunnerOptions): CodeRunner {
   assertNetworkBarrier(process.versions.node);
-  const entryPath = options.entryPath ?? EXECUTOR_ENTRY;
   const quickJs = resolveQuickJs();
-  const readPaths = options.readPaths ?? [
-    path.dirname(entryPath),
-    ...quickJs.storeEntries,
-  ];
+
+  // Each directory must hold no links leading out.
+  const readPaths = [path.dirname(EXECUTOR_ENTRY), ...quickJs.storeEntries];
+
   const args = [
     '--permission',
     ...readPaths.map((readPath) => `--allow-fs-read=${readPath}`),
     `--max-old-space-size=${EXECUTOR_MAX_OLD_SPACE_MB}`,
-    entryPath,
+    EXECUTOR_ENTRY,
     quickJs.coreRoot,
     quickJs.variantRoot,
   ];
+
   let active = 0;
+
   options.logger.info('code runner created', {
-    entryPath,
+    entryPath: EXECUTOR_ENTRY,
     readPaths,
     maxConcurrent: options.maxConcurrent,
   });
@@ -139,10 +139,13 @@ export function createCodeRunner(options: CodeRunnerOptions): CodeRunner {
           active,
           maxConcurrent: options.maxConcurrent,
         });
+
         return failed('busy');
       }
       if (request.signal?.aborted) return failed('aborted');
+
       active += 1;
+
       try {
         return await runInProcess(args, request);
       } finally {
@@ -158,13 +161,16 @@ function resolveQuickJs(): QuickJsPaths {
     QUICKJS_CORE,
     realpathSync(fileURLToPath(import.meta.resolve(QUICKJS_CORE))),
   );
+
   const variantRoot = packageRoot(
     QUICKJS_VARIANT,
     realpathSync(fileURLToPath(import.meta.resolve(QUICKJS_VARIANT))),
   );
+
   const ffiTypesRoot = realpathSync(
     path.join(coreRoot, '..', QUICKJS_FFI_TYPES),
   );
+
   return {
     coreRoot,
     variantRoot,
@@ -179,8 +185,10 @@ function resolveQuickJs(): QuickJsPaths {
 function packageRoot(name: string, realFile: string): string {
   const marker = path.join('node_modules', name);
   const at = realFile.lastIndexOf(marker + path.sep);
-  if (at < 0)
+  if (at < 0) {
     throw new Error(`Cannot find the package root of ${name} in ${realFile}`);
+  }
+
   return realFile.slice(0, at + marker.length);
 }
 
@@ -205,10 +213,12 @@ function runInProcess(
   return new Promise((resolve) => {
     const { limits, logger } = request;
     const startedAt = Date.now();
+
     const decoder = createFrameDecoder({
       frameMaxBytes: frameLimitOf(limits),
       totalMaxBytes: limits.runFramesMaxBytes,
     });
+
     const queue: BridgeRequest[] = [];
     const output = createOutput();
     let stderrTail = '';
@@ -223,24 +233,27 @@ function runInProcess(
       if (outcome !== null && closed) resolve(outcome);
     };
 
-    // The one end of a run (Flow 4): stop taking requests, cancel the call in flight, kill the process, record one outcome.
+    // The one end of a run: stop taking requests, cancel the call in flight, kill the process, record one outcome.
     const finish = (
       end: RunOutcome,
       fields: Record<string, unknown> = {},
     ): void => {
       if (outcome !== null) return;
+
       outcome = { ...end, output: output.text() };
       clearTimeout(timer);
       request.signal?.removeEventListener('abort', onAbort);
       queue.length = 0;
       inFlight?.abort();
       if (!closed) child.kill('SIGKILL');
+
       const level =
         end.status === 'failed' &&
         end.reason !== 'exception' &&
         end.reason !== 'syntax'
           ? 'warn'
           : 'info';
+
       logger[level]('code run finished', {
         pid: child.pid,
         status: end.status,
@@ -249,6 +262,7 @@ function runInProcess(
         durationMs: Date.now() - startedAt,
         ...fields,
       });
+
       settle();
     };
 
@@ -257,15 +271,19 @@ function runInProcess(
         pid: child.pid,
         violation,
       });
+
       finish(failed('protocol'), { violation });
     };
 
     const pump = async (): Promise<void> => {
       if (inFlight !== null || outcome !== null) return;
+
       const next = queue.shift();
       if (next === undefined) return;
+
       const controller = new AbortController();
       inFlight = controller;
+
       try {
         const answer = await request.onRequest(next, controller.signal);
         if (outcome !== null) return;
@@ -273,16 +291,19 @@ function runInProcess(
         else reply(next.id, answer);
       } catch (error) {
         if (outcome !== null) return;
+
         logger.error('code run request handler failed', {
           pid: child.pid,
           op: next.op,
           requestId: next.id,
           error,
         });
+
         finish(failed('handler_failed'));
       } finally {
         inFlight = null;
       }
+
       void pump();
     };
 
@@ -294,18 +315,22 @@ function runInProcess(
         answer.kind === 'value'
           ? { op: 'reply', id, ok: true, value: answer.value }
           : { op: 'reply', id, ok: false, error: answer.error };
+
       const frame = encodeFrame(message);
       dataBytes += frame.length;
+
       if (dataBytes > limits.runDataMaxBytes) {
         finish(failed('memory'), { dataBytes });
         return;
       }
+
       logger.debug('code run request answered', {
         pid: child.pid,
         requestId: id,
         kind: answer.kind,
         bytes: frame.length,
       });
+
       child.stdin?.write(frame);
     };
 
@@ -314,10 +339,14 @@ function runInProcess(
         case 'call': {
           const bytes = Buffer.byteLength(JSON.stringify(message.args), 'utf8');
           argsBytes += bytes;
-          if (bytes > limits.callArgsMaxBytes)
+
+          if (bytes > limits.callArgsMaxBytes) {
             return violate('call_args_too_large');
-          if (argsBytes > limits.runArgsMaxBytes)
+          }
+          if (argsBytes > limits.runArgsMaxBytes) {
             return violate('run_args_too_large');
+          }
+
           logger.debug('code run request received', {
             pid: child.pid,
             op: 'call',
@@ -325,6 +354,7 @@ function runInProcess(
             name: message.name,
             argsBytes: bytes,
           });
+
           queue.push(message);
           return void pump();
         }
@@ -335,6 +365,7 @@ function runInProcess(
             requestId: message.id,
             resultId: message.resultId,
           });
+
           queue.push(message);
           return void pump();
         case 'search':
@@ -344,6 +375,7 @@ function runInProcess(
             requestId: message.id,
             query: message.query,
           });
+
           queue.push(message);
           return void pump();
         case 'output':
@@ -359,10 +391,12 @@ function runInProcess(
               pid: child.pid,
               violation: 'result_too_large',
             });
+
             return finish(failed('result_too_large'), {
               violation: 'result_too_large',
             });
           }
+
           return finish({
             status: 'returned',
             value: message.value,
@@ -375,15 +409,21 @@ function runInProcess(
 
     const onStdout = (chunk: Buffer): void => {
       if (outcome !== null) return;
+
       const decoded = decoder.push(chunk);
+
       for (const frame of decoded.frames) {
         if (outcome !== null) return;
+
         const parsed = parseExecutorMessage(frame);
         if ('violation' in parsed) return violate(parsed.violation);
+
         take(parsed.message);
       }
-      if (decoded.violation !== undefined && outcome === null)
+
+      if (decoded.violation !== undefined && outcome === null) {
         violate(decoded.violation);
+      }
     };
 
     const onAbort = (): void => finish(failed('aborted'));
@@ -410,32 +450,40 @@ function runInProcess(
       scriptBytes: Buffer.byteLength(request.script, 'utf8'),
       limits,
     });
+
     request.signal?.addEventListener('abort', onAbort, { once: true });
     child.stdout?.on('data', onStdout);
+
     child.stderr?.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(
         -STDERR_TAIL_BYTES,
       );
     });
+
     // A write to a dead process fails with EPIPE; its end is recorded by `close` below.
     child.stdin?.on('error', (error) =>
       logger.debug('code executor stdin closed', { pid: child.pid, error }),
     );
+
     child.on('error', (error) => {
       logger.error('code executor process error', { pid: child.pid, error });
+
       if (child.pid === undefined) {
         closed = true;
         finish(failed('crashed'));
       }
     });
+
     child.on('close', (exitCode, signal) => {
       closed = true;
+
       logger.info('code executor exited', {
         pid: child.pid,
         exitCode,
         signal,
         durationMs: Date.now() - startedAt,
       });
+
       finish(failed('crashed'), { exitCode, signal, stderr: stderrTail });
       settle();
     });

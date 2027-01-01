@@ -1,25 +1,10 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  cn,
-  fieldErrorText,
-  modelRules,
-  type ModelValues,
-  type ModelsTranslator,
-  AdminForm,
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@overture-os/ui';
-import { useRef } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { toast } from 'sonner';
+
+import { isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   type CatalogModel,
@@ -28,67 +13,57 @@ import {
   type ModelPurpose,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+  CAPTION,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  fieldErrorText,
+  modelRules,
+  type AdminFormApi,
+  type ModelsTranslator,
+  type ModelValues,
+} from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
 import { providerKindText } from '@/features/admin/models/provider-kind';
-import { isApiRequestError } from '@overture-os/client';
+
+import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 import {
+  chatFieldsOf,
   ChatModelFields,
   ChatPrices,
-  EmbeddingPrice,
-  chatFieldsOf,
   createBodyOf,
+  EmbeddingPrice,
   embeddingPriceOf,
   modelValuesOf,
   newModelValues,
   setPurpose,
 } from './model-fields';
-import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 
-/** A new model: chat, and the only provider chosen at once (MP-06). */
+/** A new model: chat, and the only provider chosen at once. */
 const newModel = (providers: readonly ModelProviderView[]): ModelValues =>
   newModelValues(providers.length === 1 ? providers[0].name : null);
 
 /**
- * An edit sends the name and the fields of the model's own purpose that changed; `null` erases a description, a
- * window or an output limit (MK-04). Prices and levels are built in the contract's key order, so their JSON compares them.
+ * An edit sends every field of the model's own purpose; `null` erases a description, a window, an output limit or the
+ * long-request prices.
  */
-function updateBodyOf(
-  model: CatalogModel,
-  values: ModelValues,
-): UpdateCatalogModelBody {
+function updateBodyOf(values: ModelValues): UpdateCatalogModelBody {
   const name = values.name.trim();
-  if (model.purpose === 'embedding')
-    return { name, inputUsdPerMTok: embeddingPriceOf(values) };
-  const next = chatFieldsOf(values);
-  const same = (a: unknown, b: unknown): boolean =>
-    JSON.stringify(a) === JSON.stringify(b);
-  return {
-    name,
-    ...(same(next.prices, model.prices) ? {} : { prices: next.prices }),
-    ...(same(next.longContext, model.longContext)
-      ? {}
-      : { longContext: next.longContext }),
-    ...(same(next.reasoningLevels, model.reasoningLevels)
-      ? {}
-      : { reasoningLevels: next.reasoningLevels }),
-    ...(next.vision === model.vision ? {} : { vision: next.vision }),
-    ...(next.contextWindowTokens === model.contextWindowTokens
-      ? {}
-      : { contextWindowTokens: next.contextWindowTokens }),
-    ...(next.maxOutputTokens === model.maxOutputTokens
-      ? {}
-      : { maxOutputTokens: next.maxOutputTokens }),
-    ...(next.toolCalling === model.toolCalling
-      ? {}
-      : { toolCalling: next.toolCalling }),
-    ...(next.pdfInput === model.pdfInput ? {} : { pdfInput: next.pdfInput }),
-    ...(next.description === model.description
-      ? {}
-      : { description: next.description }),
-  };
+
+  return values.purpose === 'embedding'
+    ? { name, inputUsdPerMTok: embeddingPriceOf(values) }
+    : { name, ...chatFieldsOf(values) };
 }
 
-/** MP-06, adding: provider, purpose, the name at the provider with the id it makes. */
+/** Adding a model: provider, purpose, the name at the provider with the id it makes. */
 function NewModelHead({
   form,
   providers,
@@ -100,10 +75,12 @@ function NewModelHead({
   const tErrors = useTranslations('errors');
   const locale = useLocale();
   const { values } = form;
+
   const chosen = providers.find(
     (provider) => provider.name === values.provider,
   );
-  // AC-13.2: a provider whose kind serves no embedding model is not offered one.
+
+  // a provider whose kind serves no embedding model is not offered one.
   const embeddings = chosen?.servesEmbeddings ?? true;
 
   const choosePurpose = (purpose: ModelPurpose): void => {
@@ -112,11 +89,13 @@ function NewModelHead({
 
   const chooseProvider = (name: string): void => {
     form.set('provider', name);
+
     if (
       providers.find((provider) => provider.name === name)?.servesEmbeddings ===
       false
-    )
+    ) {
       choosePurpose('chat');
+    }
   };
 
   const providerOptions = [...providers]
@@ -128,13 +107,16 @@ function NewModelHead({
         kind: providerKindText(t, provider.kind).label,
       }),
     }));
+
   const purposes: readonly ModelPurpose[] = embeddings
     ? ['chat', 'embedding']
     : ['chat'];
+
   const purposeOptions = purposes.map((purpose) => ({
     value: purpose,
     label: t(`dialog.${purpose}`),
   }));
+
   const modelName = values.modelName.trim();
 
   return (
@@ -143,7 +125,7 @@ function NewModelHead({
         {...form.field('provider')}
         label={t('dialog.provider')}
         value={values.provider}
-        // The MC-7 error text doubles as the prompt of the empty field.
+        // The error text doubles as the prompt of the empty field.
         emptyText={fieldErrorText(tErrors, 'modelProviderRequired')}
         options={providerOptions}
         onChange={chooseProvider}
@@ -245,7 +227,7 @@ type ModelDialogProps = {
   providers: readonly ModelProviderView[];
   /** The saved defaults: a new model of a purpose without one offers "Make default"; unknown — not offered. */
   defaults: ModelDefaults | undefined;
-  /** Re-reads the "Models" section: after a save, and when the model being changed is already gone (KD-1). */
+  /** Re-reads the "Models" section: after a save, and when the model being changed is already gone. */
   reloadAll: () => void;
 };
 
@@ -255,8 +237,8 @@ const DEFAULT_OF: Readonly<Record<ModelPurpose, keyof ModelDefaults>> = {
 };
 
 /**
- * The notice after models were added (MP-06, MK-03): "Make default" when a purpose of them has no default model yet,
- * the chat first; the MP-01 form holds the value, so the action only takes the admin to its field.
+ * The notice after models were added: "Make default" when a purpose of them has no default model yet, the chat first;
+ * the default models form holds the value, so the action only takes the admin to its field.
  */
 export function notifyAdded(
   t: ModelsTranslator,
@@ -270,6 +252,7 @@ export function notifyAdded(
       defaults !== undefined &&
       defaults[DEFAULT_OF[purpose]] === null,
   );
+
   toast.success(
     text,
     unset === undefined
@@ -285,9 +268,9 @@ export function notifyAdded(
 }
 
 /**
- * UXRD MP-06: "Add model" and "Edit" — one dialog form. A taken id is the error of the field
- * "Model name at the provider"; a provider gone meanwhile or one that serves no embeddings is the form's error
- * (`describeAdminError`); a model removed meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
+ * "Add model" and "Edit" — one dialog form. A taken id is the error of the field "Model name at the provider"; a
+ * provider gone meanwhile or one that serves no embeddings is the form's error (`describeAdminError`); a model removed
+ * meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
  */
 export function ModelDialog({
   open,
@@ -308,14 +291,17 @@ export function ModelDialog({
       await adminApi.models.create({ models: [createBodyOf(values)] });
       return;
     }
+
     try {
-      await adminApi.models.update(model.id, updateBodyOf(model, values));
+      await adminApi.models.update(model.id, updateBodyOf(values));
     } catch (error) {
       if (
         isApiRequestError(error) &&
         error.code === AccessErrorCode.MODEL_NOT_FOUND
-      )
+      ) {
         reloadAll();
+      }
+
       throw error;
     }
   };
@@ -323,8 +309,10 @@ export function ModelDialog({
   const saved = (): void => {
     onOpenChange(false);
     reloadAll();
-    if (adding)
+
+    if (adding) {
       notifyAdded(t, t('dialog.added'), [addedPurpose.current], defaults);
+    }
   };
 
   return (

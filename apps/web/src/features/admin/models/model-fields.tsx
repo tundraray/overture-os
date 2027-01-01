@@ -1,23 +1,8 @@
 'use client';
 
-import {
-  cn,
-  Checkbox,
-  Field,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-  parseDecimal,
-  parseGroupedInteger,
-  type ModelValues,
-  type Formatter,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@overture-os/ui';
-import { useId } from 'react';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
+
 import {
   ascendingLevels,
   MODEL_DESCRIPTION_MAX_LENGTH,
@@ -32,15 +17,31 @@ import {
   type PriceField,
   type PriceRates,
 } from '@overture-os/contracts';
+import {
+  AdminTextField,
+  CAPTION,
+  Checkbox,
+  cn,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  parseDecimal,
+  parseGroupedInteger,
+  type AdminFormApi,
+  type Formatter,
+  type ModelValues,
+} from '@overture-os/ui';
 
 /**
- * The fields of a catalogue model and the body they make (model-catalogue MK-04, KD-3): the model dialog draws them,
+ * The fields of a catalogue model and the body they make: the model dialog draws them,
  * and so does a row of the provider's model list, which holds its values in the same `ModelValues`.
  */
 
 type PriceTexts = ModelValues['prices'];
 
-/** MP-06: an embedding model is priced by its input only. */
+/** An embedding model is priced by its input only. */
 const EMBEDDING_PRICES = PRICE_FIELDS.filter(
   (field) => field === 'inputUsdPerMTok',
 );
@@ -55,7 +56,7 @@ const priceText = (format: Formatter, usd: number): string =>
 const reportedPriceText = (format: Formatter, usd: number | null): string =>
   usd === null ? '' : priceText(format, usd);
 
-/** Tokens as the field shows them: digits only, like the long-request threshold (CW-01); `''` — not set. */
+/** Tokens as the field shows them: digits only, like the long-request threshold; `''` — not set. */
 const tokensText = (tokens: number | null): string =>
   tokens === null ? '' : String(tokens);
 
@@ -72,7 +73,7 @@ const chatTextsOf = (fields: ChatFields) => ({
   maxOutputTokens: tokensText(fields.maxOutputTokens),
 });
 
-/** The chat fields of a new model (MK-04): it calls tools, and nothing else is set. */
+/** The chat fields of a new model: it calls tools, and nothing else is set. */
 const NEW_CHAT_FIELDS = chatTextsOf(NEW_CHAT_MODEL_FIELDS);
 
 /**
@@ -93,7 +94,7 @@ export type ModelSource = { id: string; name: string | null } & (
 );
 
 /**
- * The form values of a model of `provider` (MK-03, MK-04): the name at the provider is the id past `{provider}/`,
+ * The form values of a model of `provider`: the name at the provider is the id past `{provider}/`,
  * a missing title is that name, and the other purpose's fields are those of a new model.
  */
 export function modelValuesOf(
@@ -102,10 +103,12 @@ export function modelValuesOf(
   model: ModelSource,
 ): ModelValues {
   const modelName = model.id.slice(provider.length + 1);
+
   const pricesText = (prices: Record<PriceField, number | null>) =>
     priceRecord((field) => reportedPriceText(format, prices[field]));
+
   const base = { provider, modelName, name: model.name ?? modelName };
-  if (model.purpose === 'embedding')
+  if (model.purpose === 'embedding') {
     return {
       ...base,
       purpose: 'embedding',
@@ -117,6 +120,8 @@ export function modelValuesOf(
       dimensions: model.dimensions === null ? '' : String(model.dimensions),
       ...NEW_CHAT_FIELDS,
     };
+  }
+
   return {
     ...base,
     purpose: 'chat',
@@ -133,7 +138,7 @@ export function modelValuesOf(
   };
 }
 
-/** A new model of `provider`: chat, nothing typed yet (MP-06). */
+/** A new model of `provider`: chat, nothing typed yet. */
 export const newModelValues = (provider: string | null): ModelValues => ({
   provider,
   purpose: 'chat',
@@ -145,26 +150,18 @@ export const newModelValues = (provider: string | null): ModelValues => ({
   ...NEW_CHAT_FIELDS,
 });
 
-/** A number the field rule already accepted; a `null` here is a defect of the rule, not of the input. */
-function numberOf(text: string): number {
-  const value = parseDecimal(text);
-  if (value === null)
-    throw new Error(
-      `model form: «${text}» passed the field rule but is not a number`,
-    );
-  return value;
-}
-
 const ratesOf = (prices: PriceTexts): PriceRates =>
-  priceRecord((field) => numberOf(prices[field]));
+  priceRecord((field) => parseDecimal(prices[field]));
 
 /** Tokens the field rule accepted, digits optionally grouped by three. */
 function tokensOf(text: string): number {
   const tokens = parseGroupedInteger(text);
-  if (tokens === null)
+  if (tokens === null) {
     throw new Error(
       `model form: «${text}» passed the field rule but is not a token count`,
     );
+  }
+
   return tokens;
 }
 
@@ -174,7 +171,7 @@ const tokenLimitOf = (text: string): number | null =>
 
 /** A stored embedding model's only price. */
 export const embeddingPriceOf = (values: ModelValues): number =>
-  numberOf(values.prices.inputUsdPerMTok);
+  parseDecimal(values.prices.inputUsdPerMTok);
 
 /**
  * A chat model's fields as the catalogue stores them, in the contract's key order: the prices (`longContext: null`
@@ -202,12 +199,14 @@ export function chatFieldsOf(values: ModelValues) {
 }
 
 /**
- * DC-2: the whole id `{provider}/{name at the provider}` and only the fields of the purpose — the server refuses a
+ * The whole id `{provider}/{name at the provider}` and only the fields of the purpose — the server refuses a
  * field of the other purpose. A field left empty is not sent: its absence means none.
  */
 export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
-  if (values.provider === null)
+  if (values.provider === null) {
     throw new Error('model form: no provider passed the field rule');
+  }
+
   const id = `${values.provider}/${values.modelName.trim()}`;
   const name = values.name.trim();
   if (values.purpose === 'embedding') {
@@ -216,11 +215,13 @@ export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
       name,
       purpose: 'embedding',
       inputUsdPerMTok: embeddingPriceOf(values),
-      dimensions: numberOf(values.dimensions),
+      dimensions: parseDecimal(values.dimensions),
     };
   }
+
   const { contextWindowTokens, maxOutputTokens, description, ...always } =
     chatFieldsOf(values);
+
   return {
     id,
     name,
@@ -295,8 +296,8 @@ const PURPOSE_ERROR_KEYS = [
 ];
 
 /**
- * MP-06: a purpose change takes away the other purpose's fields with what was typed in them; a chat model starts as
- * a new one (MK-04).
+ * A purpose change takes away the other purpose's fields with what was typed in them; a chat model starts as
+ * a new one.
  */
 export function setPurpose(
   form: AdminFormApi<ModelValues>,
@@ -349,6 +350,7 @@ export function LongContextPrices({
       'longContext',
       on ? { aboveInputTokens: '', prices: NO_PRICES } : null,
     );
+
     if (!on) LONG_ERROR_KEYS.forEach(form.clearError);
   };
 
@@ -408,7 +410,7 @@ export function EmbeddingPrice({ form }: { form: AdminFormApi<ModelValues> }) {
   );
 }
 
-/** MK-04: a chat model's capabilities, each a checkbox with its hint (MC-4). */
+/** A chat model's capabilities, each a checkbox with its hint. */
 type CapabilityMark = 'toolCalling' | 'vision' | 'pdfInput';
 
 function CapabilityField({
@@ -449,9 +451,8 @@ function CapabilityField({
 }
 
 /**
- * MK-04, item 3: the six levels as checkbox pills in two rows, ascending; each the depth word and the platform's name
- * of the level in Mono, so the administrator matches it with the provider's page. None ticked — the model does not
- * reason.
+ * The six levels as checkbox pills in two rows, ascending; each the depth word and the platform's name of the level in
+ * Mono, so the administrator matches it with the provider's page. None ticked — the model does not reason.
  */
 function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
@@ -459,12 +460,15 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   const legendId = useId();
   const hintId = useId();
   const chosen = new Set(form.values.reasoningLevels);
+
   const toggle = (level: ModelReasoningLevel, on: boolean): void => {
     const next = new Set(chosen);
     if (on) next.add(level);
     else next.delete(level);
+
     form.set('reasoningLevels', ascendingLevels([...next]));
   };
+
   return (
     <FieldSet className="gap-2" aria-describedby={hintId}>
       <FieldLegend
@@ -506,7 +510,7 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   );
 }
 
-/** MK-04: a chat model's fields after its name — description, capabilities, levels, window and output limit. */
+/** A chat model's fields after its name — description, capabilities, levels, window and output limit. */
 export function ChatModelFields({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
   const { values } = form;

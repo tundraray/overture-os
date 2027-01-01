@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
+
 import { databaseUrl } from '../../src/testing';
 
 /** Runs `use` on a dedicated connection to `url`, closed afterwards. */
@@ -9,6 +10,7 @@ export async function withDatabase<T>(
 ): Promise<T> {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
+
   try {
     return await use(client);
   } finally {
@@ -26,9 +28,11 @@ export class ScratchDatabases {
   /** A new empty database; returns its URL. */
   async create(): Promise<string> {
     const name = `e2e_db_${randomBytes(6).toString('hex')}`;
+
     await withDatabase(databaseUrl(), (client) =>
       client.query(`CREATE DATABASE "${name}"`),
     );
+
     this.names.push(name);
     const url = new URL(databaseUrl());
     url.pathname = `/${name}`;
@@ -38,6 +42,7 @@ export class ScratchDatabases {
   /** Drops every database this instance created. */
   async dropAll(): Promise<void> {
     const names = this.names.splice(0);
+
     await withDatabase(databaseUrl(), async (client) => {
       for (const name of names) {
         // FORCE: a connection of a failed row may still be closing.

@@ -1,16 +1,23 @@
 'use client';
-import { useTranslations } from 'use-intl';
+
 import { DownloadIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type { PanelTab } from '@overture-os/client';
 import type { ThreadFile } from '@overture-os/contracts';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFileDownload } from './open-file';
-import { FileName } from '../../conversation-file';
-import { Button } from '../../button';
-import { useFileLine } from '../../conversation-files';
-import { TabClosed, TabLoading } from '../../tab-state';
-import { useResource } from '../../use-resource';
+
+import {
+  Button,
+  FileName,
+  TabClosed,
+  TabLoading,
+  useFileLine,
+} from '../../elements';
+import { useResource } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
 import { FileView } from './file-view';
+import { useFileDownload } from './open-file';
 
 type FileTabParams = Extract<PanelTab, { kind: 'file' }>;
 
@@ -33,6 +40,7 @@ export function FileTab({
   const download = useFileDownload();
   const t = useTranslations('chat.files');
   const lineOf = useFileLine();
+
   const { status, data } = useResource<FilePreview | null>(
     async () => {
       const { files } = await apiClient.listThreadFiles(threadId);
@@ -40,14 +48,17 @@ export function FileTab({
       if (file === undefined) return null;
       if (file.kind === 'image') return { file, text: null };
       if (file.kind !== 'text') return null;
+
       return { file, text: await apiClient.readFileText(fileId) };
     },
     `${threadId}:${fileId}`,
     'files',
   );
+
   const failure = <TabClosed text={t('openFailed')} onClose={onClose} />;
   if (status === 'error' || data === null) return failure;
   if (data === undefined) return <TabLoading label={t('tab.opening')} />;
+
   const { file, text } = data;
   return (
     <FileView

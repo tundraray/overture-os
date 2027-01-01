@@ -1,20 +1,23 @@
 import { parseArgs } from 'node:util';
+
 import {
   McpErrorCode,
   type RegisterMcpServerBody,
 } from '@overture-os/contracts';
 // A devDependency in `src` on purpose: this is a developer tool, never run in the production image.
 import { FIXTURE_SHARED_TOKEN } from '@overture-os/mcp-fixture';
+
+import { createAppLogger } from '../logging/app-logger';
+
 import {
   DEFAULT_API,
   failure,
-  readPassword,
   SEED_MCP_SERVERS,
   signIn,
   stepFailed,
   type AdminSession,
 } from './admin-cli-client';
-import { createAppLogger } from '../logging/app-logger';
+import { readPassword } from './read-password';
 
 const logger = createAppLogger(process.env);
 
@@ -37,13 +40,16 @@ function readArguments(): Arguments {
     // Collected rather than rejected by parseArgs: its error message would echo a password typed here.
     allowPositionals: true,
   });
+
   if (positionals.length > 0) {
     throw new Error(
       'Positional arguments are not accepted; the password is read from standard input',
     );
   }
+
   const { login, api, fixture } = values;
   if (!login) throw new Error('--login is required');
+
   return { login, api, fixture };
 }
 
@@ -67,6 +73,7 @@ async function redirectOf(step: string, response: Response): Promise<URL> {
   if (response.status !== 302 || location === null) {
     throw await failure(step, response);
   }
+
   return new URL(location);
 }
 
@@ -80,9 +87,12 @@ async function register(
     '/api/admin/mcp-servers',
     server,
   );
+
   if (answer.status === 201) return true;
-  if (answer.error?.errorCode === McpErrorCode.MCP_SERVER_NAME_TAKEN)
+  if (answer.error?.errorCode === McpErrorCode.MCP_SERVER_NAME_TAKEN) {
     return false;
+  }
+
   throw stepFailed(`Registering ${server.name}`, answer);
 }
 
@@ -104,20 +114,24 @@ async function connectAdminAccount(
       redirect: 'manual',
     }),
   );
+
   const callback = await redirectOf(
     'Fixture authorization',
     await fetch(authorization, { redirect: 'manual' }),
   );
+
   // The session cookie goes only to the API: an authorization server that returns elsewhere fails the run.
   if (callback.origin !== new URL(api).origin) {
     throw new Error(
       `Fixture authorization returned to ${callback.origin}, not to the API`,
     );
   }
+
   const landing = await redirectOf(
     'OAuth return',
     await fetch(callback, { headers: { cookie }, redirect: 'manual' }),
   );
+
   if (landing.searchParams.get('connected') !== '1') {
     const error = landing.searchParams.get('error') ?? 'no connected=1';
     throw new Error(`Connecting the account on ${server} failed: ${error}`);
@@ -125,21 +139,23 @@ async function connectAdminAccount(
 }
 
 /**
- * Entry of `pnpm --filter api seed:mcp` (design-mcp-connect.md KD-7, UC-5; run from `dist`): a client of
- * the running API that registers the fixture servers in the developer's registry as the administrator
- * and connects his account on `backoffice`. Needs the fixture process (`pnpm --filter
+ * Entry of `pnpm --filter api seed:mcp` (run from `dist`): a client of the running API that registers the fixture
+ * servers in the developer's registry as the administrator and connects his account on `backoffice`. Needs the fixture
+ * process (`pnpm --filter
  * @overture-os/mcp-fixture start`).
  */
 async function main(): Promise<void> {
   const { login, api, fixture } = readArguments();
   const password = await readPassword();
   const session = await signIn(api, login, password);
+
   for (const server of fixtureServers(fixture)) {
     const startedAt = Date.now();
     const created = await register(session, server);
     if (created && server.mode === 'oauth') {
       await connectAdminAccount(api, session.cookie, server.name);
     }
+
     logger.info(
       created ? 'MCP server seeded' : 'MCP server skipped: name taken',
       {

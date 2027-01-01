@@ -2,9 +2,10 @@
 
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
+
 import { useShellServices } from './shell-services';
 
-/** `unknown` until `GET /api/auth/me` answers; `denied` also after a 403 `ADMIN_REQUIRED` (KD-2). */
+/** `unknown` until `GET /api/auth/me` answers; `denied` also after a 403 `ADMIN_REQUIRED`. */
 export type AdminRight = 'unknown' | 'admin' | 'denied';
 
 /** The administrator right from the shell's one `CurrentUser`, the value the user menu reads too. */
@@ -17,5 +18,6 @@ export function useAdminRight(): AdminRight {
   }, [currentUser]);
 
   if (user === null) return 'unknown';
+
   return user.isAdmin ? 'admin' : 'denied';
 }

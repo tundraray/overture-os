@@ -1,12 +1,16 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import { READ_FILE_TOOL, SAVE_FILE_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
-import { z } from 'zod';
 
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import type { ConversationFiles } from '../../files/conversation-files';
-import { FileNameSchema } from '../../files/file-rules';
-import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
+import {
+  FILE_NOT_FOUND,
+  FILE_NOT_TEXT,
+  FileNameSchema,
+  type ConversationFiles,
+} from '../../files';
+import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type {
   InCommitAgentTool,
   OutsideAgentTool,
@@ -20,6 +24,7 @@ const ReadFileArgsSchema = z.object({
     .describe('The id of the file, as the line about it names it.'),
   ...PageArgsShape,
 });
+
 type ReadFileArgs = z.infer<typeof ReadFileArgsSchema>;
 
 const SaveFileArgsSchema = z.object({
@@ -28,6 +33,7 @@ const SaveFileArgsSchema = z.object({
   ),
   content: z.string().describe('The whole text of the file.'),
 });
+
 type SaveFileArgs = z.infer<typeof SaveFileArgsSchema>;
 
 const READ_DESCRIPTION =
@@ -54,9 +60,9 @@ export interface FileToolsDeps {
 }
 
 /**
- * `read_file` and `save_file` (conversation-files KD-5): every agent's own tools. The caller's agent and owner come
- * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one (KD-2). The log names the
- * file by id, name and size, never its text, a page or `content` (NFR-01).
+ * `read_file` and `save_file`: every agent's own tools. The caller's agent and owner come
+ * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one. The log names the
+ * file by id, name and size, never its text, a page or `content`.
  */
 export function createFileTools(
   deps: FileToolsDeps,
@@ -71,11 +77,13 @@ export function createFileTools(
     mode: 'outside',
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
+
       const found = await files.agentText(
         await files.ofAgent(caller.agentId),
         caller.ownerId,
         args.fileId,
       );
+
       const logged = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -84,6 +92,7 @@ export function createFileTools(
         fileId: args.fileId,
         offset: args.offset,
       };
+
       if (found.kind !== 'text') {
         logger.info('file read', {
           ...logged,
@@ -91,11 +100,14 @@ export function createFileTools(
           kind: found.kind === 'not_text' ? found.file.kind : null,
           durationMs: Date.now() - startedAt,
         });
+
         return toolError(
           found.kind === 'not_found' ? FILE_NOT_FOUND : FILE_NOT_TEXT,
         );
       }
+
       const page = await readPage(settingsRows, found.text, args);
+
       logger.info('file read', {
         ...logged,
         found: true,
@@ -106,6 +118,7 @@ export function createFileTools(
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
+
       return pageAnswer(page, args.offset);
     },
   };
@@ -124,6 +137,7 @@ export function createFileTools(
         name: args.name,
         content: args.content,
       });
+
       const logged = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -131,21 +145,26 @@ export function createFileTools(
         callId,
         name: args.name,
       };
+
       if (written.kind === 'too_large') {
         logger.info('file not saved: larger than the limit', {
           ...logged,
           size: Buffer.byteLength(args.content, 'utf8'),
           limitMb: written.limitMb,
         });
+
         return toolError(`file is larger than ${written.limitMb} MB`);
       }
+
       const { file } = written;
+
       logger.info('file saved', {
         ...logged,
         fileId: file.id,
         mediaType: file.mediaType,
         size: file.size,
       });
+
       return {
         kind: 'done',
         outcome: 'success',

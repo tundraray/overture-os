@@ -1,32 +1,44 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { Textarea } from '../../textarea';
+import { LoaderCircle } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'use-intl';
+
+import { describeApiError } from '@overture-os/client';
+import {
+  ScriptSchema,
+  SKILL_SCRIPTS_MAX,
+  type Script,
+  type SkillScript,
+} from '@overture-os/contracts';
+
 import {
   AdminRadioField,
   AdminSelectField,
   AdminTextField,
-} from '../../admin-form';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { describeLibraryError, type LibraryErrorText } from './library-errors';
+  Button,
+  CAPTION,
+  ConfirmDialog,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormError,
+  Textarea,
+} from '../../elements';
+import { cn, useLogger } from '../../lib';
+
 import { schemaText } from './agent-script-change';
-import { asScript, ScriptView } from './script-view';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import {
-  SKILL_SCRIPTS_MAX,
-  ScriptSchema,
-  type Script,
-  type SkillScript,
-} from '@overture-os/contracts';
-import { describeApiError } from '@overture-os/client';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { useLogger } from '../../app-platform';
+import { describeLibraryError, type LibraryErrorText } from './library-errors';
 import { scriptSchemaReason } from './script-schema-reason';
+import { asScript, ScriptView } from './script-view';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
 const TYPED_FIELDS = [
@@ -36,6 +48,7 @@ const TYPED_FIELDS = [
   'inputFields',
   'outputFields',
 ] as const;
+
 type TypedField = (typeof TYPED_FIELDS)[number];
 type SchemaField = Extract<TypedField, 'inputFields' | 'outputFields'>;
 type FieldErrors = Partial<Record<TypedField, string>>;
@@ -46,6 +59,7 @@ function parseSchema(
   optional: boolean,
 ): { value: unknown } | null {
   if (optional && text.trim() === '') return { value: null };
+
   try {
     return { value: JSON.parse(text) as unknown };
   } catch {
@@ -54,7 +68,7 @@ function parseSchema(
   }
 }
 
-/** A multiline Mono field of the script form: code and the two schemas (agent-script.md, parts 9 and 12). */
+/** A multiline Mono field of the script form: code and the two schemas. */
 function MonoArea({
   id,
   label,
@@ -76,6 +90,7 @@ function MonoArea({
   const describedBy = [hint === undefined ? null : `${id}-hint`, `${id}-error`]
     .filter((part) => part !== null)
     .join(' ');
+
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <FieldLabel htmlFor={id} className="text-ui text-foreground font-medium">
@@ -134,9 +149,9 @@ type ScriptFormProps = {
 };
 
 /**
- * The edit variant (agent-script.md): the fields are checked by `ScriptSchema` before the request; a refusal keeps them.
- * In a skill it sits inside the skill editor's form, so it is a group, not a nested form: Enter in a line field
- * and "Done" finish the script instead of saving the skill.
+ * The edit variant: the fields are checked by `ScriptSchema` before the request; a refusal keeps them. In a skill it
+ * sits inside the skill editor's form, so it is a group, not a nested form: Enter in a line field and "Done" finish the
+ * script instead of saving the skill.
  */
 function ScriptForm({
   initial,
@@ -156,11 +171,13 @@ function ScriptForm({
   const inSkill = subagents === null;
   const formRef = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState(initial);
+
   const [schemas, setSchemas] = useState<Record<SchemaField, string>>({
     inputFields: schemaText(initial.inputFields),
     outputFields:
       initial.outputFields === null ? '' : schemaText(initial.outputFields),
   });
+
   const [errors, setErrors] = useState<FieldErrors>({});
   const [refusal, setRefusal] = useState<LibraryErrorText | null>(null);
   const [saving, setSaving] = useState(false);
@@ -168,6 +185,7 @@ function ScriptForm({
   useEffect(() => {
     formRef.current?.querySelector('input')?.focus();
   }, []);
+
   useEffect(() => {
     formRef.current
       ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -176,6 +194,7 @@ function ScriptForm({
 
   const set = <Key extends keyof Script>(key: Key, value: Script[Key]) =>
     setValues((current) => ({ ...current, [key]: value }));
+
   const fieldError = (key: TypedField) => errors[key];
 
   const schemaError = (field: SchemaField, reason: string): string =>
@@ -186,37 +205,52 @@ function ScriptForm({
     const found: FieldErrors = {};
     const input = parseSchema(schemas.inputFields, false);
     const output = parseSchema(schemas.outputFields, true);
-    if (input === null)
+    if (input === null) {
       found.inputFields = schemaError('inputFields', t('errors.notJson'));
-    if (output === null)
+    }
+    if (output === null) {
       found.outputFields = schemaError('outputFields', t('errors.notJson'));
+    }
+
     const parsed = ScriptSchema.safeParse({
       ...values,
       inputFields: input === null ? [] : input.value,
       outputFields: output === null ? null : output.value,
     });
+
     const issues = parsed.error?.issues ?? [];
+
     for (const issue of issues) {
       const key = TYPED_FIELDS.find((field) => field === issue.path[0]);
-      if (key !== undefined && key !== 'inputFields' && key !== 'outputFields')
+      if (
+        key !== undefined &&
+        key !== 'inputFields' &&
+        key !== 'outputFields'
+      ) {
         found[key] ??= t(`errors.${key}`);
+      }
     }
+
     for (const [key, parsedSchema] of [
       ['inputFields', input],
       ['outputFields', output],
     ] as const) {
       const fieldIssues = issues.filter((issue) => issue.path[0] === key);
-      if (fieldIssues.length > 0)
+      if (fieldIssues.length > 0) {
         found[key] ??= schemaError(
           key,
           scriptSchemaReason(tLibrary, fieldIssues, parsedSchema?.value),
         );
+      }
     }
+
     const name = values.name.toLowerCase();
-    if (otherNames.some((other) => other.toLowerCase() === name))
+    if (otherNames.some((other) => other.toLowerCase() === name)) {
       found.name ??= inSkill
         ? tSkill('scriptNameTaken')
         : t('errors.nameTaken');
+    }
+
     return parsed.success && Object.keys(found).length === 0
       ? { script: parsed.data }
       : { errors: found };
@@ -224,14 +258,17 @@ function ScriptForm({
 
   async function submit() {
     if (saving) return;
+
     setRefusal(null);
     const checked = check();
     if ('errors' in checked) {
       setErrors(checked.errors);
       return;
     }
+
     setErrors({});
     setSaving(true);
+
     try {
       await onSave(checked.script);
     } catch (error) {
@@ -243,7 +280,9 @@ function ScriptForm({
 
   async function reread() {
     if (onReread === undefined) return;
+
     setSaving(true);
+
     try {
       await onReread();
     } catch (error) {
@@ -254,8 +293,10 @@ function ScriptForm({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement))
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) {
       return;
+    }
+
     event.preventDefault();
     void submit();
   };
@@ -391,12 +432,12 @@ function ScriptForm({
 
 export type AgentScriptsProps = {
   scripts: readonly Script[];
-  /** For whoever edits the agent; absent — the section is read-only (AC-24.2). */
+  /** For whoever edits the agent; absent — the section is read-only. */
   edit?: {
     subagents: readonly string[];
     /** Saves the whole list by the record's `PUT`. */
     onSave: (scripts: Script[]) => Promise<void>;
-    /** Reads the record again after a version conflict (MC-15 "Reload"). */
+    /** Reads the record again after a version conflict ("Reload"). */
     onReread: () => Promise<void>;
     /** A script's form opened or closed. */
     onFormOpen: (open: boolean) => void;
@@ -421,20 +462,97 @@ function useScriptEditing(
   return [editing, setEditing] as const;
 }
 
+/** The scripts of an agent or a skill, the open form in place of the edited one or after the last. */
+function ScriptRows({
+  scripts,
+  inSkill,
+  editing,
+  form,
+  saved,
+  actions,
+}: {
+  scripts: readonly Script[];
+  inSkill: boolean;
+  editing: Editing;
+  form: (at: number | 'new', initial: Script) => ReactNode;
+  /** The script just saved, whose row says so. */
+  saved: string | null;
+  /** Absent for a reader. */
+  actions:
+    | { onEdit: (index: number) => void; onDelete: (index: number) => void }
+    | undefined;
+}) {
+  const t = useTranslations('library.scripts');
+  const tCommon = useTranslations('common');
+  return (
+    <div className="divide-border flex flex-col divide-y">
+      {scripts.map((script, index) => (
+        <div key={script.name}>
+          {editing === index ? (
+            form(index, script)
+          ) : (
+            <ScriptView
+              script={script}
+              inSkill={inSkill}
+              actions={
+                actions !== undefined && (
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-script-edit={script.name}
+                      aria-label={t('editNamed', { name: script.name })}
+                      disabled={editing !== null}
+                      onClick={() => actions.onEdit(index)}
+                    >
+                      {t('edit')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('deleteNamed', { name: script.name })}
+                      disabled={editing !== null}
+                      onClick={() => actions.onDelete(index)}
+                    >
+                      {t('delete')}
+                    </Button>
+                  </div>
+                )
+              }
+            />
+          )}
+          {saved === script.name && editing !== index && (
+            <p
+              role="status"
+              className={cn(CAPTION, 'text-muted-foreground pb-2')}
+            >
+              {tCommon('saved')}
+            </p>
+          )}
+        </div>
+      ))}
+      {editing === 'new' && form('new', BLANK)}
+    </div>
+  );
+}
+
 /**
- * SC-01 "Scripts · {n}" (self-learning UXRD): each script in its on-a-card variant; whoever edits the agent changes,
- * adds and deletes them in place (SC-02), each change a new version of the record (KD-5).
+ * "Scripts · {n}": each script in its on-a-card variant; whoever edits the agent changes, adds and deletes them in
+ * place, each change a new version of the record.
  */
 export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const t = useTranslations('library.scripts');
-  const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const sectionRef = useRef<HTMLElement>(null);
+
   const [editing, setEditing] = useScriptEditing(
     scripts.length,
     edit?.onFormOpen,
   );
+
   const [deleting, setDeleting] = useState<number | null>(null);
   /** The last delete was refused for a version conflict: closing the dialog re-reads the record. */
   const deleteConflict = useRef(false);
@@ -442,9 +560,11 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
 
   useEffect(() => {
     if (saved === null) return;
+
     sectionRef.current
       ?.querySelector<HTMLElement>(`[data-script-edit="${saved}"]`)
       ?.focus();
+
     const timer = setTimeout(() => setSaved(null), 4000);
     return () => clearTimeout(timer);
   }, [saved]);
@@ -462,6 +582,7 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
         ? [...scripts, script]
         : scripts.map((current, index) => (index === at ? script : current)),
     );
+
     setEditing(null);
     setSaved(script.name);
   }
@@ -490,53 +611,18 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
       {scripts.length === 0 && (
         <p className="text-muted-foreground text-body">{t('empty')}</p>
       )}
-      <div className="divide-border flex flex-col divide-y">
-        {scripts.map((script, index) =>
-          editing === index ? (
-            <div key={script.name}>{form(index, script)}</div>
-          ) : (
-            <div key={script.name}>
-              <ScriptView
-                script={script}
-                actions={
-                  edit !== undefined && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-script-edit={script.name}
-                        aria-label={t('editNamed', { name: script.name })}
-                        disabled={editing !== null}
-                        onClick={() => setEditing(index)}
-                      >
-                        {t('edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t('deleteNamed', { name: script.name })}
-                        disabled={editing !== null}
-                        onClick={() => askDelete(index)}
-                      >
-                        {t('delete')}
-                      </Button>
-                    </div>
-                  )
-                }
-              />
-              {saved === script.name && (
-                <p
-                  role="status"
-                  className={cn(CAPTION, 'text-muted-foreground pb-2')}
-                >
-                  {tCommon('saved')}
-                </p>
-              )}
-            </div>
-          ),
-        )}
-        {editing === 'new' && form('new', BLANK)}
-      </div>
+      <ScriptRows
+        scripts={scripts}
+        inSkill={false}
+        editing={editing}
+        form={form}
+        saved={saved}
+        actions={
+          edit === undefined
+            ? undefined
+            : { onEdit: setEditing, onDelete: askDelete }
+        }
+      />
       {edit !== undefined && editing === null && (
         <Button
           variant="outline"
@@ -552,9 +638,12 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
           open={deleting !== null}
           onOpenChange={(open) => {
             if (open) return;
+
             askDelete(null);
             if (!deleteConflict.current) return;
+
             deleteConflict.current = false;
+
             edit.onReread().catch((error: unknown) => {
               logger.warn(
                 'library: record reread failed',
@@ -574,6 +663,7 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
             const refusal = describeLibraryError(tErrors, cause, {
               where: 'script',
             });
+
             deleteConflict.current = refusal.place.at === 'conflict';
             return <FormError>{refusal.text}</FormError>;
           }}
@@ -600,8 +690,8 @@ const asSkillScript = ({
 });
 
 /**
- * SE-05 "Scripts · {n}" (plugins UXRD; agent-script.md, the in-a-skill variant): "Done" and "Delete" change only the
- * skill's unsaved form, without a confirmation; the version is created by the editor's save panel (KD-5).
+ * "Scripts · {n}" of a skill: "Done" and "Delete" change only the skill's unsaved form, without a confirmation; the
+ * version is created by the editor's save panel.
  */
 export function SkillScripts({
   scripts,
@@ -624,6 +714,7 @@ export function SkillScripts({
 
   useEffect(() => {
     if (done === null) return;
+
     sectionRef.current
       ?.querySelector<HTMLElement>(`[data-script-edit="${done}"]`)
       ?.focus();
@@ -631,11 +722,13 @@ export function SkillScripts({
 
   const finish = (at: Editing, script: Script): Promise<void> => {
     const next = asSkillScript(script);
+
     onChange(
       at === 'new'
         ? [...scripts, next]
         : scripts.map((current, index) => (index === at ? next : current)),
     );
+
     setEditing(null);
     setDone(next.name);
     return Promise.resolve();
@@ -691,47 +784,18 @@ export function SkillScripts({
           {tSkill('scriptsEmpty')}
         </p>
       )}
-      <div className="divide-border flex flex-col divide-y">
-        {scripts.map((script, index) =>
-          editing === index ? (
-            <div key={script.name}>{form(index, asScript(script))}</div>
-          ) : (
-            <ScriptView
-              key={script.name}
-              script={asScript(script)}
-              inSkill
-              actions={
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-script-edit={script.name}
-                    aria-label={t('editNamed', { name: script.name })}
-                    disabled={editing !== null}
-                    onClick={() => setEditing(index)}
-                  >
-                    {t('edit')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('deleteNamed', { name: script.name })}
-                    disabled={editing !== null}
-                    onClick={() =>
-                      onChange(scripts.filter((_, other) => other !== index))
-                    }
-                  >
-                    {t('delete')}
-                  </Button>
-                </div>
-              }
-            />
-          ),
-        )}
-        {editing === 'new' && form('new', BLANK)}
-      </div>
+      <ScriptRows
+        scripts={scripts.map(asScript)}
+        inSkill
+        editing={editing}
+        form={form}
+        saved={null}
+        actions={{
+          onEdit: setEditing,
+          onDelete: (index) =>
+            onChange(scripts.filter((_, other) => other !== index)),
+        }}
+      />
     </section>
   );
 }

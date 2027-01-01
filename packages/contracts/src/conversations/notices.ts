@@ -1,15 +1,17 @@
 import { z } from 'zod';
 
 /**
- * Why the chat did not accept a message sent without the user at the screen, a delayed one or a schedule's: a chosen
+ * Why the chat did not accept a message sent without the user at the screen, a delayed one or a task's: a chosen
  * record is not available to the user, the conversation is missing or does not accept messages, a new conversation
- * could not start because of its model or the model's provider, or any other refusal of the send.
+ * could not start because of its model or the model's provider, or any other refusal of the send. `interrupted` — the
+ * message waited in the queue of a conversation with a CLI when the user stopped it.
  */
 export const SendRefusalSchema = z.enum([
   'agent_unavailable',
   'conversation_closed',
   'model_unavailable',
   'not_accepted',
+  'interrupted',
 ]);
 export type SendRefusal = z.infer<typeof SendRefusalSchema>;
 
@@ -19,11 +21,11 @@ export type SendRefusal = z.infer<typeof SendRefusalSchema>;
  * `path` replaces the previous one. The other fields are the data its texts are built from.
  */
 export const NoticeSchema = z.discriminatedUnion('kind', [
-  /** A schedule's message was not accepted at its term. */
+  /** The message of a task or of an activity was not accepted at its time. */
   z.object({
-    kind: z.literal('schedule_refused'),
+    kind: z.literal('task_refused'),
     path: z.string(),
-    /** The schedule's name. */
+    /** The title of the task or the activity. */
     name: z.string(),
     refusal: SendRefusalSchema,
   }),
@@ -33,10 +35,10 @@ export const NoticeSchema = z.discriminatedUnion('kind', [
     path: z.string(),
     server: z.string(),
     event: z.enum(['ending', 'ended']),
-    /** Schedules that may use the server, at most three, the nearest term first; the sender has cut long names. */
-    schedules: z.array(z.string()),
-    /** How many more schedules may use the server. */
-    moreSchedules: z.number().int().nonnegative(),
+    /** Tasks that may use the server, at most three, the nearest run first; the sender has cut long titles. */
+    tasks: z.array(z.string()),
+    /** How many more tasks may use the server. */
+    moreTasks: z.number().int().nonnegative(),
   }),
 ]);
 export type Notice = z.infer<typeof NoticeSchema>;

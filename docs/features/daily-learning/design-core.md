@@ -595,12 +595,12 @@ sequenceDiagram
 **Маршруты администратора** — под `@AdminOnly()`. Сотруднику без права администратора каждый отвечает 403 `ADMIN_REQUIRED` и ничего не меняет (AC-01.4, AC-06.3).
 
 - **`GET /admin/self-learning/settings`** — значение ключа `self_learning_settings` и время прошлого разбора. Возвращает `SelfLearningSettings`.
-- **`PUT /admin/self-learning/settings`** — сохраняет три поля ключа одной формой и пишет `admin_change` с «было» и «стало». Возвращает `SelfLearningSettings` после записи. Тело вне схемы, в том числе с `lastReviewStartedAt`, — 400 `VALIDATION_FAILED`, и ничего не меняется.
+- **`PUT /admin/self-learning/settings`** — сохраняет оба поля ключа одной формой и пишет `admin_change` с «было» и «стало». Возвращает `SelfLearningSettings` после записи. Тело вне схемы, в том числе с `lastReviewStartedAt`, — 400 `VALIDATION_FAILED`, и ничего не меняется.
 - **`POST /admin/self-learning/review`** — без тела. Запускает ночной разбор сразу, при любом положении переключателя (KD-3). После коммита захвата возвращает 200 с `startedAt` — новой отметкой. Пишет аудит `nightly_review_started`: `actor` — администратор, `objectType` — `nightly_review_state`, `after` — `startedAt`, `outcome` — `ok`.
 
 **`SelfLearningSettings`**
 
-- `memoryIndexTokens`, `trainingCapUsd` — без изменений ([design-memory.md, Runtime settings](../self-learning/design-memory.md#contract-definitions)).
+- `memoryIndexTokens` — без изменений ([design-memory.md, Runtime settings](../self-learning/design-memory.md#contract-definitions)).
 - `nightlyReview` — включён ли ночной разбор; в теле `PUT` обязателен.
 - `lastReviewStartedAt` — время начала прошлого разбора в ISO 8601 или `null`, если разбора ещё не было; только в ответе.
 - `updatedAt` — время последнего сохранения администратором или `null`, пока стоят значения по умолчанию.
@@ -658,3 +658,4 @@ sequenceDiagram
 | 1.5 | 2026-12-06 | Решение владельца: пару личной записи получает только её владелец, адресаты — нет (KD-6) |
 | 1.6 | 2026-12-24 | По `append-only-history`: системный текст разбора — промпт и постоянные правила, память — раздел `memory` |
 | 1.7 | 2026-12-29 | По коду: разбор не берёт запуски из проекта, не видного владельцу запуска |
+| 1.8 | 2027-01-01 | По коду: ключ настроек хранит `memoryIndexTokens` и `nightlyReview` (Contract Definitions) |

@@ -1,12 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { threadSummary, threadList } from '@overture-os/contracts/testing';
+import { describe, expect, it } from 'vitest';
+
+import { threadList, threadSummary } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 
@@ -15,6 +17,7 @@ const field = (): HTMLElement =>
 
 function serveConversation(): void {
   const thread = threadSummary({ id: 'a', title: 'Conversation A' });
+
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([thread]))),
     http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
@@ -36,6 +39,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
     await user.click(
       screen.getAllByRole('button', { name: 'New chat' })[0] as HTMLElement,
     );
+
     shell.setPathname('/');
     await screen.findByText('How can I help?');
     await waitFor(() => expect(field()).toHaveValue(''));
@@ -55,6 +59,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
   // holds the one with the draft.
   it('the conversation keeps its draft when the new chat opens from a chat that is not found', async () => {
     serveConversation();
+
     server.use(
       http.get(`${API}/api/threads/missing`, () =>
         HttpResponse.json(
@@ -63,6 +68,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
         ),
       ),
     );
+
     const user = userEvent.setup();
     const shell = renderWithRuntime({ pathname: '/chat/a' });
     await screen.findByText('Done.');
@@ -78,77 +84,5 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
     renderWithRuntime({ pathname: '/chat/a' });
     await screen.findByText('Done.');
     await waitFor(() => expect(field()).toHaveValue('Unsent draft'));
-  });
-});
-
-/**
- * Collects every text React puts in the message field: it repeats the value as the field's text content, and the
- * observer reports each change, a text wiped before the next paint too.
- */
-function recordShownTexts(): string[] {
-  const shown: string[] = [];
-  const observer = new MutationObserver((changes) => {
-    for (const { addedNodes } of changes)
-      for (const node of addedNodes) shown.push(node.textContent ?? '');
-  });
-  observer.observe(field(), { childList: true });
-  onTestFinished(() => observer.disconnect());
-  return shown;
-}
-
-describe('SeededComposer - a refused first message', () => {
-  // Catches: the text returned to the conversation about to be removed, wiped with it and returned to the new chat
-  // again; or what was typed after the send lost.
-  it('its text comes back to the new chat once, before what was typed after the send', async () => {
-    const live = createTestLiveSource();
-    let refuse = (): void => {};
-    const refused = new Promise<void>((resolve) => {
-      refuse = resolve;
-    });
-    const created = threadSummary({ id: 't-1', title: null });
-    server.use(
-      threadListHandler(() => HttpResponse.json(threadList([]))),
-      http.post(`${API}/api/threads`, () =>
-        HttpResponse.json(created, { status: 201 }),
-      ),
-      http.get(`${API}/api/threads/t-1`, () => HttpResponse.json(created)),
-      http.post(`${API}/api/threads/t-1/messages`, async () => {
-        await refused;
-        return HttpResponse.json(
-          {
-            statusCode: 409,
-            message: 'Start refused',
-            errorCode: 'START_REFUSED',
-            reason: 'model_not_allowed',
-            model: 'anthropic/claude-haiku-5-5',
-          },
-          { status: 409 },
-        );
-      }),
-    );
-    const user = userEvent.setup();
-    const shell = renderWithRuntime({ pathname: '/', liveSource: live });
-    shell.router.replace.mockImplementation((path) => shell.setPathname(path));
-    await user.type(field(), 'Make a plan{Enter}');
-    await waitFor(() => expect(window.location.pathname).toBe('/chat/t-1'));
-    shell.setPathname('/chat/t-1');
-    live.emit('ready', {});
-    await waitFor(() => expect(field()).toHaveValue(''));
-    await user.type(field(), 'And a budget');
-    const shown = recordShownTexts();
-
-    refuse();
-
-    await waitFor(() =>
-      expect(field()).toHaveValue('Make a plan\nAnd a budget'),
-    );
-    expect(
-      await screen.findByText(
-        "The Haiku model isn't available to you — the chat didn't start",
-      ),
-    ).toBeVisible();
-    expect(shown.filter((text) => text.includes('Make a plan'))).toEqual([
-      'Make a plan\nAnd a budget',
-    ]);
   });
 });

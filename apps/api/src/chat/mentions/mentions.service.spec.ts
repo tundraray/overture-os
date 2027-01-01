@@ -1,19 +1,23 @@
+import { describe, expect, it, vi } from 'vitest';
+
 import type {
   AgentHistoryEntry,
   ConversationFiles,
+  ConversationOperations,
   RootSession,
   ViewOperations,
-  ConversationOperations,
 } from '@overture-os/agents';
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { MentionRef } from '@overture-os/contracts';
 import type {
   ConversationsRepository,
   DocumentsRepository,
-  TrackerTaskRow,
+  IdentityUsersRepository,
+  TrackerTaskListRow,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+
+import type { TaskReader } from '../../tracker/state/task-reader';
 
 import { MentionsService } from './mentions.service';
 
@@ -23,17 +27,6 @@ const DELETED_THREAD = '22222222-2222-4222-8222-222222222222';
 const MISSING = '33333333-3333-4333-8333-333333333333';
 const ANNA_TASK = '44444444-4444-4444-8444-444444444444';
 const SECRET = 'secret plans of anna';
-
-function stubLogger(): Logger {
-  const logger: Logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-  return logger;
-}
 
 /**
  * Doubles of the reads with the real reads' owner rules: a root only for its owner and never a deleted one, a task
@@ -48,66 +41,98 @@ function service(): MentionsService {
           : undefined,
       ),
   } as unknown as ConversationOperations;
+
   const views = {
-    history: () =>
-      Promise.resolve([
-        {
-          seq: 1,
-          kind: 'task',
-          createdAt: new Date(),
-          content: {
-            text: SECRET,
-            tools: [],
-            schedule: null,
-            sentAt: null,
-            files: [],
-            mentions: [],
-            context: null,
+    window: () =>
+      Promise.resolve({
+        hasOlder: false,
+        entries: [
+          {
+            seq: 1,
+            kind: 'task',
+            createdAt: new Date(),
+            content: {
+              text: SECRET,
+              tools: [],
+              sentAt: null,
+              files: [],
+              mentions: [],
+              context: null,
+            },
           },
-        },
-      ] satisfies AgentHistoryEntry[]),
+        ] satisfies AgentHistoryEntry[],
+      }),
   } as unknown as ViewOperations;
+
   const documents = {
     findInNotepad: (_scope: unknown, id: number) =>
       Promise.resolve(
         id === 7 ? { title: 'Secret doc', text: SECRET } : undefined,
       ),
   } as unknown as DocumentsRepository;
+
   const trackerTasks = {
-    findOwned: (id: string, ownerId: string) =>
+    findListed: (id: string, ownerId: string) =>
       Promise.resolve(
         id === ANNA_TASK && ownerId === ANNA
           ? ({
-              id,
-              title: 'Secret task',
-              description: SECRET,
-              status: 'todo',
-              priority: 'none',
-              dueDate: null,
-              labels: [],
-              parentId: null,
-              ownerId,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            } satisfies TrackerTaskRow)
+              agentName: null,
+              agentKind: null,
+              conversationTitle: null,
+              conversationOpen: false,
+              conversationOwn: false,
+              task: {
+                id,
+                title: 'Secret task',
+                status: null,
+                instruction: SECRET,
+                agentId: null,
+                rule: null,
+                timeZone: null,
+                ruleSetAt: null,
+                endsOn: null,
+                nextRunAt: null,
+                paused: false,
+                conversationId: null,
+                newChatPerRun: false,
+                access: 'read',
+                ownerId,
+                ledBy: 'user',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              },
+            } satisfies TrackerTaskListRow)
           : undefined,
       ),
-    subtasks: () => Promise.resolve([]),
-    events: () => Promise.resolve([]),
-    links: () => Promise.resolve([]),
   } as unknown as TrackerTasksRepository;
+
+  const taskReader = {
+    read: (rows: readonly TrackerTaskListRow[]) =>
+      Promise.resolve(
+        rows.map((row) => ({
+          row,
+          lastRun: undefined,
+          facts: undefined,
+          failure: null,
+        })),
+      ),
+  } as unknown as TaskReader;
+
   const files = {
     maxFileMb: () => Promise.resolve(10),
     upload: vi.fn(),
   } as unknown as ConversationFiles;
+
   return new MentionsService(
     views,
     conversationOps,
     {} as ConversationsRepository,
     documents,
     trackerTasks,
+    taskReader,
+    {} as IdentityUsersRepository,
     files,
-    stubLogger(),
+    silentLogger,
   );
 }
 
@@ -163,6 +188,7 @@ describe('MentionsService.snapshots: the owner check', () => {
     const { mentions, files } = await service().snapshots(ANNA, [ref]);
     const [mention] = mentions;
     expect(files).toEqual([]);
+
     if (title === null) {
       expect(mention).toEqual({
         ...ref,
@@ -170,8 +196,10 @@ describe('MentionsService.snapshots: the owner check', () => {
         text: null,
         fileId: null,
       });
+
       return;
     }
+
     expect(mention).toMatchObject({ ...ref, title, fileId: null });
     expect(mention?.text).toContain(SECRET);
   });

@@ -1,25 +1,30 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".codex/**"],
-  "ignoreExportsUsedInFile": { "type": true, "interface": true },
+  "includeSubpathExports": true,
+  "includeEntryExports": true,
+  "ignoreExportsUsedInFile": {
+    "type": true,
+    "interface": true
+  },
   "workspaces": {
     ".": {
-      "entry": [".claude/hooks/*.mjs"],
+      "entry": [".claude/hooks/*.mjs", "oxlint-rules.mjs"],
+      "project": ["*.{mjs,mts}"],
       "ignoreUnresolved": ["vitest/globals"]
     },
     "apps/api": {
+      "includeEntryExports": false,
       "entry": [
-        "src/main.ts",
-        "src/cli/migrate-cli.ts",
-        "src/cli/super-admin-cli.ts",
-        "src/cli/seed-mcp-cli.ts",
-        "src/cli/seed-access-cli.ts",
-        "test/verify/**/*.verify.ts",
+        "src/main.ts!",
+        "src/cli/migrate-cli.ts!",
+        "src/cli/super-admin-cli.ts!",
+        "src/cli/seed-mcp-cli.ts!",
+        "src/cli/seed-access-cli.ts!",
         "rspack.config.js"
       ],
+      "project": ["**/*.ts!", "!test/**!"],
       "rspack": false,
       "ignoreDependencies": [
-        "@nestjs/mau",
         "@ai-sdk/anthropic",
         "@ai-sdk/google",
         "@ai-sdk/openai-compatible",
@@ -30,37 +35,73 @@
         "@modelcontextprotocol/client",
         "@modelcontextprotocol/server",
         "quickjs-emscripten-core"
-      ]
+      ],
+      "ignoreBinaries": ["nest!"]
     },
     "apps/desktop": {
       "entry": [
-        "src/main/index.ts",
-        "src/preload/index.ts",
-        "src/renderer/main.tsx",
-        "src/renderer/public/assets/first-mode.js"
-      ]
+        "src/main/index.ts!",
+        "src/preload/index.ts!",
+        "src/renderer/main.tsx!",
+        "src/renderer/public/assets/first-mode.js!",
+        "src/main/cli/claude-code/recorded/program.mjs"
+      ],
+      "project": [
+        "**/*.{css,js,mjs,ts,tsx}!",
+        "!build.ts!",
+        "!src/**/testing.ts!"
+      ],
+      "ignoreBinaries": ["electron!"]
+    },
+    "apps/storybook": {
+      "includeEntryExports": false,
+      "entry": ["src/next-link.tsx"],
+      "project": ["{.storybook,src}/**/*.{css,mdx,ts,tsx}"],
+      "ignoreDependencies": ["web"]
     },
     "apps/web": {
-      "entry": ["public/sw.js", "src/test/verify/**/*.verify.tsx"]
+      "entry": ["public/sw.js!"],
+      "project": ["**/*.{js,mjs,ts,tsx}!", "!src/test/**!"]
     },
     "packages/agents": {
       "entry": [
+        "src/index.ts!",
         "test/**/*.e2e-spec.ts",
-        "test/verify/**/*.verify.ts",
         "test/support/codeRunChildMain.ts"
-      ]
+      ],
+      "project": ["**/*.ts!", "!test/**!", "!src/testing.ts!"]
     },
     "packages/code-runner": {
       "entry": [
-        "src/executor/executor-main.ts",
+        "src/index.ts!",
+        "src/executor/executor-main.ts!",
         "test/**/*.e2e-spec.ts",
         "test/support/*-entry.ts"
+      ],
+      "project": ["**/*.ts!", "!test/**!"],
+      "ignoreDependencies": [
+        "@jitl/quickjs-wasmfile-release-sync!",
+        "quickjs-emscripten-core!"
       ]
     },
     "packages/runtime": {
-      "entry": [
-        "test/support/runtimeChildMain.ts",
-        "test/verify/**/*.verify.ts"
+      "entry": ["src/index.ts!", "test/support/runtimeChildMain.ts"],
+      "project": ["**/*.ts!", "!test/**!", "!src/testing.ts!"]
+    },
+    "packages/*": {
+      "project": [
+        "**/*.{mjs,ts}!",
+        "!{scripts,test}/**!",
+        "!src/{testing,testing-plugin}.ts!"
+      ]
+    },
+    "packages/mcp-fixture": {
+      "includeEntryExports": false
+    },
+    "packages/ui": {
+      "project": [
+        "**/*.{css,ts,tsx}!",
+        "!src/{testing,testing/**,test-support}*!"
       ]
     }
   }

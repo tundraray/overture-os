@@ -1,8 +1,6 @@
-const CHAT_PATH_PREFIX = '/chat/';
-export const MESSAGE_PARAM = 'm';
+import { CHAT_PATH_PREFIX, threadPath } from '@overture-os/contracts';
 
-export const threadPath = (threadId: string): string =>
-  `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
+export const MESSAGE_PARAM = 'm';
 
 export const messagePath = (threadId: string, seq: number): string =>
   `${threadPath(threadId)}?${MESSAGE_PARAM}=${seq}`;
@@ -11,6 +9,7 @@ export const messagePath = (threadId: string, seq: number): string =>
 export function messageSeqOf(params: URLSearchParams): number | null {
   const value = params.get(MESSAGE_PARAM);
   if (value === null || !/^[1-9]\d*$/.test(value)) return null;
+
   const seq = Number(value);
   return Number.isSafeInteger(seq) ? seq : null;
 }
@@ -21,13 +20,17 @@ export function singleSegment(
   prefix: string,
   suffix = '',
 ): string | undefined {
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix))
+  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix)) {
     return undefined;
+  }
+
   const segment = pathname.slice(
     prefix.length,
     pathname.length - suffix.length,
   );
+
   if (segment === '' || segment.includes('/')) return undefined;
+
   try {
     return decodeURIComponent(segment);
   } catch {
@@ -36,7 +39,7 @@ export function singleSegment(
   }
 }
 
-/** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
+/** The archive screen of the section "Chats"; no conversation has this id (uuids). */
 export const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const NOTIFICATIONS_PATH = '/notifications';
 
@@ -50,16 +53,6 @@ export const PROJECTS_PATH_PREFIX = `${PROJECTS_PATH}/`;
 /** The page of a project; an unknown and a closed one show "not found" there. */
 export const projectPath = (id: string): string =>
   `${PROJECTS_PATH_PREFIX}${encodeURIComponent(id)}`;
-
-export const SPACE_PATH = '/space';
-export const SPACE_PATH_PREFIX = `${SPACE_PATH}/`;
-export const DOCUMENT_PATH_PREFIX = `${SPACE_PATH_PREFIX}documents/`;
-export const documentPagePath = (id: number): string =>
-  `${DOCUMENT_PATH_PREFIX}${id}`;
-export const TRACKER_PATH = '/tasks';
-export const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
-export const trackerTaskPath = (id: string): string =>
-  `${TRACKER_PATH_PREFIX}${encodeURIComponent(id)}`;
 
 export const LIBRARY_PATH = '/library';
 export const LIBRARY_PATH_PREFIX = `${LIBRARY_PATH}/`;

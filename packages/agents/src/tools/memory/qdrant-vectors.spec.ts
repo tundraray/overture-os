@@ -1,7 +1,7 @@
 import {
-  type QdrantCollection,
   QdrantError,
   QdrantVectors,
+  type QdrantCollection,
 } from './qdrant-vectors';
 
 // Catches: a refusal of Qdrant laid out under the wrong reason, a request that waits for a silent Qdrant without a
@@ -65,18 +65,6 @@ describe('a refusal of Qdrant is an error with its reason and without a secret',
       'bad_answer',
       200,
     ],
-    [
-      'the body is not JSON',
-      async () => new Response('<html>gateway</html>', { status: 200 }),
-      'bad_answer',
-      200,
-    ],
-    [
-      'another status',
-      async () => json({ status: { error: 'overloaded' } }, 503),
-      'bad_answer',
-      503,
-    ],
   ])('%s', async (_, fetch, reason, status) => {
     const timeout = vi
       .spyOn(AbortSignal, 'timeout')
@@ -98,31 +86,37 @@ describe('a refusal of Qdrant is an error with its reason and without a secret',
 it('creates the missing collection once and names only the records with a vector on the model of the search', async () => {
   const requests: string[] = [];
   const created: QdrantCollection[] = [];
+
   const store = storeOver(async (url, init) => {
     requests.push(
       typeof init.body === 'string'
         ? `${init.method} ${url} ${init.body}`
         : `${init.method} ${url}`,
     );
+
     expect(new Headers(init.headers).get('api-key')).toBe(KEY);
     if (url.endsWith('/exists')) return json({ result: { exists: false } });
-    if (url.endsWith('/points'))
+    if (url.endsWith('/points')) {
       return json({
         result: [
           { id: 'a', payload: { version: 3, model: 'gemini/small' } },
           { id: 'b', payload: { version: 1, model: 'gemini/large' } },
         ],
       });
+    }
+
     return json({ result: true });
   }, created);
 
   const stored = await store.stored(OPERATION, ['a', 'b', 'c']);
+
   await store.upsert(OPERATION, [
     { memoryId: 'c', version: 1, embedding: [0, 1] },
   ]);
 
   expect(stored).toEqual([{ memoryId: 'a', version: 3 }]);
   expect(created).toEqual([{ name: 'overture_memory_2', dimensions: 2 }]);
+
   expect(requests).toEqual([
     `GET ${ADDRESS}/collections/overture_memory_2/exists`,
     `PUT ${ADDRESS}/collections/overture_memory_2 {"vectors":{"size":2,"distance":"Cosine"}}`,

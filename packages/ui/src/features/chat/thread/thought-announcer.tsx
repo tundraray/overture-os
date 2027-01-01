@@ -1,9 +1,11 @@
 'use client';
 
-import type { FC } from 'react';
 import type { AssistantState } from '@assistant-ui/react';
-import { thinkingOf, useThought, useThoughtAnnouncements } from './use-thought';
+import type { FC } from 'react';
+
 import { useFeed } from '../feed/feed-context';
+
+import { thinkingOf, useThought, useThoughtAnnouncements } from './use-thought';
 
 const feedThinking = (s: AssistantState) =>
   s.thread.messages.flatMap(thinkingOf);

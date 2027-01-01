@@ -1,28 +1,30 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
+  ChildFinishedPayloadSchema,
   TaskStatusSchema,
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
   Db,
   RuntimeInboxRepository,
-  type RuntimeInboxRow,
   RuntimeTasksRepository,
+  type RuntimeInboxRow,
   type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { RuntimeError } from '../errors';
-import { isFinished, type TaskChange } from '../tasks/guarded-transition';
-import {
-  type EnqueuedMessage,
-  QUESTION_TASK_TYPE,
-  type StepMessage,
-} from '../steps/step-contract';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import {
+  QUESTION_TASK_TYPE,
+  type EnqueuedMessage,
+  type StepMessage,
+} from '../steps/step-contract';
+import { isFinished, type TaskChange } from '../tasks/guarded-transition';
 import { taskLogFields, writeHeld } from '../tasks/task-end';
 import { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
@@ -43,6 +45,7 @@ export function payloadTooLarge(
 ): RuntimeError | undefined {
   const bytes = jsonByteLength(payload);
   if (bytes <= maxBytes) return undefined;
+
   return new RuntimeError(
     'PAYLOAD_TOO_LARGE',
     `message payload is ${bytes} bytes, over ${maxBytes}`,
@@ -68,12 +71,11 @@ export const toStepMessage = (row: RuntimeInboxRow): StepMessage => ({
   seq: row.seq,
   kind: row.kind,
   payload: row.payload,
-  revive: row.revive,
   createdAt: row.createdAt,
 });
 
 const { queued, waiting, completed } = TaskStatusSchema.enum;
-const { messages, children } = WaitReasonSchema.enum;
+const { messages } = WaitReasonSchema.enum;
 
 /** A message to write; the caller has checked its kind and payload size. */
 export interface NewMessage {
@@ -84,17 +86,10 @@ export interface NewMessage {
   payload: unknown;
   /** Queue a finished recipient again; a `child_finished` notice never has it. */
   revive?: boolean;
-  /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
-  wakesAwaiting?: boolean;
-  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads (KD-2). */
-  finishedChild?: FinishedChild;
-}
-
-/** The ended child of a `child_finished`. */
-export interface FinishedChild {
-  /** The parent's `step_no` that awaits the child; null for a background child. */
-  awaitedStep: number | null;
-  status: ChildFinishedPayload['status'];
+  /** The new input of a finished recipient queued again ({@link EnqueueMessage}). */
+  revivedInput?: unknown;
+  /** The ended child, set by its end on its `child_finished` only: what the wake-up of a held asker reads. */
+  finishedChild?: Pick<RuntimeTaskRow, 'type' | 'awaitedStep'>;
 }
 
 export interface InsertedMessage {
@@ -106,61 +101,6 @@ export interface InsertedMessage {
   recipient: RuntimeTaskRow;
   /** The message moved the recipient to `queued`. */
   woken: boolean;
-}
-
-/**
- * The wake-up a message brings to its recipient (data-model/design-runtime.md): waiting for messages → `queued`; waiting for its children →
- * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
- * that did not complete, or that completed while no awaited child is unfinished any more — counted
- * after the recipient's row was written, so two children that end at once count one after the
- * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
- * a question (the recipient waits for a human, turn-context KD-6); finished with `revive` → `queued` with its
- * outcome cleared; otherwise (queued, running, finished without `revive`, any other message to a task waiting
- * for its children) nothing changes and the message waits. A question task gets no message at all ({@link Inbox.insertMessage}).
- */
-async function wakeChange(
-  taskRows: RuntimeTasksRepository,
-  recipient: RuntimeTaskRow,
-  message: {
-    revive: boolean;
-    wakesAwaiting: boolean;
-    finishedChild?: FinishedChild;
-  },
-): Promise<TaskChange | undefined> {
-  const wake: TaskChange = { kind: 'set', status: queued };
-  if (recipient.status === waiting) {
-    if (recipient.waitReason === messages) return wake;
-    if (recipient.waitReason !== children) return undefined;
-    if (message.wakesAwaiting) {
-      const asksHuman = await taskRows.hasUnfinishedAwaitedOfType(
-        recipient.taskId,
-        recipient.stepNo,
-        QUESTION_TASK_TYPE,
-      );
-      return asksHuman ? undefined : wake;
-    }
-    const child = message.finishedChild;
-    if (child === undefined || child.awaitedStep !== recipient.stepNo) {
-      return undefined;
-    }
-    if (child.status !== completed) return wake;
-    // Relies on READ COMMITTED: this statement takes a fresh snapshot after the parent's row was
-    // written here (waiting for any other writer of it), so a sibling that ended in a transaction
-    // that held the parent's row first is already counted finished.
-    const unfinished = await taskRows.countUnfinishedAwaited(
-      recipient.taskId,
-      recipient.stepNo,
-    );
-    return unfinished === 0 ? wake : undefined;
-  }
-  if (isFinished(recipient.status) && message.revive) {
-    return {
-      kind: 'set',
-      status: queued,
-      fields: { result: null, failure: null },
-    };
-  }
-  return undefined;
 }
 
 /**
@@ -187,8 +127,8 @@ export class Inbox {
   }
 
   /**
-   * Puts an upper-layer message in the recipient's queue in its own transaction (design-runtime.md,
-   * queue): `TASK_NOT_FOUND` for a missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
+   * Puts an upper-layer message in the recipient's queue in its own transaction (* queue): `TASK_NOT_FOUND` for a
+   * missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
    * `INBOX_PAYLOAD_MAX_BYTES`; nothing is written then. `child_finished` is the runtime's own
    * kind, and only the end of a child names the finished child the wake-up rule reads.
    */
@@ -196,20 +136,25 @@ export class Inbox {
     message: Omit<NewMessage, 'finishedChild'>,
   ): Promise<EnqueuedMessage> {
     const startedAt = Date.now();
+
     const fields = {
       taskId: message.recipientId,
       ownerId: message.ownerId,
       kind: message.kind,
       revive: message.revive ?? false,
     };
+
     try {
       const reserved = reservedKindProblem(message.kind);
       if (reserved !== undefined) throw new Error(reserved);
+
       const tooLarge = payloadTooLarge(
         message.payload,
         this.inboxPayloadMaxBytes,
       );
+
       if (tooLarge) throw tooLarge;
+
       const inserted = await withTxRetry(
         {
           db: this.db,
@@ -219,6 +164,7 @@ export class Inbox {
         },
         () => this.insertMessage(message),
       );
+
       this.logger.info('message enqueued', {
         ...fields,
         ...taskLogFields(inserted.recipient),
@@ -228,6 +174,7 @@ export class Inbox {
         woken: inserted.woken,
         durationMs: Date.now() - startedAt,
       });
+
       return { messageId: inserted.messageId, seq: inserted.seq };
     } catch (error) {
       this.logger.warn('message not enqueued', {
@@ -235,6 +182,7 @@ export class Inbox {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -248,10 +196,10 @@ export class Inbox {
   /**
    * Holds the recipient's row, writes the waiting message, then wakes the recipient by the wake-up
    * rule. Throws `TASK_NOT_FOUND` for a missing, another owner's or a deleted recipient, and for a
-   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it
-   * (KD-3).
+   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it.
    *
-   * Holding the row (`Tasks.hold`, any status) is the first write (design-runtime.md), so the message and a step commit, a command or another message of the same task
+   * Holding the row (`Tasks.hold`, any status) is the first write, so the message and a step commit, a command or
+   * another message of the same task
    * go one after the other: the row it returns is the one the wake-up rule reads and writes. A step
    * commit that came first has left the task `waiting` and the message wakes it; one that comes
    * second sees the message. The message's `seq` is the table's insertion order, so the messages of
@@ -263,19 +211,25 @@ export class Inbox {
         'TASK_NOT_FOUND',
         `Task ${message.recipientId} not found`,
       );
+
     const found = await this.taskRows.findOwned(
       message.recipientId,
       message.ownerId,
     );
+
     if (!found || found.type === QUESTION_TASK_TYPE) throw notFound();
+
     const recipient = await this.tasks.hold({
       taskId: found.taskId,
       from: TaskStatusSchema.options,
     });
+
     // Deleted while this message waited for the deletion: it must not revive the root.
-    if (!recipient || recipient.deletedAt !== null) throw notFound();
+    if (recipient?.deletedAt !== null) throw notFound();
+
     const messageId = randomUUID();
     const revive = message.revive ?? false;
+
     const seq = await this.repository.insert({
       messageId,
       recipientId: recipient.taskId,
@@ -283,15 +237,15 @@ export class Inbox {
       payload: message.payload,
       revive,
     });
+
     await this.tasks.signal(recipient);
 
-    const wake = await wakeChange(this.taskRows, recipient, {
-      revive,
-      wakesAwaiting: message.wakesAwaiting ?? false,
-      finishedChild: message.finishedChild,
-    });
-    if (wake === undefined)
+    const wake = await this.wakeChange(recipient, message);
+
+    if (wake === undefined) {
       return { messageId, seq, held: recipient, recipient, woken: false };
+    }
+
     const woken = await writeHeld(this.tasks, recipient, wake);
     return { messageId, seq, held: recipient, recipient: woken, woken: true };
   }
@@ -305,14 +259,81 @@ export class Inbox {
     messages: readonly StepMessage[],
   ): Promise<readonly StepMessage[]> {
     if (messages.length === 0) return [];
+
     const rows = await this.repository.markDelivered(
       task.taskId,
       messages.map((message) => message.messageId),
     );
+
     if (rows.length === 0) return [];
+
     await this.tasks.signal(task);
     const marked = new Set(rows.map((row) => row.messageId));
     return messages.filter((message) => marked.has(message.messageId));
+  }
+
+  /**
+   * Whether a pending message would wake the task if it waited for messages: a step that ends with `wait` then leaves it
+   * `queued`. Call it in the transaction that holds the task's row.
+   */
+  async hasWaking(taskId: string): Promise<boolean> {
+    for (const message of await this.repository.listPending(taskId)) {
+      if (await this.wakesWaiting(message)) return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * The wake-up a message brings to its recipient: waiting for messages → `queued` by every message
+   * {@link wakesWaiting} lets through; waiting for its children → `queued` only by the `child_finished` of the question
+   * that holds it (`awaited_step` = the recipient's `step_no`); finished with `revive` → `queued` with its outcome
+   * cleared and `revivedInput`, if any, as its input; otherwise nothing changes and the message waits.
+   */
+  private async wakeChange(
+    recipient: RuntimeTaskRow,
+    message: NewMessage,
+  ): Promise<TaskChange | undefined> {
+    const wake: TaskChange = { kind: 'set', status: queued };
+    if (recipient.status === waiting) {
+      if (recipient.waitReason === messages) {
+        return (await this.wakesWaiting(message)) ? wake : undefined;
+      }
+
+      const child = message.finishedChild;
+      return child?.type === QUESTION_TASK_TYPE &&
+        child.awaitedStep === recipient.stepNo
+        ? wake
+        : undefined;
+    }
+    if (isFinished(recipient.status) && message.revive === true) {
+      return {
+        kind: 'set',
+        status: queued,
+        fields: { result: null, failure: null, input: message.revivedInput },
+      };
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Whether the message wakes a task that waits for messages: every one does but the `child_finished` of a child that
+   * completed while others of its group still work.
+   */
+  private async wakesWaiting({
+    kind,
+    payload,
+  }: Pick<NewMessage, 'kind' | 'payload'>): Promise<boolean> {
+    if (kind !== CHILD_FINISHED_KIND) return true;
+
+    const child = ChildFinishedPayloadSchema.parse(payload);
+    if (child.status !== completed) return true;
+
+    // Relies on READ COMMITTED: this statement takes a fresh snapshot after the parent's row was
+    // written in this transaction (waiting for any other writer of it), so a sibling that ended in a
+    // transaction that held the parent's row first is already counted finished.
+    return (await this.taskRows.countUnfinishedInGroup(child.taskId)) === 0;
   }
 
   /** The task's pending messages by `seq`. */

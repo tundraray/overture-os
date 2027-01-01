@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
+
 import {
   CreateProviderBodySchema,
   UpdateProviderBodySchema,
@@ -7,12 +8,12 @@ import {
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import { AdminOnly } from '../admin-only.decorator';
-import type { AuthedRequest } from '../auth-user';
+
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../../common';
+
 import { ProvidersService } from './providers.service';
 
-/** Sign-in providers for an administrator (design-identity.md, Contract Definitions). */
+/** Sign-in providers for an administrator (Contract Definitions). */
 @Controller('admin/providers')
 @AdminOnly()
 export class AdminProvidersController {

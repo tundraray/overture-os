@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
   AppConsentStateSchema,
   AppFunctionResultSchema,
@@ -7,6 +8,7 @@ import {
   type AppCallBody,
   type AppConsentBody,
   type AppConsentState,
+  type AppFunctionCallBody,
   type AppFunctionResult,
   type AppStoreRecord,
   type McpAppToolResult,
@@ -15,6 +17,7 @@ import {
   type StoreListArgs,
   type StoreUpdateArgs,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 /**
@@ -24,10 +27,13 @@ import { apiRequest } from './api-request';
 
 const appRoute = (appId: string): string =>
   `/api/apps/${encodeURIComponent(appId)}`;
+
 const collectionRoute = (appId: string, collection: string): string =>
   `${appRoute(appId)}/collections/${encodeURIComponent(collection)}`;
+
 const recordRoute = (appId: string, collection: string, id: string): string =>
   `${collectionRoute(appId, collection)}/${encodeURIComponent(id)}`;
+
 /** The route of a collection's records with the query of the list: `where` goes as its JSON text. */
 const listRoute = (
   appId: string,
@@ -37,6 +43,7 @@ const listRoute = (
   if (where !== undefined) params.set('where', JSON.stringify(where));
   if (orderBy !== undefined) params.set('orderBy', orderBy);
   if (order !== undefined) params.set('order', order);
+
   const route = collectionRoute(appId, collection);
   return params.size === 0 ? route : `${route}?${params.toString()}`;
 };
@@ -93,16 +100,19 @@ export const appsApi = {
       path: recordRoute(appId, collection, id),
       method: 'DELETE',
     }),
-  /** Runs a function of the app's current version with the arguments as its `input`. */
+  /**
+   * Runs a function of the app's current version with the arguments as its `input`; the tab of a plugin's app also
+   * tells its place.
+   */
   runFunction: (
     appId: string,
     name: string,
-    args: Record<string, unknown>,
+    body: AppFunctionCallBody,
   ): Promise<AppFunctionResult> =>
     apiRequest({
       path: `${appRoute(appId)}/code/${encodeURIComponent(name)}`,
       method: 'POST',
-      body: { args } satisfies AppCallBody,
+      body,
       schema: AppFunctionResultSchema,
     }),
   /** Calls a read-only MCP tool `mcp__<server>__<tool>` with the viewer's rights. */

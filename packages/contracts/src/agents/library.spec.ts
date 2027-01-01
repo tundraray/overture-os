@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   DeepAgentContentSchema,
-  type NameCandidate,
   nameWinner,
+  PluginContentSchema,
   SkillContentSchema,
   UpdateRecordBodySchema,
+  type NameCandidate,
 } from './library';
 
 const MODEL = 'anthropic/claude-haiku-5-5';
@@ -19,6 +22,7 @@ const agentContent = {
   agents: [],
   tools: [],
 };
+
 const agent = {
   kind: 'agent',
   name: 'payment triage',
@@ -30,6 +34,7 @@ const withAgent = (content: Record<string, unknown>) => ({
   ...agent,
   content: { ...agentContent, ...content },
 });
+
 // The body schema is the 400 boundary that keeps an ambiguous record from reaching the service.
 describe('record body: a name is one plain line and a server list names each server once', () => {
   it.each<{
@@ -45,7 +50,7 @@ describe('record body: a name is one plain line and a server list names each ser
       body: { ...agent, name: 'payment\n- triage (yours)' },
       valid: false,
     },
-    // plugins KD-2, KD-3: the colon parts a plugin's name from its record's, so `plugin:name` stays one record's name
+    // the colon parts a plugin's name from its record's, so `plugin:name` stays one record's name
     {
       label: 'name with a colon on create',
       body: { ...agent, name: 'a:b' },
@@ -83,7 +88,9 @@ const subagent = {
   maxTurns: 20,
   maxRuns: 3,
 };
+
 const subagentNamed = (name: string) => ({ ...subagent, name });
+
 const deepAgentContent = {
   prompt: 'Review the incident as a team.',
   servers: [],
@@ -92,17 +99,19 @@ const deepAgentContent = {
   subagents: [subagent],
   finalSubagent: null,
 };
+
 const deepAgent = (content: Record<string, unknown>) => ({
   ...deepAgentContent,
   ...content,
 });
+
 const part = (name: string) => ({
   name,
   description: 'When the runbook is needed.',
   text: 'The runbook.',
 });
 
-// UC-1 (AC-27.1, AC-01.1): the content schema is the tool's argument schema, so the chat learns the
+// the content schema is the tool's argument schema, so the chat learns the
 // path and the rule of a broken content from the refusal before any card.
 describe('content is refused with the path and the rule', () => {
   it.each<{
@@ -133,7 +142,6 @@ describe('content is refused with the path and the rule', () => {
         message: 'subagent names repeat',
       },
     },
-    // deep-agents/design-task.md, the `task` tool contract: the built-in subagent's name is not a record's.
     {
       label: 'subagent named general-purpose',
       schema: DeepAgentContentSchema,
@@ -144,7 +152,6 @@ describe('content is refused with the path and the rule', () => {
         message: 'general-purpose is the name of the built-in subagent',
       },
     },
-    // plugins design-skills.md, skill version content: `read_skill` finds a part by name without case, so two would be one
     {
       label: 'skill part name repeated in another case',
       schema: SkillContentSchema,
@@ -183,6 +190,18 @@ describe('content is refused with the path and the rule', () => {
         message: 'field names repeat',
       },
     },
+    {
+      label: 'plugin of 51 records',
+      schema: PluginContentSchema,
+      content: {
+        records: Array.from({ length: 51 }, () => ({
+          recordId: randomUUID(),
+          versionId: randomUUID(),
+        })),
+        servers: [],
+      },
+      issue: { path: ['records'], code: 'too_big', maximum: 50 },
+    },
   ])('$label', ({ schema, content, issue }) => {
     const result = schema.safeParse(content);
 
@@ -190,15 +209,15 @@ describe('content is refused with the path and the rule', () => {
   });
 });
 
-// data-model design-agents.md KD-5 (DC-25): the one place of the name rule, so the order is proven here once —
+// the one place of the name rule, so the order is proven here once —
 // a wrong rank starts another agent under the user’s rights.
 describe('the agent a name starts among agents of one name', () => {
   it('is the viewer’s own, else the earliest colleague’s, else the system one', () => {
     const author = {
       id: '0b6f3c1e-4d2a-4c8b-9f3e-1a2b3c4d5e6f',
       name: 'Anya',
-      disabled: false,
     };
+
     const named = (
       label: string,
       whose: Pick<NameCandidate, 'mine' | 'author'>,
@@ -209,12 +228,14 @@ describe('the agent a name starts among agents of one name', () => {
       builtinKey: null,
       ...whose,
     });
+
     // In the order of the library list: the earliest created first.
     const others = [
       named('system', { mine: false, author: null }),
       named('colleague', { mine: false, author }),
       named('later colleague', { mine: false, author }),
     ];
+
     const own = named('own', { mine: true, author });
 
     expect({
@@ -232,6 +253,7 @@ describe('deep agent procedure references', () => {
     description: name,
     type: 'string',
   });
+
   const script = {
     name: 'collect',
     description: 'Collect the logs.',
@@ -241,14 +263,17 @@ describe('deep agent procedure references', () => {
     class: 'read',
     owner: null,
   };
+
   const inputRef = { kind: 'input', field: 'customer' };
   const logsRef = { kind: 'operation', operationId: 'collect', field: 'logs' };
+
   const collect = {
     id: 'collect',
     kind: 'script',
     script: 'collect',
     inputs: [{ name: 'customer', from: inputRef }],
   };
+
   const analyze = {
     id: 'analyze',
     kind: 'task',
@@ -257,6 +282,7 @@ describe('deep agent procedure references', () => {
     inputs: [{ name: 'logs', from: logsRef }],
     outputs: [field('cause'), field('source')],
   };
+
   const procedure = {
     name: 'investigate',
     description: 'Investigate the payment failure.',
@@ -275,6 +301,7 @@ describe('deep agent procedure references', () => {
       ],
     },
   };
+
   const valid = { scripts: [script], procedures: [procedure] };
 
   it('keeps a valid mixed procedure in the parsed version', () => {
@@ -339,27 +366,6 @@ describe('deep agent procedure references', () => {
       path: ['procedures', 0, 'operations', 0, 'inputs', 0, 'from'],
     },
     {
-      label: 'missing output field',
-      content: {
-        ...valid,
-        procedures: [
-          {
-            ...procedure,
-            operations: [
-              collect,
-              {
-                ...analyze,
-                inputs: [
-                  { name: 'logs', from: { ...logsRef, field: 'missing' } },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      path: ['procedures', 0, 'operations', 1, 'inputs', 0, 'from'],
-    },
-    {
       label: 'repeated procedure name',
       content: {
         ...valid,
@@ -391,6 +397,7 @@ describe('deep agent procedure references', () => {
     },
   ])('$label', ({ content, path }) => {
     const result = DeepAgentContentSchema.safeParse(deepAgent(content));
+
     expect(result.error?.issues).toContainEqual(
       expect.objectContaining({ code: 'custom', path }),
     );

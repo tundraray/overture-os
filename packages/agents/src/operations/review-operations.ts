@@ -1,49 +1,42 @@
-import type { Logger } from '@overture-os/common';
-import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  Db,
-  type FinishedWindow,
-} from '@overture-os/db';
-import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { Logger } from '@overture-os/common';
+import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
+import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
+import { TaskControl } from '@overture-os/runtime';
+
 import {
-  type AccessAudit,
-  type AccessGate,
-  OwnerDisabledError,
-} from '../access-gate';
+  answerOf,
+  firstPhrase,
+  pastRun,
+  pastTaskIds,
+} from '../agents/training';
+import { envelope, MODEL_AUTHOR } from '../model';
+import { History } from '../session';
 import {
-  ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_LOGGER,
+  cutText,
   MASK_SECRETS,
+  OwnerDisabledError,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import { History } from '../session/history';
-import { Sessions } from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
+  type AccessGate,
+} from '../shared';
 import {
-  auditStartRefusal,
-  resolveStart,
+  AgentStarts,
+  startLogFields,
+  type RecordLibrary,
   type StartRefusal,
-} from '../start/resolve-start';
-import { startLogFields } from '../tools/agents/start-child';
-import { cutText } from '../tools/results/large-result';
-import { ToolRegistry } from '../tools/tool-registry';
-import { answerOf, firstPhrase, pastRun } from '../training/past-run';
-import { pastTaskIds } from '../training/training-reads';
-import { type AgentCreationDeps, createAgent } from './operation-support';
+} from '../start';
+import { ToolRegistry } from '../tools';
 
-/** At most this many runs, the newest, go into one review (daily-learning KD-6). */
+/** At most this many runs, the newest, go into one review. */
 const REVIEW_RUNS_MAX = 20;
 
 /** The most characters of a run's answer or error in the review's task. */
 const ANSWER_MAX = 300;
 
-/** What the start of one pair's review takes (daily-learning KD-4): the pair, the window and who started it. */
+/** What the start of one pair's review takes: the pair, the window and who started it. */
 export interface ReviewStartRequest {
   readonly agentId: string;
   readonly ownerId: string;
@@ -73,45 +66,41 @@ export type ReviewStart =
       readonly model: string | null;
     };
 
-/** The start of a nightly review of one pair: the only way a `memory_review` task is created (daily-learning KD-4). */
+/** The start of a nightly review of one pair: the only way a `memory_review` task is created. */
 @Injectable()
 export class ReviewOperations {
   private readonly logger: Logger;
-  private readonly creation: AgentCreationDeps;
 
   constructor(
-    @Inject(Db) db: Db,
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(TaskControl) private readonly tasks: TaskControl,
-    @Inject(Sessions) sessions: Sessions,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
     @Inject(History) private readonly history: History,
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) private readonly access: AccessGate,
-    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
-    @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(MASK_SECRETS)
     private readonly maskSecrets: (text: string) => string,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.review' });
-    this.creation = { db, tasks, sessions };
   }
 
   /**
-   * In the caller's transaction (daily-learning KD-3): the user's runs of the agent in the window by the
+   * In the caller's transaction: the user's runs of the agent in the window by the
    * trainer's rule of past tasks, the newest `REVIEW_RUNS_MAX` — none, no review; the start on the user's behalf
    * on the agent's active version — its model, else the newest run's — with his rights to the version and the model
-   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the user, and its
+   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the
+   * user, and its
    * session with an empty title and the list of runs as its `task` entry.
    */
   async start(request: ReviewStartRequest): Promise<ReviewStart> {
     const { agentId, ownerId, window, manual } = request;
     const startedAt = Date.now();
     const result = await this.reviewStart(request);
+
     this.logger.info('agents.review.start answered', {
       agentId,
       ownerId,
@@ -122,6 +111,7 @@ export class ReviewOperations {
       ...result,
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -143,14 +133,18 @@ export class ReviewOperations {
         { ownerId, finished: window },
       )
     ).slice(0, REVIEW_RUNS_MAX);
+
     const [newest] = runs;
     if (newest === undefined) return { kind: 'no_runs' };
 
     const newestRow = await this.conversationRows.find(newest);
-    if (newestRow === undefined)
+    if (newestRow === undefined) {
       throw new Error(`Past task ${newest} has no conversation`);
+    }
+
     const startedAt = Date.now();
     const resolution = await this.resolved(ownerId, agentId, newestRow.model);
+
     const entry = {
       ownerId,
       parentId: null,
@@ -158,20 +152,20 @@ export class ReviewOperations {
       recordId: agentId,
       startedAt,
     };
+
     if (resolution.kind === 'refused') {
-      const refusal =
-        resolution.reason === 'owner_disabled' ? null : resolution;
-      if (refusal !== null) await auditStartRefusal(this.audit, refusal);
       this.logger.info(
         'agents start refused',
         startLogFields({
           ...entry,
           rootId: null,
           agentId: null,
-          resolution: refusal,
+          resolution:
+            resolution.reason === 'owner_disabled' ? null : resolution,
           refusal: resolution.reason,
         }),
       );
+
       return {
         kind: 'refused',
         reason: resolution.reason,
@@ -182,7 +176,8 @@ export class ReviewOperations {
     const { run } = resolution;
     const record = await this.library.resolve(ownerId, agentId);
     const description = record?.description ?? '';
-    const created = await createAgent(this.creation, {
+
+    const created = await this.starts.createAgent({
       task: { type: MEMORY_REVIEW_TASK_TYPE, ownerId },
       input: {
         memoryReview: {
@@ -197,6 +192,7 @@ export class ReviewOperations {
         description: `Review of runs of "${run.name}"`,
       },
     });
+
     this.logger.info(
       'agents start done',
       startLogFields({
@@ -207,6 +203,7 @@ export class ReviewOperations {
         refusal: null,
       }),
     );
+
     return {
       kind: 'started',
       reviewId: created.agentId,
@@ -217,22 +214,15 @@ export class ReviewOperations {
   /** The start of the agent on the user's behalf. */
   private async resolved(ownerId: string, agentId: string, runModel: string) {
     try {
-      const resolution = await resolveStart(
-        {
-          ownerId,
-          source: { kind: 'record', recordId: agentId, expected: 'deep_agent' },
-          callerModel: runModel,
-        },
-        {
-          library: this.library,
-          access: this.access,
-          providers: this.providers,
-        },
+      return await this.starts.resolve(
+        ownerId,
+        { kind: 'record', recordId: agentId, expected: 'deep_agent' },
+        runModel,
       );
-      return resolution;
     } catch (error) {
       // A disabled user is a refusal of his pair, not a failure of the review.
       if (!(error instanceof OwnerDisabledError)) throw error;
+
       return {
         kind: 'refused' as const,
         reason: 'owner_disabled' as const,
@@ -256,6 +246,7 @@ export class ReviewOperations {
           { conversationRows: this.conversationRows, tasks: this.tasks },
           id,
         );
+
         const answer = answerOf(task);
         return [
           `- Run ${id}, finished ${task.finishedAt?.toISOString() ?? 'unknown'}`,
@@ -264,12 +255,14 @@ export class ReviewOperations {
         ].join('\n');
       }),
     );
+
     // Run text is what users and models wrote: it reaches the model only inside the data envelope.
     const data = this.maskSecrets(
       [`Agent: ${name}`, `Description: ${description}`, '', ...lines].join(
         '\n',
       ),
     );
+
     return [
       'Review these runs of yours, newest first.',
       envelope('runs to review', MODEL_AUTHOR, data),

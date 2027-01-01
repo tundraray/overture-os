@@ -1,11 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
-import { ConversationOperations } from '@overture-os/agents';
+
 import {
+  assistantNameOf,
+  ConversationOperations,
+  type RootSession,
+} from '@overture-os/agents';
+import { LOGGER, rememberSecret, type Logger } from '@overture-os/common';
+import {
+  ASSISTANT_TASK_TYPE,
   levelAllows,
   levelAllowsNotice,
   NotificationLevelSchema,
   type AttentionEvent,
+  type Language,
   type Notice,
   type PushKey,
   type PushOutcome,
@@ -16,11 +23,13 @@ import {
 import {
   IdentityUsersRepository,
   PushSubscriptionsRepository,
+  type IdentityUserRow,
   type PushSubscriptionRow,
 } from '@overture-os/db';
-import type { ApiTexts } from '../i18n/en';
-import { TEXTS } from '../i18n/texts';
-import { SettingsService } from '../settings/settings.service';
+
+import { ASSISTANT_NAMES, TEXTS, type ApiTexts } from '../i18n';
+import { SettingsService } from '../settings';
+
 import { PushSender } from './push-sender';
 
 const WEB_PUSH_KEYS = 'web_push_keys';
@@ -47,22 +56,35 @@ function noticeTexts(
   texts: ApiTexts['push'],
 ): { title: string; body: string } {
   switch (notice.kind) {
-    case 'schedule_refused': {
-      const { lead, reasons } = texts.scheduleRefused;
+    case 'task_refused': {
+      const { lead, reasons } = texts.taskRefused;
       return { title: notice.name, body: `${lead} ${reasons[notice.refusal]}` };
     }
     case 'mcp_connection': {
-      const { server, event, schedules, moreSchedules } = notice;
+      const { server, event, tasks, moreTasks } = notice;
       const { title, body } = texts.mcpConnection[event];
       return {
         title: title(server),
         body:
-          schedules.length === 0
+          tasks.length === 0
             ? body
-            : `${body}\n${texts.mcpConnection.schedules(schedules, moreSchedules)}`,
+            : `${body}\n${texts.mcpConnection.tasks(tasks, moreTasks)}`,
       };
     }
   }
+}
+
+/** What a push calls the conversation: the assistant's by its name, another by its title. */
+function conversationName(
+  root: RootSession,
+  { assistantName }: IdentityUserRow,
+  language: Language,
+): string {
+  if (root.type === ASSISTANT_TASK_TYPE) {
+    return assistantNameOf({ assistantName, language }, ASSISTANT_NAMES);
+  }
+
+  return root.title === '' ? TEXTS[language].push.untitled : root.title;
 }
 
 /** The push service's address without the path: the path of an endpoint is the subscription's credential. */
@@ -71,9 +93,9 @@ function pushServiceOf(endpoint: string): string {
 }
 
 /**
- * Push to the user's devices (attention-push design-server.md, C3): the platform's VAPID pair, the browsers'
- * subscriptions and the sends through `PushSender`. Every outcome is logged with the subscription's id and the push
- * service's host; the endpoint, the browser's keys and the private key never are (Security Considerations).
+ * Push to the user's devices: the platform's VAPID pair, the browsers' subscriptions and the sends through
+ * `PushSender`. Every outcome is logged with the subscription's id and the push service's host; the endpoint, the
+ * browser's keys and the private key never are.
  */
 @Injectable()
 export class PushService {
@@ -91,13 +113,13 @@ export class PushService {
     this.logger = logger.child({ service: 'push' });
   }
 
-  /** GET /api/push/key: the public key; the pair is created on the first call (KD-4, DC-4). */
+  /** GET /api/push/key: the public key; the pair is created on the first call. */
   async publicKey(): Promise<PushKey> {
     const { publicKey } = await this.keys();
     return { publicKey };
   }
 
-  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves (KD-2). */
+  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves. */
   async saveSubscription(
     userId: string,
     body: PushSubscriptionBody,
@@ -109,6 +131,7 @@ export class PushService {
       auth: body.keys.auth,
       language: body.language,
     });
+
     this.logger.info('push subscription saved', {
       userId,
       pushService: pushServiceOf(body.endpoint),
@@ -118,7 +141,7 @@ export class PushService {
   }
 
   /**
-   * POST /api/push/test (Flow 3): the test notification to the user's device of this endpoint, past streams and
+   * POST /api/push/test: the test notification to the user's device of this endpoint, past streams and
    * levels. Another user's endpoint answers `gone`, as a missing one; `gone` from the push service deletes the row.
    */
   async sendTest(userId: string, endpoint: string): Promise<PushOutcome> {
@@ -129,8 +152,10 @@ export class PushService {
         outcome: 'gone',
         reason: 'no_subscription',
       });
+
       return 'gone';
     }
+
     return this.deliver({
       subscription,
       payload: { kind: 'test', ...TEXTS[subscription.language].push.test },
@@ -140,7 +165,7 @@ export class PushService {
   }
 
   /**
-   * An attention event of an owner without streams (KD-1, Flow 1): started and not awaited, so a slow push service
+   * An attention event of an owner without streams: started and not awaited, so a slow push service
    * holds nothing of the live hub. A failure is logged here in full and goes no further.
    */
   sendAttention(ownerId: string, attention: Attention): void {
@@ -155,9 +180,9 @@ export class PushService {
   }
 
   /**
-   * The order of design-server.md C3, stopping at the first "no": the owner's subscriptions, the conversation
-   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the
-   * payload in each subscription's language goes to all devices at once.
+   * The checks before a push, in order, stopping at the first "no": the owner's subscriptions, the conversation (`root`
+   * finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the payload in
+   * each subscription's language goes to all devices at once.
    */
   private async deliverAttention(
     ownerId: string,
@@ -170,10 +195,13 @@ export class PushService {
         event,
         reason,
       });
+
     const subscriptions = await this.subscriptions.listByUser(ownerId);
     if (subscriptions.length === 0) return skipped('no_subscription');
+
     const root = await this.conversationOps.root(threadId, ownerId);
     if (root === undefined) return skipped('no_conversation');
+
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');
     if (
@@ -182,15 +210,17 @@ export class PushService {
         userLevel: NotificationLevelSchema.parse(user.notificationLevel),
         event,
       })
-    )
+    ) {
       return skipped('level');
+    }
+
     await this.deliverToAll({
       subscriptions,
-      payloadOf: (texts) => ({
+      payloadOf: (language) => ({
         kind: 'attention',
         threadId,
-        title: root.title === '' ? texts.untitled : root.title,
-        body: texts.event[event],
+        title: conversationName(root, user, language),
+        body: TEXTS[language].push.event[event],
       }),
       log: { message: 'push attention sent', userId: ownerId, threadId, event },
     });
@@ -213,22 +243,27 @@ export class PushService {
    */
   private async deliverNotice(ownerId: string, notice: Notice): Promise<void> {
     const { kind, path } = notice;
+
     const skipped = (reason: string): void =>
       this.logger.info('push notice not sent', { ownerId, kind, path, reason });
+
     const subscriptions = await this.subscriptions.listByUser(ownerId);
     if (subscriptions.length === 0) return skipped('no_subscription');
+
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');
     if (
       !levelAllowsNotice(NotificationLevelSchema.parse(user.notificationLevel))
-    )
+    ) {
       return skipped('level');
+    }
+
     await this.deliverToAll({
       subscriptions,
-      payloadOf: (texts) => ({
+      payloadOf: (language) => ({
         kind: 'notice',
         path,
-        ...noticeTexts(notice, texts),
+        ...noticeTexts(notice, TEXTS[language].push),
       }),
       log: { message: 'push notice sent', userId: ownerId, kind, path },
     });
@@ -241,15 +276,16 @@ export class PushService {
     log,
   }: {
     subscriptions: readonly PushSubscriptionRow[];
-    payloadOf: (texts: ApiTexts['push']) => PushPayload;
+    payloadOf: (language: Language) => PushPayload;
     log: PushLog;
   }): Promise<void> {
     const keys = await this.keys();
+
     await Promise.all(
       subscriptions.map((subscription) =>
         this.deliver({
           subscription,
-          payload: payloadOf(TEXTS[subscription.language].push),
+          payload: payloadOf(subscription.language),
           keys,
           log,
         }),
@@ -259,7 +295,7 @@ export class PushService {
 
   /**
    * One push through `PushSender`: `gone` deletes the row, and the outcome is logged with the subscription's id and
-   * the push service's host, never the endpoint (outbound-call.md: the caller logs).
+   * the push service's host, never the endpoint (the caller logs).
    */
   private async deliver({
     subscription,
@@ -274,8 +310,10 @@ export class PushService {
   }): Promise<PushOutcome> {
     const startedAt = Date.now();
     const sent = await this.sender.send({ subscription, payload, keys });
-    if (sent.outcome === 'gone')
+    if (sent.outcome === 'gone') {
       await this.subscriptions.deleteById(subscription.id);
+    }
+
     this.logger.info(message, {
       ...fields,
       subscriptionId: subscription.id,
@@ -285,6 +323,7 @@ export class PushService {
       errorCode: sent.errorCode,
       durationMs: Date.now() - startedAt,
     });
+
     return sent.outcome;
   }
 
@@ -298,12 +337,14 @@ export class PushService {
       rememberSecret(value.privateKey);
       return value;
     }
+
     const created = this.sender.generateKeys();
     rememberSecret(created.privateKey);
+
     if (await this.settings.replaceIf(WEB_PUSH_KEYS, value, created)) {
-      this.logger.info('vapid keys created', { outcome: 'ok' });
       return created;
     }
+
     const { value: winner } = await this.settings.read(WEB_PUSH_KEYS);
     rememberSecret(winner.privateKey);
     return winner;

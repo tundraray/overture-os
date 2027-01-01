@@ -1,20 +1,23 @@
 import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   AdminUserDetailSchema,
   ApiErrorSchema,
   CatalogModelSchema,
   GrantSchema,
   ModelDefaultsSchema,
+  modelProvider,
   ModelProviderErrorCode,
   ModelProviderViewSchema,
   RoleLevelsSchema,
   RoleSummarySchema,
   UserLevelsSchema,
-  modelProvider,
   type CatalogModel,
+  type CreateGrantBody,
   type Grant,
   type GrantEffect,
-  type GrantTargetBody,
   type LongContext,
   type ModelProviderKind,
   type PriceRates,
@@ -22,21 +25,21 @@ import {
   type UserLevel,
 } from '@overture-os/contracts';
 import type { DatabaseConnection } from '@overture-os/db';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import { expectBody } from './api';
 import { runName } from './mcp-servers';
 import { apiRequest, type Session } from './session';
 
 /**
- * The model providers, catalogue, default models and rights of the tests (design-access.md; model-providers
- * design-core.md, Test Strategy). The suites run on the developer's database, whose providers, catalogue and default
+ * The model providers, catalogue, default models and rights of the tests. The suites run on the developer's database,
+ * whose providers, catalogue and default
  * models are the developer's own and whose built-in role holds his rights (`seed:access`), and on an empty database in
  * CI. So a suite never names, changes or grants a row it did not make: its providers are `runProvider()` and
  * `runEmbeddingProvider()` (never the developer's `anthropic`), its models `runModel(base)` and
  * `runEmbeddingModel(base)`, its roles `<name>-t<runId>`, all made through the admin operations.
  *
- * The one shared row a suite changes is the default models (the key `model_defaults` of `settings`, one row per database):
+ * The one shared row a suite changes is the default models (the key `model_defaults` of `settings`, one row per
+ * database):
  * `useRunModels` points them at the run's models and returns the restore, which the suite runs in `afterAll` before
  * `removeRunRows`. Who creates and who removes what:
  *   - run providers: created by `useRunModels` (once per run; a later suite finds them), removed by the global teardown
@@ -128,6 +131,7 @@ export async function addModel(
   model: ChatModelInput | EmbeddingModelInput,
 ): Promise<CatalogModel> {
   const name = model.name ?? model.id;
+
   const body =
     'purpose' in model
       ? {
@@ -144,13 +148,17 @@ export async function addModel(
           prices: model.prices,
           longContext: model.longContext ?? null,
         };
+
   const [created] = await expectBody(
     apiRequest(app, admin, 'post', '/admin/models', { models: [body] }),
     201,
     z.array(CatalogModelSchema).length(1),
   );
-  if (created === undefined)
+
+  if (created === undefined) {
     throw new Error('POST /admin/models added no model');
+  }
+
   return created;
 }
 
@@ -164,6 +172,7 @@ export async function catalogueModelIds(
     200,
     z.array(CatalogModelSchema),
   );
+
   return new Set(models.map((model) => model.id));
 }
 
@@ -183,12 +192,15 @@ async function registerRunProvider(
     '/admin/model-providers',
     { ...provider, apiKey: RUN_PROVIDER_KEY },
   );
+
   if (
     response.status === 409 &&
     ApiErrorSchema.parse(response.body).errorCode ===
       ModelProviderErrorCode.MODEL_PROVIDER_NAME_TAKEN
-  )
+  ) {
     return;
+  }
+
   await expectBody(response, 201, ModelProviderViewSchema);
 }
 
@@ -209,7 +221,7 @@ function putModelDefaults(
 }
 
 /**
- * Makes the run's models the platform's default models (FR-02: a start reads the default chat model from the
+ * Makes the run's models the platform's default models (a start reads the default chat model from the
  * database): registers the provider of each model (`run-t<runId>` of the kind `anthropic`, `run-embed-t<runId>` of
  * the kind `gemini`), adds the models (`addModel`) and sets them through `PUT /api/admin/model-defaults`; without
  * `embedding` the default embedding model stays as it is. `chat.id` is a `runModel(base)`, `embedding.id` a
@@ -230,26 +242,34 @@ export async function useRunModels(
     200,
     ModelDefaultsSchema,
   );
+
   await registerRunProvider(app, admin, {
     name: modelProvider(models.chat.id),
     kind: 'anthropic',
   });
+
   await addModel(app, admin, models.chat);
+
   if (models.embedding !== undefined) {
     await registerRunProvider(app, admin, {
       name: modelProvider(models.embedding.id),
       kind: 'gemini',
     });
+
     await addModel(app, admin, { ...models.embedding, purpose: 'embedding' });
   }
+
   await putModelDefaults(app, admin, {
     chatModel: models.chat.id,
     embeddingModel: models.embedding?.id ?? before.embeddingModel,
   });
+
   return async () => {
     const catalogue = await catalogueModelIds(app, admin);
+
     const kept = (model: string | null) =>
       model !== null && catalogue.has(model) ? model : null;
+
     await putModelDefaults(app, admin, {
       chatModel: kept(before.chatModel),
       embeddingModel: kept(before.embeddingModel),
@@ -288,13 +308,16 @@ function levelWith(
   effect: GrantEffect,
   target: McpTestTarget,
 ): HeldLevel {
-  if (target.kind === 'server')
+  if (target.kind === 'server') {
     return { level: effect === 'allow' ? 'all' : 'denied', marks: [] };
+  }
   if (held.level === 'all' && effect === 'allow') return held;
-  if (held.level !== 'none' && held.level !== 'pick')
+  if (held.level !== 'none' && held.level !== 'pick') {
     throw new Error(
       `a ${effect} of ${target.server}/${target.tool} over the level ${held.level}`,
     );
+  }
+
   const others = held.marks.filter((mark) => mark.tool !== target.tool);
   return pickOf([...others, { tool: target.tool, effect }]);
 }
@@ -302,10 +325,12 @@ function levelWith(
 /** The level after taking the target away: a server goes to `none`, a tool leaves the marks of `pick`. */
 function levelWithout(held: HeldLevel, target: McpTestTarget): HeldLevel {
   if (target.kind === 'server') return NO_LEVEL;
-  if (held.level !== 'pick')
+  if (held.level !== 'pick') {
     throw new Error(
       `no mark of ${target.server}/${target.tool} in the level ${held.level}`,
     );
+  }
+
   return pickOf(held.marks.filter((mark) => mark.tool !== target.tool));
 }
 
@@ -322,21 +347,27 @@ async function heldLevel(
       200,
       RoleLevelsSchema,
     );
+
     const row = servers.find((level) => level.server === server);
-    if (row === undefined)
+    if (row === undefined) {
       throw new Error(`no server ${server} in the registry`);
+    }
+
     return {
       level: row.level,
       marks: row.picked.map((tool) => ({ tool, effect: 'allow' })),
     };
   }
+
   const { servers } = await expectBody(
     apiRequest(app, admin, 'get', `/admin/users/${holder.userId}/levels`),
     200,
     UserLevelsSchema,
   );
+
   const row = servers.find((level) => level.server === server);
   if (row === undefined) throw new Error(`no server ${server} in the registry`);
+
   return row.personal;
 }
 
@@ -345,14 +376,17 @@ async function saveLevels(
   app: TestApp,
   admin: Session,
   holder: GrantHolder,
-  levels: ReadonlyArray<HeldLevel & { readonly server: string }>,
+  levels: readonly (HeldLevel & { readonly server: string })[],
 ): Promise<void> {
   if ('roleId' in holder) {
     const servers = levels.map(({ server, level, marks }) => {
-      if (level === 'denied' || marks.some((mark) => mark.effect === 'deny'))
+      if (level === 'denied' || marks.some((mark) => mark.effect === 'deny')) {
         throw new Error(`a role takes no deny on ${server}`);
+      }
+
       return { server, level, picked: marks.map((mark) => mark.tool) };
     });
+
     await expectBody(
       apiRequest(app, admin, 'put', `/admin/roles/${holder.roleId}/levels`, {
         servers,
@@ -360,8 +394,10 @@ async function saveLevels(
       200,
       RoleLevelsSchema,
     );
+
     return;
   }
+
   await expectBody(
     apiRequest(app, admin, 'put', `/admin/users/${holder.userId}/levels`, {
       servers: levels,
@@ -373,7 +409,7 @@ async function saveLevels(
 
 /**
  * Gives `holder` a right or a deny. A model goes through `POST /api/admin/grants` and returns the grant; a server
- * or a tool is an access level (access-levels KD-6): the holder's level is read and saved with the target added, so
+ * or a tool is an access level: the holder's level is read and saved with the target added, so
  * a new mark keeps the earlier ones. A level has no grant id; `revokeFrom` takes it away.
  */
 export function grantTo(
@@ -382,7 +418,7 @@ export function grantTo(
   holder: GrantHolder,
   grant: {
     readonly effect: GrantEffect;
-    readonly target: GrantTargetBody;
+    readonly target: CreateGrantBody['target'];
     readonly quotaUsd?: number | null;
   },
 ): Promise<Grant>;
@@ -392,18 +428,19 @@ export function grantTo(
   holder: GrantHolder,
   grant: { readonly effect: GrantEffect; readonly target: McpTestTarget },
 ): Promise<void>;
+
 export async function grantTo(
   app: TestApp,
   admin: Session,
   holder: GrantHolder,
   grant: {
     readonly effect: GrantEffect;
-    readonly target: GrantTargetBody | McpTestTarget;
+    readonly target: CreateGrantBody['target'] | McpTestTarget;
     readonly quotaUsd?: number | null;
   },
 ): Promise<Grant | void> {
   const { target } = grant;
-  if (target.kind === 'model')
+  if (target.kind === 'model') {
     return expectBody(
       apiRequest(app, admin, 'post', '/admin/grants', {
         ...holder,
@@ -413,7 +450,10 @@ export async function grantTo(
       201,
       GrantSchema,
     );
+  }
+
   const held = await heldLevel(app, admin, holder, target.server);
+
   await saveLevels(app, admin, holder, [
     { server: target.server, ...levelWith(held, grant.effect, target) },
   ]);
@@ -427,6 +467,7 @@ export async function revokeFrom(
   target: McpTestTarget,
 ): Promise<void> {
   const held = await heldLevel(app, admin, holder, target.server);
+
   await saveLevels(app, admin, holder, [
     { server: target.server, ...levelWithout(held, target) },
   ]);
@@ -459,20 +500,25 @@ export async function allowRole(
     201,
     RoleSummarySchema,
   );
-  for (const model of role.models)
+
+  for (const model of role.models) {
     await grantTo(
       app,
       admin,
       { roleId: id },
       { effect: 'allow', target: { kind: 'model', model } },
     );
-  if (role.servers.length > 0)
+  }
+
+  if (role.servers.length > 0) {
     await saveLevels(
       app,
       admin,
       { roleId: id },
       role.servers.map((server) => ({ server, level: 'all', marks: [] })),
     );
+  }
+
   return {
     id,
     add: async (user) => {
@@ -491,7 +537,7 @@ export async function allowRole(
  * rows, sessions, role memberships and personal grants — goes by the cascade of the owner's foreign keys. Run it after the app is closed, so no worker writes behind it.
  * The users' conversations go first: a conversation holds its agent version by a restrict key, and one user's
  * conversation may stand on a version of another user's agent, which the cascade of that owner would delete.
- * Their schedules and documents go before them: a schedule and its runs name a conversation by a no-action key, and
+ * Their tasks and documents go before them: a task and its runs name a conversation by a no-action key, and
  * so does a document version its author, which one statement deleting the whole tree may check before the cascade
  * has taken the document. Their projects go after the conversations and before the users: both hold a project by a
  * restrict key.
@@ -505,33 +551,41 @@ export async function removeRunRows(
   },
 ): Promise<void> {
   const users = rows.users ?? [];
+
   await pool.query(
     'DELETE FROM app.audit_events WHERE actor = ANY($1::text[]) OR object_id = ANY($1::text[])',
     [users],
   );
+
   await pool.query(
-    'DELETE FROM app.schedules WHERE owner_id = ANY($1::uuid[])',
+    'DELETE FROM app.tracker_tasks WHERE owner_id = ANY($1::uuid[])',
     [users],
   );
+
   await pool.query(
     'DELETE FROM app.documents WHERE conversation_id IN (SELECT id FROM app.conversations WHERE owner_id = ANY($1::uuid[]))',
     [users],
   );
+
   await pool.query(
     'DELETE FROM app.conversations WHERE owner_id = ANY($1::uuid[])',
     [users],
   );
+
   await pool.query(
     'DELETE FROM app.projects WHERE owner_id = ANY($1::uuid[])',
     [users],
   );
+
   await pool.query(
     'DELETE FROM app.identity_users WHERE id = ANY($1::uuid[])',
     [users],
   );
+
   await pool.query('DELETE FROM app.models WHERE id = ANY($1::text[])', [
     rows.models,
   ]);
+
   await pool.query(
     'DELETE FROM app.identity_roles WHERE id = ANY($1::uuid[]) AND builtin_kind IS NULL',
     [rows.roles],
@@ -564,6 +618,7 @@ export async function auditOf(
       WHERE kind = $1 AND object_type = $2 AND actor = ANY($3::text[]) ORDER BY at, id`,
     [filter.kind, filter.objectType, filter.actors],
   );
+
   return rows;
 }
 
@@ -581,5 +636,6 @@ export async function spendOf(
       WHERE owner_id = $1 AND model = $2 AND task_id IS NOT NULL ORDER BY called_at, call_id`,
     [ownerId, model],
   );
+
   return rows.map((row) => Number(row.costUsd));
 }

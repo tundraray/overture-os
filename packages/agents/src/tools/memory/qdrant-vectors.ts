@@ -47,6 +47,7 @@ export interface QdrantConnection {
 const ExistsSchema = z.object({
   result: z.object({ exists: z.boolean() }),
 });
+
 const PointsSchema = z.object({
   result: z.array(
     z.object({
@@ -55,9 +56,11 @@ const PointsSchema = z.object({
     }),
   ),
 });
+
 const NearestSchema = z.object({
   result: z.object({ points: z.array(z.object({ id: z.string() })) }),
 });
+
 /** An answer whose body the store does not read. */
 const AnySchema = z.unknown();
 
@@ -78,6 +81,7 @@ async function send<Answer>(
   request: QdrantRequest<Answer>,
 ): Promise<Answer> {
   let answered: { ok: boolean; status: number; text: string };
+
   try {
     const response = await fetch(`${url.replace(/\/+$/, '')}${request.path}`, {
       method: request.method,
@@ -93,6 +97,7 @@ async function send<Answer>(
         AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ]),
     });
+
     answered = {
       ok: response.ok,
       status: response.status,
@@ -107,12 +112,16 @@ async function send<Answer>(
       null,
     );
   }
+
   const { ok, status, text } = answered;
-  if (status === UNAUTHORIZED || status === FORBIDDEN)
+  if (status === UNAUTHORIZED || status === FORBIDDEN) {
     throw new QdrantError('rejected', status);
+  }
   if (!ok) throw new QdrantError('bad_answer', status);
+
   const answer = request.answer.safeParse(parsedJson(text));
   if (!answer.success) throw new QdrantError('bad_answer', status);
+
   return answer.data;
 }
 
@@ -126,7 +135,7 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * The vector store kept in Qdrant, the only code that calls it (derived-vector-index.md, outbound-call.md).
+ * The vector store kept in Qdrant, the only code that calls it.
  * A collection holds the vectors of one length; a point is a memory record: its id, its vector, and in the payload
  * the version and the embedding model the vector was computed for — no text, description or owner.
  */
@@ -138,18 +147,22 @@ export class QdrantVectors {
    */
   connect(connection: QdrantConnection): VectorStore {
     let ensured: Promise<string> | undefined;
+
     /** The collection of the search's vectors, checked once: a search has one vector length. */
     const collectionOf = (dimensions: number): Promise<string> =>
       (ensured ??= ensureCollection(connection, dimensions));
+
     return {
       async stored({ model, dimensions }, memoryIds) {
         const collection = await collectionOf(dimensions);
+
         const { result } = await send(connection, {
           method: 'POST',
           path: `/collections/${collection}/points`,
           body: { ids: memoryIds, with_payload: true, with_vector: false },
           answer: PointsSchema,
         });
+
         return result
           .filter((point) => point.payload.model === model)
           .map((point) => ({
@@ -159,6 +172,7 @@ export class QdrantVectors {
       },
       async upsert({ model, dimensions }, vectors) {
         const collection = await collectionOf(dimensions);
+
         await send(connection, {
           method: 'PUT',
           path: `/collections/${collection}/points?wait=true`,
@@ -174,6 +188,7 @@ export class QdrantVectors {
       },
       async nearest({ dimensions }, { memoryIds, vector, limit }) {
         const collection = await collectionOf(dimensions);
+
         const { result } = await send(connection, {
           method: 'POST',
           path: `/collections/${collection}/points/query`,
@@ -184,6 +199,7 @@ export class QdrantVectors {
           },
           answer: NearestSchema,
         });
+
         return result.points.map((point) => ({ memoryId: point.id }));
       },
     };
@@ -196,18 +212,22 @@ async function ensureCollection(
   dimensions: number,
 ): Promise<string> {
   const name = `overture_memory_${dimensions}`;
+
   const { result } = await send(connection, {
     method: 'GET',
     path: `/collections/${name}/exists`,
     answer: ExistsSchema,
   });
+
   if (result.exists) return name;
+
   await send(connection, {
     method: 'PUT',
     path: `/collections/${name}`,
     body: { vectors: { size: dimensions, distance: 'Cosine' } },
     answer: AnySchema,
   });
+
   connection.created({ name, dimensions });
   return name;
 }

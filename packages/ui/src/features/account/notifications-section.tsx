@@ -1,9 +1,11 @@
 'use client';
 
+import { Share } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { Share } from 'lucide-react';
 import { useStore } from 'zustand';
+
+import { NOTIFICATIONS_SECTION_ID, userApi } from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   LanguageSchema,
@@ -11,36 +13,28 @@ import {
   type NotificationLevel,
   type PushOutcome,
 } from '@overture-os/contracts';
-import {
-  describeApiError,
-  NOTIFICATIONS_SECTION_ID,
-  userApi,
-  type CurrentUserStore,
-} from '@overture-os/client';
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { RadioGroup, RadioGroupItem } from '../../radio-group';
-import { cn } from '../../utils';
-import { deviceLine, useBrowserTraits } from './device-line';
 
-/** MC-4: "Off" has no hint. */
+import { Button, Label, RadioGroupItem } from '../../elements';
+import { cn, settingsHeading, useAppPlatform } from '../../lib';
+import { useEnableNotifications, useShellServices } from '../../lib/shell';
+
+import { ChoiceGroup, focusChecked } from './choice-group';
+import { useDeviceLine, useDeviceLineText } from './device-line';
+
+/** "Off" has no hint. */
 const LEVEL_HINT = {
   all: 'levelHint.all',
   decisions_and_failures: 'levelHint.decisions_and_failures',
   off: null,
 } as const satisfies Record<NotificationLevel, string | null>;
 
-/** The steps of AP-03 after the first one, which carries the browser's Share icon. */
+/** The install steps after the first one, which carries the browser's Share icon. */
 const APPLE_STEPS = ['addToHome', 'open'] as const;
 
 /** The app shows the test itself, or the server pushes it to the browser. */
 type TestResult = 'sentToWindows' | 'sendFailed' | PushOutcome;
 
-/** Under 640 px the section's buttons take the column's width (attention-push UXRD, Responsive Behavior). */
+/** Under 640 px the section's buttons take the column's width. */
 const SECTION_BUTTON = 'max-sm:w-full';
 
 /**
@@ -51,48 +45,35 @@ const SECTION_BUTTON = 'max-sm:w-full';
  * is `CurrentUser.notificationLevel`; the group is available in every browser state, because the level belongs to the
  * user.
  */
-export function NotificationsSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function NotificationsSection() {
   const t = useTranslations('account.notifications');
+
   const {
     canEnableNotifications,
     notifications: appNotifications,
     logger,
   } = useAppPlatform();
-  const { notifications } = useShellServices();
+
+  const { currentUser, notifications } = useShellServices();
   const askBrowser = useEnableNotifications();
   const language = LanguageSchema.parse(useLocale());
   const headingId = useId();
   const levelHeadingId = useId();
-  const hintId = useId();
   const user = useStore(currentUser, (state) => state.user);
-  const permission = useStore(notifications, (state) => state.permission);
-  const pushSupported = useStore(notifications, (state) => state.pushSupported);
   const device = useStore(notifications, (state) => state.device);
-  const browser = useBrowserTraits();
-  const [pending, setPending] = useState<NotificationLevel | null>(null);
-  const [failed, setFailed] = useState(false);
+  const deviceLine = useDeviceLine();
+  const lineText = useDeviceLineText();
   const [sending, setSending] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
-  // UXRD Accessibility: a change of the device line is announced only after the user's own action.
+  // A change of the device line is announced only after the user's own action.
   const [announce, setAnnounce] = useState(false);
-  const itemRefs = useRef(new Map<NotificationLevel, HTMLElement>());
+  const levelRef = useRef<HTMLDivElement>(null);
   const testRef = useRef<HTMLButtonElement>(null);
   const reconnectRef = useRef<HTMLButtonElement>(null);
   // The user started a connection: its failure moves focus to "Connect again".
   const followConnect = useRef(false);
   const level = user?.notificationLevel;
-  const line = canEnableNotifications
-    ? deviceLine({ permission, pushSupported, device, browser })
-    : null;
-
-  // settings-form, a switch or a choice: after a refusal focus stays on the level checked again.
-  useEffect(() => {
-    if (failed && level !== undefined) itemRefs.current.get(level)?.focus();
-  }, [failed, level]);
+  const line = canEnableNotifications ? deviceLine : null;
 
   useEffect(() => {
     if (!followConnect.current) return;
@@ -105,37 +86,24 @@ export function NotificationsSection({
 
   if (user === null || level === undefined) return null;
 
-  const checked = pending ?? level;
-
-  async function choose(next: NotificationLevel): Promise<void> {
-    if (pending !== null || next === level) return;
-    setPending(next);
-    setFailed(false);
-    try {
-      await userApi.saveNotificationLevel(next);
-      logger.info('account: notification level saved', { level: next });
-      currentUser.setNotificationLevel(next);
-    } catch (cause) {
-      logger.error('account: notification level save failed', {
-        level: next,
-        ...describeApiError(cause),
-      });
-      setFailed(true);
-    } finally {
-      setPending(null);
-    }
+  async function saveLevel(next: NotificationLevel): Promise<void> {
+    await userApi.saveNotificationLevel(next);
+    logger.info('account: notification level saved', { level: next });
+    currentUser.setNotificationLevel(next);
   }
 
   async function enable(): Promise<void> {
     setAnnounce(true);
     await askBrowser();
-    // The button is gone after the answer. A grant connects the device and focus waits on the test button
-    // (attention-push UXRD, Accessibility); any other answer moves it to the level group (live-feed UXRD).
+    // The button is gone after the answer. A grant connects the device and focus waits on the test button; any other
+    // answer moves it to the level group.
     const answered = notifications.getState();
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
       testRef.current?.focus();
-    } else itemRefs.current.get(checked)?.focus();
+    } else {
+      focusChecked(levelRef.current);
+    }
   }
 
   function reconnect(): void {
@@ -159,6 +127,7 @@ export function NotificationsSection({
       logger.error('account: test notification failed', { error });
       return 'sendFailed';
     }
+
     logger.info('account: test notification shown');
     return 'sentToWindows';
   }
@@ -191,12 +160,7 @@ export function NotificationsSection({
             aria-live={announce ? 'polite' : 'off'}
             className={cn('text-ui', line === 'connecting' && 'animate-pulse')}
           >
-            {line === 'connected' ||
-            line === 'connecting' ||
-            line === 'failed' ||
-            line === 'tabOnly'
-              ? t(`device.${line}`)
-              : t(`browser.${line}`)}
+            {lineText(line)}
           </p>
         )}
         {line === 'default' && level !== 'off' && (
@@ -226,7 +190,7 @@ export function NotificationsSection({
           size="sm"
           className={cn(SECTION_BUTTON, 'aria-disabled:opacity-50')}
           disabled={sending || (line !== null && line !== 'connected')}
-          // Unavailable, it stays in the Tab order: focus is not lost while connecting or sending (UXRD AP-02).
+          // Unavailable, it stays in the Tab order: focus is not lost while connecting or sending.
           focusableWhenDisabled
           onClick={() => void sendTest()}
         >
@@ -245,19 +209,18 @@ export function NotificationsSection({
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div ref={levelRef} className="flex flex-col gap-1.5">
         <p id={levelHeadingId} className="text-ui font-medium">
           {t('defaultLevel')}
         </p>
-        <RadioGroup
-          aria-labelledby={levelHeadingId}
-          aria-describedby={hintId}
-          aria-disabled={pending !== null || undefined}
-          value={checked}
-          onValueChange={(next) => {
-            const parsed = NotificationLevelSchema.safeParse(next);
-            if (parsed.success) void choose(parsed.data);
-          }}
+        <ChoiceGroup
+          labelledBy={levelHeadingId}
+          options={NotificationLevelSchema.options}
+          value={level}
+          onSave={saveLevel}
+          logEvent="account: notification level save"
+          hint={t('appliesEverywhere')}
+          failedText={t('saveFailed')}
           className="flex flex-col gap-2"
         >
           {NotificationLevelSchema.options.map((option) => {
@@ -267,14 +230,7 @@ export function NotificationsSection({
                 key={option}
                 className="flex w-fit items-start gap-2 text-ui font-normal text-foreground touch:min-h-10"
               >
-                <RadioGroupItem
-                  value={option}
-                  className="mt-0.5"
-                  ref={(node: HTMLElement | null) => {
-                    if (node === null) itemRefs.current.delete(option);
-                    else itemRefs.current.set(option, node);
-                  }}
-                />
+                <RadioGroupItem value={option} className="mt-0.5" />
                 <span className="flex flex-col sm:flex-row sm:gap-3">
                   <span>{t(`level.${option}`)}</span>
                   {hint !== null && (
@@ -286,23 +242,14 @@ export function NotificationsSection({
               </Label>
             );
           })}
-        </RadioGroup>
-        {failed ? (
-          <p id={hintId} role="alert" className="text-caption text-destructive">
-            {t('saveFailed')}
-          </p>
-        ) : (
-          <p id={hintId} className="text-caption text-muted-foreground">
-            {t('appliesEverywhere')}
-          </p>
-        )}
+        </ChoiceGroup>
       </div>
     </section>
   );
 }
 
 /**
- * AP-03: in a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
+ * In a browser tab on iPhone or iPad push reaches only the installed app, so the section says how to install
  * it. It cannot be hidden; the Share icon is hidden from screen readers, the word next to it names it.
  */
 function AppleHint() {

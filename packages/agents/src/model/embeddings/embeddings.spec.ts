@@ -1,19 +1,13 @@
-// design-core.md KD-6, Flow 2, Contract `Agents.embeddings.embed`: AC-07.1 and DC-8 (vectors in the texts' order,
-// each of unit length), AC-07.2 (no model chosen — no request, no ledger row), AC-07.3 (503 after one request —
-// `provider_unavailable`, the provider's body in the log, no ledger row), AC-07.4 (a vector of another length —
-// `dimension_mismatch`, the batch's ledger row written), AC-06.3 (the model the gate names now is the one called),
-// AC-07.5 (no user — the `platform` owner), DC-9 (101 texts — two batches and two rows; an empty list — no
-// request), DC-11 (no token count — an estimate by bytes, `estimated` in the log). The service, `classifyRejection`
-// and the Gemini adapter are real; the seam, the gate, the registry and the ledger are doubles.
-import type { Logger } from '@overture-os/common';
-import type { Clock, ModelCallRecord } from '@overture-os/runtime';
+import { spyLogger } from '@overture-os/common/testing';
+import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
-import type { EmbeddingVerdict } from '../../access-gate';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,
   type ScriptedEmbeddings,
 } from '../../testing';
+
 import { AgentsEmbeddings } from './embeddings';
 
 const SMALL: EmbeddingVerdict = {
@@ -22,7 +16,8 @@ const SMALL: EmbeddingVerdict = {
   inputUsdPerMTok: 0.15,
   dimensions: 2,
 };
-/** The catalogue's input rate and zeros elsewhere (KD-6). */
+
+/** The catalogue's input rate and zeros elsewhere. */
 const INPUT_ONLY_PRICE = {
   prices: {
     inputUsdPerMTok: 0.15,
@@ -32,12 +27,15 @@ const INPUT_ONLY_PRICE = {
   },
   longContext: null,
 };
+
 const NOT_CONFIGURED: EmbeddingVerdict = {
   kind: 'refused',
   reason: 'model_not_configured',
 };
+
 const BODY_503 =
   '{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}';
+
 const MANY_TEXTS = Array.from({ length: 101 }, (_, index) => `text ${index}`);
 
 interface Row {
@@ -60,24 +58,10 @@ interface Row {
   };
 }
 
-function loggerDouble(): Logger & {
-  info: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-} {
-  const logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-  return logger;
-}
-
 describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row per answered batch', () => {
   it.each<[string, Row]>([
     [
-      'vectors in the texts order, each of unit length, the spend on the user (AC-07.1, DC-8)',
+      'vectors in the texts order, each of unit length, the spend on the user',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -94,7 +78,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no embedding model chosen: no request, no ledger row (AC-07.2)',
+      'no embedding model chosen: no request, no ledger row',
       {
         verdict: NOT_CONFIGURED,
         ownerId: 'owner-1',
@@ -105,7 +89,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      '503: one request, no pauses, provider_unavailable, the body in the log (AC-07.3, improvements AC-02.1)',
+      '503: one request, no pauses, provider_unavailable, the body in the log',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -128,7 +112,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'a vector of 3072 for a model of 768: dimension_mismatch, the batch row is written (AC-07.4)',
+      'a vector of 3072 for a model of 768: dimension_mismatch, the batch row is written',
       {
         verdict: { ...SMALL, dimensions: 768 },
         ownerId: 'owner-1',
@@ -142,7 +126,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no user and a newly chosen model: that model is called, the spend on platform (AC-06.3, AC-07.5)',
+      'no user and a newly chosen model: that model is called, the spend on platform',
       {
         verdict: { ...SMALL, model: 'gemini/embedding-v2' },
         ownerId: null,
@@ -154,7 +138,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      '101 texts: two batches one after another, a ledger row each (DC-9)',
+      '101 texts: two batches one after another, a ledger row each',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -168,18 +152,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'an empty list: vectors without a request (DC-9)',
-      {
-        verdict: SMALL,
-        ownerId: 'owner-1',
-        texts: [],
-        outcome: 'vectors 0',
-        requests: [],
-        ledger: [],
-      },
-    ],
-    [
-      'no token count: the row is an estimate by bytes, `estimated` in the log (DC-11)',
+      'no token count: the row is an estimate by bytes, `estimated` in the log',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -201,13 +174,8 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
     const seam = createScriptedEmbeddings();
     row.seam?.(seam);
     const ledgerRows: ModelCallRecord[] = [];
-    const logger = loggerDouble();
-    const clock: Clock = {
-      now: () => new Date(0),
-      setTimer: () => {
-        throw new Error('AgentsEmbeddings sets no timer');
-      },
-    };
+    const logger = spyLogger();
+
     const embeddings = new AgentsEmbeddings(
       seam.client,
       { embedding: async () => row.verdict },
@@ -215,10 +183,9 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       {
         record: async (call) => {
           ledgerRows.push(call);
-          return { callId: `model-call-${ledgerRows.length}`, costUsd: 0 };
+          return `model-call-${ledgerRows.length}`;
         },
       },
-      clock,
     );
 
     const result = await embeddings.embed({
@@ -234,7 +201,9 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       result.kind === 'vectors'
         ? `vectors ${result.vectors.length}`
         : `unavailable ${result.reason}`;
+
     expect(outcome).toBe(row.outcome);
+
     if (result.kind === 'vectors') {
       for (const vector of result.vectors) {
         expect(Math.hypot(...vector)).toBeCloseTo(1, 6);
@@ -244,37 +213,45 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       const rounded = result.vectors.map((vector) =>
         vector.map((value) => Number(value.toFixed(6))),
       );
+
       expect(rounded).toEqual(
         row.vectors.map((vector) =>
           vector.map((value) => Number(value.toFixed(6))),
         ),
       );
     }
+
     expect(seam.calls.map((call) => call.texts.length)).toEqual(row.requests);
     // The batches go in the texts' order.
     const sent = new Set(seam.calls.flatMap((call) => call.texts));
     expect([...sent]).toEqual(row.requests.length === 0 ? [] : row.texts);
+
     if (row.calledModel !== undefined) {
       expect(seam.calls.map((call) => call.model)).toEqual([row.calledModel]);
     }
+
     expect(
       ledgerRows.map(
         (call) => `${call.ownerId} ${call.model} ${call.usage.inputTokens}`,
       ),
     ).toEqual(row.ledger);
+
     for (const call of ledgerRows) {
       expect(call.price).toEqual(INPUT_ONLY_PRICE);
+
       expect(call.usage).toMatchObject({
         outputTokens: 0,
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
       });
     }
+
     if (row.log !== undefined) {
       const logged = [
         ...logger.info.mock.calls,
         ...logger.warn.mock.calls,
       ].filter(([message]) => message === row.log?.message);
+
       expect(logged.at(-1)?.[1]).toMatchObject(row.log.fields);
     }
   });

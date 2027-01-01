@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createBodyOf, newModelValues } from './model-fields';
+
+import { FIXTURE_TYPED_PRICES } from '@overture-os/contracts/testing';
 import type { ModelValues } from '@overture-os/ui';
 
-const prices = {
-  inputUsdPerMTok: '1',
-  outputUsdPerMTok: '5',
-  cacheWriteUsdPerMTok: '1,25',
-  cacheReadUsdPerMTok: '0,1',
-};
+import { createBodyOf, newModelValues } from './model-fields';
 
 describe('createBodyOf', () => {
   // Catches a grouped threshold sent as a fraction: 200 tokens would put nearly every request at the long prices.
@@ -18,8 +14,8 @@ describe('createBodyOf', () => {
         ...newModelValues('anthropic'),
         modelName: 'claude-haiku-4-5',
         name: 'Claude Haiku 4.5',
-        prices,
-        longContext: { aboveInputTokens, prices },
+        prices: FIXTURE_TYPED_PRICES,
+        longContext: { aboveInputTokens, prices: FIXTURE_TYPED_PRICES },
       };
 
       expect(createBodyOf(values)).toMatchObject({

@@ -1,7 +1,7 @@
 import {
+  ItemLevelSchema,
   type ItemAccessLevel,
   type ItemLevel,
-  ItemLevelSchema,
 } from '@overture-os/contracts';
 
 /** Lowest first. */
@@ -16,6 +16,7 @@ export function decideAccess(input: {
   readonly levels: readonly ItemLevel[];
 }): ItemAccessLevel | null {
   if (input.isOwner) return 'owner';
+
   return (
     ItemLevelSchema.options.findLast((level) => input.levels.includes(level)) ??
     null

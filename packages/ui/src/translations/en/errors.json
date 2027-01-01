@@ -4,16 +4,10 @@
     "copy": "Couldn't copy: <server>{text}</server>",
     "delete": "Couldn't delete: <server>{text}</server>",
     "train": "Couldn't start training: <server>{text}</server>",
-    "activate": "Couldn't activate: <server>{text}</server>",
     "test_run": "Couldn't start: <server>{text}</server>",
     "send": "Couldn't send: <server>{text}</server>",
     "restore": "Couldn't restore: <server>{text}</server>",
     "action": "Couldn't do it: <server>{text}</server>",
-    "create_task": "Couldn't create the task: <server>{text}</server>",
-    "create_subtask": "Couldn't create the subtask: <server>{text}</server>",
-    "status": "Couldn't change the status: <server>{text}</server>",
-    "move": "Couldn't move: <server>{text}</server>",
-    "delegate": "Couldn't delegate: <server>{text}</server>",
     "add_models": "Couldn't add the models: <server>{text}</server>"
   },
   "noConnection": {
@@ -21,26 +15,13 @@
     "copy": "Couldn't copy: no connection to the server",
     "delete": "Couldn't delete: no connection to the server",
     "train": "Couldn't start training: no connection to the server",
-    "activate": "Couldn't activate: no connection to the server",
     "test_run": "Couldn't start: no connection to the server",
-    "take": "Couldn't take the agent: no connection to the server",
     "send": "Couldn't send: no connection to the server",
     "restore": "Couldn't restore: no connection to the server",
     "action": "Couldn't do it: no connection to the server",
-    "create_task": "Couldn't create the task: no connection to the server",
-    "create_subtask": "Couldn't create the subtask: no connection to the server",
-    "status": "Couldn't change the status: no connection to the server",
-    "move": "Couldn't move: no connection to the server",
-    "delegate": "Couldn't delegate: no connection to the server",
     "add_models": "Couldn't add the models: no connection to the server"
   },
-  "agentUnavailable": "The agent “{name}” is not available to you — choose another one.",
-  "schedules": {
-    "conversationDeleted": "The conversation was deleted — replies will go to a new conversation. Save again."
-  },
   "library": {
-    "activeVersionChanged": "Could not activate: the agent's active version was changed outside this check or training",
-    "noPastTasks": "Training needs at least three finished tasks of the agent.",
     "notFound": "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.",
     "unavailable": "The {kind, select, agent {agent} skill {skill} other {deep agent}} isn't available: it was deleted or closed to you",
     "skillGone": "The skill “{name}” is no longer available to you. Remove it and send again.",
@@ -97,10 +78,6 @@
       "trainingRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: training “{name}” is in progress — continue after it.",
       "testRunRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: check “<link>{title}</link>” is already running — wait for its result or stop it.",
       "agentDeleted": "Couldn't send: the agent was deleted."
-    },
-    "skillUnavailable": {
-      "unavailable": "Could not activate: the skill “{name}” is not available for this agent",
-      "name_taken": "Could not activate: the skill name “{name}” is already taken"
     }
   },
   "materialClosed": "Not sent: the document or file in this message is no longer available to you. Remove it and send again.",
@@ -114,8 +91,9 @@
     "failed": "Couldn't branch the chat. Try again."
   },
   "refusal": {
+    "unread_message": "Not done: a new message arrived",
     "no_access": "No access to the tool",
-    "unattended": "The schedule isn't allowed to do this — there was no one to approve it",
+    "unattended": "The task isn't allowed to do this — there was no one to approve it",
     "model_not_allowed": "Model not allowed",
     "model_not_connected": "Model not connected",
     "model_disabled": "Model is off",
@@ -136,11 +114,15 @@
     "record_unavailable": "The agent or deep agent isn't available",
     "run_limit": "Call limit reached",
     "read_only": "The record can't be changed",
-    "repeated_call": "The same call was repeated",
     "looks_like_secret": "Looks like a secret — not saved",
     "looks_like_instruction": "Looks like an injected instruction — not saved",
     "memory_changed": "The record was already changed — the agent got its new text",
     "tool_disabled": "The tool is switched off by the administrator"
+  },
+  "actionUnavailable": {
+    "desktop_required": "Available in Desktop",
+    "other_desktop": "Available on the computer where the work started",
+    "plugin_off": "The plugin “{plugin}” is off"
   },
   "refusalWithModel": {
     "model_not_allowed": "Model not allowed: {model}",
@@ -198,7 +180,20 @@
     "model_not_connected": "model not connected",
     "no_models_allowed": "no models allowed",
     "model_disabled": "model is off",
-    "tools_not_supported": "model can't call tools"
+    "tools_not_supported": "model can't call tools",
+    "cli_sign_in": "sign-in to the CLI expired",
+    "cli_limit": "CLI subscription limit reached",
+    "cli_overloaded": "the CLI's provider is overloaded",
+    "cli_billing": "the CLI's provider rejected the payment",
+    "cli_outdated": "unsupported CLI version",
+    "cli_hook_blocked": "your CLI hook blocked the message",
+    "cli_session_missing": "the CLI session is unavailable",
+    "cli_failed": "the CLI stopped with an error",
+    "program_missing": "program not found on the computer",
+    "folder_unavailable": "the folder is unavailable",
+    "folder_not_chosen": "no folder chosen",
+    "desktop_offline": "the computer lost its connection",
+    "desktop_outdated": "Desktop needs an update"
   },
   "providerReason": {
     "named": {
@@ -302,11 +297,6 @@
       "memoryIndexTokens": "Enter a whole number from {memoryIndexMin} to {memoryIndexMax}",
       "runningAgentsPerUser": "Enter a whole number: 0 or more",
       "maxFileMb": "Enter a whole number from 1 to {maxFileMbMax}",
-      "trainingCapUsd": "Enter a sum from $0.1 to $100",
-      "trainingAttempts": "Enter a whole number from {attemptsMin} to {attemptsMax}",
-      "trainingPastTasks": "Enter a whole number from {pastTasksMin} to {pastTasksMax}",
-      "trainingPastTasksTooFew": "At least {pastTasksMin}: fewer tasks give a judgement you cannot trust",
-      "qualityScore": "Enter a number from {qualityMin} to {qualityMax}",
       "toolResultStoreFromChars": "Enter a whole number from {storeFromMin} to {storeFromMax}",
       "toolResultPreviewChars": "Enter a whole number from {previewMin} to {previewMax}",
       "toolResultReadMaxTokens": "Enter a whole number from {readMaxMin} to {readMaxMax}",
@@ -337,5 +327,26 @@
     "refused": "Couldn't choose: {reason}",
     "failed": "Couldn't save your choice. Try again.",
     "firstMessage": "Message not sent: {reason}. Choose another model or level."
+  },
+  "cliFailure": {
+    "cli_sign_in": "Your {cli} sign-in has expired. Run <command></command> in the terminal and send the message again.",
+    "cli_limit": "Your {cli} subscription limit is reached.",
+    "limitReset": "It resets {time}.",
+    "cli_overloaded": "The {cli} provider is overloaded. Send the message later.",
+    "cli_billing": "The provider rejected the payment. Check billing in your {cli} account.",
+    "cli_outdated": "The plugin doesn't work with the installed version of {cli}. The version it needs is on the {cli} plugin's page.",
+    "cli_session_missing": "The {cli} session is unavailable and can't be continued.",
+    "archived": "It may be archived in {cli}.",
+    "cli_failed": "{cli} stopped with an error.",
+    "program_missing": "{cli} was not found on this computer. Install it by the guide and check again.",
+    "folder_unavailable": "The folder is unavailable.",
+    "folderAt": "The folder is unavailable: {path}",
+    "folderStep": "Put it back or start a new chat in another folder.",
+    "folder_not_chosen": "Choose the folder {cli} will work in",
+    "desktop_offline": "The computer lost its connection. Send the message again when Desktop is online.",
+    "desktop_outdated": "Update Desktop and send the message again.",
+    "guide": "{cli} guide",
+    "details": "Details",
+    "newChat": "New chat"
   }
 }

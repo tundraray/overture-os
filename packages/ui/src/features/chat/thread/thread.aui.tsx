@@ -1,13 +1,12 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import {
   AuiIf,
-  type AssistantState,
   SuggestionPrimitive,
   ThreadPrimitive,
   useAui,
   useAuiState,
+  type AssistantState,
 } from '@assistant-ui/react';
 import { ArrowDownIcon } from 'lucide-react';
 import {
@@ -17,56 +16,68 @@ import {
   useLayoutEffect,
   useRef,
   type FC,
+  type ReactNode,
   type RefObject,
 } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   messageSeqsOf,
   newDividerSeq,
   windowStartOf,
-  type UnreadRange,
   type SeedTarget,
+  type UnreadRange,
 } from '@overture-os/client';
-import { Button } from '../../../button';
-import { ChatFeed, ChatFrame } from '../../../chat';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
-import { UPPER_THIRD_CLASS } from '../../../search-result';
+
+import {
+  Button,
+  ChatFeed,
+  ChatFrame,
+  Skeleton,
+  TooltipIconButton,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import {
+  useBesideTab,
+  useShellServices,
+  useThreadTaken,
+} from '../../../lib/shell';
+import { UPPER_THIRD_CLASS } from '../../../shared';
+import { NewDivider } from '../cards/event-line';
+import { CliClosed, useCliClosed } from '../cli/cli-closed';
+import { CliCompacting } from '../cli/cli-lines';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
 import {
   alignInUpperThird,
   SearchMarkProvider,
   useFeedSearchMark,
   type SearchMark,
 } from '../feed/search-target';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useAttachFiles } from './composer-file-row';
-import { FileDropZone } from './file-drop-zone';
-import { NewDivider } from '../cards/event-line';
 import { useSeenMark } from '../feed/use-seen-mark';
-import { ShellWelcome } from './shell-welcome';
-import { QuoteInComposer, SelectionActions } from './selection-actions';
-import {
-  type ThreadComponents,
-  EMPTY_COMPONENTS,
-  ThreadComponentsContext,
-  feedKindOf,
-  isTrainerConversation,
-  useTakesMessages,
-  useThreadTraining,
-} from './thread-context';
-import { FeedPartMessage, AssistantMessage } from './message.aui';
-import { UserMessage } from './user-message.aui';
-import { Composer } from './composer.aui';
+
+import { useAttachFiles } from './composer-file-row';
 import {
   ComposerPlacementContext,
   useThreadComposerPlacement,
 } from './composer-placement';
-import { SeededComposer, TrainerComposer } from './seeded-composer.aui';
+import { Composer } from './composer.aui';
 import { FeedTray } from './feed-tray.aui';
+import { FileDropZone } from './file-drop-zone';
+import { AssistantMessage, FeedPartMessage } from './message.aui';
+import { SeededComposer, TrainerComposer } from './seeded-composer.aui';
+import { QuoteInComposer, SelectionActions } from './selection-actions';
+import { ShellWelcome } from './shell-welcome';
 import { ThoughtAnnouncer } from './thought-announcer';
+import {
+  EMPTY_COMPONENTS,
+  feedKindOf,
+  isTrainerConversation,
+  ThreadComponentsContext,
+  useTakesMessages,
+  useThreadTraining,
+  type ThreadComponents,
+} from './thread-context';
+import { UserMessage } from './user-message.aui';
 
 type ThreadProps = {
   components?: ThreadComponents | undefined;
@@ -77,10 +88,10 @@ type ThreadProps = {
   historyPending?: boolean | undefined;
   /** Sending waits for the page around the thread, whose empty state is shown meanwhile. */
   sendBlocked?: boolean | undefined;
-  /** The composer's placeholder: the conversation's by default, MC-12 in a sub-agent's chat. */
+  /** The composer's placeholder: the conversation's by default, the sub-agent's one in a sub-agent's chat. */
   composerPlaceholder?: string | undefined;
   /**
-   * The conversation's `composerSeed` target (custom-agents KD-5): its id, or `NEW_THREAD_TARGET` on `/`.
+   * The conversation's `composerSeed` target: its id, or `NEW_THREAD_TARGET` on `/`.
    * The composer takes the target's template text once and shows its chip; without it — no seed.
    */
   seedTarget?: SeedTarget | undefined;
@@ -99,7 +110,7 @@ const isHistoryLoadingView = (s: AssistantState) =>
   !s.thread.isDisabled &&
   !s.threads.isLoading;
 
-/** TH-05: feed skeleton; fades in after 150 ms so fast loads do not flash. */
+/** Feed skeleton; fades in after 150 ms so fast loads do not flash. */
 const ThreadHistorySkeleton: FC = () => {
   const t = useTranslations('chat');
   return (
@@ -163,6 +174,7 @@ const ThreadRoot: FC<{
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
+
   const training = useThreadTraining();
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
@@ -170,21 +182,26 @@ const ThreadRoot: FC<{
   const { apiClient, slots } = useShellServices();
   const { TrainerFooter, TrainingLine } = slots;
   const unread = useSeenMark(useFeed(), apiClient);
-  // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a
-  // trainer's while it takes a message (trainer-continue TN-01).
+  // The column takes files where a composer with tiles stands — the seeded one, or a trainer's while it takes a
+  // message.
   const attach = useAttachFiles(seedTarget);
+
   const trainer =
     training !== null && isTrainerConversation(training) ? training : null;
+
   const takesFiles = useTakesMessages();
-  // trainer-continue KD-2: MC-1 in a training.
+  // The training line in a training.
   const trainerPlaceholder = t('training.placeholder');
+
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
   );
+
   const dividerSeq = useAuiState((s) =>
     newDividerSeq(s.thread.messages, unread, windowStart),
   );
+
   useOpenOnNewDivider({
     feedRef,
     unread,
@@ -193,10 +210,120 @@ const ThreadRoot: FC<{
     mark,
     historyPending,
   });
-  // KD-3: a quote goes over the field only where the seeded composer stands — the conversation and the beside one.
+
+  // A quote goes over the field only where the seeded composer stands — the conversation and the beside one.
+  const cliClosed = useCliClosed();
+
   const takesQuote =
-    seedTarget !== undefined && !DeletedNotice && training === null;
+    seedTarget !== undefined &&
+    !DeletedNotice &&
+    training === null &&
+    cliClosed === null;
+
   const placement = useThreadComposerPlacement();
+
+  const conversationComposer = (): ReactNode =>
+    seedTarget === undefined ? (
+      <Composer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        chip={null}
+      />
+    ) : (
+      <SeededComposer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        target={seedTarget}
+      />
+    );
+
+  const composerArea = (): ReactNode => {
+    if (DeletedNotice) return <DeletedNotice />;
+    if (trainer !== null) {
+      return (
+        <TrainerFooter
+          training={trainer}
+          composer={
+            <>
+              <FeedTray />
+              {seedTarget === undefined ? (
+                <Composer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  chip={null}
+                />
+              ) : (
+                <TrainerComposer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  target={seedTarget}
+                />
+              )}
+            </>
+          }
+        />
+      );
+    }
+    if (training !== null) {
+      return (
+        <>
+          <FeedTray />
+          <TrainingLine testRun={training.testRun} />
+        </>
+      );
+    }
+
+    return (
+      <>
+        {ArchivedNotice && <ArchivedNotice />}
+        <FeedTray />
+        {cliClosed === null ? (
+          conversationComposer()
+        ) : (
+          <CliClosed reason={cliClosed} />
+        )}
+      </>
+    );
+  };
+
+  const feedBody = (): ReactNode => {
+    if (Feed) {
+      return (
+        <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+          <Feed />
+        </div>
+      );
+    }
+    if (historyPending) return <ThreadHistorySkeleton />;
+
+    return (
+      <>
+        <AuiIf condition={isHistoryLoadingView}>
+          <ThreadHistorySkeleton />
+        </AuiIf>
+
+        {FeedHeader && (
+          <div
+            data-slot="aui_feed-header"
+            className="mb-6 flex flex-col gap-y-3 px-2"
+          >
+            <FeedHeader />
+          </div>
+        )}
+
+        <ThreadLoadEarlier />
+        {isEmpty && EmptyPage && <EmptyPage />}
+
+        <ChatFeed data-slot="aui_message-group">
+          <ThreadPrimitive.Messages>
+            {() => <ThreadMessage />}
+          </ThreadPrimitive.Messages>
+        </ChatFeed>
+        <CliCompacting />
+        <ThoughtAnnouncer />
+      </>
+    );
+  };
 
   return (
     <ComposerPlacementContext value={takesQuote ? placement : null}>
@@ -210,63 +337,17 @@ const ThreadRoot: FC<{
                   <ThreadPrimitive.Viewport
                     turnAnchor="top"
                     data-slot="aui_thread-viewport"
-                    className="overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+                    className="[container-type:size] overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
                   />
                 }
                 welcome={isEmpty && !EmptyPage && <Welcome />}
                 overlay={takesQuote && <FeedSelectionActions />}
                 footer={
-                  <ThreadPrimitive.ViewportFooter>
+                  // While a card waits the footer is no higher than the feed's visible height, so the area over
+                  // the composer gets what the composer leaves and scrolls.
+                  <ThreadPrimitive.ViewportFooter className="has-data-[slot=waiting-stack]:max-h-[100cqh]">
                     {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
-                    {DeletedNotice ? (
-                      <DeletedNotice />
-                    ) : trainer !== null ? (
-                      <TrainerFooter
-                        training={trainer}
-                        target={seedTarget}
-                        composer={
-                          <>
-                            <FeedTray />
-                            {seedTarget === undefined ? (
-                              <Composer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                chip={null}
-                              />
-                            ) : (
-                              <TrainerComposer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                target={seedTarget}
-                              />
-                            )}
-                          </>
-                        }
-                      />
-                    ) : training !== null ? (
-                      <>
-                        <FeedTray />
-                        <TrainingLine testRun={training.testRun} />
-                      </>
-                    ) : (
-                      <>
-                        {ArchivedNotice && <ArchivedNotice />}
-                        <FeedTray />
-                        {seedTarget === undefined ? (
-                          <Composer
-                            sendBlocked={sendBlocked}
-                            placeholder={placeholder}
-                            chip={null}
-                          />
-                        ) : (
-                          <SeededComposer
-                            sendBlocked={sendBlocked}
-                            placeholder={placeholder}
-                            target={seedTarget}
-                          />
-                        )}
-                      </>
-                    )}
+                    {composerArea()}
                     {!historyPending && !EmptyPage && (
                       <AuiIf
                         condition={(s) =>
@@ -279,38 +360,7 @@ const ThreadRoot: FC<{
                   </ThreadPrimitive.ViewportFooter>
                 }
               >
-                {Feed ? (
-                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                    <Feed />
-                  </div>
-                ) : historyPending ? (
-                  <ThreadHistorySkeleton />
-                ) : (
-                  <>
-                    <AuiIf condition={isHistoryLoadingView}>
-                      <ThreadHistorySkeleton />
-                    </AuiIf>
-
-                    {FeedHeader && (
-                      <div
-                        data-slot="aui_feed-header"
-                        className="mb-6 flex flex-col gap-y-3 px-2"
-                      >
-                        <FeedHeader />
-                      </div>
-                    )}
-
-                    <ThreadLoadEarlier />
-                    {isEmpty && EmptyPage && <EmptyPage />}
-
-                    <ChatFeed data-slot="aui_message-group">
-                      <ThreadPrimitive.Messages>
-                        {() => <ThreadMessage />}
-                      </ThreadPrimitive.Messages>
-                    </ChatFeed>
-                    <ThoughtAnnouncer />
-                  </>
-                )}
+                {feedBody()}
               </ChatFrame>
             </ThreadPrimitive.Root>
           </FileDropZone>
@@ -321,8 +371,8 @@ const ThreadRoot: FC<{
 };
 
 /**
- * The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button; the
- * variant "Beside conversation" puts its "To main chat" first (selection-actions.md, Variants).
+ * The variant "Main conversation": "Quote in message", then the screen's own button; the variant "Beside conversation"
+ * puts its "To main chat" first.
  */
 const FeedSelectionActions: FC = () => {
   const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
@@ -343,10 +393,9 @@ const NewDividerContext = createContext<number | null>(null);
 const NEW_DIVIDER_SELECTOR = '[data-slot="feed-divider"][data-variant="new"]';
 
 /**
- * improvements Flow 3: a conversation with unread messages opens on the "New messages" divider in the upper third, once per
- * opening, with the search target's alignment. A search target wins: its mark stops this alignment and keeps it off.
- * Only the window the conversation opened with aligns (live-feed KD-3, AC-07.3): a divider that an earlier window
- * brings in leaves the feed where it is.
+ * A conversation with unread messages opens on the "New messages" divider in the upper third, once per opening, with
+ * the search target's alignment. A search target wins: its mark stops this alignment and keeps it off. Only the window
+ * the conversation opened with aligns: a divider that an earlier window brings in leaves the feed where it is.
  */
 function useOpenOnNewDivider({
   feedRef,
@@ -365,9 +414,11 @@ function useOpenOnNewDivider({
 }): void {
   const alignedFor = useRef<UnreadRange | null>(null);
   const openedWith = useRef<{ range: UnreadRange; start: number | null }>(null);
+
   useEffect(() => {
-    if (unread !== null && openedWith.current?.range !== unread)
+    if (unread !== null && openedWith.current?.range !== unread) {
       openedWith.current = { range: unread, start: windowStart };
+    }
     if (
       unread === null ||
       dividerSeq === null ||
@@ -375,12 +426,17 @@ function useOpenOnNewDivider({
       historyPending ||
       alignedFor.current === unread ||
       openedWith.current?.start !== windowStart
-    )
+    ) {
       return;
+    }
+
     const feed = feedRef.current;
+
     const divider =
       feed?.querySelector<HTMLElement>(NEW_DIVIDER_SELECTOR) ?? null;
+
     if (feed === null || divider === null) return;
+
     alignedFor.current = unread;
     return alignInUpperThird(divider, feed);
   }, [feedRef, unread, dividerSeq, windowStart, mark, historyPending]);
@@ -390,18 +446,16 @@ const ThreadMessage: FC = () => {
   const role = useAuiState((s) => s.message.role);
   const isFeedPart = useAuiState((s) => feedKindOf(s) === 'part');
   const dividerSeq = useContext(NewDividerContext);
+
   const afterDivider = useAuiState(
     (s) => dividerSeq !== null && messageSeqsOf(s.message).includes(dividerSeq),
   );
 
-  const message = isFeedPart ? (
-    <FeedPartMessage />
-  ) : role === 'user' ? (
-    <UserMessage />
-  ) : (
-    <AssistantMessage />
-  );
+  const ownMessage = role === 'user' ? <UserMessage /> : <AssistantMessage />;
+  const message = isFeedPart ? <FeedPartMessage /> : ownMessage;
+
   if (!afterDivider) return message;
+
   return (
     <>
       <NewDivider className={UPPER_THIRD_CLASS} />
@@ -422,26 +476,32 @@ const nextFocusable = (start: Element) => {
     const target = element.matches(FOCUSABLE_SELECTOR)
       ? element
       : element.querySelector(FOCUSABLE_SELECTOR);
+
     if (target instanceof HTMLElement) return target;
   }
+
   return null;
 };
 
 const LOAD_EARLIER_SELECTOR = '[data-slot="aui_thread-load-earlier"]';
 
 /**
- * MC-41 "Show earlier messages" (live-feed UXRD LF-01). A failed window shows MC-1 with "Retry" in its place, focus on "Retry"; the retry asks the library again, so the button comes back with its loading caption.
+ * "Show earlier messages". A failed window shows the error with "Retry" in its place, focus on "Retry"; the retry asks
+ * the library again, so the button comes back with its loading caption.
  */
 const ThreadLoadEarlier: FC = () => {
   const t = useTranslations('chat');
   const aui = useAui();
   const { announcer } = useShellServices();
   const loading = useAuiState((s) => s.thread.isLoadingEarlier);
+
   const failed =
     useFeedSelector((state) => state.earlierFailed, false) && !loading;
+
   const visible = useAuiState(
     (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
   );
+
   const slotRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef<Element | null>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -453,20 +513,23 @@ const ThreadLoadEarlier: FC = () => {
     const focused = focusedRef.current;
     const slot = slotRef.current;
     if (visible || !focused || focused.isConnected || !slot) return;
+
     focusedRef.current = null;
     const active = document.activeElement;
     if (active && active !== document.body) return;
+
     // The focus moves to the first loaded entry without scrolling: the feed has just been held in place.
     nextFocusable(slot)?.focus({ preventScroll: true });
   }, [visible]);
 
-  // UXRD §Accessibility: focus goes to "Retry" on a failure and back to the button while the retry loads.
+  // Focus goes to "Retry" on a failure and back to the button while the retry loads.
   useLayoutEffect(() => {
     if (failed) {
       retryRef.current?.focus();
       return;
     }
     if (!loading || !retriedRef.current) return;
+
     retriedRef.current = false;
     slotRef.current?.querySelector<HTMLElement>(LOAD_EARLIER_SELECTOR)?.focus();
   }, [failed, loading]);
@@ -475,7 +538,7 @@ const ThreadLoadEarlier: FC = () => {
     if (loading) announcer.getState().announce('announce.loadingEarlier');
   }, [loading, announcer]);
 
-  if (failed)
+  if (failed) {
     return (
       <div
         ref={slotRef}
@@ -497,6 +560,7 @@ const ThreadLoadEarlier: FC = () => {
         </Button>
       </div>
     );
+  }
 
   return (
     <div
@@ -527,7 +591,7 @@ const ThreadLoadEarlier: FC = () => {
 };
 
 /**
- * TH-09: a 32 px button with radius md over the composer; it rises 8 px and fades in over 200 ms when the feed
+ * A 32 px button with radius md over the composer; it rises 8 px and fades in over 200 ms when the feed
  * leaves its end (the primitive disables it at the end).
  */
 const ThreadScrollToBottom: FC = () => {
@@ -547,7 +611,7 @@ const ThreadScrollToBottom: FC = () => {
   );
 };
 
-// TH-03: one column below 640 px, a 2×2 grid from 640 px; the tiles cascade in 40 ms apart.
+// One column below 640 px, a 2×2 grid from 640 px; the tiles cascade in 40 ms apart.
 const ThreadSuggestions: FC<{ target: SeedTarget | undefined }> = ({
   target,
 }) => {
@@ -566,20 +630,18 @@ const ThreadSuggestions: FC<{ target: SeedTarget | undefined }> = ({
   );
 };
 
-const ThreadSuggestionItem: FC<{ disabled: boolean }> = ({ disabled }) => {
-  return (
-    <SuggestionPrimitive.Trigger
-      send
-      disabled={disabled}
-      render={
-        <button
-          type="button"
-          className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300 disabled:pointer-events-none disabled:opacity-50"
-        />
-      }
-    >
-      <SuggestionPrimitive.Title className="text-foreground text-ui font-medium" />{' '}
-      <SuggestionPrimitive.Description className="text-muted-foreground text-caption empty:hidden" />
-    </SuggestionPrimitive.Trigger>
-  );
-};
+const ThreadSuggestionItem: FC<{ disabled: boolean }> = ({ disabled }) => (
+  <SuggestionPrimitive.Trigger
+    send
+    disabled={disabled}
+    render={
+      <button
+        type="button"
+        className="bg-background hover:bg-state-hover fade-in slide-in-from-bottom-2 animate-in fill-mode-both control-transition flex min-h-12 w-full flex-col justify-center rounded-lg border px-3 py-2.5 text-start animation-duration-300 disabled:pointer-events-none disabled:opacity-50"
+      />
+    }
+  >
+    <SuggestionPrimitive.Title className="text-foreground text-ui font-medium" />{' '}
+    <SuggestionPrimitive.Description className="text-muted-foreground text-caption empty:hidden" />
+  </SuggestionPrimitive.Trigger>
+);

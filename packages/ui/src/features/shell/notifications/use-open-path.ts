@@ -1,10 +1,14 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { focusShellTarget, focusTargetOf } from '../../../focus';
-import { leaveTo } from '../../../lib/shell/leave-to';
-import { useShellServices } from '../../../lib/shell/shell-services';
+
+import {
+  focusShellTarget,
+  focusTargetOf,
+  useAppPlatform,
+  useLogger,
+} from '../../../lib';
+import { leaveTo, useShellServices } from '../../../lib/shell';
 
 /** Opens the address a clicked notification leads to and puts focus where its screen starts; unsaved changes are asked about first. */
 export function useOpenPath(): (path: string) => void {

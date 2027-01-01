@@ -1,11 +1,9 @@
 'use client';
 
 import type { FeedView } from '@overture-os/client';
-import {
-  WaitingStackView,
-  type WaitingStackModel,
-} from '../../../waiting-stack';
-import { useShellServices } from '../../../lib/shell/shell-services';
+
+import { useShellServices } from '../../../lib/shell';
+import { WaitingStackView, type WaitingStackModel } from '../../../shared';
 import { useFeed } from '../feed/feed-context';
 
 export function WaitingStack({
@@ -18,10 +16,11 @@ export function WaitingStack({
   const feed = useFeed();
   const { feedWidgets } = useShellServices().slots;
   if (!view || !feed) return null;
+
   return (
     <WaitingStackView
       stack={stack}
-      rootAgentId={view.kind === 'thread' ? view.chat.rootAgentId : null}
+      view={view}
       renderCard={(decision, byChat) => {
         const Card = feedWidgets[decision.kind].waiting;
         return (

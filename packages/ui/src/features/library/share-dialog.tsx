@@ -1,12 +1,12 @@
 'use client';
 
-import { libraryApi, audienceApi } from '@overture-os/client';
+import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, User, Users, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { audienceApi, libraryApi } from '@overture-os/client';
 import {
   ItemLevelSchema,
   LanguageSchema,
@@ -18,43 +18,44 @@ import {
   type RecordSummary,
   type RoleList,
 } from '@overture-os/contracts';
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { Button } from '../../button';
+
 import {
+  Button,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormError,
+  FormNote,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError, FormNote } from '../../form-feedback';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReadErrors } from '../../read-errors';
-import {
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
-import { Skeleton } from '../../skeleton';
-import type { LibraryTranslator } from '../../translators';
+  Skeleton,
+} from '../../elements';
 import {
-  USER_SEARCH_DELAY_MS,
+  builtinName,
+  builtinRoleName,
+  cn,
+  foldForMatch,
   useDebouncedValue,
-} from '../../use-debounced-value';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  USER_SEARCH_DELAY_MS,
+  useResource,
+  type LibraryTranslator,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
 import { describeLibraryError } from './library-errors';
 import { useRecordAction } from './record-action';
 
@@ -65,62 +66,8 @@ export type ShareRecord = Pick<
 >;
 
 /**
- * plugins KD-6, deep-agents KD-9: `admin` — an administrator chooses roles (with "All users") and users;
- * `user` — the lead or owner without that right chooses only users, and the administrator's choice goes back
- * as it was read.
- */
-type ShareVariant = 'user' | 'admin';
-
-type ShareDialogProps = {
-  record: ShareRecord;
-  variant: ShareVariant;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** The audience is saved and the dialog has closed. */
-  onSaved: (saved: RecordDetail) => void;
-};
-
-/**
- * SH-01 (share-dialog.md; plugins UXRD Screen 8, deep-agents UXRD DA-13): who sees a plugin or one's own record — a
- * plugin's texts are MC-27, an own record's MC-28. The body mounts with the open dialog, so the roles are read on
- * every open (read-on-open). A save goes through `recordAction`, names the new circle in a toast and re-reads
- * `libraryIndex`; a refusal stays in the form with the choice as it was.
- */
-function ShareDialog({
-  record,
-  variant,
-  open,
-  onOpenChange,
-  onSaved,
-}: ShareDialogProps) {
-  const t = useTranslations('library');
-  const locale = LanguageSchema.parse(useLocale());
-  const done = (saved: RecordDetail): void => {
-    onOpenChange(false);
-    onSaved(saved);
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('share.title', { name: builtinName(record, locale) })}
-          </DialogTitle>
-        </DialogHeader>
-        <RecordAudienceForm
-          record={record}
-          admin={variant === 'admin'}
-          onDone={done}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * "Who can see it: …" (plugins MC-21, deep-agents MC-28) on a plugin's page and on one's own record (DA-13): it opens
- * SH-01 — an administrator in the administrator's variant, the lead or owner without that right in the user's.
- * `onSaved` gets the record as the save returned it.
+ * "Who can see it: …" on a plugin's page and on one's own record: it opens
+ * the share dialog. `onSaved` gets the record as the save returned it.
  */
 export function AudienceButton({
   record,
@@ -183,28 +130,48 @@ export function audienceButtonText(
 }
 
 /**
- * The share dialog opened by an action of its own (a row's "Share", a page's menu): an administrator gets the administrator's
- * variant, the owner without that right the user's.
+ * Who sees a plugin or one's own record. An administrator chooses roles (with "All users") and users; the lead or owner
+ * without that right chooses only users, and the administrator's choice goes back as it was read. The body mounts with
+ * the open dialog, so the roles are read on every open. A save goes through `recordAction`, names the new circle in a
+ * toast and re-reads `libraryIndex`; a refusal stays in the form with the choice as it was.
  */
 export function ShareRecordDialog({
   record,
   open,
   onOpenChange,
   onSaved,
-}: Omit<ShareDialogProps, 'variant'>) {
+}: {
+  record: ShareRecord;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The audience is saved and the dialog has closed. */
+  onSaved: (saved: RecordDetail) => void;
+}) {
+  const t = useTranslations('library');
+  const locale = LanguageSchema.parse(useLocale());
   const { currentUser } = useShellServices();
+
   const isAdmin = useStore(
     currentUser,
     (state) => state.user?.isAdmin === true,
   );
+
+  const done = (saved: RecordDetail): void => {
+    onOpenChange(false);
+    onSaved(saved);
+  };
+
   return (
-    <ShareDialog
-      record={record}
-      variant={isAdmin ? 'admin' : 'user'}
-      open={open}
-      onOpenChange={onOpenChange}
-      onSaved={onSaved}
-    />
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
+        <DialogHeader>
+          <DialogTitle>
+            {t('share.title', { name: builtinName(record, locale) })}
+          </DialogTitle>
+        </DialogHeader>
+        <RecordAudienceForm record={record} admin={isAdmin} onDone={done} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -253,6 +220,7 @@ export function orderedHolders(
             level: saved.everyone.level,
           },
         ];
+
   const roles = saved.roles
     .map(({ id, name, level }): Holder => ({
       kind: 'role',
@@ -261,9 +229,11 @@ export function orderedHolders(
       level,
     }))
     .sort(byName(locale));
+
   const users = saved.users
     .map(({ id, name, level }): Holder => ({ kind: 'user', id, name, level }))
     .sort(byName(locale));
+
   return [...everyone, ...roles, ...users];
 }
 
@@ -278,11 +248,11 @@ const recordHolders = (
     users: audience.users ?? [],
   });
 
-/** Holders shown by name before "and {N} more" (MC-21). */
+/** Holders shown by name before "and {N} more". */
 const HOLDERS_NAMED = 3;
 
 /**
- * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
+ * "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
  * `null` — the record is shared with no one.
  */
 export function audienceText(
@@ -300,13 +270,14 @@ export function holdersText(
 ): string | null {
   const names = holders.map((holder) => holder.name);
   if (names.length === 0) return null;
+
   return t('share.holders', {
     names: names.slice(0, HOLDERS_NAMED).join(', '),
     rest: Math.max(names.length - HOLDERS_NAMED, 0),
   });
 }
 
-/** An own record's texts are MC-28's; a plugin's MC-27's. */
+/** An own record and a plugin have their own texts. */
 const ownRecord = (record: ShareRecord): boolean => record.kind !== 'plugin';
 
 /** Who can see a record: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
@@ -325,6 +296,7 @@ function RecordAudienceForm({
   const tErrors = useTranslations('errors');
   const locale = LanguageSchema.parse(useLocale());
   const own = ownRecord(record);
+
   const saved = useMemo(
     () => recordHolders(t, record.audience, locale),
     [t, record.audience, locale],
@@ -335,6 +307,7 @@ function RecordAudienceForm({
       chosen
         .filter((holder) => holder.kind === kind)
         .map((holder) => holder.id);
+
     // The audience body carries no version.
     const answer: RecordDetail = await recordAction(
       {
@@ -350,6 +323,7 @@ function RecordAudienceForm({
           userIds: idsOf('user'),
         }),
     );
+
     const holders = audienceText(t, answer.audience, locale);
     const nobody = t(own ? 'share.nowOnlyYou' : 'share.empty');
     toast.success(holders === null ? nobody : t('share.nowSee', { holders }));
@@ -417,12 +391,7 @@ export function AudienceForm({
 }
 
 function AdminHoldersForm(props: AudienceFormProps) {
-  const roles = useResource(
-    audienceApi.roles,
-    'roles',
-    'library',
-    useReadErrors(),
-  );
+  const roles = useResource(audienceApi.roles, 'roles', 'library');
   return <HoldersForm {...props} roles={roles} />;
 }
 
@@ -444,6 +413,7 @@ function HoldersForm({
   const [error, setError] = useState<ReactNode>(null);
   const changed = !sameHolders(chosen, saved);
   const ready = roles === null || roles.data !== undefined;
+
   const locked = (holder: Holder): boolean =>
     roles === null && holder.kind !== 'user';
 
@@ -453,11 +423,14 @@ function HoldersForm({
         ? next.map((holder) => ({ ...holder, level: holder.level ?? 'view' }))
         : next,
     );
+
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (saving || !changed) return;
+
     setSaving(true);
     setError(null);
+
     try {
       await onSave(chosen);
     } catch (cause) {
@@ -526,7 +499,7 @@ function HoldersForm({
 
 /**
  * The search: the administrator's finds roles (with "All users") by the text here and users by the panel's
- * search; the lead's (`roles` `null`) finds only users (MC-27).
+ * search; the lead's (`roles` `null`) finds only users.
  */
 function HolderSearch({
   roles,
@@ -541,16 +514,18 @@ function HolderSearch({
   const locale = LanguageSchema.parse(useLocale());
   const [query, setQuery] = useState('');
   const searched = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
+
   const users = useResource(
-    () => audienceApi.shareUsers({ query: searched, cursor: null }),
+    () => audienceApi.shareUsers(searched),
     searched,
     'library',
-    useReadErrors(),
   );
+
   const lead = roles === null;
 
   const candidates = useMemo((): Holder[] => {
-    const needle = query.trim().toLocaleLowerCase(locale);
+    const needle = foldForMatch(query.trim());
+
     const matchingRoles = (roles ?? [])
       .map((role): Holder =>
         role.builtinKind === 'everyone'
@@ -561,14 +536,16 @@ function HolderSearch({
               name: builtinRoleName(role.name, locale),
             },
       )
-      .filter((role) => role.name.toLocaleLowerCase(locale).includes(needle))
+      .filter((role) => foldForMatch(role.name).includes(needle))
       .sort(byName(locale));
+
     const found = (users.data?.users ?? []).map((user): Holder => ({
       kind: 'user',
       id: user.id,
       name: user.name,
       email: user.email,
     }));
+
     return [...matchingRoles, ...found];
   }, [roles, users.data, query, locale, t]);
 
@@ -611,7 +588,7 @@ function HolderSearch({
           <ComboboxOption
             key={holderKey(holder)}
             value={holder}
-            // The kind is part of the option's name (share-dialog.md, Accessibility).
+            // The kind is part of the option's name.
             aria-label={t('share.option', {
               name: holder.name,
               holder: holder.kind,
@@ -656,6 +633,7 @@ function HolderRows({
   if (chosen.length === 0) {
     return <p className={cn(CAPTION, 'text-muted-foreground')}>{emptyText}</p>;
   }
+
   return (
     <ul
       aria-label={t('share.who')}
@@ -744,7 +722,7 @@ function LevelSelect({
 }
 
 /**
- * Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
+ * A plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
  * add records to it.
  */
 function Consequence({ kind }: { kind: RecordKind }) {

@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto';
 /**
  * JSON with a fixed key order: object keys are sorted by UTF-16 code units at every depth (integer-like keys come
  * first in numeric order, as JavaScript objects keep them), array order is kept.
- * The same value always serializes to the same string, whatever order its keys were inserted in (AC-15.1).
+ * The same value always serializes to the same string, whatever order its keys were inserted in.
  */
 export function canonicalJson(value: unknown): string {
   const serialized = JSON.stringify(sortKeys(value));
   if (serialized === undefined) {
     throw new TypeError('canonicalJson: value has no JSON representation');
   }
+
   return serialized;
 }
 
@@ -35,11 +36,14 @@ function sortKeys(value: unknown): unknown {
   if (plain === null || typeof plain !== 'object') {
     return plain;
   }
+
   const source = plain as Record<string, unknown>;
   const sorted: Record<string, unknown> = {};
+
   for (const key of Object.keys(source).sort()) {
     sorted[key] = sortKeys(source[key]);
   }
+
   return sorted;
 }
 

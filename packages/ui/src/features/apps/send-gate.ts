@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type { ChatMessage, ToChat } from './app-screen-context';
 
 /** A colleague's app's message waiting for the viewer's decision, and the answer its button waits for. */
@@ -34,6 +35,7 @@ export function createSendGate({ mine }: { mine: boolean }): SendGate {
         await toChat(message.text);
         return true;
       }
+
       get().pending?.settle(false);
       return new Promise<boolean>((settle) =>
         set({ pending: { message, at: new Date().toISOString(), settle } }),
@@ -42,8 +44,10 @@ export function createSendGate({ mine }: { mine: boolean }): SendGate {
     confirm: async (toChat) => {
       const pending = get().pending;
       if (pending === null) return;
+
       await toChat(pending.message.text);
       if (get().pending === pending) set({ pending: null });
+
       pending.settle(true);
     },
     decline: () => {

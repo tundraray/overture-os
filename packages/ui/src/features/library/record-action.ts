@@ -1,17 +1,19 @@
 'use client';
 
 import { useCallback } from 'react';
-import {
-  LibraryErrorCode,
-  type RecordDetail,
-  type RecordKind,
-} from '@overture-os/contracts';
+
 import {
   ApiRequestError,
   describeApiError,
   isApiRequestError,
 } from '@overture-os/client';
-import { useLogger, type AppLogger } from '../../app-platform';
+import {
+  LibraryErrorCode,
+  type RecordDetail,
+  type RecordKind,
+} from '@overture-os/contracts';
+
+import { useLogger, type AppLogger } from '../../lib';
 
 /**
  * Every change of a record the web makes; `release`, `restore` and `enable` are a plugin's, `rollback` is a plugin's
@@ -35,13 +37,13 @@ export type RecordActionInput = {
   action: RecordChange;
   /** The version the edit started from; `null` for a change that sends none. */
   version: number | null;
-  /** Reads the saved record after a version conflict (Flow 1), so the log and MC-10 get its version. */
+  /** Reads the saved record after a version conflict, so the log and the conflict banner get its version. */
   readSaved?: () => Promise<RecordDetail>;
 };
 
 /**
- * 409 `RECORD_VERSION_CONFLICT` with the record as saved now; `saved` is `null` when it was not read
- * (no `readSaved`, or the read failed) — MC-10 then shows no list of fields.
+ * 409 `RECORD_VERSION_CONFLICT` with the record as saved now; `saved` is `null` when it was not read (no `readSaved`,
+ * or the read failed) — the conflict banner then shows no list of fields.
  */
 export class RecordConflictError extends ApiRequestError {
   readonly saved: RecordDetail | null;
@@ -57,6 +59,7 @@ export class RecordConflictError extends ApiRequestError {
       bodyMessage: conflict.message,
       model: conflict.model,
     });
+
     this.name = 'RecordConflictError';
     this.saved = saved;
   }
@@ -72,6 +75,7 @@ async function readSavedAfterConflict(
   input: RecordActionInput,
 ): Promise<RecordDetail | null> {
   if (input.readSaved === undefined) return null;
+
   try {
     return await input.readSaved();
   } catch (error) {
@@ -79,6 +83,7 @@ async function readSavedAfterConflict(
       recordId: input.recordId,
       ...describeApiError(error),
     });
+
     return null;
   }
 }
@@ -88,6 +93,7 @@ function answeredRecordId(result: unknown): string | null {
   if (typeof result !== 'object' || result === null) return null;
   if ('id' in result && typeof result.id === 'string') return result.id;
   if ('record' in result) return answeredRecordId(result.record);
+
   return null;
 }
 
@@ -97,8 +103,10 @@ function loggedIds(
   result: unknown,
 ): { recordId: string | null; copyId?: string | null } {
   if (input.action === 'create') return { recordId: answeredRecordId(result) };
-  if (input.action === 'copy')
+  if (input.action === 'copy') {
     return { recordId: input.recordId, copyId: answeredRecordId(result) };
+  }
+
   return { recordId: input.recordId };
 }
 
@@ -115,8 +123,10 @@ async function runRecordAction<T>(
   const { recordId, kind, action, version } = input;
   const started = performance.now();
   const durationMs = () => Math.round(performance.now() - started);
+
   try {
     const result = await call();
+
     logger.info('library: record changed', {
       ...loggedIds(input, result),
       kind,
@@ -125,6 +135,7 @@ async function runRecordAction<T>(
       outcome: 'ok',
       durationMs: durationMs(),
     });
+
     return result;
   } catch (error) {
     // Nested: the request's `kind` (`http`, `network`) would overwrite the record's.
@@ -137,16 +148,20 @@ async function runRecordAction<T>(
       durationMs: durationMs(),
       failure: describeApiError(error),
     };
+
     if (!isConflict(error)) {
       logger.warn('library: record change refused', fields);
       throw error;
     }
+
     const saved = await readSavedAfterConflict(logger, input);
+
     logger.warn('library: record change refused', {
       ...fields,
       editVersion: version,
       savedVersion: saved?.version ?? null,
     });
+
     throw new RecordConflictError(error, saved);
   }
 }

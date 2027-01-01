@@ -2,14 +2,14 @@
   "placeholder": "Ask anything…",
   "historyLoading": "Loading chat…",
   "caption": {
+    "fromAssistant": "<link>{name}</link> · at your request",
     "assignment": "Assignment",
     "fromChat": "From chat",
     "fromAgent": "From agent “{sender}”",
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "schedule": "On the schedule “<link>{name}</link>”",
-    "scheduleManual": "On the schedule “<link>{name}</link>” · manual run"
+    "task": "From task “<link>{title}</link>”"
   },
   "copy": "Copy",
   "aside": {
@@ -33,7 +33,7 @@
     },
     "conversationNote": "Conversation · {time}",
     "documentNote": "Document · {conversation}",
-    "taskNote": "Task · {status}",
+    "taskNote": "Task · {state}",
     "searching": "Searching…",
     "nothingFound": "Nothing found",
     "loadFailed": "Couldn't load conversations, documents and tasks",
@@ -107,54 +107,39 @@
       "title": "Suggest ideas",
       "label": "for a team-building event for 15 people",
       "prompt": "Suggest ideas for a team-building event for 15 people"
+    },
+    "everyMorning": {
+      "title": "Every morning",
+      "label": "send me…",
+      "prompt": "Every morning send me…"
+    },
+    "studyFile": {
+      "title": "Study a file",
+      "label": "and prepare a short summary",
+      "prompt": "Study a file and prepare a short summary"
+    },
+    "compareOptions": {
+      "title": "Compare several options",
+      "label": "and suggest the best one",
+      "prompt": "Compare several options and suggest the best one"
     }
   },
   "sendFailed": "Couldn't send the message. Try again.",
   "training": {
-    "tasks": {
-      "choose": "Choose past tasks",
-      "replayBase": "Replay the base",
-      "review": "Review past runs",
-      "summary": "Sum up the round",
-      "propose": "Attempt {attempt}: propose a version",
-      "replay": "Attempt {attempt}: replay and assess"
-    },
     "readOnly": "Past-task replay — read-only.",
     "testRunReadOnly": "A test run — read-only.",
     "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",
     "agentDeleted": "Agent “{name}” was deleted — this conversation can't be continued.",
     "endedAnnouncement": "Training finished: {status}",
-    "working": "The trainer is working — you can write after the result.",
-    "stop": "Stop",
-    "stopFailed": "Couldn't stop the training. Try again.",
-    "card": {
-      "title": "{number, plural, =1 {Training “{name}”} other {Training # · “{name}”}}",
-      "now": "Now: {task}",
-      "nothingToImprove": "The trainer found nothing to improve",
-      "recommendedOne": "Attempt {k} recommended",
-      "recommendedTwo": "Attempts {k} and {m} recommended",
-      "recommendedThree": "Attempts {k}, {m} and {l} recommended",
-      "noneBetter": "Nothing beat version {b}",
-      "budget": "The budget did not cover an attempt",
-      "lowCoverage": "Fewer than three past tasks could be replayed"
+    "check": {
+      "title": "Check {number} · “{name}”",
+      "running": "Running: runs {done} of {total}",
+      "versions": "{count, plural, =1 {Version} other {Versions}} {list}{compared, select, no {} other { against version {compared}}} · tasks: {tasks}",
+      "stopped": "Stopped: tasks assessed {assessed} of {total}"
     }
   },
   "testRun": {
-    "tasks": {
-      "create": "Create the agent",
-      "firstTest": "Test the first version",
-      "fix": "Fix and test again",
-      "summary": "Sum up",
-      "requestedFix": "Fix {fix}: fix and test"
-    },
     "openAgent": "Open agent",
-    "card": {
-      "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
-      "fixTitle": "Fix {fix} · “{name}”",
-      "now": "Now: {task}",
-      "firstRound": "First version — {passed} of {total}",
-      "fixRound": "Fix {fix} — {passed} of {total}"
-    },
     "offer": {
       "title": "There is a similar agent",
       "take": "Take this agent",
@@ -166,12 +151,18 @@
       "servers": "Systems",
       "noServers": "none",
       "tests": "Tests",
-      "expected": "Expected: {result}",
-      "note": "Only you will see the agent. Tests only read your systems — nothing is written. The whole test costs no more than {cap}.",
+      "criteria": "Criteria:",
+      "note": "Only you will see the agent. Tests only read your systems — nothing is written.",
       "confirm": "Create and test",
       "change": "Change the plan",
       "comment": "What to change",
       "sendChange": "Send to the trainer"
+    },
+    "card": {
+      "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
+      "checking": "Check {number} is running: runs {done} of {total}",
+      "working": "The trainer is working",
+      "passed": "Version {version} — {passed} of {total} passed"
     }
   },
   "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
@@ -195,17 +186,14 @@
     "connectionsHint": "Service accounts your agents work with",
     "testRun": {
       "name": "Create and test an agent",
-      "hint": "The trainer will build the agent and tests · up to {cap}",
+      "hint": "The trainer will build the agent and tests",
       "placeholderNew": "Describe what the agent should do. Example tasks will become tests…",
       "placeholderThread": "Say what agent you need — your description goes to the trainer…",
-      "note": "No more than {cap} · tests only read your systems"
+      "note": "Tests only read your systems"
     },
     "commands": {
       "label": "Commands",
       "none": "No commands found",
-      "schedule": "Schedule",
-      "scheduleHint": "The agent does the task by itself at the set time",
-      "scheduleText": "Schedule: ",
       "compact": "Compact context",
       "compactHint": "Compact the conversation history for the model"
     },
@@ -316,9 +304,19 @@
       "no_answer": "no answer",
       "unknown": "outcome unknown"
     },
+    "decision": {
+      "once": "Decision: allowed once",
+      "reply": "Decision: allowed until the reply ends",
+      "rejected": "Decision: rejected"
+    },
     "interruption": {
       "stopped": "The script was stopped",
       "restarted": "The server restarted and interrupted the script"
+    },
+    "localAction": {
+      "stopped": "The program was stopped. Some changes may remain: check the folder.",
+      "timed_out": "The program was stopped: its run time ran out. The output up to that point is kept.",
+      "unknown": "The connection to the computer was lost. The action may have run: check the folder before you repeat it."
     },
     "trigger": "{tool}: {outcome}, {time}",
     "unknownAction": "The action may have succeeded. Check the external system before trying again.",
@@ -326,6 +324,9 @@
     "arguments": "Arguments",
     "result": "Result",
     "scriptOutput": "Script output",
+    "programOutput": "Program output",
+    "exitCode": "Exit code",
+    "incompleteList": "The list is incomplete",
     "savedScript": "agent script · {description}",
     "recordedLine": "Not executed, only recorded:",
     "connectUnattended": "No one to answer: this run goes on without you",
@@ -348,7 +349,33 @@
         "not_run": "Not run"
       }
     },
-    "sources": "Sources"
+    "sources": "Sources",
+    "cli": {
+      "event": "{cli} event",
+      "request": "{cli} request",
+      "form": "Form from {server}",
+      "formDeclined": "Overture doesn't show forms from {cli}'s MCP servers, so the form was declined.",
+      "requestDeclined": "{cli} sent a request Overture doesn't know. The request was declined.",
+      "signInNeeded": "sign-in needed",
+      "signIn": "The {server} server needs sign-in. Run in the terminal:",
+      "replaced": "The provider replaced {selected} with {actual}.",
+      "notice": {
+        "mcp_sign_in": "MCP server sign-in",
+        "model_replaced": "Model replaced"
+      },
+      "field": {
+        "server": "Server",
+        "message": "Message",
+        "selected": "Selected model",
+        "actual": "Actual model",
+        "title": "Request"
+      },
+      "tasks": "{done} of {total}",
+      "moreFiles": "{path} and {count} more",
+      "withAnswer": "stopped with the reply",
+      "cut": "The output is cut: only the last part is shown.",
+      "steps": "Sub-agent steps"
+    }
   },
   "files": {
     "download": "Download “{name}”, {size}",
@@ -487,6 +514,7 @@
       "one_unavailable": "one of the chosen agents and skills is no longer available to you",
       "conversation_closed": "the conversation no longer accepts messages",
       "not_accepted": "the platform didn't accept the message",
+      "interrupted": "you stopped the work",
       "material_closed": "the open document or file may no longer be available. Send the text again without it"
     },
     "sendFailed": "Couldn't send. Try again.",
@@ -561,5 +589,38 @@
     "meta": "Document · v{version} · {time}",
     "writing": "Writing…",
     "chars": "{count, plural, one {# character} other {# characters}}"
+  },
+  "cli": {
+    "reason": {
+      "missing": "Not installed",
+      "sign_in": "Sign-in required",
+      "version": "Unsupported version",
+      "failed": "Couldn't check",
+      "checking": "Checking…"
+    },
+    "howToFix": "How to fix {cli}",
+    "model": {
+      "asSet": "As in {cli} settings",
+      "payer": "{cli} reports these models. Your provider account pays for them.",
+      "next": "A change applies from the next reply."
+    },
+    "closed": "You can write to {cli} on the computer where the work started.",
+    "pluginOff": "The plugin “{plugin}” is off. Turn it on to continue this chat.",
+    "openInLibrary": "Open in Library",
+    "program": {
+      "title": "Program on this computer",
+      "ready": "Ready",
+      "version": "Version {version}",
+      "account": "Signed in as {account}",
+      "checkAgain": "Check again",
+      "inDesktop": "See the status in Desktop",
+      "signIn": "Run in the terminal:",
+      "older": "Version {version} is installed, the plugin needs {supported} or later. Update {cli} the way you installed it.",
+      "newer": "The plugin doesn't support version {version} yet. Install an earlier version.",
+      "failed": "{cli} didn't respond. Run it in the terminal and check again."
+    },
+    "stopping": "Stopping…",
+    "compacting": "{cli} is compacting its context…",
+    "fileNotSaved": "Couldn't save {file} on the computer: {reason}. The message was not sent."
   }
 }

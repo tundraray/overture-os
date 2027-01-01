@@ -2,12 +2,17 @@
 
 import { useEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { AgentStatus } from '../../agent-status';
-import { ApprovalButton } from '../../approval-card';
-import { ErrorLine, useDecisionSend } from '../../card-parts';
-import { formatListTime } from '../../formats';
+
+import {
+  AgentStatus,
+  ApprovalButton,
+  ErrorLine,
+  useDecisionSend,
+} from '../../elements';
+import { formatListTime } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 import { RecordSource } from '../library/record-label';
-import { useShellServices } from '../../lib/shell/shell-services';
+
 import type { AppRecord } from './app-read';
 import type { PendingSend } from './send-gate';
 
@@ -15,7 +20,7 @@ import type { PendingSend } from './send-gate';
 const NARROW_BUTTON = 'max-md:h-10';
 
 /**
- * The send card of a colleague's app (decision-card.md, «Отправка из приложения»): the app asks to send a message to
+ * The send card of a colleague's app: the app asks to send a message to
  * the conversation, and the viewer reads the whole message and the context it adds before anything goes. It takes the
  * focus and is announced by its group name when it appears; its body scrolls and its row of answers stays in view.
  */
@@ -35,10 +40,12 @@ export function AppSendCard({
   const tAgents = useTranslations('agents.decision');
   const format = useFormatter();
   const { announcer } = useShellServices();
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'confirm',
     undefined
   >(onConfirm);
+
   const cardRef = useRef<HTMLDivElement>(null);
   const { message, context } = pending.message;
   const name = record.name;

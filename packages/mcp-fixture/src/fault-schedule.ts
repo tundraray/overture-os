@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+
 import { DatasetVersionSchema } from './versions';
 
 const RuleMatchShape = {
@@ -86,11 +87,13 @@ export class FaultSchedule {
     const parsed = FaultRulesFileSchema.safeParse(
       JSON.parse(readFileSync(path, 'utf8')),
     );
+
     if (!parsed.success) {
       throw new Error(
         `invalid fault rules in ${path}: ${z.prettifyError(parsed.error)}`,
       );
     }
+
     return new FaultSchedule(parsed.data);
   }
 

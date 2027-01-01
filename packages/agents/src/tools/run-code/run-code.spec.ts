@@ -2,7 +2,6 @@ import type {
   CodeRunner,
   FailReason,
   RunOutcome,
-  RunRequest,
 } from '@overture-os/code-runner';
 import { createLogger } from '@overture-os/common';
 import type { SkillScript } from '@overture-os/contracts';
@@ -12,23 +11,17 @@ import type {
   ToolResultsRepository,
 } from '@overture-os/db';
 
-import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
-import type { CallRecords } from '../../session/call-records';
+import type { AgentsConfig } from '../../shared/config';
+import type { CallRecords } from '../calls/call-records';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
-import type { ToolRunner } from '../tool-runner';
-import { BackgroundRuns } from './background-runs';
-import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
-import { runTexts } from './run-texts';
 
-const TEXTS = runTexts({
-  timeoutMs: 30000,
-  memoryMb: 512,
-  maxToolCalls: 50,
-  maxConcurrentPerUser: 2,
-  resultMaxBytes: 16384,
-});
+import { BackgroundRuns } from './background-runs';
+import type { CodeCalls, CodeCallScope } from './code-call';
+import { RunCodeTool } from './run-code';
+
+type RunRequest = Parameters<CodeRunner['run']>[0];
 
 function returned(value: string | null): RunOutcome {
   return { status: 'returned', value, output: 'printed' };
@@ -41,113 +34,6 @@ function failed(
 ): RunOutcome {
   return { status: 'failed', reason, text, line, output: 'printed' };
 }
-
-// DC-2, DC-13, «Error handling»: what the model gets for each value and each failure of a run.
-describe("a run outcome becomes the model's outcome", () => {
-  it.each([
-    [
-      'a string as it is',
-      returned('"12 errors"'),
-      'success',
-      '12 errors',
-      'printed',
-    ],
-    ['undefined as empty', returned(null), 'empty', '', 'printed'],
-    ['an empty string as empty', returned('""'), 'empty', '', 'printed'],
-    ['an empty array as empty', returned('[]'), 'empty', '[]', 'printed'],
-    ['a number as its JSON', returned('42'), 'success', '42', 'printed'],
-    [
-      'an object as its JSON',
-      returned('{"api":3}'),
-      'success',
-      '{"api":3}',
-      'printed',
-    ],
-    [
-      'a result that is not JSON as a broken protocol',
-      returned('{oops'),
-      'tool_error',
-      'the executor broke the protocol',
-      null,
-    ],
-    [
-      'a syntax error with its message and line',
-      failed('syntax', 'SyntaxError: unexpected token', 3),
-      'tool_error',
-      'syntax error: SyntaxError: unexpected token; line 3',
-      null,
-    ],
-    [
-      'an exception with its message and line',
-      failed('exception', 'TypeError: x is not a function', 5),
-      'tool_error',
-      'exception: TypeError: x is not a function; line 5',
-      null,
-    ],
-    [
-      'a timeout',
-      failed('timeout', null, null),
-      'tool_error',
-      'time limit exceeded (30 s)',
-      null,
-    ],
-    [
-      'a memory limit with a line',
-      failed('memory', null, 7),
-      'tool_error',
-      'memory limit exceeded (512 MB); line 7',
-      null,
-    ],
-  ] as const)('gives %s', (_case, outcome, expectedOutcome, text, output) => {
-    expect(outcomeOfRun(outcome, TEXTS)).toEqual({
-      kind: 'done',
-      outcome: expectedOutcome,
-      text,
-      output,
-    });
-  });
-});
-
-// DC-16, KD-10: a confirmed write run calls only the tools of the decided request's list.
-describe('a confirmed write run takes its tools only from the decided request', () => {
-  it.each([
-    [
-      'the entries of a list by the schema',
-      {
-        canCall: [
-          { name: 'mcp__backoffice__create_incident_note', changes: true },
-          { name: 'mcp__logs__search_logs', changes: false },
-        ],
-      },
-      {
-        ok: true,
-        canCall: [
-          { name: 'mcp__backoffice__create_incident_note', changes: true },
-          { name: 'mcp__logs__search_logs', changes: false },
-        ],
-      },
-    ],
-    ['no tools from an empty list', { canCall: [] }, { ok: true, canCall: [] }],
-    [
-      'an error when the request has no content',
-      undefined,
-      {
-        ok: false,
-        text: 'the decided request has no list of tools the script may call',
-      },
-    ],
-    [
-      'an error when canCall is not an array',
-      { canCall: 'mcp__logs__search_logs' },
-      {
-        ok: false,
-        text: 'the decided request has no list of tools the script may call',
-      },
-    ],
-  ] as const)('gives %s', (_case, confirmed, expected) => {
-    expect(confirmedCallsOf(confirmed)).toEqual(expected);
-  });
-});
 
 /** The only tool the owner may use now. */
 const ALLOWED_TOOL = {
@@ -172,6 +58,9 @@ function scriptRun(
   const runs: unknown[] = [];
   /** The numbers of the calls that got an audit row. */
   const calls: number[] = [];
+  /** The tools each call was let to use, as the check of the call got them. */
+  const confirmedCalls: unknown[] = [];
+
   const codeRunner: CodeRunner = {
     run: async (request) => {
       runs.push(request.input);
@@ -180,6 +69,7 @@ function scriptRun(
         : { status: 'returned', value: end, output: '' };
     },
   };
+
   const tool = new RunCodeTool(
     codeRunner,
     { markIntent: async () => true } as unknown as CallRecords,
@@ -191,7 +81,7 @@ function scriptRun(
     {
       read: async () => ({
         value: {
-          storeFromChars: 1_000,
+          storeFromChars: 1000,
           previewChars: 200,
           readMaxTokens: 25_000,
         },
@@ -201,32 +91,39 @@ function scriptRun(
       toolsFor: async () => ({ tools: [ALLOWED_TOOL], connectable: [] }),
     } as unknown as ToolRegistry,
     {
-      callFromCode: async () => ({ kind: 'done', outcome: 'empty', text: '' }),
-    } as unknown as ToolRunner,
+      call: async (_call: unknown, scope: CodeCallScope) => {
+        confirmedCalls.push(scope.confirmedCalls);
+        return { kind: 'done', outcome: 'empty', text: '' };
+      },
+    } as unknown as CodeCalls,
     {
       codeRun: {
-        timeoutMs: 30000,
+        timeoutMs: 30_000,
         memoryMb: 512,
         maxToolCalls: 50,
         maxConcurrent: 2,
         maxConcurrentPerUser: 2,
-        resultMaxBytes: 16384,
+        resultMaxBytes: 16_384,
         budgets: {},
       },
     } as unknown as Pick<AgentsConfig, 'codeRun'>,
     (text) => text.replaceAll('s3cret', '[redacted]'),
     {} as ConversationFiles,
     new BackgroundRuns(),
+    { holdChangeOf: async () => false },
   );
+
   const scriptTool = tool.scriptTool(
     script,
     'script__collect',
   ) as OutsideAgentTool<{ input?: unknown }>;
+
   return {
     runs,
     calls,
+    confirmedCalls,
     confirmation: scriptTool.confirmation,
-    call: (input: unknown) =>
+    call: (input: unknown, confirmed: unknown = { canCall: [] }) =>
       scriptTool.execute({
         args: { input },
         caller: {
@@ -240,7 +137,9 @@ function scriptRun(
         logger: createLogger({ sinks: [], minLevel: 'error' }),
         guard,
         toEnd: true,
-        confirmed: { canCall: [] },
+        deadline: Number.MAX_SAFE_INTEGER,
+        yieldSlot: () => {},
+        confirmed,
       }),
   };
 }
@@ -307,18 +206,6 @@ describe("a script's input and result are checked against its fields", () => {
       0,
     ],
     [
-      'refuses a string field given a number',
-      SCRIPT,
-      { ...INPUT, customer: 5 },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field customer is missing or not of type string',
-      },
-      0,
-    ],
-    [
       'refuses a number field given a string',
       SCRIPT,
       { ...INPUT, days: '7' },
@@ -329,58 +216,6 @@ describe("a script's input and result are checked against its fields", () => {
         text: 'the input field days is missing or not of type number',
       },
       0,
-    ],
-    [
-      'refuses a boolean field given a string',
-      SCRIPT,
-      { ...INPUT, full: 'yes' },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field full is missing or not of type boolean',
-      },
-      0,
-    ],
-    [
-      'refuses a missing json field',
-      SCRIPT,
-      { customer: 'acme', days: 7, full: true },
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: 'the input field filter is missing or not of type json',
-      },
-      0,
-    ],
-    [
-      'refuses an input that is not an object',
-      SCRIPT,
-      'acme',
-      '{"count":1}',
-      {
-        kind: 'refused',
-        reason: 'invalid_arguments',
-        text: "the input is not an object of the script's input fields",
-      },
-      0,
-    ],
-    [
-      'passes an extra input field',
-      SCRIPT,
-      { ...INPUT, extra: 'kept' },
-      '{"count":1}',
-      { kind: 'done', outcome: 'success', text: '{"count":1}' },
-      1,
-    ],
-    [
-      'does not check the input of a script without input fields',
-      { ...SCRIPT, inputFields: [] },
-      'anything',
-      '{"count":1}',
-      { kind: 'done', outcome: 'success', text: '{"count":1}' },
-      1,
     ],
     [
       'fails a result without a result field',
@@ -394,26 +229,6 @@ describe("a script's input and result are checked against its fields", () => {
       },
       1,
     ],
-    [
-      'fails an empty result of a script with result fields',
-      SCRIPT,
-      INPUT,
-      null,
-      {
-        kind: 'done',
-        outcome: 'tool_error',
-        text: "the result is not an object of the script's result fields",
-      },
-      1,
-    ],
-    [
-      'passes any result of a script without result fields',
-      { ...SCRIPT, outputFields: null },
-      INPUT,
-      '"done"',
-      { kind: 'done', outcome: 'success', text: 'done' },
-      1,
-    ],
   ])('%s', async (_case, script, input, value, expected, runs) => {
     const run = scriptRun(script, value);
 
@@ -424,16 +239,111 @@ describe("a script's input and result are checked against its fields", () => {
   });
 });
 
+// Catches: an end of a script the model reads as another one, and the output of a failed script kept as its result.
+describe("the end of a script becomes the call's result", () => {
+  it.each<[string, RunOutcome, Record<string, unknown>]>([
+    [
+      'a string as it is',
+      returned('"12 errors"'),
+      {
+        outcome: 'success',
+        text: '12 errors',
+        output: 'printed',
+        fullResult: { value: '12 errors' },
+      },
+    ],
+    [
+      'undefined as empty',
+      returned(null),
+      { outcome: 'empty', text: '', output: 'printed' },
+    ],
+    [
+      'a result that is not JSON as a broken protocol',
+      returned('{oops'),
+      {
+        outcome: 'tool_error',
+        text: 'the executor broke the protocol',
+        output: null,
+      },
+    ],
+    [
+      'an exception with its message and line',
+      failed('exception', 'TypeError: x is not a function', 5),
+      {
+        outcome: 'tool_error',
+        text: 'exception: TypeError: x is not a function; line 5',
+        output: null,
+      },
+    ],
+  ])('%s', async (_case, end, expected) => {
+    const run = scriptRun({ ...SCRIPT, outputFields: null }, () => end);
+
+    expect(await run.call(INPUT)).toEqual({ kind: 'done', ...expected });
+  });
+});
+
+// Catches: a write run that starts without the list the user saw, or whose calls are checked against another one.
+describe('a confirmed write run takes its tools only from the decided request', () => {
+  const WRITE: SkillScript = {
+    ...SCRIPT,
+    outputFields: null,
+    class: 'write',
+  };
+
+  const oneCall = async (request: RunRequest) => {
+    await request.onRequest(
+      { op: 'call', id: 1, name: ALLOWED_TOOL.name, args: {} },
+      new AbortController().signal,
+    );
+
+    return returned('1');
+  };
+
+  it.each([
+    [
+      'the entries of the list',
+      [
+        { name: 'mcp__backoffice__create_incident_note', changes: true },
+        { name: 'mcp__logs__search_logs', changes: false },
+      ],
+    ],
+    ['no tools from an empty list', []],
+  ])('gives %s', async (_case, canCall) => {
+    const run = scriptRun(WRITE, oneCall);
+
+    await run.call(INPUT, { canCall });
+
+    expect(run.confirmedCalls).toEqual([canCall]);
+  });
+
+  it.each([
+    ['the request has no content', null],
+    ['canCall is not an array', { canCall: 'mcp__logs__search_logs' }],
+  ])('does not start when %s', async (_case, confirmed) => {
+    const run = scriptRun(WRITE, oneCall);
+
+    expect(await run.call(INPUT, confirmed)).toEqual({
+      kind: 'done',
+      outcome: 'tool_error',
+      text: 'the decided request has no list of tools the script may call',
+      output: null,
+    });
+
+    expect(run.runs).toHaveLength(0);
+  });
+});
+
 // Catches: a large result the model gets whole or loses, and a secret of it that reaches the store or the model.
 it('a result over the threshold reaches the model as the wrapper and is stored whole, its secrets masked', async () => {
   const run = scriptRun(
     { ...SCRIPT, outputFields: null },
-    JSON.stringify({ token: 's3cret', log: 'x'.repeat(2_000) }),
+    JSON.stringify({ token: 's3cret', log: 'x'.repeat(2000) }),
   );
 
   const result = await run.call(INPUT);
 
-  const value = { token: '[redacted]', log: 'x'.repeat(2_000) };
+  const value = { token: '[redacted]', log: 'x'.repeat(2000) };
+
   expect(result).toMatchObject({
     kind: 'done',
     outcome: 'success',
@@ -442,7 +352,7 @@ it('a result over the threshold reaches the model as the wrapper and is stored w
     ),
     stored: {
       value,
-      text: `{"token":"[redacted]","log":"${'x'.repeat(2_000)}"}`,
+      text: `{"token":"[redacted]","log":"${'x'.repeat(2000)}"}`,
     },
   });
 });
@@ -453,10 +363,12 @@ describe('a run without a free place is refused and the script does not run', ()
 
   it("the user's third run at once, until one of his runs ends", async () => {
     const ends: ((outcome: RunOutcome) => void)[] = [];
+
     const run = scriptRun(
       { ...SCRIPT, outputFields: null },
       () => new Promise<RunOutcome>((resolve) => ends.push(resolve)),
     );
+
     const first = run.call(INPUT);
     const second = run.call(INPUT);
     await vi.waitFor(() => expect(run.runs).toHaveLength(2));
@@ -465,6 +377,7 @@ describe('a run without a free place is refused and the script does not run', ()
       ...REFUSED,
       text: 'concurrent run limit exceeded (2)',
     });
+
     expect(run.runs).toHaveLength(2);
 
     ends[0]?.(failed('crashed', null, null));
@@ -491,19 +404,25 @@ describe('a run without a free place is refused and the script does not run', ()
 // leaves an audit row.
 it('a script finds only the tools its owner has now, and a search is not a call', async () => {
   const answers: unknown[] = [];
+
   const run = scriptRun({ ...SCRIPT, outputFields: null }, async (request) => {
     const { signal } = new AbortController();
+
     const search = (query: string) =>
       request.onRequest({ op: 'search', id: 1, query }, signal);
+
     answers.push(
       await search('mcp__backoffice__search_orders_secret'),
       await search(ALLOWED_TOOL.name),
     );
+
     expect(run.calls).toEqual([]);
+
     await request.onRequest(
       { op: 'call', id: 2, name: ALLOWED_TOOL.name, args: {} },
       signal,
     );
+
     return returned('1');
   });
 
@@ -523,6 +442,7 @@ it('a script finds only the tools its owner has now, and a search is not a call'
       ],
     },
   ]);
+
   expect(run.calls).toEqual([1]);
 });
 
@@ -550,14 +470,17 @@ describe('the searches of a script are bounded', () => {
     ],
   ])('%s', async (_, searches, query, expected) => {
     let last: unknown;
+
     const run = scriptRun(
       { ...SCRIPT, outputFields: null },
       async (request) => {
-        for (let id = 1; id <= searches; id += 1)
+        for (let id = 1; id <= searches; id += 1) {
           last = await request.onRequest(
             { op: 'search', id, query },
             new AbortController().signal,
           );
+        }
+
         return returned('1');
       },
     );

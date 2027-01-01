@@ -1,6 +1,8 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '../../../test-support';
+import { describe, expect, it, vi } from 'vitest';
+
+import { render, screen } from '../../../test-support';
+
 import { MarkdownText } from './markdown-text';
 
 function renderMarkdown(text: string) {
@@ -27,6 +29,7 @@ describe('MarkdownText link and image policy', () => {
     const link = await screen.findByRole('link', {
       name: /^s ?\(opens in a new tab\)$/,
     });
+
     expect(link).toHaveAttribute('href', 'https://example.com');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -39,6 +42,7 @@ describe('MarkdownText link and image policy', () => {
     const link = await screen.findByRole('link', {
       name: /^Image: a ?\(opens in a new tab\)$/,
     });
+
     expect(link).toHaveAttribute('href', 'https://img.test/a.png');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('img')).toBeNull();
@@ -50,21 +54,33 @@ describe('MarkdownText link and image policy', () => {
     expect(
       await screen.findByText('[Image unavailable: a]'),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
 });
 
-describe('MarkdownText formulas', () => {
-  // Fails when the formula library, loaded by the first formula, never reaches the text already on screen.
+describe('MarkdownText dollar signs', () => {
+  // Catches: prices set as a formula, which swallows the words between them.
+  it.each(['0,0045 $ against 0,003 $', '$0.5 or $0.3', 'from $5 to $10'])(
+    'keeps %s as text',
+    async (text) => {
+      const { container } = renderMarkdown(text);
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(container.querySelector('.katex')).toBeNull();
+    },
+  );
+
+  // Catches: a formula left as its source.
   it.each([
-    ['inline math', 'The area is $x^2$ here.', '.katex'],
-    ['a formula on its own line', '\\[x^2\\]', '.katex-display'],
-    ['a math fence', '```math\nx^2\n```', '.katex-display'],
-  ])('draws %s with KaTeX', async (_name, text, selector) => {
+    ['$x^2$', '.katex'],
+    ['$$x^2$$', '.katex-display'],
+    ['$$\nx^2\n$$', '.katex-display'],
+  ])('sets %j as a formula', async (text, selector) => {
     const { container } = renderMarkdown(text);
 
-    await waitFor(() =>
+    await vi.waitFor(() =>
       expect(container.querySelector(selector)).not.toBeNull(),
     );
   });

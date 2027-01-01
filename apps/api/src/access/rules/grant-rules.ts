@@ -23,8 +23,8 @@ export type GrantRuleResult =
   | { readonly kind: 'invalid'; readonly reason: GrantInvalidReason };
 
 /**
- * The rules of a grant over the data already read (DC-2, GRANT_INVALID): no grant on an embedding model
- * (model-providers DC-5), a deny only for a user, a quota only on an allow, from 0.01 to
+ * The rules of a grant over the data already read (GRANT_INVALID): no grant on an embedding model, a deny only for a
+ * user, a quota only on an allow, from 0.01 to
  * 1 000 000 in whole cents. An unknown target and duplicates are checked by the service.
  */
 export function grantRules(input: GrantRuleInput): GrantRuleResult {
@@ -34,6 +34,7 @@ export function grantRules(input: GrantRuleInput): GrantRuleResult {
   if (input.effect === 'deny' && input.roleId !== undefined) {
     return { kind: 'invalid', reason: 'deny_for_role' };
   }
+
   const quota = input.quotaUsd ?? null;
   if (quota === null) return { kind: 'ok' };
   if (input.effect !== 'allow') {
@@ -42,6 +43,7 @@ export function grantRules(input: GrantRuleInput): GrantRuleResult {
   if (quota < MIN_QUOTA_USD || quota > MAX_QUOTA_USD || !wholeCents(quota)) {
     return { kind: 'invalid', reason: 'quota_out_of_range' };
   }
+
   return { kind: 'ok' };
 }
 

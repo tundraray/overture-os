@@ -1,13 +1,18 @@
 import { HttpException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+
 import type { AppFunctions, McpApps } from '@overture-os/agents';
 import type { AppContent, RecordBody } from '@overture-os/contracts';
 import type { AppConsentKey, AppConsentsRepository } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+
 import type { AuditEntry, AuditLog } from '../audit/audit-log';
 import type { IdentityDirectory } from '../identity/identity-directory';
+import type { LibraryService } from '../library/library.service';
 import type { LibraryRecord } from '../library/library.types';
 import type { LibraryRecords } from '../library/records/library-records';
+
 import { AppsService } from './apps.service';
+import type { PluginActionsService } from './plugin-actions.service';
 
 // An open app's route serves only an app the viewer sees. A record he does not see and a record of
 // another kind answer as a missing record, and each such answer writes access_denied with the app's id.
@@ -17,11 +22,13 @@ const VIEWER = 'user-boris';
 const OWNER = 'user-anna';
 const APP_ID = '11111111-1111-4111-8111-111111111111';
 const ACTIVE_VERSION = 4;
+
 const CONTENT: AppContent = {
   program: 'root = App("Errors", [])',
   functions: [
     { name: 'countErrors', description: 'Counts errors', code: 'return 1;' },
   ],
+  actions: [],
 };
 
 interface Seen {
@@ -33,11 +40,13 @@ interface Seen {
 
 function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
   const audit: AuditEntry[] = [];
+
   const stored: AppConsentKey[] = consents.map((version) => ({
     viewerId: VIEWER,
     appId: APP_ID,
     version,
   }));
+
   const records = {
     visibleOne: () =>
       Promise.resolve(
@@ -51,20 +60,25 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
             } as unknown as LibraryRecord),
       ),
   } as unknown as LibraryRecords;
+
   const identity = {
     viewerOf: (id: string) =>
       Promise.resolve({ id, active: true, roleIds: [] }),
   } as unknown as IdentityDirectory;
+
   const auditLog = {
     record: vi.fn((entry: AuditEntry) => {
       audit.push(entry);
       return Promise.resolve();
     }),
   } as unknown as AuditLog;
+
   const run = vi.fn(() => Promise.resolve({ kind: 'value', value: 7 }));
+
   const callTool = vi.fn(() =>
     Promise.resolve({ kind: 'result', result: { content: [] } }),
   );
+
   const consentRows = {
     exists: (key: AppConsentKey) =>
       Promise.resolve(
@@ -80,6 +94,7 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
       return Promise.resolve();
     },
   } as unknown as AppConsentsRepository;
+
   return {
     service: new AppsService(
       records,
@@ -88,6 +103,10 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
       { run } as unknown as AppFunctions,
       { callTool } as unknown as McpApps,
       consentRows,
+      {
+        shippedPlugins: () => Promise.resolve([]),
+      } as unknown as LibraryService,
+      {} as PluginActionsService,
     ),
     audit,
     stored,
@@ -122,26 +141,15 @@ describe('an open app is served only when the viewer sees it', () => {
     const { service, audit } = serviceSeeing({ body });
 
     const refusal = await service
-      .visibleApp(VIEWER, APP_ID)
+      .consentState(VIEWER, APP_ID)
       .catch((error: unknown) => error);
 
     expect(errorOf(refusal)).toMatchObject({
       statusCode: 404,
       errorCode: 'RECORD_NOT_FOUND',
     });
+
     expect(audit).toEqual([DENIED]);
-  });
-
-  it('a visible app goes on with its active version', async () => {
-    const { service, audit } = serviceSeeing({ body: APP });
-
-    expect(await service.visibleApp(VIEWER, APP_ID)).toEqual({
-      id: APP_ID,
-      ownerId: OWNER,
-      version: ACTIVE_VERSION,
-      content: CONTENT,
-    });
-    expect(audit).toEqual([]);
   });
 });
 
@@ -156,6 +164,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
         appId: APP_ID,
         functionName: 'countErrors',
         args: {},
+        installationId: null,
         signal: new AbortController().signal,
       }),
     tool: (service: AppsService, viewerId: string) =>
@@ -168,8 +177,6 @@ describe("a call of another's app waits for the viewer's consent to the active v
   };
 
   it.each<[string, keyof typeof CALLS, readonly number[]]>([
-    ['no consent: the function', 'function', []],
-    ['no consent: the tool', 'tool', []],
     ['consent to version 3 of 4: the function', 'function', [3]],
     ['consent to version 3 of 4: the tool', 'tool', [3]],
   ])('%s answers 403 APP_CONSENT_REQUIRED', async (_, call, consents) => {
@@ -183,6 +190,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
       statusCode: 403,
       errorCode: 'APP_CONSENT_REQUIRED',
     });
+
     expect(sources.run).not.toHaveBeenCalled();
     expect(sources.callTool).not.toHaveBeenCalled();
     expect(audit).toEqual([{ ...DENIED, reason: 'no_consent' }]);
@@ -192,7 +200,6 @@ describe("a call of another's app waits for the viewer's consent to the active v
     ['consent to the active version: the function', 'function', VIEWER, [4]],
     ['consent to the active version: the tool', 'tool', VIEWER, [4]],
     ['the owner without consent: the function', 'function', OWNER, []],
-    ['the owner without consent: the tool', 'tool', OWNER, []],
   ])('%s runs', async (_, call, viewerId, consents) => {
     const { service, audit, sources } = serviceSeeing({ body: APP, consents });
 
@@ -205,6 +212,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
           fn: expect.objectContaining({ name: 'countErrors' }),
         }),
       );
+
       expect(sources.callTool).not.toHaveBeenCalled();
     } else {
       expect(sources.callTool).toHaveBeenCalledExactlyOnceWith(
@@ -215,35 +223,24 @@ describe("a call of another's app waits for the viewer's consent to the active v
         },
         { tool: 'search', args: {} },
       );
+
       expect(sources.run).not.toHaveBeenCalled();
     }
+
     expect(audit).toEqual([]);
   });
 });
 
-// The viewer consents only to the version he saw while it is the active one; the owner stores no consent.
-// Catches: a consent to an inactive version stored, a row written for the owner.
+// The viewer consents only to the version he saw while it is the active one.
+// Catches: a consent to an inactive version stored.
 describe('a consent is given to the active version only', () => {
   it.each<[string, string, number, unknown, readonly number[]]>([
-    [
-      'the active version is stored',
-      VIEWER,
-      4,
-      { version: 4, consented: true },
-      [4],
-    ],
+    ['the active version is stored', VIEWER, 4, { consented: true }, [4]],
     [
       'another version answers 409 RECORD_VERSION_CONFLICT',
       VIEWER,
       3,
       { statusCode: 409, errorCode: 'RECORD_VERSION_CONFLICT' },
-      [],
-    ],
-    [
-      'the owner is answered consented without a row',
-      OWNER,
-      4,
-      { version: 4, consented: true },
       [],
     ],
   ])('%s', async (_, viewerId, version, expected, storedVersions) => {

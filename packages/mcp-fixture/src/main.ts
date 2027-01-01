@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
+
 import { createLogDataset } from './dataset';
 import { createFixtureHttpServer } from './http/http-server';
 import { DatasetVersionSchema } from './versions';
@@ -17,12 +18,15 @@ const HOST = '127.0.0.1';
 const { values } = parseArgs({
   options: { port: { type: 'string', default: String(DEFAULT_PORT) } },
 });
+
 const port = z.coerce.number().int().min(0).max(65_535).parse(values.port);
 const production = process.env.NODE_ENV === 'production';
 const callLogPath = nonEmpty(process.env.FIXTURE_CALL_LOG);
+
 const faultsPath = production
   ? undefined
   : nonEmpty(process.env.FIXTURE_FAULTS);
+
 if (faultsPath !== undefined && callLogPath === undefined) {
   throw new Error(
     'FIXTURE_FAULTS requires FIXTURE_CALL_LOG: fault occurrences are counted by the call log',
@@ -39,10 +43,13 @@ const server = createFixtureHttpServer({
   faultsPath,
   controlsEnabled: !production,
 });
+
 server.listen(port, HOST, () => {
   const address = server.address();
+
   const actualPort =
     typeof address === 'object' && address !== null ? address.port : port;
+
   process.stdout.write(`fixture listening ${actualPort}\n`);
 });
 

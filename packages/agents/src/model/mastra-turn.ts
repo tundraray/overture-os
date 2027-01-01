@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
-
-import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
-import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
 import { MastraError } from '@mastra/core/error';
 import { noopLogger } from '@mastra/core/logger';
 import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 
-import type { AnswerPart, RequestTool } from '../session/history-entries';
+import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
+import type { CallUsage } from '@overture-os/runtime';
+
+import type { AnswerPart, RequestTool } from '../session';
+import { jsonObjectOf } from '../shared';
+
 import {
+  providerAdapter,
   type LanguageModel,
   type ProviderOptions,
-  providerAdapter,
 } from './providers/adapters';
 import type { ProviderConnection } from './providers/provider-registry';
 
@@ -64,7 +66,7 @@ export type ProviderMetadata = Readonly<
 
 /**
  * One reasoning part of a model answer: its text, the provider metadata it must go back with, and the
- * catalog id of the model that wrote it — a signature is valid only for that model (KD-3).
+ * catalog id of the model that wrote it — a signature is valid only for that model.
  */
 export interface ReasoningPart {
   readonly text: string;
@@ -75,7 +77,7 @@ export interface ReasoningPart {
 
 /**
  * One part of a user message: a text, or a file whose bytes the provider reads itself — an image or a
- * PDF, told apart by the content type (KD-4). The name goes to the provider with the bytes.
+ * PDF, told apart by the content type. The name goes to the provider with the bytes.
  */
 export type UserContentPart =
   | { readonly type: 'text'; readonly text: string }
@@ -87,7 +89,7 @@ export type UserContentPart =
     };
 
 /**
- * A file a user message refers to (conversation-files KD-4): the message builder puts it in place of an attachment
+ * A file a user message refers to: the message builder puts it in place of an attachment
  * without reading bytes, and `ModelClient` replaces it with the file's line and, when the rule allows, its bytes.
  */
 export interface FileRefPart {
@@ -112,7 +114,7 @@ type AnswerOrResults =
 /**
  * One message of an agent session: a text (or a user message of text parts and file references), a model answer
  * with its tool calls, or the results of those calls. A model answer carries the reasoning parts that go back to
- * the provider with it; which answers carry them is the caller's choice (KD-3).
+ * the provider with it; which answers carry them is the caller's choice.
  */
 export type AgentTurnMessage =
   | {
@@ -129,20 +131,13 @@ export type SentTurnMessage =
     }
   | AnswerOrResults;
 
-/**
- * Why the package calls the model: a turn of an agent session, or a one-off `completeText` outside any
- * task (the conversation title) — the scripted double of the tests answers the two from separate scripts.
- */
-export type TurnPurpose = 'agent_turn' | 'complete_text';
-
 /** What one turn of an agent sends: one request with its tools, none of them executable. */
 export interface AgentTurnCall {
-  readonly purpose: TurnPurpose;
   readonly agentName: string;
   /** Catalog model id `<provider>/<model name>`; the name goes to the adapter of the connection's kind. */
   readonly model: string;
   /**
-   * The model provider's connection read from its row for this call (KD-1, KD-2): the address and key the
+   * The model provider's connection read from its row for this call: the address and key the
    * request goes with. It carries the key, so it is never logged or recorded.
    */
   readonly connection: ProviderConnection;
@@ -161,7 +156,7 @@ export interface AgentTurnCall {
   /**
    * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
    * provider's default; the other levels go to the AI SDK's one `reasoning` setting, and the provider adapter
-   * turns it into its own form (KD-3).
+   * turns it into its own form.
    */
   readonly reasoning: ReasoningLevel;
 }
@@ -190,7 +185,7 @@ export interface AgentTurnGeneration {
 
 /**
  * How a streamed turn is watched: its cancel, the receiver of each part of the answer's text and the receiver of
- * each part of the reasoning text, in stream order (KD-3, model-catalogue KD-6).
+ * each part of the reasoning text, in stream order.
  */
 export interface StreamTurnOptions {
   readonly signal: AbortSignal;
@@ -264,6 +259,7 @@ function callUsage(usage: {
 /** A user message's content in the form `stream` sends it: a file part carries its bytes and name. */
 function userContent(content: string | readonly UserContentPart[]) {
   if (typeof content === 'string') return content;
+
   return content.map((part) =>
     part.type === 'text'
       ? part
@@ -307,6 +303,7 @@ function answerContent({
         : { providerOptions: providerMetadata }),
     }),
   );
+
   const callParts = toolCalls.map(
     ({ toolCallId, toolName, args }): AnswerContentPart => ({
       type: 'tool-call',
@@ -315,11 +312,15 @@ function answerContent({
       input: args,
     }),
   );
+
   // A provider refuses a text of spaces alone.
   const textParts = (text: string): AnswerContentPart[] =>
     text.trim() === '' ? [] : [{ type: 'text', text }];
-  if (parts === undefined)
+
+  if (parts === undefined) {
     return [...reasoningParts, ...textParts(content), ...callParts];
+  }
+
   let textFrom = 0;
   return parts.flatMap((part): AnswerContentPart[] => {
     switch (part.kind) {
@@ -381,8 +382,8 @@ function turnMessage(message: SentTurnMessage) {
 
 /**
  * The cache mark on a sent message. Mastra drops the message-level provider options of a `tool`
- * message, so there the mark goes on its last result part, where the provider reads it the same way
- * (KD-6). Mastra copies a result part's options onto the tool call it answers, so the answer just
+ * message, so there the mark goes on its last result part, where the provider reads it the same way. Mastra copies a
+ * result part's options onto the tool call it answers, so the answer just
  * before carries a mark too: three breakpoints with the system block, within the provider's four. A result of
  * references is never the last message: its text follows it.
  */
@@ -391,6 +392,7 @@ function withCacheMark(
   cacheMark: ProviderOptions,
 ) {
   if (sent.role !== 'tool') return { ...sent, providerOptions: cacheMark };
+
   const last = sent.content.length - 1;
   return {
     ...sent,
@@ -418,6 +420,7 @@ function turnMessages(
       ? withCacheMark(sent, cacheMark)
       : sent;
   });
+
   return temporaryMessage === undefined
     ? history
     : [...history, turnMessage({ role: 'user', content: temporaryMessage })];
@@ -464,6 +467,7 @@ function turnTools(
       }),
     ]),
   );
+
   return toolReferences && tools.length > 0
     ? { [DEFERRED_PLACEHOLDER.id]: DEFERRED_PLACEHOLDER, ...sent }
     : sent;
@@ -486,11 +490,13 @@ function uniqueCallIds(
 ): TransformStream<ModelStreamPart, ModelStreamPart> {
   const taken = new Set(takenIds);
   const open = new Map<string, string[]>();
+
   const claim = (providerId: string): string => {
     const id = taken.has(providerId) ? newCallId() : providerId;
     taken.add(id);
     return id;
   };
+
   const withOwnId = (part: ModelStreamPart): ModelStreamPart => {
     switch (part.type) {
       case 'tool-input-start': {
@@ -512,6 +518,7 @@ function uniqueCallIds(
         return part;
     }
   };
+
   return new TransformStream({
     transform: (part, controller) => controller.enqueue(withOwnId(part)),
   });
@@ -531,6 +538,7 @@ function withUniqueCallIds(
       ? message.toolCalls.map(({ toolCallId }) => toolCallId)
       : [],
   );
+
   return {
     specificationVersion: model.specificationVersion,
     provider: model.provider,
@@ -563,15 +571,19 @@ function inUsualOrder(parts: readonly AnswerPart[]): boolean {
   );
 }
 
-/**
- * What the full stream carried: the answer's text, the order of its parts, and each streamed tool call's name and
- * arguments text by call id.
- */
+/** A tool call as the stream carried it so far. */
+interface StreamedCall {
+  /** The name of its streaming start; `undefined` when it had none. */
+  readonly toolName: string | undefined;
+  /** The text of its arguments; `undefined` before their first part. */
+  readonly argsText: string | undefined;
+}
+
+/** What the full stream carried: the answer's text, the order of its parts and each streamed tool call by its id. */
 interface StreamedParts {
   readonly text: string;
   readonly parts: readonly AnswerPart[];
-  readonly argsTexts: Map<string, string>;
-  readonly toolNames: Map<string, string>;
+  readonly calls: ReadonlyMap<string, StreamedCall>;
 }
 
 /**
@@ -588,90 +600,106 @@ async function readParts(
     onToolArgs,
   }: Pick<StreamTurnOptions, 'onText' | 'onReasoning' | 'onToolArgs'>,
 ): Promise<StreamedParts> {
-  const toolNames = new Map<string, string>();
-  const argsTexts = new Map<string, string>();
+  const calls = new Map<string, StreamedCall>();
   const parts: AnswerPart[] = [];
   // The output keeps one reasoning part and one call per id, so an id has one place too.
   const placed = new Set<string>();
+
   const place = (kind: 'reasoning' | 'tool_call', id: string): void => {
     const key = `${kind}:${id}`;
     if (placed.has(key)) return;
+
     placed.add(key);
     parts.push({ kind });
   };
+
   let text = '';
+
   for await (const part of fullStream) {
-    if (part.type === 'reasoning-start') place('reasoning', part.payload.id);
-    else if (part.type === 'tool-call')
+    if (part.type === 'reasoning-start') {
+      place('reasoning', part.payload.id);
+    } else if (part.type === 'tool-call') {
       place('tool_call', part.payload.toolCallId);
+    }
     if (part.type === 'text-delta' && part.payload.text !== '') {
       const { length } = part.payload.text;
       const last = parts.at(-1);
-      if (last?.kind === 'text')
+      if (last?.kind === 'text') {
         parts[parts.length - 1] = {
           kind: 'text',
           length: last.length + length,
         };
-      else parts.push({ kind: 'text', length });
+      } else {
+        parts.push({ kind: 'text', length });
+      }
+
       text += part.payload.text;
       onText(part.payload.text);
-    } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
+    } else if (part.type === 'reasoning-delta' && part.payload.text !== '') {
       onReasoning?.(part.payload.text);
-    else if (part.type === 'tool-call-input-streaming-start')
-      toolNames.set(part.payload.toolCallId, part.payload.toolName);
-    else if (part.type === 'tool-call-delta') {
+    } else if (part.type === 'tool-call-input-streaming-start') {
+      calls.set(part.payload.toolCallId, {
+        toolName: part.payload.toolName,
+        argsText: calls.get(part.payload.toolCallId)?.argsText,
+      });
+    } else if (part.type === 'tool-call-delta') {
       const { toolCallId, argsTextDelta } = part.payload;
-      const tool = part.payload.toolName ?? toolNames.get(toolCallId);
-      if (tool !== undefined)
+      const known = calls.get(toolCallId);
+      const tool = part.payload.toolName ?? known?.toolName;
+      if (tool !== undefined) {
         onToolArgs?.({ callId: toolCallId, tool, text: argsTextDelta });
-      argsTexts.set(
-        toolCallId,
-        (argsTexts.get(toolCallId) ?? '') + argsTextDelta,
-      );
+      }
+
+      calls.set(toolCallId, {
+        toolName: known?.toolName,
+        argsText: (known?.argsText ?? '') + argsTextDelta,
+      });
     } else if (
       part.type === 'tool-call' &&
-      !argsTexts.has(part.payload.toolCallId) &&
+      calls.get(part.payload.toolCallId)?.argsText === undefined &&
       part.payload.args !== undefined
     )
-      // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
+    // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
+    {
       onToolArgs?.({
         callId: part.payload.toolCallId,
         tool: part.payload.toolName,
         text: JSON.stringify(part.payload.args),
       });
+    }
   }
-  return { text, parts, argsTexts, toolNames };
+
+  return { text, parts, calls };
+}
+
+/** A call with its arguments; without them (`undefined`) it keeps the text the model wrote, and the tool step refuses it. */
+function toolCallOf(
+  call: Pick<AgentToolCall, 'toolCallId' | 'toolName'>,
+  args: unknown,
+  argsText: string,
+): AgentToolCall {
+  const { toolCallId, toolName } = call;
+  return args === undefined
+    ? { toolCallId, toolName, args: null, unparsedArgs: argsText }
+    : { toolCallId, toolName, args };
 }
 
 /**
  * The tool calls of an answer the provider cut, as its stream carried them: each streamed call with a known tool, its
  * arguments parsed when they are a whole JSON object, else `null` with the text, so the tool step refuses it and the model reads why.
  */
-function cutToolCalls({
-  argsTexts,
-  toolNames,
-}: StreamedParts): AgentToolCall[] {
-  return [...argsTexts].flatMap(([toolCallId, text]) => {
-    const toolName = toolNames.get(toolCallId);
-    if (toolName === undefined) return [];
-    const args = jsonObjectOf(text);
-    return [
-      args === null
-        ? { toolCallId, toolName, args: null, unparsedArgs: text }
-        : { toolCallId, toolName, args },
-    ];
-  });
-}
-
-function jsonObjectOf(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
+function cutToolCalls({ calls }: StreamedParts): AgentToolCall[] {
+  return [...calls].flatMap(([toolCallId, { toolName, argsText }]) =>
+    toolName === undefined || argsText === undefined
+      ? []
+      : [
+          toolCallOf(
+            { toolCallId, toolName },
+            jsonObjectOf(argsText) ?? undefined,
+            argsText,
+          ),
+        ],
+  );
 }
 
 /** The usage of an answer the provider reported none for; `ModelClient` records it by its estimate. */
@@ -696,16 +724,18 @@ function hasTokens(usage: CallUsage): boolean {
 /**
  * The production turn client: a new request agent per turn — a plain Mastra `Agent` without a `Mastra`
  * instance, memory or storage — and `Agent.stream` with `maxSteps: 1`, so one stream is one request and
- * its tool calls come back as data (ADR-0001, KD-3, KD-6). `errorProcessorDefaults: false` drops
+ * its tool calls come back as data. `errorProcessorDefaults: false` drops
  * Mastra's default error processors, which retry a provider error on their own, so a provider error ends
- * the call after one request (improvements KD-5). `noopLogger` silences Mastra's console line on a provider error, which carries the request
+ * the call after one request. `noopLogger` silences Mastra's console line on a provider error, which carries the
+ * request
  * body with the prompt. Each text part of `fullStream` goes to `onText` and each reasoning part to `onReasoning`;
  * the text, tool calls and usage come from the output's promises. A provider error ends `fullStream` without an
  * exception: Mastra keeps it as the output's `error` (what `generate` throws after reading the whole stream), so it
  * is thrown here inside `ProviderStreamError`, with the usage the provider reported before it, and `ModelClient`
  * reads its reason. A cancel ends the stream the same quiet way, with the finish reason
- * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the adapter of the
- * connection's kind, built per call from the connection's address and key (KD-1, KD-3); the client reads
+ * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the
+ * adapter of the
+ * connection's kind, built per call from the connection's address and key; the client reads
  * no settings. When the adapter gives a mark, the system block carries it, so the tools and instructions
  * before it are cached.
  */
@@ -713,6 +743,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
   return {
     async streamTurn(call, { signal, onText, onReasoning, onToolArgs }) {
       const adapter = providerAdapter(call.connection.kind);
+
       const agent = new Agent({
         id: `agent-${call.agentName}`,
         name: `Agent ${call.agentName}`,
@@ -730,44 +761,51 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         tools: turnTools(call.tools, adapter.toolReferences),
         errorProcessorDefaults: false,
       });
+
       agent.__setLogger(noopLogger);
+
       const output = await agent.stream(turnMessages(call, adapter.cacheMark), {
         maxSteps: 1,
         modelSettings: {
           maxOutputTokens: call.maxOutputTokens,
           ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
         },
-        // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
+        // The kind's options of a call with a level; a call without one sends none.
         ...(call.reasoning === 'off' || adapter.reasoningOptions === null
           ? {}
           : { providerOptions: adapter.reasoningOptions }),
         abortSignal: signal,
       });
+
       const streamed = await readParts(output.fullStream, {
         onText,
         onReasoning,
         onToolArgs,
       });
+
       if (output.error !== undefined) {
-        // Mastra still gives the usage the provider reported before the failure (build check A, model-catalogue KD-5).
+        // Mastra still gives the usage the provider reported before the failure (build check A).
         // A usage that fails too is just absent: the provider's error is what the turn reports.
         const usage = await Promise.resolve(output.usage).then(
           callUsage,
           () => null,
         );
+
         const reported = usage !== null && hasTokens(usage) ? usage : null;
         // An error while the model wrote a tool call is its answer: the call comes back cut, the model reads the refusal and goes on.
         // So is the text of a stream closed without a finish reason: the model goes on from it.
         const toolCalls = cutToolCalls(streamed);
+
         const streamError =
           output.error instanceof Error
             ? output.error.message
             : String(output.error);
+
         const closed = streamError === STREAM_CLOSED_ERROR;
         if (
           (toolCalls.length > 0 || (closed && streamed.text !== '')) &&
           !signal.aborted
-        )
+        ) {
           return {
             finishReason: closed ? STREAM_CLOSED : 'error',
             text: streamed.text,
@@ -776,8 +814,11 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             usage: reported ?? NO_USAGE,
             streamError,
           };
+        }
+
         throw new ProviderStreamError(output.error, reported);
       }
+
       const [text, reasoning, toolCalls, usage, finishReason] =
         await Promise.all([
           output.text,
@@ -786,17 +827,21 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           output.usage,
           output.finishReason,
         ]);
+
       // Mastra ends a cancelled stream as an answer without usage; it is not one, so the cancel is thrown.
       if (finishReason === 'aborted') signal.throwIfAborted();
+
       // Mastra drops a call the stream was closed inside of; the tool step refuses it, so the model learns it did not run.
       const lostCalls = cutToolCalls(streamed).filter(
         ({ toolCallId }) =>
           !toolCalls.some(({ payload }) => payload.toolCallId === toolCallId),
       );
+
       const parts: AnswerPart[] = [
         ...streamed.parts,
         ...lostCalls.map(() => ({ kind: 'tool_call' as const })),
       ];
+
       return {
         finishReason,
         text,
@@ -808,19 +853,11 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         toolCalls: [
           ...toolCalls.map(({ payload }) =>
             // Mastra leaves `args` out when it cannot parse the model's JSON; null keeps the call, the tool step refuses it.
-            payload.args === undefined
-              ? {
-                  toolCallId: payload.toolCallId,
-                  toolName: payload.toolName,
-                  args: null,
-                  unparsedArgs:
-                    streamed.argsTexts.get(payload.toolCallId) ?? '',
-                }
-              : {
-                  toolCallId: payload.toolCallId,
-                  toolName: payload.toolName,
-                  args: payload.args,
-                },
+            toolCallOf(
+              payload,
+              payload.args,
+              streamed.calls.get(payload.toolCallId)?.argsText ?? '',
+            ),
           ),
           ...lostCalls,
         ],

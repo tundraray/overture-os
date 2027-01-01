@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import type { RecordDetail } from '@overture-os/contracts';
-import { appsApi, libraryApi } from '@overture-os/client';
-import { useReadErrors } from '../../read-errors';
-import { useResource, type Resource } from '../../use-resource';
-import { useLiveRecord } from '../library/record-label';
-import { useShellServices } from '../../lib/shell/shell-services';
 
-/** An app as its host opens it, with whether the viewer consented to this version; always for one's own app. */
+import { appsApi, libraryApi } from '@overture-os/client';
+import type { RecordDetail } from '@overture-os/contracts';
+
+import { useResource, type Resource } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { useLiveRecord } from '../library/record-label';
+
+/**
+ * An app as its host opens it, with whether the viewer consented to this version; always for one's own app and for a
+ * shipped plugin's, which asks no consent.
+ */
 export type AppRecord = Extract<RecordDetail, { kind: 'app' }> & {
   consented: boolean;
 };
@@ -18,7 +22,10 @@ export type AppRecord = Extract<RecordDetail, { kind: 'app' }> & {
 async function readApp(id: string): Promise<AppRecord | null> {
   const record = await libraryApi.get(id);
   if (record.kind !== 'app') return null;
-  if (record.mine) return { ...record, consented: true };
+  if (record.mine || record.plugin !== null) {
+    return { ...record, consented: true };
+  }
+
   const { consented } = await appsApi.consentState(id);
   return { ...record, consented };
 }
@@ -44,10 +51,12 @@ export function AppRead({
   children: (read: Resource<AppRecord | null>) => ReactNode;
 }) {
   const { libraryIndex } = useShellServices();
+
   const listPending = useStore(
     libraryIndex,
     (state) => state.records === null && state.status !== 'error',
   );
+
   const version = useLiveRecord(id)?.version;
 
   useEffect(() => {
@@ -56,6 +65,7 @@ export function AppRead({
 
   // The key needs the list's version; a list that failed to read leaves the app to answer for itself.
   if (listPending) return children(LIST_PENDING);
+
   return (
     <AppVersionRead id={id} version={version}>
       {children}
@@ -72,14 +82,10 @@ function AppVersionRead({
   version: number | undefined;
   children: (read: Resource<AppRecord | null>) => ReactNode;
 }) {
-  const read = useResource(
-    () => readApp(id),
-    `${id}:${version ?? ''}`,
-    'apps',
-    useReadErrors(),
-  );
+  const read = useResource(() => readApp(id), `${id}:${version ?? ''}`, 'apps');
   const [shown, setShown] = useState<AppRecord | null | undefined>(undefined);
   if (read.data !== undefined && read.data !== shown) setShown(read.data);
+
   useNewVersionAnnouncement(read.data ?? null);
   return children(
     read.status === 'loading' && read.data === undefined
@@ -94,11 +100,15 @@ function useNewVersionAnnouncement(record: AppRecord | null) {
   const seen = useRef<number | null>(null);
   const version = record?.version ?? null;
   const name = record?.name ?? '';
+
   useEffect(() => {
     if (version === null) return;
+
     const previous = seen.current;
     seen.current = version;
-    if (previous !== null && version > previous)
+
+    if (previous !== null && version > previous) {
       announcer.getState().announce('apps.tab.updated', { name, version });
+    }
   }, [announcer, name, version]);
 }

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+
 import type { LogRecord } from '../dataset';
+
 import { defineTool } from './fixture-tool';
 import {
   LogQueryShape,
@@ -55,6 +57,7 @@ function countBuckets(
   bucketMs: number,
 ): Bucket[] {
   const counts = new Map<string, Bucket>();
+
   for (const record of records) {
     const startMs = Math.floor(Date.parse(record.ts) / bucketMs) * bucketMs;
     const key = record[groupBy];
@@ -66,6 +69,7 @@ function countBuckets(
       bucket.count += 1;
     }
   }
+
   return [...counts.values()].sort(
     (left, right) =>
       compareText(left.start, right.start) || compareText(left.key, right.key),
@@ -76,5 +80,6 @@ function compareText(left: string, right: string): number {
   if (left === right) {
     return 0;
   }
+
   return left < right ? -1 : 1;
 }

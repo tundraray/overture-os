@@ -1,58 +1,138 @@
 'use client';
 
-import { useCallback, useRef, useState, type MouseEvent } from 'react';
-import type { ThreadSummary } from '@overture-os/contracts';
-import { useTranslations } from 'use-intl';
+import { ArchiveIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   describeApiError,
   isApiRequestError,
-  threadPath,
+  isConversationShown,
+  isSearchActive,
+  matchKey,
+  type SearchStore,
 } from '@overture-os/client';
-import { ArchiveView, useArchiveRows } from '../../archive-view';
-import { ArchiveMenu } from '../../thread-history-row';
-import { PageContainer } from '../../page-container';
-import { type Page, usePagedResource } from '../../use-resource';
-import { useReadErrors } from '../../read-errors';
-import { focusShellTarget } from '../../focus';
-import { isFinePointer } from '../../use-media-query';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useLogger, type AppLogger } from '../../app-platform';
-import { DeleteThreadDialog } from '../../lib/shell/delete-thread-dialog';
-import { useRestoreFromArchive } from '../../lib/shell/use-restore-from-archive';
-import { useCopyThreadLink } from '../../lib/shell/use-copy-thread-link';
-import { useExportThread } from '../../lib/shell/use-export-thread';
+import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
+
+import { PageContainer, SearchField } from '../../elements';
+import {
+  focusShellTarget,
+  nearestSurvivingKey,
+  useLogger,
+  useNow,
+  usePagedResource,
+  type Page,
+  type PagedResource,
+} from '../../lib';
+import {
+  DeleteThreadDialog,
+  useAccess,
+  useRestoreFromArchive,
+  useShellServices,
+  useShownSearch,
+} from '../../lib/shell';
+
+import { ArchiveList, FoundRows } from './archive-list';
+import {
+  ARCHIVE_LINK_SELECTOR,
+  ARCHIVE_ROW_ATTRIBUTE,
+  ArchiveRow,
+} from './archive-row';
 
 /** A conversation asked to be deleted from the archive. */
 type PendingDelete = { threadId: string; title: string | null };
 
-/** A pointer click focuses the composer or the header, as a conversation link does; Enter leaves focus to the feed. */
-function focusAfterOpen(
-  event: MouseEvent<HTMLAnchorElement>,
-  logger: AppLogger,
-): void {
-  if (event.detail === 0) return;
-  focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
+/** The next row's id, else the previous one's: focus goes there once this row has left. */
+function neighbourOf(
+  root: HTMLElement | null,
+  threadId: string,
+): string | null {
+  const ids = Array.from(
+    root?.querySelectorAll<HTMLElement>(`[${ARCHIVE_ROW_ATTRIBUTE}]`) ?? [],
+  ).map((row) => row.getAttribute(ARCHIVE_ROW_ATTRIBUTE) ?? '');
+
+  // One conversation may stand in several rows of the search.
+  return nearestSurvivingKey(ids, threadId, (id) => id !== threadId) ?? null;
+}
+
+/** The rows leaving the archive, and focus once the screen is read again without them. */
+function useLeavingRows(
+  archive: PagedResource<ThreadSummary>,
+  search: SearchStore,
+) {
+  const logger = useLogger();
+  // The store's own array: it changes only with an answer, so focus waits for the rows to be read again.
+  const matches = useStore(search, (state) => state.matches);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  // Focus after a row left: the neighbour's id, `null` — the screen's title; `undefined` — nothing pending.
+  const focusAfterLeave = useRef<string | null | undefined>(undefined);
+
+  const setLeavingOf = (threadId: string, on: boolean): void =>
+    setLeaving((current) => {
+      const next = new Set(current);
+      if (on) next.add(threadId);
+      else next.delete(threadId);
+
+      return next;
+    });
+
+  // The screen read again after its change: the neighbour's link, or the title once the archive is empty.
+  useEffect(() => {
+    const pending = focusAfterLeave.current;
+    if (pending === undefined || archive.status !== 'ready') return;
+
+    focusAfterLeave.current = undefined;
+
+    const link =
+      pending === null
+        ? null
+        : rootRef.current?.querySelector<HTMLElement>(
+            `[${ARCHIVE_ROW_ATTRIBUTE}="${CSS.escape(pending)}"] ${ARCHIVE_LINK_SELECTOR}`,
+          );
+
+    if (link) link.focus();
+    else focusShellTarget('page-title', logger);
+  }, [archive.status, archive.items, matches, logger]);
+
+  async function removeRow(
+    threadId: string,
+    operation: () => Promise<boolean>,
+  ) {
+    const neighbour = neighbourOf(rootRef.current, threadId);
+    setLeavingOf(threadId, true);
+
+    if (!(await operation())) {
+      setLeavingOf(threadId, false);
+      return;
+    }
+
+    focusAfterLeave.current = neighbour;
+    archive.reload();
+    if (isSearchActive(search.getState())) search.retry();
+  }
+
+  return { rootRef, leaving, removeRow };
 }
 
 /**
- * HO-07: the archive screen of "Chats" in the 1024 px column — its search, the archived conversations last archived
+ * The archive screen of "Chats" in the 1024 px column — its search, the archived conversations last archived
  * first by pages of 20, "Restore" and "Delete" on each, and the states Loading, Empty, Nothing found and Error. It
- * reads on open and after its own change (read-on-open.md); a change on another device shows on the next visit.
+ * reads on open and after its own change; a change on another device shows on the next visit.
  */
 export function ArchiveScreen() {
   const logger = useLogger();
-  const focusTitle = useCallback(
-    () => focusShellTarget('page-title', logger),
-    [logger],
-  );
   const services = useShellServices();
-  const copy = useCopyThreadLink();
-  const exportThread = useExportThread();
+  const access = useAccess();
+  const now = useNow();
   const search = services.archiveSearch;
+  const searchState = useShownSearch(search);
   const restoreFromArchive = useRestoreFromArchive();
   const tThread = useTranslations('shell.thread');
+  const tArchive = useTranslations('shell.archive');
+
   const loadPage = useCallback(
     async (cursor: string | null): Promise<Page<ThreadSummary>> => {
       const page = await services.apiClient.listArchive(cursor ?? undefined);
@@ -60,26 +140,26 @@ export function ArchiveScreen() {
     },
     [services],
   );
-  const archive = usePagedResource(
-    loadPage,
-    'archive',
-    'archive',
-    useReadErrors(),
+
+  const archive = usePagedResource(loadPage, 'archive', 'archive');
+
+  const threads = archive.items.filter(({ id }) =>
+    isConversationShown(access, id),
   );
-  const { rootRef, leaving, removeRow } = useArchiveRows(
-    archive,
-    search,
-    focusTitle,
-  );
+
+  const { rootRef, leaving, removeRow } = useLeavingRows(archive, search);
+
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
     null,
   );
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteFinalFocus = useRef<HTMLElement | null>(null);
 
   const restore = (threadId: string, title: string | null) =>
     removeRow(threadId, async () => {
       if (!(await restoreFromArchive(threadId))) return false;
+
       toast(tThread('restored', { title: title ?? tThread('untitled') }));
       return true;
     });
@@ -96,53 +176,76 @@ export function ArchiveScreen() {
 
   const confirmDelete = async (): Promise<void> => {
     if (pendingDelete === null) return;
+
     const { threadId } = pendingDelete;
     deleteFinalFocus.current = null;
+
     await removeRow(threadId, async () => {
       try {
         // The list adapter's deletion, as from a sidebar row: it shows "Deleted" or the failure and logs it.
         await services.listAdapter.delete(threadId);
         return true;
       } catch (error) {
-        if (!isApiRequestError(error))
+        if (!isApiRequestError(error)) {
           logger.error('archive: thread delete failed', {
             threadId,
             ...describeApiError(error),
           });
+        }
+
         return false;
       }
     });
   };
 
+  const renderRow = (
+    entry: ThreadSummary | ConversationMatch,
+    index: number,
+  ) => {
+    const threadId = 'id' in entry ? entry.id : entry.threadId;
+    return (
+      <ArchiveRow
+        key={'threadId' in entry ? matchKey(entry) : threadId}
+        entry={entry}
+        now={now}
+        leaving={leaving.has(threadId)}
+        onOpenMatch={(match) => search.open(match, index + 1)}
+        onRestore={() => void restore(threadId, entry.title)}
+        onRequestDelete={(opener) =>
+          requestDelete(threadId, entry.title, opener)
+        }
+      />
+    );
+  };
+
   return (
     <PageContainer variant="wide">
       <div ref={rootRef} className="flex flex-1 flex-col gap-2">
-        <ArchiveView
-          archive={archive}
-          search={search}
-          leaving={leaving}
-          onRestore={(id, title) => void restore(id, title)}
-          link={(entry, open) => (
-            <ShellLink
-              href={threadPath('id' in entry ? entry.id : entry.threadId)}
-              onClick={(event) => {
-                open();
-                if (!('place' in entry) || entry.place === 'title')
-                  focusAfterOpen(event, logger);
-              }}
+        {archive.status === 'ready' &&
+        threads.length === 0 &&
+        searchState.query === '' ? (
+          <EmptyArchive />
+        ) : (
+          <>
+            <SearchField
+              label={tArchive('searchLabel')}
+              value={searchState.query}
+              onChange={search.setQuery}
             />
-          )}
-          menu={(threadId, title) => (
-            <ArchiveMenu
-              title={title}
-              onCopyLink={() => void copy(threadId)}
-              onExport={() => void exportThread(threadId, title)}
-              onRequestDelete={(opener) =>
-                requestDelete(threadId, title, opener)
-              }
-            />
-          )}
-        />
+            {isSearchActive(searchState) ? (
+              <FoundRows
+                store={search}
+                state={searchState}
+                renderRow={renderRow}
+              />
+            ) : (
+              <ArchiveList
+                archive={{ ...archive, items: threads }}
+                renderRow={renderRow}
+              />
+            )}
+          </>
+        )}
       </div>
       {pendingDelete !== null && (
         <DeleteThreadDialog
@@ -155,5 +258,16 @@ export function ArchiveScreen() {
         />
       )}
     </PageContainer>
+  );
+}
+
+function EmptyArchive() {
+  const t = useTranslations('shell.archive');
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-ui">
+      <ArchiveIcon aria-hidden className="mb-2 size-6 text-subtle-foreground" />
+      <p className="font-medium text-foreground">{t('empty')}</p>
+      <p className="max-w-md text-muted-foreground">{t('emptyHint')}</p>
+    </div>
   );
 }

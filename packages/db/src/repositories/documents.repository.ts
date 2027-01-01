@@ -1,9 +1,4 @@
 import {
-  CHAT_TASK_TYPE,
-  HistoryEntryKindSchema,
-  HistoryEventSchema,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   desc,
@@ -16,6 +11,13 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
+
+import {
+  CONVERSATION_TASK_TYPES,
+  HistoryEntryKindSchema,
+  HistoryEventSchema,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
@@ -27,6 +29,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import { seesTree } from './project-visibility';
 import { seenByOwner } from './seen-by-owner';
@@ -81,7 +84,7 @@ export type StoredDocumentRow = Pick<
 };
 
 /**
- * A document of the notepad's scope as an agent reads it before writing (KD-3): the saved text and the text of the
+ * A document of the notepad's scope as an agent reads it before writing: the saved text and the text of the
  * pending proposal (null — none).
  */
 export type NotepadDocumentRow = StoredDocumentRow & {
@@ -89,7 +92,7 @@ export type NotepadDocumentRow = StoredDocumentRow & {
 };
 
 /**
- * The documents a notepad holds (document-coediting KD-6): a run's conversation for a deep agent and its subagents,
+ * The documents a notepad holds: a run's conversation for a deep agent and its subagents,
  * every conversation of the tree for a conversation's root.
  */
 export type NotepadScope =
@@ -151,8 +154,8 @@ const rootConversation = alias(conversations, 'root_conversation');
 const rootTask = alias(runtimeTasks, 'root_task');
 
 /**
- * Drizzle queries of `documents` and `document_versions` (self-learning design-notepad.md KD-1, KD-4, KD-6;
- * document-coediting KD-1): the notepad of a run is the documents of its conversation, the saved text is the
+ * Drizzle queries of `documents` and `document_versions`: the notepad of a run is the documents of its conversation,
+ * the saved text is the
  * current version's. Versions are only inserted; they go with their document by cascade.
  */
 export class DocumentsRepository {
@@ -174,6 +177,7 @@ export class DocumentsRepository {
       .insert(documents)
       .values(row)
       .returning({ id: documents.id, title: documents.title });
+
     return created!;
   }
 
@@ -200,11 +204,12 @@ export class DocumentsRepository {
         ),
       )
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
   /**
-   * Moves `updated_at` to now only when the row is unchanged since `readUpdatedAt` was read (KD-4); false when it
+   * Moves `updated_at` to now only when the row is unchanged since `readUpdatedAt` was read; false when it
    * changed. The update locks the row, so a parallel writer sees the new time after this one's commit.
    */
   async touch(id: number, readUpdatedAt: Date): Promise<boolean> {
@@ -213,12 +218,13 @@ export class DocumentsRepository {
       .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.updatedAt, readUpdatedAt)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
   /**
    * Moves `updated_at` to now only when the current version is still `version`: the staleness check of the
-   * user's write (KD-4); false when it is not. The update locks the row before any version is inserted.
+   * user's write; false when it is not. The update locks the row before any version is inserted.
    */
   async touchAtVersion(id: number, version: number): Promise<boolean> {
     const rows = await this.db.client
@@ -226,10 +232,11 @@ export class DocumentsRepository {
       .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.currentVersion, version)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
-  /** Whether the user wrote a version of the document — their first edit (KD-2). */
+  /** Whether the user wrote a version of the document — their first edit. */
   async userEdited(documentId: number): Promise<boolean> {
     const [row] = await this.db.client
       .select({ version: documentVersions.version })
@@ -241,11 +248,12 @@ export class DocumentsRepository {
         ),
       )
       .limit(1);
+
     return row !== undefined;
   }
 
   /**
-   * Writes an agent's text into the pending proposal and names the agent its last author (KD-3); the base is set
+   * Writes an agent's text into the pending proposal and names the agent its last author; the base is set
    * only when the proposal appears. The caller already moved `updated_at` (`touch`).
    */
   async propose(change: {
@@ -282,6 +290,7 @@ export class DocumentsRepository {
       })
       .from(documents)
       .where(eq(documents.id, documentId));
+
     return row?.text == null || row.authorId === null || row.at === null
       ? undefined
       : { text: row.text, authorId: row.authorId, at: row.at };
@@ -300,6 +309,7 @@ export class DocumentsRepository {
       })
       .where(and(eq(documents.id, documentId), eq(documents.proposalAt, at)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
@@ -330,6 +340,7 @@ export class DocumentsRepository {
         eq(documentVersions.version, version),
       ),
     );
+
     return row;
   }
 
@@ -344,6 +355,7 @@ export class DocumentsRepository {
         .from(documents)
         .$dynamic(),
     ).where(and(this.inNotepad(scope), eq(documents.id, id)));
+
     return row;
   }
 
@@ -358,12 +370,13 @@ export class DocumentsRepository {
 
   /**
    * The newest report document of the run written after its last `continued` event, or after its start
-   * when it was never continued (KD-4).
+   * when it was never continued.
    */
   async latestReport(
     runId: string,
   ): Promise<Pick<DocumentRow, 'id' | 'title'> | undefined> {
     const lastContinued = sql`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${runId} and ${messages.kind} = ${HistoryEntryKindSchema.enum.event} and ${messages.content} ->> 'event' = ${HistoryEventSchema.enum.continued})`;
+
     const [row] = await this.db.client
       .select({ id: documents.id, title: documents.title })
       .from(documents)
@@ -376,10 +389,11 @@ export class DocumentsRepository {
       )
       .orderBy(...newestFirst)
       .limit(1);
+
     return row;
   }
 
-  /** Past documents of the run's agent for its user, most recently changed first (KD-6). */
+  /** Past documents of the run's agent for its user, most recently changed first. */
   past(run: { runId: string; ownerId: string }, limit: number) {
     return this.db.client
       .select({
@@ -407,6 +421,7 @@ export class DocumentsRepository {
         eq(documents.id, id),
       ),
     );
+
     return row;
   }
 
@@ -422,7 +437,7 @@ export class DocumentsRepository {
       .orderBy(...newestFirst);
   }
 
-  /** Documents of every run in the tree with their saved text, oldest first: what an export file holds (history-organisation KD-5). */
+  /** Documents of every run in the tree with their saved text, oldest first: what an export file holds. */
   fullInTree(rootId: string) {
     return this.db.client
       .select({
@@ -470,6 +485,7 @@ export class DocumentsRepository {
       .innerJoin(conversations, eq(conversations.id, documents.conversationId))
       .innerJoin(owner, eq(owner.id, conversations.ownerId))
       .where(eq(documents.id, id));
+
     return row;
   }
 
@@ -521,6 +537,7 @@ export class DocumentsRepository {
   /** The documents of the scope: the run's conversation, or every conversation whose task is in the tree. */
   private inNotepad(scope: NotepadScope) {
     if ('runId' in scope) return eq(documents.conversationId, scope.runId);
+
     return inArray(
       documents.conversationId,
       this.db.client
@@ -539,8 +556,8 @@ export class DocumentsRepository {
   }
 
   /**
-   * Conversations whose documents are past for the run (KD-6): same user, a version of the same agent,
-   * an agent without a built-in key, a run started from a chat outside the projects the user does not see,
+   * Conversations whose documents are past for the run: same user, a version of the same agent,
+   * an agent without a built-in key, a run started from his conversation outside the projects the user does not see,
    * not the current run. A deleted chat keeps its documents past: only the chat is marked, not what was made in it.
    */
   private pastRuns({ runId, ownerId }: { runId: string; ownerId: string }) {
@@ -549,6 +566,7 @@ export class DocumentsRepository {
       .from(runConversation)
       .innerJoin(runVersion, eq(runVersion.id, runConversation.agentVersionId))
       .where(eq(runConversation.id, runId));
+
     return this.db.client
       .select({ id: conversations.id })
       .from(conversations)
@@ -564,7 +582,7 @@ export class DocumentsRepository {
           eq(conversations.ownerId, ownerId),
           inArray(agentVersions.agentId, runAgent),
           isNull(agents.builtinKey),
-          eq(parentTask.type, CHAT_TASK_TYPE),
+          inArray(parentTask.type, [...CONVERSATION_TASK_TYPES]),
           seesTree(runtimeTasks.rootId, ownerId),
           ne(conversations.id, runId),
         ),

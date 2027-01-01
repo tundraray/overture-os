@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import {
   ConfirmationSchema,
   CurrentUserSchema,
@@ -13,6 +14,7 @@ const CardTargetSchema = z.object({
   server: McpServerNameSchema,
   decisionId: ConfirmationSchema.options[0].shape.decisionId,
 });
+
 const AccountTargetSchema = z.object({
   from: z.literal('account'),
   server: McpServerNameSchema,
@@ -36,6 +38,7 @@ const desktopFields = {
   port: DesktopLoginQuerySchema.shape.port,
   state: DesktopLoginQuerySchema.shape.state,
 };
+
 /** What Desktop hands to the browser; `userId` is the employee signed in to Desktop. */
 export const DesktopMcpReturnSchema = z.discriminatedUnion('from', [
   CardTargetSchema.extend(desktopFields),
@@ -72,8 +75,10 @@ export function mcpConnectReturnOf(
   const connected = McpServerNameSchema.safeParse(params.get('connected'));
   if (connected.success) return { kind: 'connected', server: connected.data };
   if (params.get('error') !== 'connect_failed') return null;
+
   const named = params.get(MCP_SERVER_PARAM);
   if (!named) return { kind: 'failed', server: null };
+
   const failed = McpServerNameSchema.safeParse(named);
   return failed.success ? { kind: 'failed', server: failed.data } : null;
 }
@@ -81,8 +86,11 @@ export function mcpConnectReturnOf(
 /** The address of a page without the outcome of a sign-in and without the row it led to. */
 export function withoutMcpReturn(address: string): string {
   const { pathname, searchParams, hash } = new URL(address, 'http://page');
-  for (const name of ['connected', 'error', MCP_SERVER_PARAM])
+
+  for (const name of ['connected', 'error', MCP_SERVER_PARAM]) {
     searchParams.delete(name);
+  }
+
   const query = searchParams.size > 0 ? `?${searchParams.toString()}` : '';
   return pathname + query + hash;
 }

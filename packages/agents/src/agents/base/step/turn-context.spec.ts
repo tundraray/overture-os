@@ -1,0 +1,75 @@
+import { turnContextOf } from './turn-context';
+
+// the block holds the date in the
+// turn's zone with its weekday, the zone and its offset at the start of that date, and the name when there is one;
+// the zone is the task's, else the user's, else the server's, marked as such. Red if the date follows the
+// server's zone, the server's zone is not marked, an empty name reaches the text or the offset is not the one at
+// the start of the date.
+describe('the turn context block', () => {
+  const SERVER = 'Europe/Moscow';
+
+  it.each<{
+    name: string;
+    now: string;
+    taskZone: string | null;
+    userZone: string | null;
+    user: string;
+    timeZone: string;
+    block: string;
+  }>([
+    {
+      name: 'the user zone is already in the next day',
+      // 00:30 in Novosibirsk, still 20:30 of Monday in Moscow.
+      now: '2026-11-30T17:30:00Z',
+      taskZone: null,
+      userZone: 'Asia/Novosibirsk',
+      user: 'Anna',
+      timeZone: 'Asia/Novosibirsk',
+      block: [
+        'Turn context:',
+        'Today is Tuesday, 2026-12-01.',
+        'Time zone: Asia/Novosibirsk, UTC+07:00. Message times from here on are in this time zone.',
+        "The user's name is Anna.",
+      ].join('\n'),
+    },
+    {
+      name: 'the user zone is unknown',
+      now: '2026-11-30T17:30:00Z',
+      taskZone: null,
+      userZone: null,
+      user: 'Anna',
+      timeZone: SERVER,
+      block: [
+        'Turn context:',
+        'Today is Monday, 2026-11-30.',
+        "Time zone: Europe/Moscow, UTC+03:00, the server's: the user's time zone is unknown. Message times from here on are in this time zone.",
+        "The user's name is Anna.",
+      ].join('\n'),
+    },
+    {
+      name: "a task's run at its time takes the task's zone",
+      now: '2026-11-30T17:30:00Z',
+      taskZone: 'America/New_York',
+      userZone: 'Asia/Novosibirsk',
+      user: 'Anna',
+      timeZone: 'America/New_York',
+      block: [
+        'Turn context:',
+        'Today is Monday, 2026-11-30.',
+        'Time zone: America/New_York, UTC-05:00. Message times from here on are in this time zone.',
+        "The user's name is Anna.",
+      ].join('\n'),
+    },
+  ])('$name', (row) => {
+    const context = turnContextOf({
+      now: new Date(row.now),
+      taskZone: row.taskZone,
+      userZone: row.userZone,
+      systemZone: SERVER,
+      name: row.user,
+    });
+
+    expect(context.timeZone).toBe(row.timeZone);
+    expect(context.block).toBe(row.block);
+  });
+});

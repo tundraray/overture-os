@@ -1,25 +1,41 @@
+import { Module, type DynamicModule, type Provider } from '@nestjs/common';
+
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
+  AgentsModule,
+  CLI_ACCESS,
+  LOCAL_ACTIONS,
+  ON_TEXT_DELTA,
+  RECORD_LIBRARY,
   type AccessAudit,
   type AccessGate,
   type AgentsConfig,
-  AgentsModule,
-  ON_TEXT_DELTA,
+  type CliAccess,
+  type LocalActions,
   type OnTextDelta,
-  RECORD_LIBRARY,
   type RecordLibrary,
 } from '@overture-os/agents';
-import { type DynamicModule, Module, type Provider } from '@nestjs/common';
 
 /** The doubles of the ports `apps/api` implements for the agents. */
 export interface AgentsPorts {
   readonly access: AccessGate;
   readonly audit: AccessAudit;
   readonly library: RecordLibrary;
-  /** Gets every text part of an agent's answer; none by default. */
-  readonly onTextDelta?: OnTextDelta;
+  /** Gets every text part of an agent's answer. */
+  readonly onTextDelta: OnTextDelta;
 }
+
+/** No agent of these tests works in a CLI. */
+const NO_CLI: CliAccess = {
+  refusal: async () => null,
+  startRefusal: async () => 'desktop_required',
+};
+
+/** No computer of a user is connected in these tests. */
+const NO_COMPUTERS: LocalActions = {
+  run: async () => ({ outcome: 'refused', reason: 'desktop_offline' }),
+};
 
 @Module({})
 class PortsModule {}
@@ -37,10 +53,11 @@ export function agentsModule(
     { provide: ACCESS_GATE, useValue: ports.access },
     { provide: ACCESS_AUDIT, useValue: ports.audit },
     { provide: RECORD_LIBRARY, useValue: ports.library },
-    ...(ports.onTextDelta === undefined
-      ? []
-      : [{ provide: ON_TEXT_DELTA, useValue: ports.onTextDelta }]),
+    { provide: LOCAL_ACTIONS, useValue: NO_COMPUTERS },
+    { provide: CLI_ACCESS, useValue: NO_CLI },
+    { provide: ON_TEXT_DELTA, useValue: ports.onTextDelta },
   ];
+
   return AgentsModule.forRootAsync({
     imports: [{ module: PortsModule, providers, exports: providers }],
     useFactory: () => config,

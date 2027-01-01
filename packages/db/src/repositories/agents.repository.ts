@@ -1,4 +1,3 @@
-import type { Hypothesis } from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -16,13 +15,18 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
+import type { Hypothesis } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
+  agents,
   agentShares,
   agentVersions,
-  agents,
+  conversations,
   pluginEnablements,
 } from '../schema';
+
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 
 /** A row of `agents`. */
@@ -31,14 +35,16 @@ export type AgentRow = typeof agents.$inferSelect;
 /**
  * An agent with a version: `versionId` and `version` are the version's id and number, `content` its
  * definition — the active version, or for a record of a plugin in the viewer's list the version the plugin's
- * active release names (plugins KD-3). `pluginName` — the name of the plugin the record belongs to, `null`
- * when it belongs to none. `kind` and `content` are read by the api, which owns their shape.
+ * active release names. `pluginName` — the name of the plugin the record belongs to, `null`
+ * when it belongs to none; `pluginKey` — that plugin's `builtin_key`, `null` unless it is a shipped plugin. `kind` and
+ * `content` are read by the api, which owns their shape.
  */
 export type AgentRecordRow = AgentRow & {
   readonly versionId: string;
   readonly version: number;
   readonly content: unknown;
   readonly pluginName: string | null;
+  readonly pluginKey: string | null;
 };
 
 /** A row of the viewer's list: `enabled` — on a plugin, whether the viewer turned it on; `null` on other kinds. */
@@ -56,16 +62,12 @@ export interface RecordVersionRow {
 }
 
 /**
- * A group a name is unique in (plugins KD-2): an owner's personal records and plugins, the records of one
- * plugin, the plugins of the company, the built-in records.
+ * A group a name is unique in: an owner's personal records, the records of one plugin, the built-in records.
  */
 export type NameGroup =
-  | { readonly ownerId: string }
-  | { readonly pluginId: string }
-  | 'plugins'
-  | 'builtin';
+  { readonly ownerId: string } | { readonly pluginId: string } | 'builtin';
 
-/** A version with its agent's kind: what a conversation runs on (KD-6). */
+/** A version with its agent's kind: what a conversation runs on. */
 export interface AgentVersionRow {
   readonly id: string;
   readonly agentId: string;
@@ -79,6 +81,8 @@ export interface AgentVersionRow {
   readonly pluginId: string | null;
   /** The agent's active version; `null` — a draft record a training wrote. */
   readonly activeVersionId: string | null;
+  /** The version a training or test run built it on; `null` — not a trainer's version. */
+  readonly baseVersionId: string | null;
   /** Set on a version a training or test run proposed. */
   readonly hypothesis: Hypothesis | null;
   /** The training or test run that wrote the version; `null` — a user wrote it. */
@@ -87,15 +91,15 @@ export interface AgentVersionRow {
   readonly recordTrainingId: string | null;
 }
 
-/** One panel agent by id, or the panel's list: the built-in records and the plugins (plugins KD-8). */
+/** One panel agent by id, or the panel's list: the built-in records and the plugins. */
 export type AgentPanelQuery = { readonly id: string } | 'list';
 
 export interface NewAgentRow {
-  /** Chosen before the save when a card named it (deep-agents KD-3); absent — the database's. */
+  /** Chosen before the save when a card named it; absent — the database's. */
   readonly id?: string;
-  /** `null` — a system record, created by an administrator (design-library KD-11). */
+  /** `null` — a system record, created by an administrator. */
   readonly ownerId: string | null;
-  /** The plugin the record goes into (plugins KD-2); absent — not a record of a plugin. */
+  /** The plugin the record goes into; absent — not a record of a plugin. */
   readonly pluginId?: string;
   readonly name: string;
   readonly description: string;
@@ -126,12 +130,14 @@ export type AgentInsertOutcome =
 
 /** SQLSTATE unique_violation. */
 const UNIQUE_VIOLATION = '23505';
+
 const NAME_INDEXES = new Set([
   'agents_owner_name_idx',
   'agents_plugin_member_name_idx',
   'agents_plugin_name_idx',
   'agents_system_name_idx',
 ]);
+
 const VERSION_NUMBER_KEY = 'agent_versions_agent_number_key';
 
 /** The constraint of a unique violation in the error chain; `undefined` — not a unique violation. */
@@ -141,9 +147,12 @@ function uniqueViolation(error: unknown): string | undefined {
       code?: unknown;
       constraint?: unknown;
     };
-    if (code === UNIQUE_VIOLATION && typeof constraint === 'string')
+
+    if (code === UNIQUE_VIOLATION && typeof constraint === 'string') {
       return constraint;
+    }
   }
+
   return undefined;
 }
 
@@ -156,10 +165,10 @@ function isNameCollision(error: unknown): boolean {
 
 const notDeleted = isNull(agents.deletedAt);
 
-/** The plugin of the record being filtered, and the plugin's active version — its release (plugins KD-3). */
+/** The plugin of the record being filtered, and the plugin's active version — its release. */
 const plugin = alias(agents, 'plugin');
 const pluginRelease = alias(agentVersions, 'plugin_release');
-/** Another record of the same plugin, for the name rule of the list (KD-3). */
+/** Another record of the same plugin, for the name rule of the list. */
 const sibling = alias(agents, 'sibling');
 
 /** Whether the release of the joined plugin names the record with this id (and, given, this version). */
@@ -168,6 +177,7 @@ function releaseNames(recordId: SQLWrapper, versionId?: SQLWrapper): SQL {
     versionId === undefined
       ? sql`jsonb_build_object('recordId', ${recordId})`
       : sql`jsonb_build_object('recordId', ${recordId}, 'versionId', ${versionId})`;
+
   return sql`(${pluginRelease.content} -> 'records') @> jsonb_build_array(${pair})`;
 }
 
@@ -181,7 +191,7 @@ function holderExists(db: Db, agentId: SQLWrapper, holder: SQL): SQL {
   );
 }
 
-/** Whether the viewer turned the plugin `pluginId` on (KD-5). */
+/** Whether the viewer turned the plugin `pluginId` on. */
 function enabledBy(db: Db, pluginId: SQLWrapper, viewer: LibraryViewer): SQL {
   return exists(
     db.client
@@ -197,9 +207,9 @@ function enabledBy(db: Db, pluginId: SQLWrapper, viewer: LibraryViewer): SQL {
 }
 
 /**
- * The first source and the second of the list (plugins KD-3), records without a plugin in their active
+ * The first source and the second of the list, records without a plugin in their active
  * version, none deleted: the built-in records (no owner), the viewer's own records with his plugins, and the
- * records and plugins he holds (design-library KD-10).
+ * records and plugins he holds.
  */
 function ownSource(db: Db, viewer: LibraryViewer): SQL {
   return (
@@ -216,8 +226,8 @@ function ownSource(db: Db, viewer: LibraryViewer): SQL {
 }
 
 /**
- * The third source (plugins KD-3): the records of a plugin that is not deleted, that the viewer owns or holds
- * and has turned on. The version join keeps only the records its release names, each in the named version;
+ * The third source: the records of a plugin that is not deleted, that the viewer owns or holds or that
+ * has no owner — a shipped one, open to everyone — and has turned on. The version join keeps only the records its release names, each in the named version;
  * the record's deletion mark does not count, except that a deleted record gives way to a record not deleted of
  * the same name the release also names.
  */
@@ -236,12 +246,14 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
         ),
       ),
   );
+
   return (
     and(
       isNotNull(agents.pluginId),
       eq(plugin.kind, 'plugin'),
       isNull(plugin.deletedAt),
       or(
+        isNull(plugin.ownerId),
         eq(plugin.ownerId, viewer.id),
         holderExists(db, plugin.id, holdsViewer(db, viewer)),
       ),
@@ -253,7 +265,7 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
 
 /**
  * The version a row of the list comes in: the active version of a record without a plugin, the version the
- * plugin's release names for a record of a plugin (KD-3).
+ * plugin's release names for a record of a plugin.
  */
 const listVersion =
   or(
@@ -265,35 +277,41 @@ const listVersion =
     ),
   ) ?? sql`false`;
 
-/** The list procedure as one condition (plugins KD-3): a disabled viewer sees nothing, otherwise the three sources. */
+/** The list procedure as one condition: a disabled viewer sees nothing, otherwise the three sources. */
 function visibleTo(db: Db, viewer: LibraryViewer): SQL {
   if (!viewer.active) return sql`false`;
+
   return or(ownSource(db, viewer), pluginSource(db, viewer)) ?? sql`false`;
 }
 
-/** The panel condition (plugins KD-8): built-in records, plugins and the records of plugins not deleted; none deleted. */
+/** A record without an owner outside any plugin: a built-in record or a shipped plugin, not a record of one. */
+const systemRecord =
+  and(isNull(agents.ownerId), isNull(agents.pluginId)) ?? sql`false`;
+
+/** The panel condition: built-in records, plugins and the records of plugins not deleted; none deleted. */
 const inPanel =
   and(
     notDeleted,
     or(
-      isNull(agents.ownerId),
+      systemRecord,
       eq(agents.kind, 'plugin'),
       and(isNotNull(agents.pluginId), isNull(plugin.deletedAt)),
     ),
   ) ?? sql`false`;
 
-/** The columns of an agent row with its version (the joined `agent_versions`) and its plugin's name. */
+/** The columns of an agent row with its version (the joined `agent_versions`) and its plugin's name and key. */
 const RECORD_COLUMNS = {
   ...getTableColumns(agents),
   versionId: agentVersions.id,
   version: agentVersions.number,
   content: agentVersions.content,
   pluginName: plugin.name,
+  pluginKey: plugin.builtinKey,
 };
 
 /**
- * By name without regard to case, agents of one name earliest created first, then by id — the name winner
- * (KD-5) takes the first of several colleagues' agents in this order.
+ * By name without regard to case, agents of one name earliest created first, then by id — the name winner takes the
+ * first of several colleagues' agents in this order.
  */
 const NAME_ORDER = [
   sql`lower(${agents.name})`,
@@ -302,9 +320,9 @@ const NAME_ORDER = [
 ];
 
 function nameGroupCondition(group: NameGroup): SQL | undefined {
-  if (group === 'builtin') return isNull(agents.ownerId);
-  if (group === 'plugins') return eq(agents.kind, 'plugin');
+  if (group === 'builtin') return systemRecord;
   if ('pluginId' in group) return eq(agents.pluginId, group.pluginId);
+
   return and(
     eq(agents.ownerId, group.ownerId),
     isNull(agents.pluginId),
@@ -313,27 +331,26 @@ function nameGroupCondition(group: NameGroup): SQL | undefined {
 }
 
 function panelQueryCondition(query: AgentPanelQuery): SQL | undefined {
-  if (query === 'list')
-    return or(isNull(agents.ownerId), eq(agents.kind, 'plugin'));
+  if (query === 'list') return or(systemRecord, eq(agents.kind, 'plugin'));
+
   return eq(agents.id, query.id);
 }
 
 /**
- * Drizzle queries of `agents` and `agent_versions`: the only place that reads and writes them (ADR-0016); their holders
- * are read and written by `SharesRepository`. Agents are read under the visibility procedure (design-library.md) by {@link findVisible}, and under the panel condition
- * by {@link findInPanel}, which never finds a personal agent (KD-2); each with a version. A deleted
- * agent answers as a missing one in both, except a record of a plugin its release still names (plugins
- * KD-3, KD-4). The admin right takes
- * no part in either (DC-3). Authors and holders come by id: their names live in `identity`.
+ * Drizzle queries of `agents` and `agent_versions`: the only place that reads and writes them; their holders are read
+ * and written by `SharesRepository`. Agents are read under the visibility procedure by {@link findVisible}, and under
+ * the panel condition by {@link findInPanel}, which never finds a personal agent; each with a version. A deleted agent
+ * answers as a missing one in both, except a record of a plugin its release still names. The admin right takes no part
+ * in either. Authors and holders come by id: their names live in `identity`.
  */
 export class AgentsRepository {
   constructor(private readonly db: Db) {}
 
   /**
-   * The viewer's list in one read (plugins KD-3), or the one row with this id when it is in the list: the
+   * The viewer's list in one read, or the one row with this id when it is in the list: the
    * built-in records, his own records and the plugins he owns or holds in their active versions, and the
    * records of the plugins he turned on in the versions their releases name; in {@link NAME_ORDER}. Every
-   * read of the user routes and of the agents' record operations goes through here (KD-2).
+   * read of the user routes and of the agents' record operations goes through here.
    */
   findVisible(viewer: LibraryViewer, id?: string): Promise<VisibleAgentRow[]> {
     return this.db.client
@@ -356,7 +373,7 @@ export class AgentsRepository {
       .orderBy(...NAME_ORDER);
   }
 
-  /** The records of the plugin with their active versions, deleted ones too (plugins KD-4: the draft). */
+  /** The records of the plugin with their active versions, deleted ones too (the draft). */
   findPluginRecords(pluginId: string): Promise<AgentRecordRow[]> {
     return this.where(eq(agents.pluginId, pluginId));
   }
@@ -375,7 +392,7 @@ export class AgentsRepository {
       .orderBy(desc(agentVersions.number));
   }
 
-  /** Turns the plugin on for the user; a second time changes nothing (plugins KD-5). */
+  /** Turns the plugin on for the user; a second time changes nothing. */
   async enablePlugin(userId: string, pluginId: string): Promise<void> {
     await this.db.client
       .insert(pluginEnablements)
@@ -383,7 +400,7 @@ export class AgentsRepository {
       .onConflictDoNothing();
   }
 
-  /** Turns the plugin off for the user: deletes his enablement row, if there is one (plugins KD-5). */
+  /** Turns the plugin off for the user: deletes his enablement row, if there is one. */
   async disablePlugin(userId: string, pluginId: string): Promise<void> {
     await this.db.client
       .delete(pluginEnablements)
@@ -396,15 +413,15 @@ export class AgentsRepository {
   }
 
   /**
-   * The default agent with this key and its active version, without a visibility check (data-model
-   * design-agents.md, port `RecordLibrary`): it exists always and is never deleted.
+   * The default agent with this key and its active version, without a visibility check (port `RecordLibrary`): it
+   * exists always and is never deleted.
    */
   async findBuiltin(builtinKey: string): Promise<AgentRecordRow | undefined> {
     const [row] = await this.where(eq(agents.builtinKey, builtinKey));
     return row;
   }
 
-  /** The agent with its active version, deleted or not: a test run's view reads it (design-test-run.md, KD-6). */
+  /** The agent with its active version, deleted or not: a test run's view reads it. */
   async findAny(id: string): Promise<AgentRecordRow | undefined> {
     const [row] = await this.where(eq(agents.id, id));
     return row;
@@ -412,24 +429,26 @@ export class AgentsRepository {
 
   /**
    * A version by its id with its agent's kind, whatever the agent's visibility or deletion mark: a
-   * conversation reads the version it started on (KD-6).
+   * conversation reads the version it started on.
    */
-  findVersion(id: string): Promise<AgentVersionRow | undefined> {
-    return this.versionWhere(eq(agentVersions.id, id));
+  async findVersion(id: string): Promise<AgentVersionRow | undefined> {
+    const [row] = await this.versionsWhere(eq(agentVersions.id, id));
+    return row;
   }
 
   /**
    * The versions with these ids in one read, whatever their agents' visibility or deletion mark: the ids come
-   * from the viewer's list and a version never changes (plugins design-skills.md, KD-2).
+   * from the viewer's list and a version never changes.
    */
   async findVersions(ids: readonly string[]): Promise<AgentVersionRow[]> {
     if (ids.length === 0) return [];
+
     return this.versionsWhere(inArray(agentVersions.id, [...ids]));
   }
 
   /**
-   * The versions of the trained agent a training or test run proposed, by number ascending; the versions of
-   * skills the same training wrote are left out.
+   * The versions of its agent a training proposed, by number ascending; the versions of skills the same training wrote
+   * are left out.
    */
   trainingVersions(trainingId: string): Promise<AgentVersionRow[]> {
     return this.versionsWhere(
@@ -440,11 +459,29 @@ export class AgentsRepository {
     );
   }
 
-  private async versionWhere(
-    condition: SQL,
-  ): Promise<AgentVersionRow | undefined> {
-    const [row] = await this.versionsWhere(condition);
-    return row;
+  /**
+   * The versions of the agent `viewerId` may name, by number ascending: the saved ones, those his own trainings
+   * proposed and the active one.
+   */
+  visibleVersions(
+    agentId: string,
+    viewerId: string,
+  ): Promise<AgentVersionRow[]> {
+    const ownTrainings = this.db.client
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(eq(conversations.ownerId, viewerId));
+
+    return this.versionsWhere(
+      and(
+        eq(agentVersions.agentId, agentId),
+        or(
+          isNull(agentVersions.trainingId),
+          inArray(agentVersions.trainingId, ownTrainings),
+          eq(agentVersions.id, agents.activeVersionId),
+        ),
+      ) ?? sql`false`,
+    );
   }
 
   private versionsWhere(condition: SQL): Promise<AgentVersionRow[]> {
@@ -460,6 +497,7 @@ export class AgentsRepository {
         ownerId: agents.ownerId,
         pluginId: agents.pluginId,
         activeVersionId: agents.activeVersionId,
+        baseVersionId: agentVersions.baseVersionId,
         hypothesis: agentVersions.hypothesis,
         trainingId: agentVersions.trainingId,
         recordTrainingId: sql<
@@ -478,8 +516,8 @@ export class AgentsRepository {
   }
 
   /**
-   * Names of the records of one name group (plugins KD-2), the agent `exceptId`, deleted agents and drafts
-   * without an active version left out, as the name indexes do — the input of the name rule (DC-8).
+   * Names of the records of one name group, the agent `exceptId`, deleted agents and drafts
+   * without an active version left out, as the name indexes do — the input of the name rule.
    */
   async names(group: NameGroup, exceptId?: string): Promise<string[]> {
     const rows = await this.db.client
@@ -492,16 +530,8 @@ export class AgentsRepository {
           nameGroupCondition(group),
         ),
       );
-    return rows.filter((row) => row.id !== exceptId).map((row) => row.name);
-  }
 
-  /** Whether the agent exists and is not deleted. */
-  async exists(id: string): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ id: agents.id })
-      .from(agents)
-      .where(and(eq(agents.id, id), notDeleted));
-    return row !== undefined;
+    return rows.filter((row) => row.id !== exceptId).map((row) => row.name);
   }
 
   /**
@@ -512,16 +542,20 @@ export class AgentsRepository {
   async insert(agent: NewAgentRow): Promise<AgentInsertOutcome> {
     try {
       const id = await this.insertRow(agent);
+
       const versionId = await this.insertFirstVersion(id, agent.content, {
         authorId: agent.authorId,
       });
+
       await this.db.client
         .update(agents)
         .set({ activeVersionId: versionId })
         .where(eq(agents.id, id));
+
       return { outcome: 'inserted', id };
     } catch (error) {
       if (isNameCollision(error)) return { outcome: 'name_taken' };
+
       throw error;
     }
   }
@@ -534,9 +568,11 @@ export class AgentsRepository {
     draft: NewDraftRow,
   ): Promise<{ readonly id: string; readonly versionId: string }> {
     const id = await this.insertRow(draft);
+
     const versionId = await this.insertFirstVersion(id, draft.content, {
       trainingId: draft.trainingId,
     });
+
     return { id, versionId };
   }
 
@@ -560,11 +596,15 @@ export class AgentsRepository {
           ),
         )
         .returning({ id: agents.id });
-      if (agent === undefined)
+
+      if (agent === undefined) {
         throw new Error(`agent ${change.agentId} is not a draft`);
+      }
+
       return 'activated';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }
@@ -584,7 +624,9 @@ export class AgentsRepository {
         kind: agent.kind,
       })
       .returning({ id: agents.id });
+
     if (row === undefined) throw new Error('agents insert returned no row');
+
     return row.id;
   }
 
@@ -597,18 +639,20 @@ export class AgentsRepository {
       .insert(agentVersions)
       .values({ agentId, number: 1, content, ...author })
       .returning({ id: agentVersions.id });
-    if (version === undefined)
+
+    if (version === undefined) {
       throw new Error(
         `agent_versions insert of agent ${agentId} returned no row`,
       );
+    }
+
     return version.id;
   }
 
   /**
-   * Adds a version with the agent's next number; the agent row and its pointer stay (KD-3). `number_taken` —
-   * a concurrent write took the number; it comes from the database and aborts the transaction it ran in. The
-   * author is a user or a training (self-learning design-training.md, KD-6); a skill version a training
-   * writes has no hypothesis.
+   * Adds a version with the agent's next number; the agent row and its pointer stay. `number_taken` — a concurrent
+   * write took the number; it comes from the database and aborts the transaction it ran in. The author is a user or a
+   * training; a skill version a training writes has no base and no hypothesis.
    */
   async createVersion(
     version: {
@@ -618,6 +662,7 @@ export class AgentsRepository {
       | { readonly authorId: string }
       | {
           readonly trainingId: string;
+          readonly baseVersionId: string | null;
           readonly hypothesis: Hypothesis | null;
         }
     ),
@@ -640,28 +685,34 @@ export class AgentsRepository {
             ? { authorId: version.authorId }
             : {
                 trainingId: version.trainingId,
+                baseVersionId: version.baseVersionId,
                 hypothesis: version.hypothesis,
               }),
         })
         .returning({ id: agentVersions.id, number: agentVersions.number });
-      if (row === undefined)
+
+      if (row === undefined) {
         throw new Error(
           `agent_versions insert of agent ${version.agentId} returned no row`,
         );
+      }
+
       return { outcome: 'created', ...row };
     } catch (error) {
-      if (uniqueViolation(error) === VERSION_NUMBER_KEY)
+      if (uniqueViolation(error) === VERSION_NUMBER_KEY) {
         return { outcome: 'number_taken' };
+      }
+
       throw error;
     }
   }
 
   /**
    * Points the agent at `versionId` with its name and description, in one guarded update: only while the
-   * agent is not deleted and active in the version numbered `expectedNumber` (KD-3). A concurrent save of
+   * agent is not deleted and active in the version numbered `expectedNumber`. A concurrent save of
    * the same agent waits on the row and then finds its number no longer active — `stale`. `name_taken`
    * comes from the database and aborts the transaction it ran in. `offerInChat` — a skill's save writes its
-   * auto-invocation with them (plugins design-skills.md KD-3); absent — the row keeps its own.
+   * auto-invocation with them; absent — the row keeps its own.
    */
   async activateVersion(change: {
     readonly agentId: string;
@@ -680,6 +731,7 @@ export class AgentsRepository {
           eq(agentVersions.number, change.expectedNumber),
         ),
       );
+
     try {
       const [agent] = await this.db.client
         .update(agents)
@@ -700,14 +752,16 @@ export class AgentsRepository {
           ),
         )
         .returning({ id: agents.id });
+
       return agent === undefined ? 'stale' : 'activated';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }
 
-  /** Marks the agent deleted (KD-7); its versions, holders and memory records stay as rows. */
+  /** Marks the agent deleted; its versions, holders and memory records stay as rows. */
   async markDeleted(id: string): Promise<void> {
     await this.db.client
       .update(agents)
@@ -716,7 +770,7 @@ export class AgentsRepository {
   }
 
   /**
-   * Lifts the deletion mark of the agent (plugins KD-4: a record put back into its plugin). `name_taken` — a
+   * Lifts the deletion mark of the agent (a record put back into its plugin). `name_taken` — a
    * record not deleted holds its name in the group; it comes from the database and aborts the transaction it
    * ran in.
    */
@@ -726,9 +780,11 @@ export class AgentsRepository {
         .update(agents)
         .set({ deletedAt: null })
         .where(and(eq(agents.id, id), isNotNull(agents.deletedAt)));
+
       return 'restored';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }

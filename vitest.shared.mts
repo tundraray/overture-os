@@ -26,10 +26,6 @@ function serial<T extends object>(include: string, extra: T) {
 export const e2e = <T extends object>(extra: T) =>
   serial('test/**/*.e2e-spec.ts', extra);
 
-/** `test:verify`: on-demand measurements, kept out of the regular suites so a slow machine never turns them red. */
-export const verify = <T extends object>(extra: T) =>
-  serial('test/verify/**/*.verify.ts', extra);
-
 /** Applies the migrations once before the suite, through `applyMigrations` of `@overture-os/db`. */
 export const migrated = {
   globalSetup: ['./test/support/migrate.global-setup.ts'],

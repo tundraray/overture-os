@@ -4,9 +4,10 @@ import type {
   ToolMark,
   UserLevel,
 } from '@overture-os/contracts';
+
 import type { GrantRow, McpGrantRowTarget } from './grant-rows';
 
-/** A holder's level on one server with its marks (access-levels KD-1); a role's marks all allow. */
+/** A holder's level on one server with its marks; a role's marks all allow. */
 export interface ServerLevel {
   readonly level: UserLevel;
   readonly marks: readonly ToolMark[];
@@ -28,19 +29,22 @@ export const NO_LEVEL: ServerLevel = { level: 'none', marks: [] };
 /**
  * The level of one holder's MCP rows on one server (access-levels design): of mixed kinds the first
  * wins — a server deny, a server allow, `server_read`, then the tool rows as `pick`. A mark of a tool the server
- * no longer lists stays a mark (AC-37.7).
+ * no longer lists stays a mark.
  */
 export function levelOf(rows: readonly LevelRow[]): ServerLevel {
   const has = (effect: GrantEffect, kind: McpGrantRowTarget['kind']) =>
     rows.some((row) => row.effect === effect && row.target.kind === kind);
+
   if (has('deny', 'server')) return { level: 'denied', marks: [] };
   if (has('allow', 'server')) return { level: 'all', marks: [] };
   if (has('allow', 'server_read')) return { level: 'read', marks: [] };
+
   const marks = rows.flatMap((row) =>
     row.target.kind === 'tool'
       ? [{ tool: row.target.tool, effect: row.effect }]
       : [],
   );
+
   return marks.length === 0 ? NO_LEVEL : { level: 'pick', marks };
 }
 
@@ -71,13 +75,16 @@ export function serverLevels(
   rows: readonly GrantRow[],
 ): Map<string, ServerLevel> {
   const byServer = new Map<string, LevelRow[]>();
+
   for (const { effect, target } of rows) {
     if (target.kind === 'model') continue;
+
     byServer.set(target.server, [
       ...(byServer.get(target.server) ?? []),
       { effect, target },
     ]);
   }
+
   return new Map(
     [...byServer].map(([server, serverRows]) => [server, levelOf(serverRows)]),
   );
@@ -89,5 +96,6 @@ export function roleLevelOf(
   { level, marks }: ServerLevel,
 ): RoleCoverageLevel {
   if (level === 'denied') throw new Error(`role ${roleId} holds a server deny`);
+
   return { roleId, level, picked: marks.map((mark) => mark.tool) };
 }

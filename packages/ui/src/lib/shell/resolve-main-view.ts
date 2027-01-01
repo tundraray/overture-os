@@ -17,7 +17,7 @@ export type MainView =
   | { kind: 'not-found' }
   | { kind: 'load-error'; retry: 'switch' | 'history' };
 
-/** Decides what the main area shows: the feed (TH-01..05), its skeleton while switching, TH-06 or TH-07. */
+/** Decides what the main area shows: the feed, its skeleton while switching, or the missing or deleted chat screen. */
 export function resolveMainView({
   routeThreadId,
   mainRemoteId,
@@ -28,16 +28,19 @@ export function resolveMainView({
     const notFound =
       isApiRequestError(switchError.error) &&
       switchError.error.kind === 'not_found';
+
     return notFound
       ? { kind: 'not-found' }
       : { kind: 'load-error', retry: 'switch' };
   }
   // A direct link or a click: the runtime has not opened the URL thread yet — skeleton, never the welcome.
-  if (routeThreadId !== undefined && mainRemoteId !== routeThreadId)
+  if (routeThreadId !== undefined && mainRemoteId !== routeThreadId) {
     return { kind: 'switching' };
+  }
   if (historyStatus === 'not_found') return { kind: 'not-found' };
-  if (historyStatus === 'load_failed')
+  if (historyStatus === 'load_failed') {
     return { kind: 'load-error', retry: 'history' };
+  }
   // F5 on /chat/<id>: the history load has not started (undefined) or is running; a thread created in this tab is already 'ready'.
   if (
     routeThreadId !== undefined &&
@@ -45,5 +48,6 @@ export function resolveMainView({
   ) {
     return { kind: 'switching' };
   }
+
   return { kind: 'thread', deleted: historyStatus === 'deleted' };
 }

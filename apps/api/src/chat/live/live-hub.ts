@@ -5,31 +5,29 @@ import {
   type MessageEvent,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
-import {
-  type ConversationChangeSignal,
-  ConversationChangeSignalSchema,
-  LiveDeltaSchema,
-  type LiveEvent,
-  RuntimeTreeSignalSchema,
-} from '@overture-os/contracts';
-import {
-  CLOCK,
-  RUNTIME_TREE_CHANNEL,
-  type CancelTimer,
-  type Clock,
-} from '@overture-os/runtime';
 import { Observable, type Subscriber } from 'rxjs';
 import { z } from 'zod';
+
 import { CONVERSATION_CHANGE_CHANNEL } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
+import {
+  ConversationChangeSignalSchema,
+  LiveDeltaSchema,
+  RuntimeTreeSignalSchema,
+  type ConversationChangeSignal,
+  type LiveEvent,
+} from '@overture-os/contracts';
 import {
   ConversationsRepository,
   DATABASE_CONNECTION,
-  type DatabaseConnection,
   listenChannel,
+  type DatabaseConnection,
 } from '@overture-os/db';
-import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
-import { PushService } from '../../push/push.service';
+import { RUNTIME_TREE_CHANNEL } from '@overture-os/runtime';
+
+import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents';
+import { PushService } from '../../push';
+
 import {
   deltaTargets,
   noteTargets,
@@ -72,6 +70,8 @@ function eventFields(event: ConversationChangeSignal['event']) {
       return { kind: event.data.event, threadId: event.data.threadId };
     case 'notice':
       return { kind: event.data.kind, path: event.data.path };
+    case 'tasks':
+      return {};
   }
 }
 
@@ -79,7 +79,7 @@ const READY = messageEvent({ type: 'ready', data: {} });
 const PING = messageEvent({ type: 'ping', data: {} });
 
 /**
- * The live updates of the API (design-chat.md, KD-2, KD-3; live-feed design-server.md, KD-1, KD-2): one pooled
+ * The live updates of the API: one pooled
  * connection per process listens on `runtime_tree`, `conversation_change` and `agent_text_delta` and hands the
  * signals to the open SSE streams. A runtime signal becomes `change` events by the rule of `runtimeChanges`, sent to
  * every stream of the conversation's owner; a `conversation_change` signal carries a ready event and its owner and
@@ -87,7 +87,7 @@ const PING = messageEvent({ type: 'ping', data: {} });
  * Every event and part of a conversation that has a receiver leaves only while the owner sees its root (`rootOwner`);
  * `deleted`, whose root is already marked, and a notice, which names no conversation, go without that read.
  *
- * Only the streams live in memory (ADR-0001): a conversation is its root session, so an event names it by the
+ * Only the streams live in memory: a conversation is its root session, so an event names it by the
  * tree's root id, and the owner of a runtime signal is read only when the rule gives an event — one row of
  * `conversations` by its primary key, never remembered. A deleted conversation's root is marked and so has no
  * owner (`rootOwner` answers `undefined`): the runtime signals of its tree go to nobody, on this or another API
@@ -105,7 +105,7 @@ export class LiveHub
   /** Signals are handled one after another, so the parts of one agent keep their order. */
   private signals: Promise<void> = Promise.resolve();
   private releaseListener: (() => void) | undefined;
-  private cancelReconnect: CancelTimer | undefined;
+  private reconnectTimer: NodeJS.Timeout | undefined;
   private stopped = false;
 
   constructor(
@@ -113,7 +113,6 @@ export class LiveHub
     private readonly database: DatabaseConnection,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     private readonly push: PushService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -126,7 +125,7 @@ export class LiveHub
 
   beforeApplicationShutdown(): void {
     this.stopped = true;
-    this.cancelReconnect?.();
+    clearTimeout(this.reconnectTimer);
     for (const stream of Array.from(this.streams)) stream.subscriber.complete();
     this.releaseListener?.();
     this.releaseListener = undefined;
@@ -142,10 +141,12 @@ export class LiveHub
         subscriber.complete();
         return undefined;
       }
+
       const stream: HubStream = { ownerId, watch, subscriber };
       this.streams.add(stream);
       subscriber.next(READY);
       const ping = setInterval(() => subscriber.next(PING), PING_MS);
+
       return () => {
         clearInterval(ping);
         this.streams.delete(stream);
@@ -177,25 +178,28 @@ export class LiveHub
   }
 
   private scheduleReconnect(): void {
-    this.cancelReconnect = this.clock.setTimer(RECONNECT_MS, () => {
-      this.cancelReconnect = undefined;
+    this.reconnectTimer = setTimeout(() => {
       this.reconnect().catch((error: unknown) => {
         this.logger.warn('live hub reconnect failed, retrying', { error });
         if (!this.stopped) this.scheduleReconnect();
       });
-    });
+    }, RECONNECT_MS);
   }
 
   private async reconnect(): Promise<void> {
     if (this.stopped) return;
+
     await this.open();
+
     if (this.stopped) {
       this.beforeApplicationShutdown();
       return;
     }
+
     this.logger.info('live hub LISTEN restored', {
       streams: this.streams.size,
     });
+
     for (const stream of this.streams) stream.subscriber.next(READY);
   }
 
@@ -225,8 +229,10 @@ export class LiveHub
     const signal = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
     const events = runtimeChanges(signal);
     if (events.length === 0) return;
+
     const ownerId = await this.conversations.rootOwner(signal.rootId);
     if (ownerId === undefined) return;
+
     for (const event of events) this.send(RUNTIME_TREE_CHANNEL, ownerId, event);
   }
 
@@ -239,16 +245,22 @@ export class LiveHub
     const { ownerId, event } = ConversationChangeSignalSchema.parse(
       JSON.parse(payload),
     );
+
     if (noteTargets(ownerId, this.streams).length === 0) {
-      if (event.type === 'attention')
+      if (event.type === 'attention') {
         this.push.sendAttention(ownerId, event.data);
+      }
       if (event.type === 'notice') this.push.sendNotice(ownerId, event.data);
+
       return;
     }
+
     const checked =
       event.type === 'attention' ||
       (event.type === 'change' && event.data.kind !== 'deleted');
+
     if (checked && !(await this.seenByOwner(event.data.threadId))) return;
+
     this.send(CONVERSATION_CHANGE_CHANNEL, ownerId, event);
   }
 
@@ -264,6 +276,7 @@ export class LiveHub
     event: ConversationChangeSignal['event'],
   ): void {
     const targets = noteTargets(ownerId, this.streams);
+
     this.logger.info('live event sent', {
       channel,
       type: event.type,
@@ -271,6 +284,7 @@ export class LiveHub
       ownerId,
       streams: targets.length,
     });
+
     const message = messageEvent(event);
     for (const stream of targets) stream.subscriber.next(message);
   }
@@ -283,8 +297,10 @@ export class LiveHub
     const delta = TextDeltaSchema.parse(JSON.parse(payload));
     const targets = deltaTargets(delta, this.streams);
     if (targets.length === 0) return;
+
     const { ownerId: _ownerId, rootId, ...data } = delta;
     if (!(await this.seenByOwner(rootId))) return;
+
     const event = messageEvent({ type: 'delta', data });
     for (const stream of targets) stream.subscriber.next(event);
   }

@@ -1,30 +1,34 @@
 'use client';
 
+import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
+
 import {
-  sourceOfKey,
   runningScripts,
+  sourceOfKey,
   trayEntries,
+  viewSourceKeyOf,
   waitingDecisions,
   type OptimisticEntry,
-  viewSourceKeyOf,
 } from '@overture-os/client';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
-import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
+
+import { useIsMobile } from '../../../elements';
+import { useAppPlatform } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { orderAgents, useWaitingStack } from '../../../shared';
 import { ConversationAgents } from '../cards/conversation-agents';
-import { QueueTray } from '../cards/queue-tray';
 import { DelayedTray } from '../cards/delayed-tray';
+import { QueueTray } from '../cards/queue-tray';
 import { WaitingStack } from '../cards/waiting-stack';
-import { useAppPlatform } from '../../../app-platform';
-import { useWaitingStack } from '../../../waiting-stack';
-import { useIsMobile } from '../../../sidebar';
-import { orderAgents } from '../../../agent-tree';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
 
 /**
- * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
- * «Scheduled» (composer-context LT-02), the tree of its agents, the queue tray (CV-04)
- * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
+ * The area above the composer: a conversation's block
+ * «Scheduled», the tree of its agents, the queue tray
+ * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of
+ * the
+ * visible height below, or up to 29rem while a card waits, never more than the room over the composer; nothing
+ * without a feed.
  */
 export const FeedTray: FC = () =>
   useFeed() === null ? null : <FeedTrayArea />;
@@ -35,10 +39,12 @@ const NO_DELAYED: readonly DelayedMessage[] = [];
 const FeedTrayArea: FC = () => {
   const area = useRef<HTMLDivElement>(null);
   const view = useFeedSelector((state) => state.view, null);
+
   const optimistic = useFeedSelector(
     (state) => state.optimistic,
     NO_OPTIMISTIC,
   );
+
   const agents = useMemo(() => orderAgents(view?.children ?? []), [view]);
   const scripts = useMemo(() => runningScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
@@ -49,13 +55,12 @@ const FeedTrayArea: FC = () => {
   const { McpReturnScope } = useAppPlatform();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
-  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
-  // The 8 px down to the composer stands outside the height limit, which the waiting stack's step fills to the pixel
-  // at 360 × 780 (question-card.md, «Ширина < 480 px»).
+  const delayed = view?.delayed ?? NO_DELAYED;
+  // The limit is a ceiling: on a short window the footer gives the area only what the composer leaves.
   return (
     <div
       ref={area}
-      className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
+      className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden max-md:has-data-[slot=waiting-stack]:max-h-[max(40dvh,29rem)] md:max-h-[50dvh]"
     >
       <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
       {/* Another conversation's tree starts collapsed. */}
@@ -84,17 +89,23 @@ function useDecisionTarget(
   reveal: (decisionId: string) => void,
 ): void {
   const { feedTargets } = useShellServices();
+
   const open = useEffectEvent((decisionId: string) => {
-    if (decisions.some((decision) => decision.decisionId === decisionId))
+    if (decisions.some((decision) => decision.decisionId === decisionId)) {
       reveal(decisionId);
+    }
   });
+
   useEffect(() => {
     if (source === null) return;
+
     const feedSource = sourceOfKey(source);
+
     const take = (): void => {
       const taken = feedTargets.take(feedSource, 'decision');
       if (taken !== null) open(taken.decisionId);
     };
+
     take();
     return feedTargets.subscribe(take);
   }, [feedTargets, source]);

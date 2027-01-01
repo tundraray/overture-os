@@ -1,35 +1,23 @@
 'use client';
 
-import { Input } from '../input';
-import { cn } from '../utils';
+import { CircleXIcon } from 'lucide-react';
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { CircleXIcon } from 'lucide-react';
+
 import {
   FORM_MULTILINE_MAX_LENGTH,
   FORM_TEXT_MAX_LENGTH,
   type FieldsStep,
   type FormField,
 } from '@overture-os/contracts';
-import { Checkbox } from '../checkbox';
-import { Textarea } from '../textarea';
-import { typedNumber, type FieldDraft, type FormDraft } from './form-draft';
+
+import { Checkbox, Input, Textarea } from '../elements';
+import { cn } from '../lib';
+
 import { DateField } from './date-field';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
+import { typedNumber, type FieldDraft, type FormDraft } from './form-draft';
 import { SelectField } from './select-field';
-
-/** Fields stand on `--background`, not on the stack's tint, where a field without its own fill is lost (part 12). */
-export const FIELD_SURFACE = 'bg-background';
-
-/** What a field's input receives from its row: ids, the error state and the change of its value. */
-export type FieldInputProps<Draft extends FieldDraft> = {
-  id: string;
-  describedBy: string | undefined;
-  invalid: boolean;
-  disabled: boolean;
-  value: Draft;
-  onChange: (value: Draft) => void;
-  onBlur: () => void;
-};
 
 const TEXT_TYPE = { plain: 'text', email: 'email', url: 'url' } as const;
 
@@ -41,7 +29,7 @@ function stepped(text: string, by: number): string {
   return String((typedNumber(text) ?? 0) + by);
 }
 
-/** The input of a field by its kind (question-card.md, «Виды полей»); a checkbox has its own row. */
+/** The input of a field by its kind; a checkbox has its own row. */
 function FieldInput({
   field,
   ...input
@@ -49,13 +37,16 @@ function FieldInput({
   field: Exclude<FormField, { kind: 'checkbox' }>;
 }) {
   const { id, describedBy, invalid, disabled, value, onChange, onBlur } = input;
+
   const aria = {
     id,
     'aria-describedby': describedBy,
     'aria-invalid': invalid || undefined,
     'aria-required': field.required || undefined,
   };
+
   const text = typeof value === 'string' ? value : '';
+
   switch (field.kind) {
     case 'text':
       return (
@@ -87,9 +78,11 @@ function FieldInput({
     case 'number': {
       const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+
         event.preventDefault();
         onChange(stepped(text, event.key === 'ArrowUp' ? 1 : -1));
       };
+
       return (
         <span className="flex items-center gap-2">
           <Input
@@ -99,8 +92,9 @@ function FieldInput({
             disabled={disabled}
             onChange={(event) => {
               const next = event.target.value;
-              if ((field.integer ? INTEGER_TEXT : NUMBER_TEXT).test(next))
+              if ((field.integer ? INTEGER_TEXT : NUMBER_TEXT).test(next)) {
                 onChange(next);
+              }
             }}
             onKeyDown={onKeyDown}
             onBlur={onBlur}
@@ -125,7 +119,7 @@ function FieldInput({
   }
 }
 
-/** The lines under an input: «optional», the hint, the error (part 12). */
+/** The lines under an input: «optional», the hint, the error. */
 function FieldNotes({
   ids,
   optional,
@@ -167,7 +161,7 @@ function FieldNotes({
 }
 
 /**
- * A field's row (part 12): from a 560 px body the label stands in a 136 px column on the left, in line with the
+ * A field's row: from a 560 px body the label stands in a 136 px column on the left, in line with the
  * input's first line; narrower, and always for a multiline field, it stands above the input.
  */
 export function FieldRow({
@@ -189,6 +183,7 @@ export function FieldRow({
   const ids = { optional: `${id}-o`, hint: `${id}-h`, error: `${id}-e` };
   // A checkbox always has a value, so it is never marked optional.
   const optional = !field.required && field.kind !== 'checkbox';
+
   const describedBy =
     [
       optional ? ids.optional : null,
@@ -197,12 +192,14 @@ export function FieldRow({
     ]
       .filter((part) => part !== null)
       .join(' ') || undefined;
+
   const notes = (
     <FieldNotes ids={ids} optional={optional} hint={field.hint} error={error} />
   );
+
   const columns = field.kind !== 'multiline';
 
-  if (field.kind === 'checkbox')
+  if (field.kind === 'checkbox') {
     return (
       <div className="grid gap-1.5 @min-[35rem]:grid-cols-[8.5rem_minmax(0,1fr)] @min-[35rem]:gap-x-3">
         <div className="flex min-w-0 flex-col gap-1 @min-[35rem]:col-start-2">
@@ -224,6 +221,7 @@ export function FieldRow({
         </div>
       </div>
     );
+  }
 
   return (
     <div
@@ -259,7 +257,7 @@ export function FieldRow({
   );
 }
 
-/** A section's heading: its title and a line to the right edge (part 11). */
+/** A section's heading: its title and a line to the right edge. */
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
@@ -271,7 +269,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** The body of a `fields` step: its sections, 16 px apart, and their fields, 12 px apart (parts 11 and 12). */
+/** The body of a `fields` step: its sections, 16 px apart, and their fields, 12 px apart. */
 export function FieldsStepBody({
   step,
   draft,
@@ -288,7 +286,7 @@ export function FieldsStepBody({
   disabled: boolean;
   onChange: (id: string, value: FieldDraft) => void;
   onBlur: (id: string) => void;
-  /** The bottom sheet takes the size container away, so its labels always stand above (question-card.md, «Узкий экран»). */
+  /** The bottom sheet takes the size container away, so its labels always stand above. */
   className?: string;
 }) {
   return (

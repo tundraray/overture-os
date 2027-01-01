@@ -1,4 +1,4 @@
-// A broken executor entry for E2E-2 group B (UC-E5): after the same preparation as `executor-main.ts`, it
+// A broken executor entry: after the same preparation as `executor-main.ts`, it
 // breaks the protocol the way the `script` of the `start` frame names. `answer` is the honest control: one
 // `done` frame, so the test can show the host still runs the next start. Run under the production flags,
 // so it imports only `node:` built-ins and the executor-side modules of the package.
@@ -36,11 +36,13 @@ function breakProtocol(mode: BrokenMode, frameMaxBytes: number): void {
           JSON.stringify({ op: 'output', line: 'x'.repeat(frameMaxBytes) }),
         ),
       );
+
       return;
     case 'unknown_operation':
       process.stdout.write(
         rawFrame(JSON.stringify({ op: 'shell', command: 'whoami' })),
       );
+
       return;
     case 'answer':
       process.stdout.write(
@@ -54,13 +56,16 @@ const decoder = createFrameDecoder({
   frameMaxBytes: Number.MAX_SAFE_INTEGER,
   totalMaxBytes: Number.MAX_SAFE_INTEGER,
 });
+
 let started = false;
 
 process.stdin.on('data', (chunk: Buffer) => {
   for (const frame of decoder.push(chunk).frames) {
     const message: unknown = frame;
     if (started || Reflect.get(Object(message), 'op') !== 'start') continue;
+
     started = true;
+
     breakProtocol(
       Reflect.get(Object(message), 'script') as BrokenMode,
       Reflect.get(Object(message), 'limits').frameMaxBytes as number,

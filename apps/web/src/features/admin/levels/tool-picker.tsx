@@ -1,55 +1,41 @@
 'use client';
 
-import {
-  Button,
-  Input,
-  cn,
-  StateBadge,
-  type StateBadgeState,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Checkbox,
-  CAPTION,
-} from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
-import { ChevronRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+
 import type {
   GrantEffect,
   LevelTool,
   ToolCoverageState,
   ToolMark,
 } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  Checkbox,
+  cn,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StateBadge,
+  type StateBadgeState,
+} from '@overture-os/ui';
 
-export type ToolGroup = 'changes' | 'reads';
+import { ClearableSearch } from '@/components/clearable-search';
 
-const GROUPS: readonly ToolGroup[] = ['changes', 'reads'];
+import {
+  groupOf,
+  matchesTool,
+  titleOf,
+  TOOL_GROUPS,
+  ToolGroupBlock,
+  type OpenGroups,
+  type ToolGroup,
+} from './tool-group';
 
-/** Which groups are open; the tab keeps it while the page is open, so a group stays as it was left. */
-export type OpenGroups = Readonly<Record<ToolGroup, boolean>>;
-
-/** "Change" open, "Read" closed when a row is expanded for the first time (UXRD KD-9). */
-export const FIRST_OPEN_GROUPS: OpenGroups = { changes: true, reads: false };
-
-const groupOf = (tool: LevelTool): ToolGroup =>
-  tool.readOnly ? 'reads' : 'changes';
-
-const titleOf = (tool: LevelTool): string => tool.title ?? tool.name;
-
-/** By the title and the technical name, case-insensitive (access-level-editor, part 6). */
-const matches = (tool: LevelTool, query: string): boolean => {
-  const needle = query.trim().toLocaleLowerCase();
-  return (
-    needle === '' ||
-    titleOf(tool).toLocaleLowerCase().includes(needle) ||
-    tool.name.toLocaleLowerCase().includes(needle)
-  );
-};
-
-/** The marks the saved and the current state name that the server's list no longer holds (part 9). */
+/** The marks the saved and the current state name that the server's list no longer holds. */
 const orphansOf = (
   tools: readonly LevelTool[],
   names: readonly string[],
@@ -72,10 +58,11 @@ const groupViews = (
   query: string,
   openGroups: OpenGroups,
 ): GroupView[] =>
-  GROUPS.flatMap((group) => {
+  TOOL_GROUPS.flatMap((group) => {
     const inGroup = tools.filter((tool) => groupOf(tool) === group);
     if (inGroup.length === 0) return [];
-    const shown = inGroup.filter((tool) => matches(tool, query));
+
+    const shown = inGroup.filter((tool) => matchesTool(tool, query));
     const open = openGroups[group] || (query.trim() !== '' && shown.length > 0);
     return [{ group, inGroup, shown, open }];
   });
@@ -88,7 +75,7 @@ type FrameProps = {
   children: ReactNode;
 };
 
-/** Parts 5–6: the bordered block under the row and the tool search over its groups. */
+/** The bordered block under the row and the tool search over its groups. */
 function PickerFrame({
   id,
   query,
@@ -102,27 +89,19 @@ function PickerFrame({
       id={id}
       className="ml-6 flex min-w-0 flex-col gap-2 rounded-md border border-border p-3 max-md:ml-0"
     >
-      <Input
-        type="search"
+      <ClearableSearch
         value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && query !== '') {
-            event.stopPropagation();
-            onQueryChange('');
-          }
-        }}
-        placeholder={t('searchTool')}
-        aria-label={t('searchTool')}
+        onChange={onQueryChange}
+        label={t('searchTool')}
         disabled={disabled}
-        className="text-ui md:max-w-80"
+        className="md:max-w-80"
       />
       {children}
     </div>
   );
 }
 
-/** A search no tool matches: one line instead of the empty groups (UXRD MC-36). */
+/** A search no tool matches: one line instead of the empty groups. */
 function NoTools({ onReset }: { onReset: () => void }) {
   const t = useTranslations('admin.levels');
   return (
@@ -139,22 +118,26 @@ function NoTools({ onReset }: { onReset: () => void }) {
 const nothingFound = (views: readonly GroupView[], query: string): boolean =>
   query.trim() !== '' && views.every((view) => view.shown.length === 0);
 
-type ToolPickerProps = {
+/** What the level table gives the tools it opens under a server's row. */
+export type PickerSlot = {
   server: string;
   /** The id `ToolsToggle` points at. */
   id: string;
-  tools: readonly LevelTool[];
-  picked: readonly string[];
-  /** The saved marks: an orphan unchecked before the save can be checked back. */
-  savedPicked: readonly string[];
-  onPickedChange: (picked: readonly string[]) => void;
   openGroups: OpenGroups;
   onOpenGroupsChange: (open: OpenGroups) => void;
   disabled: boolean;
 };
 
+type ToolPickerProps = PickerSlot & {
+  tools: readonly LevelTool[];
+  picked: readonly string[];
+  /** The saved marks: an orphan unchecked before the save can be checked back. */
+  savedPicked: readonly string[];
+  onPickedChange: (picked: readonly string[]) => void;
+};
+
 /**
- * Parts 6–9 of access-level-editor, variant for the role's servers (UXRD LV-02): the search, the groups "Change" and
+ * Variant for the role's servers: the search, the groups "Change" and
  * "Read" with a three-state checkbox, the tools with their badges and the orphans under "Not on the server".
  */
 export function ToolPicker({
@@ -176,10 +159,12 @@ export function ToolPicker({
 
   const toggle = (names: readonly string[], on: boolean): void => {
     const next = new Set(picked);
+
     for (const name of names) {
       if (on) next.add(name);
       else next.delete(name);
     }
+
     onPickedChange([...next]);
   };
 
@@ -206,6 +191,7 @@ export function ToolPicker({
           const shownPicked = shown.filter((tool) =>
             pickedSet.has(tool.name),
           ).length;
+
           const all = shown.length > 0 && shownPicked === shown.length;
           return (
             <ToolGroupBlock
@@ -233,6 +219,7 @@ export function ToolPicker({
                   disabled={disabled || shown.length === 0}
                 />
               }
+              title={t(`group.${group}`)}
               summary={t('group.picked', {
                 k: inGroup.filter((tool) => pickedSet.has(tool.name)).length,
                 m: inGroup.length,
@@ -282,7 +269,7 @@ export function ToolPicker({
 /** What the coverage rule gives one tool for the user, and the text of what gives it. */
 export type ToolAccess = { state: ToolCoverageState; from: string | null };
 
-/** The badge of each effective-access state (access-level-editor, effective-access marks). */
+/** The badge of each effective-access state. */
 const ACCESS_BADGE: Record<ToolCoverageState, StateBadgeState> = {
   available: 'ok',
   none: 'off',
@@ -293,9 +280,7 @@ const ACCESS_BADGE: Record<ToolCoverageState, StateBadgeState> = {
 type PersonalChoice = 'unset' | GrantEffect;
 const CHOICES: readonly PersonalChoice[] = ['unset', 'allow', 'deny'];
 
-type PersonalToolPickerProps = {
-  server: string;
-  id: string;
+type PersonalToolPickerProps = PickerSlot & {
   tools: readonly LevelTool[];
   /** What each tool gives the user with the level on screen. */
   accessOf: (tool: LevelTool) => ToolAccess;
@@ -304,13 +289,10 @@ type PersonalToolPickerProps = {
   /** The saved marks: an orphan changed before the save can be set back. */
   savedMarks: readonly ToolMark[];
   onMarksChange: (marks: readonly ToolMark[]) => void;
-  openGroups: OpenGroups;
-  onOpenGroupsChange: (open: OpenGroups) => void;
-  disabled: boolean;
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the user's servers (UXRD EA-01): every tool with its effective
+ * Variant for the user's servers: every tool with its effective
  * access badge and source; under a personal "Selected" also the choice «—» / "Allowed" / "Denied". No group
  * checkbox.
  */
@@ -328,6 +310,7 @@ export function PersonalToolPicker({
 }: PersonalToolPickerProps) {
   const t = useTranslations('admin.levels');
   const [query, setQuery] = useState('');
+
   const orphans =
     marks === null
       ? []
@@ -335,10 +318,12 @@ export function PersonalToolPicker({
           tools,
           [...savedMarks, ...marks].map((mark) => mark.tool),
         );
+
   const views = groupViews(tools, query, openGroups);
 
   const choose = (tool: string, choice: PersonalChoice): void => {
     const others = (marks ?? []).filter((mark) => mark.tool !== tool);
+
     onMarksChange(
       choice === 'unset' ? others : [...others, { tool, effect: choice }],
     );
@@ -346,8 +331,10 @@ export function PersonalToolPicker({
 
   const choice = (title: string, name: string): ReactNode => {
     if (marks === null) return undefined;
+
     const value: PersonalChoice =
       marks.find((mark) => mark.tool === name)?.effect ?? 'unset';
+
     return (
       <Select
         value={value}
@@ -398,6 +385,7 @@ export function PersonalToolPicker({
             onOpenChange={(next) =>
               onOpenGroupsChange({ ...openGroups, [group]: next })
             }
+            title={t(`group.${group}`)}
             summary={t('group.available', {
               k: inGroup.filter((tool) => accessOf(tool).state === 'available')
                 .length,
@@ -459,73 +447,13 @@ export function PersonalToolPicker({
   );
 }
 
-/** Part 9: the orphans under their Caption. */
+/** The orphans under their Caption. */
 function Orphans({ children }: { children: ReactNode }) {
   const t = useTranslations('admin.levels');
   return (
     <div className="flex flex-col">
       <p className={cn(CAPTION, 'py-1 text-muted-foreground')}>{t('orphan')}</p>
       {children}
-    </div>
-  );
-}
-
-type ToolGroupBlockProps = {
-  server: string;
-  group: ToolGroup;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** The group's checkbox, in the variant that has one. */
-  head?: ReactNode;
-  /** "checked {k} of {m}" or "available {k} of {m}". */
-  summary: string;
-  children: ReactNode;
-};
-
-/** Part 7: the chevron, the group's checkbox when the variant has it, the name and its count. */
-function ToolGroupBlock({
-  server,
-  group,
-  open,
-  onOpenChange,
-  head,
-  summary,
-  children,
-}: ToolGroupBlockProps) {
-  const t = useTranslations('admin.levels');
-  const listId = useId();
-  return (
-    <div className="flex min-w-0 flex-col">
-      <div className="flex min-h-8 items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={t(
-            group === 'changes' ? 'group.toggleChanges' : 'group.toggleReads',
-            { server },
-          )}
-          onClick={() => onOpenChange(!open)}
-        >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              'size-3.5 transition-transform duration-150',
-              open && 'rotate-90',
-            )}
-          />
-        </Button>
-        {head}
-        <span className="text-ui font-medium">{t(`group.${group}`)}</span>
-        <span className={cn(CAPTION, 'text-muted-foreground')}>{summary}</span>
-      </div>
-      {open && (
-        <div id={listId} className="flex min-w-0 flex-col pl-9">
-          {children}
-        </div>
-      )}
     </div>
   );
 }
@@ -549,7 +477,7 @@ type ToolLineProps = {
 };
 
 /**
- * Part 8: a 32 px line — the control, then a column with the title, the technical name (Mono, one ellipsis at its end)
+ * A 32 px line — the control, then a column with the title, the technical name (Mono, one ellipsis at its end)
  * and the badges, then the personal choice. The controls stay on the first line at the two edges; only the text column
  * wraps, so a long title never drops under its checkbox and the choice never moves to the start of a new line.
  */

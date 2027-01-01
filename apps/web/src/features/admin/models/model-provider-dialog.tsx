@@ -1,22 +1,9 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  cn,
-  isNotFound,
-  modelProviderRules,
-  AdminForm,
-  AdminRadioField,
-  AdminTextField,
-  CAPTION,
-  type AdminFormApi,
-} from '@overture-os/ui';
-import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { toast } from 'sonner';
+
 import {
   ModelProviderKindSchema,
   type CreateModelProviderBody,
@@ -24,12 +11,27 @@ import {
   type ModelProviderView,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminRadioField,
+  AdminTextField,
+  CAPTION,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  isNotFound,
+  modelProviderRules,
+  type AdminFormApi,
+} from '@overture-os/ui';
+
+import { SecretField, typedKey } from '@/components/secret-field';
 import { adminApi } from '@/features/admin/admin-api';
 import {
   DEFAULT_PROVIDER_NAME,
   providerKindText,
 } from '@/features/admin/models/provider-kind';
-import { SecretField, typedKey } from '@/components/secret-field';
 
 type ProviderValues = {
   kind: ModelProviderKind;
@@ -51,6 +53,7 @@ function valuesOf(provider: ModelProviderView | null): ProviderValues {
       apiKey: undefined,
     };
   }
+
   return {
     kind: provider.kind,
     name: provider.name,
@@ -81,10 +84,12 @@ function updateBodyOf(
   { baseUrl, apiKey }: ProviderValues,
 ): UpdateModelProviderBody {
   const url = baseUrl.trim();
+
   const address =
     url === (provider.baseUrl ?? '')
       ? {}
       : { baseUrl: url === '' ? null : url };
+
   return { ...address, ...typedKey(apiKey) };
 }
 
@@ -98,6 +103,7 @@ function ProviderFields({
   const t = useTranslations('admin.models');
   const { values } = form;
   const kindText = providerKindText(t, values.kind);
+
   const kindOptions = ModelProviderKindSchema.options.map((kind) => {
     const text = providerKindText(t, kind);
     return { value: kind, label: text.label, hint: text.hint ?? undefined };
@@ -136,7 +142,7 @@ function ProviderFields({
           />
         </>
       ) : (
-        // KD-3: name and type are fixed once added — text, not fields.
+        // name and type are fixed once added — text, not fields.
         <div className="flex flex-col gap-0.5">
           <p className="text-ui wrap-break-word text-foreground">
             {t('providerDialog.fixed', {
@@ -180,15 +186,15 @@ type ModelProviderDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** `null` adds a provider; a provider is changed in place, its name and type never change. */
   provider: ModelProviderView | null;
-  /** Re-reads the "Models" section: after a save, and on closing once the provider turned out gone (KD-1). */
+  /** Re-reads the "Models" section: after a save, and on closing once the provider turned out gone. */
   reloadAll: () => void;
   /** The notice's "Check connection": the table's check of this provider. */
   checkConnection: (name: string) => void;
 };
 
 /**
- * UXRD MP-04: "Add provider" and "Edit" — one dialog form. The key lives only in this form's state
- * and in the body of one request (KD-4); `secretFields` empties it after a successful save, and it never goes
+ * "Add provider" and "Edit" — one dialog form. The key lives only in this form's state
+ * and in the body of one request; `secretFields` empties it after a successful save, and it never goes
  * into an address, a notice or the log (the form logs the event name and the request's shape only).
  */
 export function ModelProviderDialog({
@@ -202,11 +208,12 @@ export function ModelProviderDialog({
   const adding = provider === null;
   // The name of the saved provider, for the notice: the response's, not the form's.
   const savedName = useRef('');
-  // A 404 on save: the error stays in the open dialog, the section is re-read once it closes (MP-04).
+  // A 404 on save: the error stays in the open dialog, the section is re-read once it closes.
   const gone = useRef(false);
 
   const changeOpen = (next: boolean): void => {
     onOpenChange(next);
+
     if (!next && gone.current) {
       gone.current = false;
       reloadAll();
@@ -218,8 +225,10 @@ export function ModelProviderDialog({
       savedName.current = (
         await adminApi.modelProviders.create(createBodyOf(values))
       ).name;
+
       return;
     }
+
     try {
       savedName.current = (
         await adminApi.modelProviders.update(
@@ -229,6 +238,7 @@ export function ModelProviderDialog({
       ).name;
     } catch (error) {
       if (isNotFound(error)) gone.current = true;
+
       throw error;
     }
   };
@@ -237,6 +247,7 @@ export function ModelProviderDialog({
     const name = savedName.current;
     onOpenChange(false);
     reloadAll();
+
     // An edit always changed the address or the key (`hasChange`), so the check is offered after either save.
     toast.success(
       adding

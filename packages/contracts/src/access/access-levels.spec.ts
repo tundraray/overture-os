@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   toolCoverage,
   type CoverageInput,
@@ -12,6 +13,7 @@ const CHANGE_TOOL = { tool: 'create', readOnly: false, enabled: true };
 const OFF_TOOL = { tool: 'drop', readOnly: false, enabled: false };
 
 const NO_PERSONAL: PersonalCoverageLevel = { level: 'none', marks: [] };
+
 const role = (
   roleId: string,
   level: RoleCoverageLevel['level'],
@@ -25,7 +27,7 @@ type Row = {
   expected: ToolCoverage;
 };
 
-// UC-2: AC-36.1, AC-36.3, AC-37.1, AC-37.2, AC-37.4, AC-16.2, AC-17.1, AC-17.2, AC-34.2, AC-38.3.
+// 3.
 describe('coverage rule: switched off beats the super-administrator, a personal deny beats every role, read covers read tools only', () => {
   it.each<Row>([
     {

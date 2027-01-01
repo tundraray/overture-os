@@ -2,10 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { Script, SkillScript } from '@overture-os/contracts';
-import { CAPTION } from '../../documents/form-parts';
-import { CodeLines, DisclosureButton } from '../../script-toggle';
-import { cn } from '../../utils';
+
+import { CAPTION, CodeLines, DisclosureButton } from '../../elements';
+import { cn } from '../../lib';
+
 import { ScriptHead, scriptParts } from './agent-script-change';
 
 /** The on-a-card variant: the script with its code collapsed and, for whoever edits the agent, its actions. */
@@ -66,7 +68,7 @@ export const asScript = (script: SkillScript): Script => ({
   owner: null,
 });
 
-/** "Scripts" on a skill's page (skill-record.md): the on-a-card variant without actions. */
+/** "Scripts" on a skill's page: the on-a-card variant without actions. */
 export function SkillScriptsView({
   scripts,
 }: {

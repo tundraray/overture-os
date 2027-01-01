@@ -1,4 +1,3 @@
-import type { JSXElementConstructor, ReactNode } from 'react';
 import {
   render as baseRender,
   renderHook as baseRenderHook,
@@ -7,6 +6,8 @@ import {
   type RenderOptions,
   type RenderResult,
 } from '@testing-library/react';
+import type { JSXElementConstructor, ReactNode } from 'react';
+
 import { TestAppPlatform } from './app-platform';
 
 type Wrapper = JSXElementConstructor<{ children: ReactNode }>;

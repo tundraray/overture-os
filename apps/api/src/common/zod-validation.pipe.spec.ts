@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { z } from 'zod';
+
 import { ZodValidationPipe } from './zod-validation.pipe';
 
 const metadata = { type: 'body' } as const;
@@ -11,8 +12,10 @@ const captureBadRequest = (run: () => unknown): HttpException => {
     if (error instanceof HttpException) {
       return error;
     }
+
     throw error;
   }
+
   throw new Error('Expected the pipe to throw');
 };
 
@@ -45,6 +48,7 @@ describe('ZodValidationPipe', () => {
     );
 
     expect(error.getStatus()).toBe(400);
+
     expect(error.getResponse()).toEqual({
       statusCode: 400,
       error: 'Bad Request',

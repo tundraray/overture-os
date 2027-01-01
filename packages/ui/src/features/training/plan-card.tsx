@@ -1,48 +1,44 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import { useStore } from 'zustand';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
+
 import {
-  TrainerPlanCardSchema,
+  TestRunPlanSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { ApprovalButton } from '../../approval-card';
+
 import {
+  ApprovalButton,
   ErrorLine,
+  Textarea,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../card-parts';
-import { Textarea } from '../../textarea';
+} from '../../elements';
+import { useLogger } from '../../lib';
 
 type Pressed = 'confirm' | 'change';
 
 const HINT_CLASS = 'text-muted-foreground text-caption font-medium';
 
 /**
- * "Plan" (CT-08, MC-16) in the waiting stack: the card of a `trainer.plan` decision — the agent the trainer will create
+ * "Plan" in the waiting stack: the card of a `trainer.plan` decision — the agent the trainer will create
  * and its tests. "Create and test" confirms the plan; "Change" opens a comment the trainer gets with the refusal.
  */
 export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   const logger = useLogger();
-  const { currentUser } = useShellServices();
-  const capUsd = useStore(
-    currentUser,
-    (state) => state.user?.trainingCapUsd ?? null,
-  );
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');
-  const format = useFormatter();
   const commentId = useId();
-  const content = TrainerPlanCardSchema.safeParse(confirmation.content);
+  const content = TestRunPlanSchema.safeParse(confirmation.content);
+
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
     Pressed,
     DecisionRequest
   >(onDecide);
+
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<string>({ busy, onCancel: clearFailure });
 
@@ -50,8 +46,10 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
     logger.error('[web-feed] trainer plan card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
+
   const plan = content.data;
   const editing = draft !== null;
   const empty = draft === null || draft.trim() === '';
@@ -62,6 +60,7 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
       decisionId: confirmation.decisionId,
       action: which,
     });
+
     void decide(
       which,
       comment === undefined
@@ -69,16 +68,19 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
         : { approve: false, comment: comment.trim() },
     );
   };
+
   const sendChange = (): void => {
     if (busy || draft === null) return;
     if (empty) {
       fieldRef.current?.focus();
       return;
     }
+
     send('change', draft);
   };
 
   const title = t('title', { name: plan.name });
+
   const rows: [string, ReactNode][] = [
     [t('what'), plan.description],
     [
@@ -91,18 +93,23 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
         {plan.tests.map((test, index) => (
           <li key={index}>
             <p className="whitespace-pre-wrap">{test.task}</p>
-            <p className="text-muted-foreground whitespace-pre-wrap">
-              {t('expected', { result: test.expected })}
-            </p>
+            <p className="text-muted-foreground">{t('criteria')}</p>
+            <ul className="text-muted-foreground flex list-disc flex-col ps-5">
+              {test.criteria.map((criterion, criterionIndex) => (
+                <li key={criterionIndex} className="whitespace-pre-wrap">
+                  {criterion}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ol>,
     ],
   ];
+
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
       narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}
@@ -121,11 +128,7 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
               </div>
             ))}
           </dl>
-          {capUsd !== null && (
-            <p className={HINT_CLASS}>
-              {t('note', { cap: format.number(capUsd, 'usd') })}
-            </p>
-          )}
+          <p className={HINT_CLASS}>{t('note')}</p>
           {editing && (
             <div className="flex flex-col gap-1">
               <label htmlFor={commentId} className={HINT_CLASS}>

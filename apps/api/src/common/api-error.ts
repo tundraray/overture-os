@@ -1,9 +1,12 @@
 import { STATUS_CODES } from 'node:http';
 import { HttpException } from '@nestjs/common';
+
 import {
-  ASSESSED_TASKS_MIN,
   type AccessErrorCode,
+  type ActionUnavailableError,
+  type ActivityErrorCode,
   type AppsErrorCode,
+  type DesktopErrorCode,
   type ForkRefusalReason,
   type GrantInvalidReason,
   type GrantTargetUnknownReason,
@@ -16,10 +19,10 @@ import {
   type ModelRefusedReason,
   type ProviderCheckFailure,
   type RecordNameTakenReason,
-  type SchedulesErrorCode,
   type StartRefusedError,
   type ThreadsErrorCode,
   type TrackerErrorCode,
+  type TrackerTimeInvalidReason,
   type TrainerClosedReason,
   type TrainingErrorCode,
 } from '@overture-os/contracts';
@@ -27,10 +30,11 @@ import {
 /** Every error code the API answers with a constant message: the union of the areas' codes of `contracts`. */
 type ApiErrorCode =
   | AccessErrorCode
+  | ActivityErrorCode
   | AppsErrorCode
+  | DesktopErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
-  | SchedulesErrorCode
   | ThreadsErrorCode
   | TrackerErrorCode
   | TrainingErrorCode;
@@ -49,7 +53,7 @@ const API_ERRORS: Record<
   RECORD_NOT_FOUND: { status: 404, message: 'Record not found' },
   THREAD_NOT_FOUND: { status: 404, message: 'Thread not found' },
 
-  // Access (design-access.md, Error handling).
+  // Access (Error handling).
   MODEL_NOT_FOUND: { status: 404, message: 'Model not found' },
   MODEL_ID_TAKEN: { status: 409, message: 'Model id is taken' },
   MODEL_PROVIDER_INVALID: {
@@ -65,7 +69,7 @@ const API_ERRORS: Record<
   GRANT_TARGET_UNKNOWN: { status: 422, message: 'Grant target is unknown' },
   GRANT_INVALID: { status: 422, message: 'Grant is invalid' },
 
-  // Identity (design-identity.md, Error handling).
+  // Identity (Error handling).
   AUTH_REQUIRED: { status: 401, message: 'Authentication required' },
   ACCOUNT_DISABLED: { status: 401, message: 'Account disabled' },
   ACCOUNT_CHANGED: { status: 409, message: 'Signed-in account changed' },
@@ -90,7 +94,7 @@ const API_ERRORS: Record<
     message: 'Set the public address in the sign-in settings',
   },
 
-  // Library (design-library.md, Error handling): one body for every 404, so an invisible record answers as a missing one.
+  // Library (Error handling): one body for every 404, so an invisible record answers as a missing one.
   RECORD_READ_ONLY: { status: 403, message: 'Record is read-only' },
   RECORD_VERSION_CONFLICT: {
     status: 409,
@@ -111,12 +115,23 @@ const API_ERRORS: Record<
     status: 403,
     message: 'Consent to this version of the app is required',
   },
+  ACTION_NOT_FOUND: { status: 404, message: 'Action not found' },
+  PLUGIN_OFF: { status: 409, message: 'The plugin is off' },
+  ACTION_UNAVAILABLE: { status: 409, message: 'The action is unavailable' },
 
-  // Schedules (design-schedules.md, «Error handling»).
-  SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
-  SCHEDULE_NOT_RUNNABLE: { status: 409, message: 'Schedule cannot run now' },
+  // Commands to the desktop app.
+  DESKTOP_SESSION_REQUIRED: {
+    status: 403,
+    message: 'Only the desktop app may do this',
+  },
+  COMMAND_NOT_FOUND: { status: 404, message: 'Command not found' },
+  TURN_NOT_ATTACHED: {
+    status: 409,
+    message: 'The turn is not attached to this desktop app',
+  },
+  TURN_CLOSED: { status: 410, message: 'The turn is closed' },
 
-  // Conversations (design-chat.md, NFR-06).
+  // Conversations.
   AGENT_NOT_FOUND: { status: 404, message: 'Agent not found' },
   RUN_NOT_FOUND: { status: 404, message: 'Run not found' },
   DECISION_NOT_FOUND: { status: 404, message: 'Decision not found' },
@@ -155,6 +170,10 @@ const API_ERRORS: Record<
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
   PROJECT_NOT_FOUND: { status: 404, message: 'Project not found' },
+  ASSISTANT_CONVERSATION: {
+    status: 409,
+    message: 'The assistant conversation does not take this action',
+  },
   EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
   IMPORT_INVALID: { status: 400, message: 'Not an export file' },
   IMPORT_FILE_TOO_LARGE: {
@@ -166,41 +185,25 @@ const API_ERRORS: Record<
   MCP_APP_REFUSED: { status: 409, message: 'MCP App request refused' },
   MCP_APP_FAILED: { status: 502, message: 'MCP server did not answer' },
 
-  // Tracker (task-tracker design-server.md, «Error handling»).
+  // Tracker.
   TRACKER_TASK_NOT_FOUND: { status: 404, message: 'Task not found' },
-  TRACKER_NO_CONVERSATION: {
-    status: 409,
-    message: 'The task has no live conversation',
-  },
-  TRACKER_NESTED_SUBTASK: {
-    status: 409,
-    message: 'A subtask cannot have subtasks',
+  TRACKER_TIME_INVALID: { status: 400, message: 'The time is not valid' },
+  TRACKER_CONSENT_REQUIRED: {
+    status: 400,
+    message: 'Full access needs the consent of the user',
   },
 
-  // Training (design-training.md).
+  // The assistant's activities.
+  ACTIVITY_NOT_FOUND: { status: 404, message: 'Activity not found' },
+
+  // Training.
   TRAINING_FORBIDDEN: {
     status: 403,
     message: 'Training this agent is not open to you',
   },
   SELF_LEARNING_OFF: { status: 409, message: 'Self-learning is off' },
   TRAINING_RUNNING: { status: 409, message: 'A training is running' },
-  TRAINING_NO_PAST_TASKS: {
-    status: 409,
-    message: `At least ${ASSESSED_TASKS_MIN} finished past tasks are needed to compare`,
-  },
   TRAINING_NOT_FOUND: { status: 404, message: 'Training not found' },
-  TRAINING_NOT_ACTIVATABLE: {
-    status: 409,
-    message: 'The training has no version to activate',
-  },
-  TRAINING_BASE_CHANGED: {
-    status: 409,
-    message: 'The active version changed after the training started',
-  },
-  TRAINING_SKILL_UNAVAILABLE: {
-    status: 409,
-    message: 'A skill of the version cannot be activated',
-  },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
   TRAINER_NOT_ACCEPTING: {
     status: 409,
@@ -224,6 +227,7 @@ export function apiError(
     errorCode,
     message,
   };
+
   return new HttpException(
     reason === undefined ? body : { ...body, reason },
     status,
@@ -241,9 +245,11 @@ interface ApiErrorReasons {
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
   MCP_APP_REFUSED: McpAppRefusalReason;
+  ACTION_UNAVAILABLE: ActionUnavailableError['reason'];
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;
+  TRACKER_TIME_INVALID: TrackerTimeInvalidReason;
 }
 
 type ReasonOf<C extends ApiErrorCode> = C extends keyof ApiErrorReasons
@@ -281,8 +287,10 @@ export function httpErrorWith<F extends object>(
 export function errorCodeOf(error: unknown): string {
   if (error instanceof HttpException) {
     const body = error.getResponse();
-    if (typeof body === 'object' && 'errorCode' in body)
+    if (typeof body === 'object' && 'errorCode' in body) {
       return String(body.errorCode);
+    }
   }
+
   return error instanceof Error ? error.name : 'unknown';
 }

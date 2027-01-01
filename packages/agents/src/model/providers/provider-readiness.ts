@@ -14,8 +14,8 @@ export interface ProviderReadinessInput {
 }
 
 /**
- * design-core.md, Terms: the first condition that holds, in the order `missing`,
- * `disabled`, `key_missing`, `ready` — so a disabled provider without a key is `disabled`.
+ * The first condition that holds, in the order `missing`, `disabled`, `key_missing`, `ready` — so a disabled provider
+ * without a key is `disabled`.
  */
 export function providerReadiness(
   provider: ProviderReadinessInput | null,
@@ -28,7 +28,9 @@ export function providerState(
   provider: ProviderReadinessInput,
 ): ModelProviderState {
   if (!provider.enabled) return 'disabled';
-  if (PROVIDER_KINDS[provider.kind].keyRequired && provider.apiKey === null)
+  if (PROVIDER_KINDS[provider.kind].keyRequired && provider.apiKey === null) {
     return 'key_missing';
+  }
+
   return 'ready';
 }

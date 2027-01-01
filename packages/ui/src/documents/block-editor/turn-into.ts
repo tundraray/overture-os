@@ -1,4 +1,5 @@
 import type { Node, Schema } from '@milkdown/kit/prose/model';
+
 import type { TextKind } from './block-kinds';
 import { imageMarkdown } from './node-looks';
 
@@ -9,6 +10,7 @@ const isList = (node: Node): boolean =>
 function leafText(leaf: Node): string {
   if (leaf.type.name === 'hardbreak') return '\n';
   if (leaf.type.name === 'image') return imageMarkdown(leaf);
+
   return String(leaf.attrs.raw ?? leaf.attrs.value ?? '');
 }
 
@@ -20,6 +22,7 @@ const plainText = (node: Node): string =>
 /** What a block holds as blocks of their own: a list and a quote give theirs, a heading and code become paragraphs. */
 function plainBlocks(schema: Schema, node: Node): Node[] {
   const { paragraph } = schema.nodes;
+
   switch (node.type.name) {
     case 'bullet_list':
     case 'ordered_list':
@@ -42,11 +45,13 @@ function plainBlocks(schema: Schema, node: Node): Node[] {
 /** A paragraph starts an item; another block goes into the item before it. */
 function itemsOf(schema: Schema, blocks: readonly Node[]): Node[][] {
   const items: Node[][] = [];
+
   for (const block of blocks) {
     if (block.type === schema.nodes.paragraph) items.push([block]);
-    else if (items.length > 0) items[items.length - 1].push(block);
+    else if (items.length > 0) items.at(-1)!.push(block);
     else items.push([schema.nodes.paragraph.create(), block]);
   }
+
   return items;
 }
 
@@ -57,12 +62,14 @@ function listOf(
 ): Node {
   const { list_item: item, ordered_list, bullet_list } = schema.nodes;
   const ordered = kind === 'numberedList';
+
   const attrsFor = (old: Node | null, index: number) => ({
     spread: old?.attrs.spread ?? false,
     checked: kind === 'taskList' ? (old?.attrs.checked ?? false) : null,
     listType: ordered ? 'ordered' : 'bullet',
     label: ordered ? `${index + 1}.` : '•',
   });
+
   const items = isList(node)
     ? node.children.map((old, index) =>
         item.create(attrsFor(old, index), old.content),
@@ -70,6 +77,7 @@ function listOf(
     : itemsOf(schema, plainBlocks(schema, node)).map((blocks, index) =>
         item.create(attrsFor(null, index), blocks),
       );
+
   return (ordered ? ordered_list : bullet_list).create(
     { spread: node.attrs.spread ?? false },
     items,
@@ -80,6 +88,7 @@ function listOf(
 export function turnedInto(node: Node, kind: TextKind): Node[] {
   const { schema } = node.type;
   const { paragraph, heading, blockquote, code_block } = schema.nodes;
+
   switch (kind) {
     case 'text':
       return plainBlocks(schema, node);

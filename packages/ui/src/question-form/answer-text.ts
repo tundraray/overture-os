@@ -1,6 +1,7 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   stepFields,
   type ChoiceStep,
@@ -8,10 +9,11 @@ import {
   type FormAnswers,
   type FormField,
 } from '@overture-os/contracts';
-import type { Formatter } from '../formats';
+
+import type { Formatter } from '../lib';
 
 /**
- * A form date by the language's rules, the month a word (foundations.md, Language & Formats): «15 дек. 2026 г.», with
+ * A form date by the language's rules, the month a word: «15 дек. 2026 г.», with
  * time «15 дек. 2026 г., 14:30». The value names a wall-clock day, so it is read and printed in UTC.
  */
 export function formatFormDate(
@@ -21,6 +23,7 @@ export function formatFormDate(
 ): string {
   const at = new Date(withTime ? `${value}:00Z` : `${value}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return value;
+
   return withTime
     ? format.dateTime(at, {
         day: 'numeric',
@@ -47,9 +50,9 @@ function answerParts(form: Form): AnswerPart[] {
 }
 
 /**
- * The answer of a step with options or of a field as the review and the receipt show it (question-card.md, «Квитанция
- * в ленте», «Ответы»): chosen labels joined by commas, «Own answer: {text}», a number with its unit, a date by the
- * language's rules, a checkbox «yes» or «no»; null — no answer.
+ * The answer of a step with options or of a field as the review and the receipt show it: chosen labels joined by
+ * commas, «Own answer: {text}», a number with its unit, a date by the language's rules, a checkbox «yes» or «no»; null
+ * — no answer.
  */
 function useAnswerText(): (
   part: ChoiceStep | FormField,
@@ -57,14 +60,17 @@ function useAnswerText(): (
 ) => string | null {
   const t = useTranslations('agents.question');
   const format = useFormatter();
+
   return (part, answers) => {
     const value = answers.values[part.id];
     if (part.kind === 'choice') {
       const own = answers.other[part.id];
+
       const texts = [
         ...(Array.isArray(value) ? value : []),
         ...(own === undefined ? [] : [t('ownAnswer', { text: own })]),
       ];
+
       return texts.length === 0 ? null : texts.join(', ');
     }
     if (value === undefined || value === null) return null;
@@ -76,8 +82,10 @@ function useAnswerText(): (
         ? `${number} ${part.unit}`
         : number;
     }
-    if (part.kind === 'date')
+    if (part.kind === 'date') {
       return formatFormDate(format, value, part.withTime);
+    }
+
     return value;
   };
 }

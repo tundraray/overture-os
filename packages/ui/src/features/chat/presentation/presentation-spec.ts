@@ -1,4 +1,5 @@
-import type { GenerativeUISpec, GenerativeUINode } from '@assistant-ui/react';
+import type { GenerativeUINode, GenerativeUISpec } from '@assistant-ui/react';
+
 import {
   PresentArgsSchema,
   type PresentArgs,
@@ -9,16 +10,21 @@ import {
 function nodes(blocks: PresentArgs['blocks']): GenerativeUINode[] {
   const tree: GenerativeUINode[] = [];
   let group: GenerativeUINode[] = tree;
+
   for (const block of blocks) {
     if (block.kind === 'section') {
       group = [];
+
       tree.push({
         component: 'Card',
         props: { title: block.title },
         children: group,
       });
-    } else group.push(leaf(block));
+    } else {
+      group.push(leaf(block));
+    }
   }
+
   return tree;
 }
 
@@ -30,6 +36,7 @@ function leaf(block: Exclude<PresentBlock, { kind: 'section' }>) {
 export function reportSpec(data: unknown): GenerativeUISpec | null {
   const parsed = PresentArgsSchema.safeParse(data);
   if (!parsed.success) return null;
+
   return {
     root: {
       component: 'Report',
@@ -53,7 +60,9 @@ export function presentationSpec(
     artifact.state !== 'done' ||
     !('outcome' in artifact) ||
     artifact.outcome !== 'success'
-  )
+  ) {
     return null;
+  }
+
   return reportSpec(args);
 }

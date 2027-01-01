@@ -1,24 +1,26 @@
 import 'reflect-metadata';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type DynamicModule,
-  type FactoryProvider,
   Global,
   Module,
+  type DynamicModule,
+  type FactoryProvider,
   type ModuleMetadata,
 } from '@nestjs/common';
-import { systemClock } from './clock';
-import { CrashPoints } from './crash-points';
+
+import { LOGGER, type Logger } from '@overture-os/common';
+
 import { TokenLedger } from './ledger/token-ledger';
 import { Inbox } from './messaging/inbox';
 import type { RuntimeConfig } from './runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from './runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from './runtime.tokens';
 import { Dispatcher } from './steps/dispatcher';
 import { HandlerRegistry } from './steps/handler.registry';
 import { StepCommitter } from './steps/step-commit';
 import { RunningTaskRegistry } from './tasks/running-task.registry';
 import { TaskControl } from './tasks/task-control';
 import { TaskEndHooks } from './tasks/task-end-hooks';
+import { TaskEnder } from './tasks/task-ender';
 import { TaskInterruptHooks } from './tasks/task-interrupt-hooks';
 import { Tasks } from './tasks/tasks';
 import { BackgroundPasses } from './workers/background-passes';
@@ -46,10 +48,10 @@ const PUBLIC_SERVICES = [
 ];
 
 /**
- * The task runtime (ADR-0001, design-runtime.md), available to every module: tasks run in steps,
+ * The task runtime, available to every module: tasks run in steps,
  * each step ends in one transaction. It works over the pool and the
  * repositories of `DbModule` and logs through `LOGGER`, both provided globally by the composition
- * root; the package reads no environment (ADR-0004).
+ * root; the package reads no environment.
  *
  * Upper modules register their handlers (`HandlerRegistry`), task end hooks (`TaskEndHooks`), the
  * interrupt hook (`TaskInterruptHooks`) and background passes (`BackgroundPasses`) in `onModuleInit`;
@@ -69,26 +71,20 @@ export class RuntimeModule {
           inject: options.inject ?? [],
           useFactory: options.useFactory,
         },
-        { provide: CLOCK, useValue: systemClock },
         {
           provide: RUNTIME_LOGGER,
           inject: [LOGGER],
           useFactory: (logger: Logger): Logger =>
             logger.child({ component: 'runtime' }),
         },
-        {
-          provide: CrashPoints,
-          inject: [RUNTIME_CONFIG],
-          useFactory: (config: RuntimeConfig): CrashPoints =>
-            CrashPoints.fromConfig(config),
-        },
         RunningTaskRegistry,
         Tasks,
+        TaskEnder,
         StepCommitter,
         RecoverySweeper,
         ...PUBLIC_SERVICES,
       ],
-      exports: [CLOCK, RUNTIME_CONFIG, ...PUBLIC_SERVICES],
+      exports: [RUNTIME_CONFIG, ...PUBLIC_SERVICES],
     };
   }
 }

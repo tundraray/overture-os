@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- app-icon.md, variant "Tab", state "Waiting for you": the tab icon with the attention dot, cut out by a 6 % gap;
-       the dot is Graphite --approval of the system's colour scheme, not of the interface theme -->
+  <!-- The tab icon with the attention dot, cut out by a 6 % gap; the dot is the Graphite theme's approval colour
+       of the system's colour scheme, not of the interface theme -->
   <style>
     .dot { fill: oklch(0.51 0.17 300); }
     @media (prefers-color-scheme: dark) { .dot { fill: oklch(0.76 0.105 300); } }

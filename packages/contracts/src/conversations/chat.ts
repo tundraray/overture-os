@@ -1,20 +1,23 @@
 import { z } from 'zod';
 
+import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
+import { McpTokenSchema } from '../access/mcp';
 import {
   AGENTS_TOOL_CONFIRMATION,
   AgentStatusSchema,
   GrantedToolSchema,
-  type HistoryEntryKind,
-  type HistoryEvent,
   HistoryEventSchema,
+  RefusalDetailSchema,
   RunInterruptionSchema,
   ToolCallStateSchema,
+  ToolInterruptionSchema,
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
+  type HistoryEntryKind,
+  type HistoryEvent,
 } from '../agents/agents';
 import {
   AgentContentSchema,
-  type ChipRecord,
   ChipRecordSchema,
   DeepAgentContentSchema,
   IdSchema,
@@ -22,66 +25,78 @@ import {
   RecordKindSchema,
   StartableKindSchema,
   VersionSchema,
+  type ChipRecord,
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
-import { AppRefSchema } from './apps';
-import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
 import {
-  ApiErrorSchema,
-  DocumentRefSchema,
-  ThreadSummarySchema,
-} from './threads';
-import { FileSummarySchema } from './files';
-import { NoticeSchema, SendRefusalSchema } from './notices';
-import { ScreenSchema } from './screen';
-import {
-  ConversationTrackerTaskSchema,
-  TrackerTaskStatusSchema,
-} from './tracker';
-import {
-  TestRunSummarySchema,
+  CheckSummarySchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TrainerClosedReasonSchema,
-  TrainingRoundSchema,
+  TrainingStatusSchema,
 } from '../agents/training';
-import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
-import { McpTokenSchema } from '../access/mcp';
+
+import { AppRefSchema } from './apps';
+import {
+  CliChoiceSchema,
+  CliFailureDetailShape,
+  CliPermissionSchema,
+  CliPlanSchema,
+  CliViewSchema,
+} from './cli';
+import { FileSummarySchema } from './files';
+import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
+import { NoticeSchema, SendRefusalSchema } from './notices';
+import { ScreenSchema } from './screen';
+import {
+  ApiErrorSchema,
+  CHAT_MESSAGE_MAX_LENGTH,
+  ChatTextSchema,
+  DocumentRefSchema,
+  ThreadSummarySchema,
+} from './threads';
+import {
+  ConversationTrackerTaskSchema,
+  ConversationTrackerTasksSchema,
+  TrackerTaskStateSchema,
+} from './tracker';
 
 /**
- * The chat API of the agent platform (design-chat.md, Contract Definitions): conversations, agents,
- * decisions, spend and the live stream. Every time field is an ISO string: bodies are JSON.
+ * The chat API of the agent platform: conversations, agents, decisions, spend and the live stream. Every time field is
+ * an ISO string: bodies are JSON.
  */
 
-/** Max length of a chat message after trimming. */
-export const CHAT_MESSAGE_MAX_LENGTH = 20000;
-/** Max number of history entries in one window or page (live-feed KD-5). */
+/** Max number of history entries in one window or page. */
 export const HISTORY_PAGE_SIZE = 100;
 
-/** Decision kind of a deep agent's brief (deep-agents design-agent-types.md, «`start_deep_agent`»). */
+/** Decision kind of a deep agent's brief. */
 export const AGENTS_BRIEF_CONFIRMATION = 'agents.brief';
-/** Decision kind of a record tool's card: create, edit or delete a library record (KD-3). */
+/** Decision kind of a record tool's card: create, edit or delete a library record. */
 export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
-/** Decision kind of an `ask_user` card: the user fills the agent's form (chat-forms KD-1); its content is a `Form`. */
+/** Decision kind of an `ask_user` card: the user fills the agent's form; its content is a `Form`. */
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
 /**
- * Decision kind of an MCP server's request for data in the middle of a tool call (chat-forms KD-4): its content is a
+ * Decision kind of an MCP server's request for data in the middle of a tool call: its content is a
  * `Form`; the server gets `accept` with the answers, `decline` on «Не отправлять», `cancel` when the call ends first.
  */
 export const AGENTS_ELICITATION_CONFIRMATION = 'agents.elicitation';
 /**
- * Decision kind of a `connect_server` card: the user connects his own account on a server (personal-token KD-3);
+ * Decision kind of a `connect_server` card: the user connects his own account on a server;
  * its resolution is only `approve`, the token goes in the decision's body and never into the card.
  */
 export const AGENTS_CONNECT_CONFIRMATION = 'agents.connect';
-/** Decision kind of a `set_personal_instructions` card: the user edits and saves his text (agent-guidance KD-8). */
+/** Decision kind of a `set_personal_instructions` card: the user edits and saves his text. */
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
-/** Decision kind of a `propose_steps` card: the user approves the order of steps (turn-context KD-4). */
+/** Decision kind of a `propose_steps` card: the user approves the order of steps. */
 export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
+/** Decision kind of a CLI's request to do something on the user's computer. */
+export const AGENTS_CLI_PERMISSION_CONFIRMATION = 'agents.cli_permission';
+/** Decision kind of a CLI's plan. */
+export const AGENTS_CLI_PLAN_CONFIRMATION = 'agents.cli_plan';
 
-/** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
-export const ACTION_PLAN_STEPS_MIN = 1;
-export const ACTION_PLAN_STEPS_MAX = 20;
+/** Bounds of an order of steps. */
+const ACTION_PLAN_STEPS_MIN = 1;
+const ACTION_PLAN_STEPS_MAX = 20;
 
 /**
  * Arguments of `propose_steps` and the content of its `agents.action_plan` card: the steps of the order of actions,
@@ -98,7 +113,7 @@ export type ProposeStepsArgs = z.infer<typeof ProposeStepsArgsSchema>;
 
 /**
  * Arguments of `set_personal_instructions` and the content of its `identity.instructions` card: the whole new
- * text; an empty text removes the instruction (agent-guidance KD-8).
+ * text; an empty text removes the instruction.
  */
 export const SetPersonalInstructionsArgsSchema = z.object({
   text: z
@@ -112,22 +127,16 @@ export type SetPersonalInstructionsArgs = z.infer<
   typeof SetPersonalInstructionsArgsSchema
 >;
 
-/** The text of a chat message: also a schedule's instruction, which is sent as one. */
-export const ChatTextSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(CHAT_MESSAGE_MAX_LENGTH);
-/** The text of a message that may carry files instead (conversation-files DC-3): it may be empty. */
+/** The text of a message that may carry files instead: it may be empty. */
 const MessageTextSchema = z.string().trim().max(CHAT_MESSAGE_MAX_LENGTH);
 const SeqSchema = z.number().int().nonnegative();
 
 // ---------------------------------------------------------------------------------------------------
-// Mentions (composer-context design-server.md, «Ссылка упоминания», «Упоминание», «Пределы»)
+// Mentions
 
 /** At most this many mentions in one message. */
-export const MENTIONS_MAX = 10;
-/** A snapshot longer than this many characters is written as a conversation file (KD-1). */
+const MENTIONS_MAX = 10;
+/** A snapshot longer than this many characters is written as a conversation file. */
 export const MENTION_INLINE_MAX_CHARS = 8000;
 
 /**
@@ -165,6 +174,7 @@ export type ShownMentionRef = z.infer<typeof ShownMentionRefSchema>;
 /** The root conversation the mention leads to; `null` — a tracker task, or a closed mention that names none. */
 export function mentionedRootOf(ref: ShownMentionRef): string | null {
   if (ref.id === null || ref.kind === 'task') return null;
+
   return ref.kind === 'document' ? ref.threadId : ref.id;
 }
 
@@ -192,6 +202,7 @@ export function distinctMentionRefs<Ref extends MentionRef>(
 /** The reference of a mention, without its snapshot. */
 export function mentionRefOf(mention: Mention): ShownMentionRef {
   if (mention.id === null) return { kind: mention.kind, id: null };
+
   return mention.kind === 'document'
     ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
     : { kind: mention.kind, id: mention.id };
@@ -214,6 +225,7 @@ const MentionSnapshotShape = {
   text: z.string().nullable(),
   fileId: IdSchema.nullable(),
 };
+
 export const MentionSchema = z.union([
   z.discriminatedUnion('kind', [
     MentionRefSchema.options[0].extend(MentionSnapshotShape),
@@ -228,7 +240,7 @@ export const MentionSchema = z.union([
 ]);
 export type Mention = z.infer<typeof MentionSchema>;
 
-/** At most this many options in each group of GET /api/mentions (UXRD MN-01). */
+/** At most this many options in each group of GET /api/mentions. */
 export const MENTION_OPTIONS_MAX = 5;
 
 /**
@@ -242,9 +254,8 @@ export const MentionOptionsQuerySchema = z.object({
 export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
 
 /**
- * Response of GET /api/mentions (design-server.md, «Вариант упоминания»): the user's own live conversations,
- * documents of their trees and tasks of any status, each group recently changed first. A `null` title — not
- * titled yet.
+ * Response of GET /api/mentions: the user's own live conversations, documents of their trees and tasks in any state,
+ * each group recently changed first. A `null` title — not titled yet.
  */
 export const MentionOptionsResponseSchema = z.object({
   conversations: z
@@ -263,7 +274,6 @@ export const MentionOptionsResponseSchema = z.object({
         threadId: IdSchema,
         title: z.string(),
         threadTitle: z.string().min(1).nullable(),
-        updatedAt: z.iso.datetime(),
       }),
     )
     .max(MENTION_OPTIONS_MAX),
@@ -272,8 +282,7 @@ export const MentionOptionsResponseSchema = z.object({
       z.object({
         id: IdSchema,
         title: z.string(),
-        status: TrackerTaskStatusSchema,
-        updatedAt: z.iso.datetime(),
+        state: TrackerTaskStateSchema,
       }),
     )
     .max(MENTION_OPTIONS_MAX),
@@ -288,7 +297,7 @@ export type MentionOptionsResponse = z.infer<
 /** The test-run trainer: the chat starts it as its sub-agent to create and test a new agent with the user. */
 const TrainerToolSchema = z.object({ kind: z.literal('trainer') });
 
-/** Plan mode: the agent only reads until the user approves its steps (turn-context KD-4). */
+/** Plan mode: the agent only reads until the user approves its steps. */
 const PlanToolSchema = z.object({ kind: z.literal('plan') });
 
 /**
@@ -302,6 +311,7 @@ const ToolChoiceSchema = z.discriminatedUnion('kind', [
   PlanToolSchema,
   TrainerToolSchema,
 ]);
+
 export type ToolChoice = z.infer<typeof ToolChoiceSchema>;
 
 /** The `tools` of a request: each record once, plan mode and the trainer at most once each. */
@@ -342,53 +352,63 @@ export function choosesTrainer(
 /** A message's tool as a request names it. */
 export function toToolChoice(tool: MessageTool): ToolChoice {
   if (!('id' in tool)) return tool;
+
   return { kind: tool.kind === 'skill' ? 'skill' : 'agent', id: tool.id };
 }
 
 // ---------------------------------------------------------------------------------------------------
 // Requests
 
+/** A message's text may be empty only with files. */
+const hasTextOrFiles = (body: {
+  text: string;
+  files?: readonly string[] | undefined;
+}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+
+const NEEDS_TEXT_OR_FILES = {
+  message: 'A message needs text or files',
+  path: ['text'],
+};
+
 /**
- * Body of POST /agents/:agentId/messages. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one
- * key is one send of the user, a repeat of it creates nothing.
+ * The fields of every send. `sendKey` is the send's key: one key is one send of the user, a repeat of it creates
+ * nothing. `files` — the sender's uploaded files in the order of their tiles; `text` may be empty only with files.
  */
-export const SendMessageRequestSchema = z.object({
-  text: ChatTextSchema,
+const sendFields = {
+  text: MessageTextSchema,
   sendKey: z.uuid(),
-});
+  files: z.array(z.uuid()).optional(),
+  /** What answers from the next turn on; only for a conversation with a CLI. */
+  cli: CliChoiceSchema.optional(),
+};
+
+/** Body of POST /agents/:agentId/messages; `files` and `cli` — only for an agent of a CLI. */
+export const SendMessageRequestSchema = z
+  .object(sendFields)
+  .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
 /**
- * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level (turn-context
- * KD-2). Taken only by the first message: without `model` the start chooses the model as before, `reasoning` is
+ * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level. Taken only by
+ * the first message: without `model` the start chooses the model as before, `reasoning` is
  * `off` by default and needs `model`. A running conversation refuses both (400 VALIDATION_FAILED): its choice is
- * saved by PUT /threads/:threadId/model. `files` — the sender's uploaded files in the order of their tiles
- * (conversation-files KD-1); `text` may be empty only with files (DC-3).
+ * saved by PUT /threads/:threadId/model.
  */
-const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
-  text: MessageTextSchema,
-  files: z.array(z.uuid()).optional(),
+const ThreadMessageBodySchema = z.object({
+  ...sendFields,
+  /** The record of the CLI's agent the first message starts the conversation with. */
+  agentId: IdSchema.optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
   /** What the user chose in the composer; absent or empty — nothing. */
   tools: ToolChoicesSchema.optional(),
-  /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
+  /** The message's mentions: references, snapshotted by the send. */
   mentions: MentionRefsSchema.optional(),
   /** What the user had open when he sent it; absent — the conversation alone. */
   screen: ScreenSchema.optional(),
   /** The project the first message starts the conversation in; a conversation never changes its project. */
   projectId: z.uuid().optional(),
 });
-
-/** A message's text may be empty only with files (conversation-files DC-3). */
-const hasTextOrFiles = (body: {
-  text: string;
-  files?: readonly string[] | undefined;
-}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
-const NEEDS_TEXT_OR_FILES = {
-  message: 'A message needs text or files',
-  path: ['text'],
-};
 
 export const SendThreadMessageRequestSchema = ThreadMessageBodySchema.refine(
   (body) => body.reasoning === undefined || body.model !== undefined,
@@ -399,8 +419,8 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
- * and `sendAt` — its term, ISO 8601 with an offset.
+ * Body of POST /threads/:threadId/delayed: the message as a send composes it and `sendAt` — its term, ISO 8601 with an
+ * offset.
  */
 export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
   text: true,
@@ -415,7 +435,7 @@ export type DelayMessageRequest = z.infer<typeof DelayMessageRequestSchema>;
 
 /**
  * A delayed message as the user composed it, the `message` of its row: the text, the files' summaries, the
- * tools and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
+ * tools and the mentions' references — no snapshots, the send at its term takes them.
  */
 export const DelayedMessageContentSchema = z.object({
   text: MessageTextSchema,
@@ -428,14 +448,14 @@ export const DelayedMessageContentSchema = z.object({
 export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
 
 /**
- * A delayed message of a conversation (composer-context «Отложенное сообщение»): `sendAt` — its term in UTC;
- * `refusal` — `null` while it waits, otherwise why its send was refused.
+ * A delayed message of a conversation: `sendAt` — its term in UTC; `refusal` — `null` while it waits, otherwise why its
+ * send was refused.
  */
-export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
+export const DelayedMessageSchema = DelayedMessageContentSchema.omit({
+  mentions: true,
+}).extend({
   id: IdSchema,
-  mentions: z.array(ShownMentionRefSchema),
   sendAt: z.iso.datetime(),
-  createdAt: z.iso.datetime(),
   refusal: SendRefusalSchema.nullable(),
 });
 export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
@@ -450,21 +470,20 @@ export const SendDelayedResponseSchema = z.object({
 export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
 /**
- * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
- * the message the fork inherits the history through — and `edit` — the user's message `seq` replaced by `text`
- * (with its `tools`, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
- * edited message's, and its `text` may be empty only when that message has files (conversation-files KD-2), which
- * the server checks.
+ * Body of POST /threads/:threadId/fork, optional: at most one of `throughSeq` — the message the fork inherits the
+ * history through — and `edit` — the user's message `seq` replaced by `text` (with its `tools`, as a send). Neither
+ * forks the whole conversation. The edit carries no files: the fork takes the edited message's, and its `text` may be
+ * empty only when that message has files, which the server checks.
  */
 export const ForkRequestSchema = z
   .object({
     throughSeq: z.number().int().min(1).optional(),
-    edit: SendMessageRequestSchema.omit({ sendKey: true })
-      .extend({
+    edit: z
+      .object({
         text: MessageTextSchema,
         seq: z.number().int().min(1),
         tools: ToolChoicesSchema.optional(),
-        /** The mentions of the edited text (composer-context DC-4); without them the edit carries none. */
+        /** The mentions of the edited text; without them the edit carries none. */
         mentions: MentionRefsSchema.optional(),
         /** What the user had open when he sent the edit; absent — the conversation alone. */
         screen: ScreenSchema.optional(),
@@ -478,7 +497,7 @@ export const ForkRequestSchema = z
 export type ForkRequest = z.infer<typeof ForkRequestSchema>;
 
 /**
- * Query of the history routes (live-feed KD-5): `beforeSeq` — the window before that entry, `afterSeq` — the entries
+ * Query of the history routes: `beforeSeq` — the window before that entry, `afterSeq` — the entries
  * after it; neither — the last window. At most one of them. The `inherited` route reads from the start without one.
  */
 export const HistoryQuerySchema = z
@@ -496,9 +515,10 @@ export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
  * Body of POST /decisions/:decisionId: `args` are the tool's full arguments when edited. `allowInConversation`
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
  * `answers` — the user's answers to an `agents.question` card, by the id of a step or a field; without them nothing
- * is answered (chat-forms KD-2). `token` — the user's own token on an `agents.connect` card of a `token`
- * server (personal-token KD-3): it goes to his account, never into the card's resolution. `comment` — what the user
- * says with a refusal; the agent reads it.
+ * is answered. `token` — the user's own token on an `agents.connect` card of a `token`
+ * server: it goes to his account, never into the card's resolution. `comment` — what the user
+ * says with a refusal; the agent reads it. `forSession` («allow until the reply ends») — only with `approve: true` on
+ * an `agents.cli_permission` card whose program offers it.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -508,6 +528,7 @@ export const DecisionRequestSchema = z
     answers: FormAnswersSchema.optional(),
     token: McpTokenSchema.optional(),
     comment: ChatTextSchema.optional(),
+    forSession: z.literal(true).optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
@@ -516,6 +537,10 @@ export const DecisionRequestSchema = z
   .refine((body) => !body.approve || body.comment === undefined, {
     message: 'comment needs approve: false',
     path: ['comment'],
+  })
+  .refine((body) => body.approve || body.forSession === undefined, {
+    message: 'forSession needs approve: true',
+    path: ['forSession'],
   });
 export type DecisionRequest = z.infer<typeof DecisionRequestSchema>;
 
@@ -557,8 +582,8 @@ export const DecisionResponseSchema = z.object({
 export type DecisionResponse = z.infer<typeof DecisionResponseSchema>;
 
 /**
- * 400 VALIDATION_FAILED of POST /decisions/:decisionId whose answers fail the check of the card's form
- * (chat-forms KD-2): the violations by the id of a step or a field; the card stays open.
+ * 400 VALIDATION_FAILED of POST /decisions/:decisionId whose answers fail the check of the card's form: the
+ * violations by the id of a step or a field; the card stays open.
  */
 export const AnswersInvalidErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal('VALIDATION_FAILED'),
@@ -584,9 +609,8 @@ export type AwaitingCount = z.infer<typeof AwaitingCountSchema>;
 // Agents
 
 /**
- * The record a run started from, as it was at the start (design-runtime.md):
- * `author` is `null` for a system record, `subagent` is the subagent's name for a run of a subagent.
- * The record's live state the web reads from GET /api/library by `recordId`.
+ * The record a run started from, as it was at the start: `author` is `null` for a system record, `subagent` is the
+ * subagent's name for a run of a subagent. The record's live state the web reads from GET /api/library by `recordId`.
  */
 export const RunOriginSchema = z.object({
   recordId: IdSchema,
@@ -600,16 +624,15 @@ export const RunOriginSchema = z.object({
 export type RunOrigin = z.infer<typeof RunOriginSchema>;
 
 /**
- * Why a queued agent does not start yet (turn-context KD-7): `agent_limit` — its owner already runs as many agents
+ * Why a queued agent does not start yet: `agent_limit` — its owner already runs as many agents
  * as `running_agents_settings.perUser` allows. Derived when read, never stored.
  */
 export const AgentWaitReasonSchema = z.enum(['agent_limit']);
 export type AgentWaitReason = z.infer<typeof AgentWaitReasonSchema>;
 
 /**
- * An agent (design-agents.md, AgentView) as the API returns it. `name` is the run's name from its
- * snapshot; `origin` is `null` for a conversation's root; `firstRun` — the owner had no earlier
- * session with this record.
+ * An agent (AgentView) as the API returns it. `name` is the run's name from its
+ * snapshot; `origin` is `null` for a conversation's root.
  */
 export const AgentViewSchema = z.object({
   agentId: z.string().min(1),
@@ -618,7 +641,6 @@ export const AgentViewSchema = z.object({
   depth: z.number().int().nonnegative(),
   name: z.string().min(1),
   origin: RunOriginSchema.nullable(),
-  firstRun: z.boolean(),
   description: z.string(),
   model: z.string().min(1),
   status: AgentStatusSchema,
@@ -645,7 +667,7 @@ export const AgentNodeSchema: z.ZodType<AgentNode> = AgentViewSchema.extend({
 // History
 
 /** How a child agent ended, as its parent learns it. */
-const ChildEndSchema = AgentStatusSchema.extract([
+export const ChildEndSchema = AgentStatusSchema.extract([
   'completed',
   'failed',
   'stopped',
@@ -661,12 +683,26 @@ function entry<K extends string, C extends z.ZodType>(kind: K, content: C) {
 }
 
 /**
+ * The plugin and the title of the action a call names, written into the call when it is opened: the call reads the same
+ * after the plugin is gone.
+ */
+export const CalledActionSchema = z.object({
+  plugin: z.object({ key: z.string().min(1), name: z.string().min(1) }),
+  title: z.string().min(1),
+  /** What the call is about, for its row: a file, a command. */
+  subject: z.string().min(1).optional(),
+});
+export type CalledAction = z.infer<typeof CalledActionSchema>;
+
+/**
  * How a tool call reads for the user: the tool's human title and the labels of its arguments by
- * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown.
+ * key, a nested argument by its dotted path without list indexes (`message.to`). Absent when the tool, or an argument, has no
+ * title: the technical name and the key are shown. `action` — on a call of a plugin's action only.
  */
 const ToolDisplayShape = {
   toolTitle: z.string().min(1).optional(),
   argLabels: z.record(z.string(), z.string()).optional(),
+  action: CalledActionSchema.optional(),
 };
 
 /** The public progress of a procedure, derived from its version and committed calls. */
@@ -710,7 +746,7 @@ export const ProcedureCallViewSchema = z
   );
 export type ProcedureCallView = z.infer<typeof ProcedureCallViewSchema>;
 
-/** A tool call of a model answer; an open call carries its state. */
+/** A tool call of a model answer or of an `action_call`; an open call carries its state. */
 export const AnswerToolCallSchema = z.object({
   callId: z.string().min(1),
   tool: z.string().min(1),
@@ -730,19 +766,32 @@ export const AnswerToolCallSchema = z.object({
 });
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
 
-/**
- * The mark of a message a schedule sent (schedules KD-5): the schedule, its name at the time of sending and
- * whether the run was manual. The model never sees it.
- */
-export const ScheduleMarkSchema = z.object({
-  scheduleId: z.string().min(1),
-  name: z.string(),
-  manual: z.boolean(),
+/** What a message to an agent holds wherever it is kept or shown: a `task` or a message of the user. */
+export const sentMessageFields = {
+  text: z.string(),
+  /** What the user chose for the message, empty without any: its records and plan mode. */
+  tools: z.array(MessageToolSchema),
+  /** The tracker task whose run at its time sent the message; the model never sees it. Absent on every other message. */
+  trackerTaskId: z.string().min(1).optional(),
+  /** The user's words, passed on by their personal assistant; absent on every other message. */
+  fromAssistant: z.literal(true).optional(),
+  sentAt: z.iso.datetime().nullable(),
+  /** The message's attachments, empty without any. */
+  files: z.array(FileSummarySchema),
+  /** The message's mentions with their snapshots, empty without any. */
+  mentions: z.array(MentionSchema),
+};
+
+/** What happened in a conversation the assistant follows, as the assistant learns it. */
+export const ConversationNewsSchema = z.object({
+  conversationId: IdSchema,
+  title: z.string().nullable(),
+  event: z.enum(['finished', 'failed', 'needs_decision']),
 });
-export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
+export type ConversationNews = z.infer<typeof ConversationNewsSchema>;
 
 /**
- * A source of a tool call (chat-elements KD-1): a link of the MCP server's answer with its number in the agent's turn,
+ * A source of a tool call: a link of the MCP server's answer with its number in the agent's turn,
  * its title — the link's title, else its name — and its address, both masked and kept as text.
  */
 export const ToolSourceSchema = z.object({
@@ -752,38 +801,56 @@ export const ToolSourceSchema = z.object({
 });
 export type ToolSource = z.infer<typeof ToolSourceSchema>;
 
+/** What the result of a tool call holds wherever it is kept or shown. */
+export const toolResultFields = {
+  callId: z.string(),
+  tool: z.string(),
+  server: z.string().nullable(),
+  args: z.unknown(),
+  outcome: ToolOutcomeSchema,
+  refusalReason: ToolRefusalReasonSchema.nullable(),
+  /** What the refusal's text names; `null` when it names nothing. */
+  refusalDetail: RefusalDetailSchema.nullable(),
+  text: z.string().nullable(),
+  /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
+  output: z.string().nullable().optional(),
+  /**
+   * Why a started code run, a program on the user's computer or a background command of a CLI was cut off:
+   * `timed_out` stands with `tool_error`, the others with `interrupted`; absent for every other call.
+   */
+  interruption: ToolInterruptionSchema.optional(),
+  /** `text` of a CLI's call holds only the last part of the output; absent for every other call. */
+  cut: z.literal(true).optional(),
+  /** The code a CLI's command ended with; absent when it named none and for every other call. */
+  exitCode: z.number().int().optional(),
+  /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
+  recorded: z.array(z.string()).optional(),
+  startedAt: z.iso.datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
+  /** The file a `save_file` call saved; `null` for every other call. */
+  file: FileSummarySchema.nullable(),
+  /** The `ui://` widget the listing of the called MCP tool named; absent for every other call. */
+  resourceUri: z.string().optional(),
+  /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
+  app: AppRefSchema.optional(),
+  /** The call's sources by ascending number; empty without any. */
+  sources: z.array(ToolSourceSchema),
+};
+
+/** The end of a tool call: its outcome and what it returned. */
+const ToolResultEntrySchema = entry('tool_result', z.object(toolResultFields));
+
 /**
- * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
- * a `model_answer` carries its tool calls. A `task` carries `tools` only at a conversation's root: its
- * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
- * by hand. `sentAt` — when the user sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
- * `task` (turn-context KD-1). `tools` — what the user chose for the message, empty without any. `files` — the
- * message's attachments, empty without any (conversation-files KD-2). `mentions` — its mentions with their snapshots,
- * empty without any (composer-context KD-1).
+ * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it: a `model_answer` carries its tool
+ * calls. A `task` carries `tools` only at a conversation's root: its first message becomes the root's task.
+ * `trackerTaskId` marks a message a task sent at its time. `sentAt` — when the user sent a `task` or a
+ * `user_message`, ISO 8601 in UTC; `null` on a subagent's `task`. `tools` — what the user chose for the message, empty
+ * without any. `files` — the message's attachments, empty without any. `mentions` — its mentions with their snapshots,
+ * empty without any.
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
-  entry(
-    'task',
-    z.object({
-      text: z.string(),
-      tools: z.array(MessageToolSchema),
-      schedule: ScheduleMarkSchema.nullable(),
-      sentAt: z.iso.datetime().nullable(),
-      files: z.array(FileSummarySchema),
-      mentions: z.array(MentionSchema),
-    }),
-  ),
-  entry(
-    'user_message',
-    z.object({
-      text: z.string(),
-      tools: z.array(MessageToolSchema),
-      schedule: ScheduleMarkSchema.nullable(),
-      sentAt: z.iso.datetime().nullable(),
-      files: z.array(FileSummarySchema),
-      mentions: z.array(MentionSchema),
-    }),
-  ),
+  entry('task', z.object(sentMessageFields)),
+  entry('user_message', z.object(sentMessageFields)),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
   entry(
     'child_report',
@@ -805,65 +872,39 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       generationId: z.string().min(1),
       text: z.string(),
       toolCalls: z.array(AnswerToolCallSchema),
-      /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty (turn-context KD-3). */
+      /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty. */
       reasoning: z.string().nullable(),
-      /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded (chat-elements KD-4). */
+      /** When the first chunk of the answer arrived, ISO 8601 in UTC; `null` when it was not recorded. */
       firstTokenAt: z.iso.datetime().nullable(),
+      /** The `cli_agent` call whose sub-agent answered: the answer stands inside it and is not the conversation's. */
+      parentCallId: z.string().min(1).optional(),
     }),
   ),
-  entry(
-    'tool_result',
-    z.object({
-      callId: z.string(),
-      tool: z.string(),
-      server: z.string().nullable(),
-      args: z.unknown(),
-      outcome: ToolOutcomeSchema,
-      refusalReason: ToolRefusalReasonSchema.nullable(),
-      /** The refused model of a refusal by model, otherwise `null`. */
-      refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
-      text: z.string().nullable(),
-      /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
-      output: z.string().nullable().optional(),
-      /** Why a started code run ended `interrupted`; absent for every other call. */
-      interruption: RunInterruptionSchema.optional(),
-      /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
-      recorded: z.array(z.string()).optional(),
-      startedAt: z.iso.datetime().nullable(),
-      finishedAt: z.iso.datetime().nullable(),
-      /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
-      file: FileSummarySchema.nullable(),
-      /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
-      resourceUri: z.string().optional(),
-      /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
-      app: AppRefSchema.optional(),
-      /** The call's sources by ascending number; empty without any (chat-elements KD-1). */
-      sources: z.array(ToolSourceSchema),
-    }),
-  ),
+  entry('action_call', z.object({ call: AnswerToolCallSchema })),
+  ToolResultEntrySchema,
   entry(
     'notice',
     z.object({
       text: z.string(),
-      /** The final subagent whose completed report a deep agent's refused answer lacked (MC-15); absent for other notices. */
+      /** The final subagent whose completed report a deep agent's refused answer lacked; absent for other notices. */
       missingReport: z.string().min(1).optional(),
-      /**
-       * The outcome of a training round (trainer-continue design-server.md, KD-7): its version's counts, or `null` when
-       * the trainer found nothing to improve; absent for other notices.
-       */
-      trainingRound: TrainingRoundSchema.nullable().optional(),
       /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
       goesOn: z.literal(true).optional(),
+      /** What a conversation the assistant follows told it; absent for other notices. */
+      news: ConversationNewsSchema.optional(),
     }),
   ),
   entry(
     'event',
     z.object({
       event: HistoryEventSchema,
+      /** The failure's reason, or a `CliInterruption` of `interrupted`. */
       reason: z.string().nullable(),
-      /** The model of the failed call on `failed`; `null` on a runtime failure and every other event (turn-context KD-8). */
+      /** Only on the `failed` of a CLI's turn. */
+      ...CliFailureDetailShape,
+      /** The model of the failed call on `failed`; `null` on a runtime failure and every other event. */
       model: z.string().nullable(),
-      /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
+      /** `true` on the `compaction_failed` of a manual compaction; absent on every other event. */
       manual: z.literal(true).optional(),
     }),
   ),
@@ -873,7 +914,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       summary: z.string(),
       /** The last entry the summary covers; the entries after it up to the compaction are the tail. */
       throughSeq: SeqSchema,
-      /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
+      /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim. */
       tailPreviewChars: z.number().int().min(1).nullable(),
     }),
   ),
@@ -882,13 +923,15 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 /**
  * The fields `endsTurn` reads: the storage form of `agents` and the screen form `HistoryEntry` both pass without
- * mapping (chat-elements, «Правило конца хода `endsTurn`»). A platform message is not among them: it is in no feed
- * and ends no turn.
+ * mapping. A platform message is not among them: it is in no feed and ends no turn.
  */
 export type TurnEndInput =
   | {
       readonly kind: 'model_answer';
-      readonly content: { readonly toolCalls: readonly unknown[] };
+      readonly content: {
+        readonly toolCalls: readonly unknown[];
+        readonly parentCallId?: string;
+      };
     }
   | {
       readonly kind: 'event';
@@ -909,24 +952,32 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
 ];
 
 /**
- * The entry ends an agent's turn (chat-elements KD-2): an answer without tool calls or an `interrupted`, `stopped` or
- * `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed both split
- * history by it.
+ * The entry ends an agent's turn: an answer without tool calls, unless a CLI's sub-agent gave it, or an `interrupted`,
+ * `stopped` or `failed` event. A turn is the entries after the last entry this holds for; the tools step and the feed
+ * both split history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
-  if (entry.kind === 'model_answer')
-    return entry.content.toolCalls.length === 0;
-  if (entry.kind === 'event')
+  if (entry.kind === 'model_answer') {
+    return (
+      entry.content.toolCalls.length === 0 &&
+      entry.content.parentCallId === undefined
+    );
+  }
+  if (entry.kind === 'event') {
     return TURN_END_EVENTS.includes(entry.content.event);
+  }
+
   return false;
 }
 
-/** A message not yet delivered to the agent, in queue order; the user's carries its files (conversation-files DC-5). */
+/** A message not yet delivered to the agent, in queue order; the user's carries its files. */
 export const PendingMessageSchema = z.discriminatedUnion('source', [
   z.object({
     messageId: z.string().min(1),
     source: z.literal('user'),
     text: z.string(),
+    /** The user's words, passed on by their personal assistant; absent on every other message. */
+    fromAssistant: z.literal(true).optional(),
     files: z.array(FileSummarySchema),
     mentions: z.array(MentionSchema),
     createdAt: z.iso.datetime(),
@@ -941,7 +992,6 @@ export const PendingMessageSchema = z.discriminatedUnion('source', [
     messageId: z.string().min(1),
     source: z.literal('report'),
     agentDescription: z.string(),
-    status: ChildEndSchema,
     createdAt: z.iso.datetime(),
   }),
 ]);
@@ -961,6 +1011,8 @@ export const ConfirmationKindSchema = z.enum([
   AGENTS_CONNECT_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TRAINER_OFFER_CONFIRMATION,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -988,7 +1040,7 @@ function libraryRecordCardOf<K extends string, C extends z.ZodType>(
   });
 }
 
-/** Content of a `library.record` card (deep-agents design-agent-types.md, KD-3). */
+/** Content of a `library.record` card. */
 export const LibraryRecordCardSchema = z.discriminatedUnion('kind', [
   libraryRecordCardOf(RecordKindSchema.enum.agent, AgentContentSchema),
   libraryRecordCardOf(RecordKindSchema.enum.deep_agent, DeepAgentContentSchema),
@@ -1010,8 +1062,10 @@ export type ConfirmationStatus = z.infer<typeof ConfirmationStatusSchema>;
 const ConfirmationShape = {
   decisionId: z.string().min(1),
   agentId: z.string().min(1),
-  /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
+  /** The tool call that asked: an `ask_user` row finds its decision by it. */
   callId: z.string().min(1),
+  /** The card is answered on another computer of the user, not by the client that reads it; absent otherwise. */
+  otherDesktop: z.literal(true).optional(),
   /** The agent's description. */
   description: z.string(),
   /** The record the asking agent started from; `null` for a conversation's root. */
@@ -1026,7 +1080,8 @@ const ConfirmationShape = {
   /**
    * Set when `resolved`: the decision and the arguments the call ran with; `allowInConversation` only when the
    * answer was «allow in this conversation»; `answers` only on an answered `agents.question` card, absent on a
-   * skipped one, and on an accepted `agents.elicitation` card; `comment` only on a refusal the user gave one with.
+   * skipped one, and on an accepted `agents.elicitation` card; `comment` only on a refusal the user gave one with;
+   * `forSession` only when the answer was «allow until the reply ends».
    */
   resolution: z
     .object({
@@ -1035,6 +1090,7 @@ const ConfirmationShape = {
       allowInConversation: z.literal(true).optional(),
       answers: FormAnswersSchema.optional(),
       comment: z.string().optional(),
+      forSession: z.literal(true).optional(),
     })
     .nullable(),
   createdAt: z.iso.datetime(),
@@ -1045,7 +1101,7 @@ const ConfirmationShape = {
 /**
  * A decision request in any status, by kind: an `agents.question` card holds its form; an `agents.elicitation`
  * card holds the form of the server's request, the server's name, its address from the registry and its message
- * whole (chat-forms KD-4).
+ * whole; a card of a CLI holds what the CLI asks.
  */
 export const ConfirmationSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -1053,6 +1109,8 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
     kind: ConfirmationKindSchema.exclude([
       AGENTS_QUESTION_CONFIRMATION,
       AGENTS_ELICITATION_CONFIRMATION,
+      AGENTS_CLI_PERMISSION_CONFIRMATION,
+      AGENTS_CLI_PLAN_CONFIRMATION,
     ]),
   }),
   z.object({
@@ -1067,6 +1125,16 @@ export const ConfirmationSchema = z.discriminatedUnion('kind', [
     server: z.string(),
     serverUrl: z.string(),
     serverMessage: z.string(),
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_CLI_PERMISSION_CONFIRMATION),
+    content: CliPermissionSchema,
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_CLI_PLAN_CONFIRMATION),
+    content: CliPlanSchema,
   }),
 ]);
 export type Confirmation = z.infer<typeof ConfirmationSchema>;
@@ -1096,7 +1164,6 @@ export const BackgroundScriptSchema = z.discriminatedUnion('state', [
   z.object({
     ...BackgroundScriptShape,
     state: z.literal('finished'),
-    finishedAt: z.iso.datetime(),
     outcome: ToolOutcomeSchema,
     text: z.string().nullable(),
     /** What the script printed; `null` when the run failed. */
@@ -1107,7 +1174,7 @@ export const BackgroundScriptSchema = z.discriminatedUnion('state', [
 ]);
 export type BackgroundScript = z.infer<typeof BackgroundScriptSchema>;
 
-/** Chat status for the composer (design-chat.md, State Transitions). */
+/** Chat status for the composer. */
 export const ChatStatusSchema = z.enum([
   'idle',
   'working',
@@ -1119,10 +1186,10 @@ export type ChatStatus = z.infer<typeof ChatStatusSchema>;
 
 /** Next `afterSeq` to read from, or null when everything is read; `null` in a window read without `afterSeq`. */
 const NextAfterSeqSchema = SeqSchema.nullable();
-/** Shown entries exist before the first entry of the window (live-feed KD-5). */
+/** Shown entries exist before the first entry of the window. */
 const HasOlderSchema = z.boolean();
 
-/** What the conversation last did to the record in focus (KD-6). */
+/** What the conversation last did to the record in focus. */
 export const RecordFocusActionSchema = z.enum([
   'read',
   'created',
@@ -1141,10 +1208,9 @@ export const RecordFocusSchema = z.object({
 export type RecordFocus = z.infer<typeof RecordFocusSchema>;
 
 /**
- * The training an agent belongs to (self-learning design-training.md): the trained agent, the training — its
- * trainer's id — and whether this is the trainer itself rather than a replay below it. `null` outside a training, the
- * chat that started a test run included. In a test run
- * (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
+ * The training an agent belongs to: the trained agent, the training — its trainer's id — and whether this is the
+ * trainer itself rather than an agent below it. `null` outside a training; the chat that started a test run carries
+ * its trainer's. In a test run (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
  */
 export const ConversationTrainingSchema = z
   .object({
@@ -1152,17 +1218,16 @@ export const ConversationTrainingSchema = z
     trainingId: IdSchema,
     isRoot: z.boolean(),
     testRun: z.boolean(),
-    /** The test run's summary in its trainer's history view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
-    run: TestRunSummarySchema.nullable(),
-    /** Why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `null` — it takes one. */
+    status: TrainingStatusSchema,
+    /** The checks of the training, oldest first. */
+    checks: z.array(CheckSummarySchema),
+    /** Why the tree's trainer takes no message now; `null` — it takes one. */
     closedReason: TrainerClosedReasonSchema.nullable(),
     /**
      * The name of the training's agent or of the agent the test run created, kept after its deletion; `null` in a test
-     * run before its agent exists (trainer-continue design-server.md, «Вид беседы: изменённые поля»).
+     * run before its agent exists.
      */
     agentName: z.string().nullable(),
-    /** The number of the training's latest round, from 1; `null` in a test run, whose rounds are `run.rounds`. */
-    round: z.number().int().positive().nullable(),
   })
   .nullable();
 export type ConversationTraining = z.infer<typeof ConversationTrainingSchema>;
@@ -1178,24 +1243,32 @@ export const ConversationViewSchema = z.object({
     failureReason: z.string().nullable(),
     /** The conversation's root: its id is the conversation's. */
     rootAgentId: z.string().min(1),
-    /** The model of the next turn: the saved choice, else the conversation's model (turn-context KD-2). */
+    /**
+     * The model of the next turn: the saved choice, else the conversation's model; the executor's
+     * name in a conversation with a CLI.
+     */
     model: z.string().min(1),
     /** The reasoning level of the next turn, read like `model`. */
     reasoning: ReasoningLevelSchema,
-    /** The failed turn may be retried (`isRetryable`, turn-context KD-5). */
+    /** The failed turn may be retried. */
     retryable: z.boolean(),
-    /** The «Compact context» command is offered (context-compaction KD-10). */
+    /** The «Compact context» command is offered. */
     compactable: z.boolean(),
-    /** The root's `waitReason` (turn-context KD-7). */
+    /** The root's `waitReason`. */
     waitReason: AgentWaitReasonSchema.nullable(),
     /**
      * The input tokens of the root's last model call after its last compaction; `null` until a call follows the
-     * conversation's start or its last compaction (chat-elements KD-5).
+     * conversation's start or its last compaction.
      */
     contextTokens: z.number().int().nonnegative().nullable(),
-    /** The compaction threshold in tokens for the model of the next turn, `model` (context-window FR-02). */
-    compactionThreshold: z.number().int().positive(),
-    /** The cost in dollars of every model call of the tasks under this root; `0` before any (chat-elements KD-5). */
+    /**
+     * The compaction threshold in tokens for the model of the next turn, `model`; `null` in a
+     * conversation with a CLI, which keeps its context itself.
+     */
+    compactionThreshold: z.number().int().positive().nullable(),
+    /** `null` — a conversation with a model. */
+    cli: CliViewSchema.nullable(),
+    /** The cost in dollars of every model call of the tasks under this root; `0` before any. */
     costUsd: z.number().nonnegative(),
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
@@ -1211,13 +1284,13 @@ export const ConversationViewSchema = z.object({
   training: ConversationTrainingSchema,
   /** The root's «seen through» mark at the moment of reading: the web puts the unread divider after it. */
   seenThroughSeq: SeqSchema,
-  /** The tracker task the conversation is linked to, with its current title; `null` — none (task-tracker DC-7). */
   trackerTask: ConversationTrackerTaskSchema,
-  /** The mention references of the window the user cannot open now (composer-context DC-5). */
+  trackerTasks: ConversationTrackerTasksSchema,
+  /** The mention references of the window the user cannot open now. */
   unavailableMentions: z.array(MentionRefSchema),
-  /** The `seq` of the window's messages whose text is starred (composer-context KD-4). */
+  /** The `seq` of the window's messages whose text is starred. */
   starredSeqs: z.array(SeqSchema),
-  /** The conversation's delayed messages by term, one term by creation (composer-context KD-6). */
+  /** The conversation's delayed messages by term, one term by creation. */
   delayed: z.array(DelayedMessageSchema),
   /** The MCP tools allowed to the conversation, in the order they were allowed. */
   grantedTools: z.array(GrantedToolSchema),
@@ -1240,6 +1313,10 @@ export const AgentPageViewSchema = z.object({
   /** The agent's own background scripts, running and finished, by start time. */
   scripts: z.array(BackgroundScriptSchema),
   training: ConversationTrainingSchema,
+  /** `null` — an agent on a model. */
+  cli: CliViewSchema.nullable(),
+  /** The messages the user's stop took out of the queue of a CLI's agent; empty for an agent on a model. */
+  delayed: z.array(DelayedMessageSchema),
 });
 export type AgentPageView = z.infer<typeof AgentPageViewSchema>;
 
@@ -1261,10 +1338,7 @@ export const DeepAgentRunViewSchema = z.object({
 });
 export type DeepAgentRunView = z.infer<typeof DeepAgentRunViewSchema>;
 
-/**
- * One task of a session's list (Contract «`GET /api/agents/:agentId/tasks`»): its number in the session counts
- * from 1 and is never reused.
- */
+/** One task of a session's list: its number in the session counts from 1 and is never reused. */
 export const SessionTaskViewSchema = z.object({
   id: z.number().int().positive(),
   subject: z.string().min(1),
@@ -1275,8 +1349,8 @@ export const SessionTaskViewSchema = z.object({
 export type SessionTaskView = z.infer<typeof SessionTaskViewSchema>;
 
 /**
- * Status of a delegation (deep-agents design-task.md), not of a task of the list: `running` —
- * the subagent's runtime task is queued, running or waiting; `cancelled` — it was stopped.
+ * Status of a delegation, not of a task of the list: `running` — the subagent's runtime task is queued, running or
+ * waiting; `cancelled` — it was stopped.
  */
 export const DelegationStatusSchema = z.enum([
   'running',
@@ -1318,9 +1392,9 @@ export type AgentTasksView = z.infer<typeof AgentTasksViewSchema>;
 // Live stream
 
 /**
- * What changed in a conversation, by what the web rereads for it (live-feed design-server.md, KD-3): an agent's
- * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the user's change of
- * one of its documents or the deletion of one of its files (`documents`).
+ * What changed in a conversation, by what the web rereads for it: an agent's records (`entries`, with `agentId`), the
+ * conversation's state, its list row, its deletion, or the user's change of one of its documents or the deletion of one
+ * of its files (`documents`).
  */
 export const LiveChangeKindSchema = z.enum([
   'entries',
@@ -1331,7 +1405,7 @@ export const LiveChangeKindSchema = z.enum([
 ]);
 export type LiveChangeKind = z.infer<typeof LiveChangeKindSchema>;
 
-/** A fact the user may be told about (KD-4): a decision opened, an answer is ready, a turn failed. */
+/** A fact the user may be told about: a decision opened, an answer is ready, a turn failed. */
 export const AttentionEventSchema = z.enum(['decision', 'answer', 'failure']);
 export type AttentionEvent = z.infer<typeof AttentionEventSchema>;
 
@@ -1355,6 +1429,12 @@ const LiveAttentionEventSchema = z.object({
 const LiveNoticeEventSchema = z.object({
   type: z.literal('notice'),
   data: NoticeSchema,
+});
+
+/** A task of the user was created, changed, deleted or got its title. */
+const LiveTasksEventSchema = z.object({
+  type: z.literal('tasks'),
+  data: z.object({}),
 });
 
 /**
@@ -1397,13 +1477,14 @@ export const LiveEventSchema = z.discriminatedUnion('type', [
   LiveChangeEventSchema,
   LiveAttentionEventSchema,
   LiveNoticeEventSchema,
+  LiveTasksEventSchema,
   z.object({ type: z.literal('delta'), data: LiveDeltaSchema }),
   z.object({ type: z.literal('ping'), data: z.object({}) }),
 ]);
 export type LiveEvent = z.infer<typeof LiveEventSchema>;
 
 /**
- * The data of a `runtime_tree` NOTIFY (KD-1, §Data Model): the task whose row was written and, when the
+ * The data of a `runtime_tree` NOTIFY: the task whose row was written and, when the
  * write changed it, the status written.
  */
 export const RuntimeTreeSignalSchema = z.object({
@@ -1423,6 +1504,7 @@ export const ConversationChangeSignalSchema = z.object({
     LiveChangeEventSchema,
     LiveAttentionEventSchema,
     LiveNoticeEventSchema,
+    LiveTasksEventSchema,
   ]),
 });
 export type ConversationChangeSignal = z.infer<

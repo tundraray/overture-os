@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   ChatShell,
   isHeld,
   SidebarProvider,
   useShellServices,
 } from '@overture-os/ui';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { TabRow } from './tab-row';
@@ -69,9 +71,11 @@ function UnsavedChanges() {
 
   useEffect(() => {
     if (!holding) return;
+
     const hold = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', hold);
     return () => window.removeEventListener('beforeunload', hold);
   }, [holding]);
+
   return null;
 }

@@ -9,22 +9,6 @@ export type CoalescedRunner = {
   cancel: () => void;
 };
 
-type Deferred = {
-  promise: Promise<void>;
-  resolve: () => void;
-  reject: (reason: unknown) => void;
-};
-
-function deferred(): Deferred {
-  let resolve: () => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 /**
  * One run at a time; requests during a run queue exactly one next run, and a run starts no sooner than
  * `minIntervalMs` after the previous one started.
@@ -34,7 +18,7 @@ export function createCoalescedRunner(
   { minIntervalMs }: { minIntervalMs: number },
 ): CoalescedRunner {
   let running = false;
-  let queued: Deferred | null = null;
+  let queued: PromiseWithResolvers<void> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastStartAt = Number.NEGATIVE_INFINITY;
 
@@ -54,12 +38,14 @@ export function createCoalescedRunner(
     timer = null;
     const next = queued;
     if (next === null) return;
+
     queued = null;
     start().then(next.resolve, next.reject);
   }
 
   function schedule(): void {
     if (timer !== null) return;
+
     const wait = waitMs();
     if (wait <= 0) launchQueued();
     else timer = setTimeout(launchQueued, wait);
@@ -69,13 +55,15 @@ export function createCoalescedRunner(
     request: () => {
       if (!running && queued === null && waitMs() <= 0) return start();
       if (queued === null) {
-        queued = deferred();
+        queued = Promise.withResolvers<void>();
         if (!running) schedule();
       }
+
       return queued.promise;
     },
     cancel: () => {
       if (timer !== null) clearTimeout(timer);
+
       timer = null;
       queued?.resolve();
       queued = null;

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+
 import { apiProcess, e2e } from '../../vitest.shared.mts';
 
 export default defineConfig(

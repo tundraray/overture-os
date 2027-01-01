@@ -1,9 +1,9 @@
+import { errorText } from '@overture-os/common';
 import {
   TaskStatusSchema,
   type TaskStatus,
   type WaitReason,
 } from '@overture-os/contracts';
-import { errorText } from '@overture-os/common';
 import type { RuntimeTaskRowGuard, RuntimeTaskWrite } from '@overture-os/db';
 
 /** Why a failed task failed: a runtime reason (`handler_error`, …) or the upper layer's own. */
@@ -13,7 +13,7 @@ export interface TaskFailure {
 }
 
 /** Bound of a failure message the runtime writes; it travels in the parent's notice. */
-const FAILURE_MESSAGE_MAX = 2_000;
+const FAILURE_MESSAGE_MAX = 2000;
 
 /** A failed query gives only the database's message, never the query or its params (`errorText`). */
 export const failureMessage = (error: unknown): string =>
@@ -36,11 +36,11 @@ export const isFinished = (status: string): boolean =>
   (FINISHED_STATUSES as readonly string[]).includes(status);
 
 /**
- * Transitions of the task state diagram (design-runtime.md, State Transitions and Invariants).
+ * Transitions of the task state diagram.
  * `queued → queued` and `waiting → waiting` are the interrupt of a task that is not running: the
  * status stays or changes its wait reason, and the attempt is fenced. `queued → waiting` outside an
  * interrupt and `waiting → completed` are a question task's: created waiting for its answer, and
- * completed by it (KD-3).
+ * completed by it.
  */
 const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
   queued: [queued, running, waiting, stopped],
@@ -54,7 +54,7 @@ const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
 /** Plain column values a change may set besides its status and counters. */
 export type TaskValues = Pick<
   RuntimeTaskWrite,
-  'stepNo' | 'recoveries' | 'result' | 'failure'
+  'stepNo' | 'recoveries' | 'result' | 'failure' | 'input'
 >;
 
 export type TaskChange =
@@ -83,6 +83,7 @@ export type TaskChange =
 function targetStatus(change: TaskChange): TaskStatus | undefined {
   if (change.kind === 'claim') return running;
   if (change.kind === 'wait') return waiting;
+
   return change.status;
 }
 
@@ -104,11 +105,14 @@ export function assertAllowed(
       `Guarded write of running task ${guard.taskId} needs its attempt`,
     );
   }
+
   const target = targetStatus(change);
   if (target === undefined) return;
+
   const illegal = guard.from.filter(
     (from) => !ALLOWED_TARGETS[from].includes(target),
   );
+
   if (illegal.length > 0) {
     throw new Error(
       `Illegal task transition ${illegal.join(', ')} → ${target} (task ${guard.taskId})`,

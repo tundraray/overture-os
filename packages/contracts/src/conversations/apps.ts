@@ -1,9 +1,17 @@
 import { z } from 'zod';
+
 import { ScriptCodeSchema, ScriptNameSchema } from '../agents/agents';
+import {
+  firstRepeat,
+  nameSchema,
+  typedFieldsSchema,
+} from '../agents/typed-fields';
+
 import { fieldSettings, FormTextFormatSchema } from './form';
-import { blockProps } from './presentation';
 import { McpAppRefusalReasonSchema } from './mcp-apps';
-import { ApiErrorSchema } from './threads';
+import { blockProps } from './presentation';
+import { PROJECT_FOLDER_ACTIONS } from './project-folder';
+import { ApiErrorSchema, ThreadIdSchema } from './threads';
 
 /**
  * Apps: the component set an app's program is written in,
@@ -51,6 +59,7 @@ const display = blockProps({
   count: z.number(),
   total: z.number(),
 });
+
 const TextProps = z.object(display.text);
 const MetricsProps = z.object(display.metrics);
 const StatusListProps = z.object(display.statusList);
@@ -72,27 +81,32 @@ const input = fieldSettings({
   options: z.array(z.string()),
   selected: z.number().optional(),
 });
+
 const TextFieldProps = z.object({
   label: z.string(),
   value: boundText,
   ...input.text,
   multiline: z.boolean().optional(),
 });
+
 const NumberFieldProps = z.object({
   label: z.string(),
   value: boundNumber,
   ...input.number,
 });
+
 const DateFieldProps = z.object({
   label: z.string(),
   value: boundText,
   ...input.date,
 });
+
 const SelectProps = z.object({
   label: z.string(),
   value: boundChoice,
   ...input.select,
 });
+
 const CheckboxProps = z.object({
   label: z.string(),
   value: boundFlag,
@@ -103,6 +117,7 @@ const ButtonProps = z.object({
   label: z.string(),
   action: AppActionSchema,
 });
+
 const field = z.union([
   TextFieldProps,
   NumberFieldProps,
@@ -110,11 +125,13 @@ const field = z.union([
   SelectProps,
   CheckboxProps,
 ]);
+
 const FormProps = z.object({
   fields: z.array(field),
   button: ButtonProps,
   title: z.string().optional(),
 });
+
 const RecordListProps = z.object({
   collection: z
     .string()
@@ -158,6 +175,7 @@ const ContainerProps = z.object({
     return z.array(z.union(BLOCKS));
   },
 });
+
 const AppProps = z.object({
   title: z.string(),
   get children() {
@@ -260,17 +278,42 @@ export const APP_COMPONENTS = [
   },
 ] as const satisfies readonly AppComponent[];
 
+const FolderChangesProps = z.object({
+  changes: PROJECT_FOLDER_ACTIONS.list_changes.value.describe(
+    'The Query of list_changes',
+  ),
+  addAction: ScriptNameSchema.describe(
+    'The action that adds a file by its path to the conversation',
+  ),
+});
+
+/**
+ * The components only the program of a shipped plugin's app uses: the renderer draws them, while the builder of the
+ * users' apps neither offers nor accepts them.
+ */
+export const PLUGIN_APP_COMPONENTS = [
+  {
+    name: 'FolderChanges',
+    description:
+      "The uncommitted changes of the project's folder, each file with a button that adds it to the conversation",
+    props: FolderChangesProps,
+  },
+] as const satisfies readonly AppComponent[];
+
 // Typed by hand: the containers' props read this list, so it cannot be inferred from the set.
 const BLOCKS: z.ZodObject[] = APP_COMPONENTS.filter(
   (component) => component.name !== APP_ROOT_COMPONENT,
 ).map((component) => component.props);
 
+type RenderedComponent =
+  (typeof APP_COMPONENTS)[number] | (typeof PLUGIN_APP_COMPONENTS)[number];
+
 /**
- * The props of each component of the set by its name, as its schema gives them: a renderer of the set is typed by
+ * The props of each component by its name, as its schema gives them: a renderer of the set is typed by
  * them. A child or an action prop holds what the renderer evaluates, not these schemas' output.
  */
 export type AppComponentProps = {
-  [Component in (typeof APP_COMPONENTS)[number] as Component['name']]: z.infer<
+  [Component in RenderedComponent as Component['name']]: z.infer<
     Component['props']
   >;
 };
@@ -285,11 +328,7 @@ export const AppStoreOperationSchema = z.enum([
 export type AppStoreOperation = z.infer<typeof AppStoreOperationSchema>;
 
 /** The fields of a store record the server sets; a record's data never holds them. */
-export const APP_STORE_SERVER_FIELDS = [
-  'id',
-  'createdAt',
-  'updatedAt',
-] as const;
+const APP_STORE_SERVER_FIELDS = ['id', 'createdAt', 'updatedAt'] as const;
 
 /**
  * A name or id an app's call puts into its route as one path segment: `.` and `..` would point the request at
@@ -306,13 +345,15 @@ export const AppPathSegmentSchema = z
 export const AppStoreDataSchema = z
   .record(z.string(), z.json())
   .superRefine((data, ctx) => {
-    for (const field of APP_STORE_SERVER_FIELDS)
-      if (field in data)
+    for (const field of APP_STORE_SERVER_FIELDS) {
+      if (field in data) {
         ctx.addIssue({
           code: 'custom',
           path: [field],
           message: `${field} is set by the server`,
         });
+      }
+    }
   });
 export type AppStoreData = z.infer<typeof AppStoreDataSchema>;
 
@@ -375,11 +416,32 @@ export type AppCollectionQuery = z.infer<typeof AppCollectionQuerySchema>;
 export const AppStoreBodySchema = z.strictObject({ data: AppStoreDataSchema });
 export type AppStoreBody = z.infer<typeof AppStoreBodySchema>;
 
-/** The body of `POST /api/apps/:appId/tools/:tool` and `.../code/:functionName`: the arguments of the call. */
+/** The body of `POST /api/apps/:appId/tools/:tool`: the arguments of the call. */
 export const AppCallBodySchema = z.strictObject({
   args: z.record(z.string(), z.unknown()),
 });
 export type AppCallBody = z.infer<typeof AppCallBodySchema>;
+
+const pluginPlaceFields = {
+  threadId: ThreadIdSchema.optional(),
+  projectId: z.uuid().optional(),
+};
+
+/**
+ * Where a plugin's tab is open: a conversation, or a new chat of a project, which has no conversation yet; neither — a
+ * new chat outside projects or a page outside chats.
+ */
+export type PluginPlace = z.infer<z.ZodObject<typeof pluginPlaceFields>>;
+
+/** The body of `POST /api/apps/:appId/code/:functionName`: the arguments of the call and the place of the app's tab. */
+export const AppFunctionCallBodySchema = AppCallBodySchema.extend(
+  pluginPlaceFields,
+).refine(
+  ({ threadId, projectId }) =>
+    threadId === undefined || projectId === undefined,
+  { message: 'threadId and projectId exclude each other' },
+);
+export type AppFunctionCallBody = z.infer<typeof AppFunctionCallBodySchema>;
 
 /**
  * Body of the 409 MCP_APP_REFUSED of an app's route: why the rights refused the MCP call and which call it was,
@@ -392,12 +454,25 @@ export const AppToolRefusedErrorSchema = ApiErrorSchema.extend({
 });
 export type AppToolRefusedError = z.infer<typeof AppToolRefusedErrorSchema>;
 
-/** Error codes of an open app's routes (`errorCode` of ApiErrorSchema). */
+/** Body of the 409 ACTION_UNAVAILABLE: why the client cannot write to a CLI or answer its card now. */
+export const ActionUnavailableErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('ACTION_UNAVAILABLE'),
+  reason: z.enum(['desktop_required', 'other_desktop', 'desktop_offline']),
+});
+export type ActionUnavailableError = z.infer<
+  typeof ActionUnavailableErrorSchema
+>;
+
+/** Error codes of an open app's routes and of a plugin's actions (`errorCode` of ApiErrorSchema). */
 export const AppsErrorCodeSchema = z.enum([
   'APP_RECORD_NOT_FOUND',
   'APP_FUNCTION_NOT_FOUND',
   'APP_FUNCTION_FAILED',
   'APP_CONSENT_REQUIRED',
+  'ACTION_NOT_FOUND',
+  'PLUGIN_OFF',
+  'ACTION_UNAVAILABLE',
+  'PROJECT_NOT_FOUND',
 ]);
 export type AppsErrorCode = z.infer<typeof AppsErrorCodeSchema>;
 
@@ -408,13 +483,10 @@ export const AppConsentBodySchema = z.strictObject({
 export type AppConsentBody = z.infer<typeof AppConsentBodySchema>;
 
 /**
- * The answer of `GET` and `POST /api/apps/:appId/consent`: the app's active version and whether the viewer consented
- * to it; always `true` for the app's owner.
+ * The answer of `GET` and `POST /api/apps/:appId/consent`: whether the viewer consented to the app's active version;
+ * always `true` for the app's owner.
  */
-export const AppConsentStateSchema = z.object({
-  version: z.number().int(),
-  consented: z.boolean(),
-});
+export const AppConsentStateSchema = z.object({ consented: z.boolean() });
 export type AppConsentState = z.infer<typeof AppConsentStateSchema>;
 
 /** The answer of `POST /api/apps/:appId/code/:functionName`: what the function returned, `null` when nothing. */
@@ -455,23 +527,78 @@ export const AppFunctionSchema = z.object({
 });
 export type AppFunction = z.infer<typeof AppFunctionSchema>;
 
-/** The content of an app's version: the program in OpenUI Lang, its root `App`, and the app's functions. */
+const pluginActionFields = {
+  /** The action's name inside its plugin. */
+  name: ScriptNameSchema,
+  title: nameSchema(80),
+  /** What the action does and returns: the model reads it. */
+  description: z.string().trim().min(1).max(1000),
+  /** The fields of the call's arguments, all required; `context` is the name the server puts the call's context under. */
+  inputs: typedFieldsSchema(0).refine(
+    (fields) => fields.every((field) => field.name !== 'context'),
+    { message: 'the field name context is taken' },
+  ),
+  /** The action changes the user's data or starts a program. */
+  changes: z.boolean(),
+};
+
+/** Where an action runs: on the server as the app's function of the same name, or on the user's computer. */
+export const PluginActionSchema = z.discriminatedUnion('executor', [
+  z.object({ ...pluginActionFields, executor: z.literal('server') }),
+  z.object({
+    ...pluginActionFields,
+    executor: z.literal('local'),
+    /** The longest one call may work on the computer. */
+    timeoutSeconds: z.number().int().positive(),
+  }),
+]);
+export type PluginAction = z.infer<typeof PluginActionSchema>;
+
+const AppProgramSchema = z.string().trim().min(1);
+
+/**
+ * The content of an app's version: the program in OpenUI Lang, its root `App`, the app's functions and the actions it
+ * declares. `program` is `null` for an app without a screen; only an app of a shipped plugin lacks it or has actions.
+ */
 export const AppContentSchema = z.object({
-  program: z.string().trim().min(1),
+  program: AppProgramSchema.nullable(),
   functions: z.array(AppFunctionSchema).superRefine((functions, ctx) => {
     const seen = new Set<string>();
-    functions.forEach((fn, index) => {
-      if (seen.has(fn.name))
+
+    for (const [index, fn] of functions.entries()) {
+      if (seen.has(fn.name)) {
         ctx.addIssue({
           code: 'custom',
           path: [index, 'name'],
           message: 'function names repeat',
         });
+      }
+
       seen.add(fn.name);
-    });
+    }
   }),
+  actions: z
+    .array(PluginActionSchema)
+    .superRefine((actions, ctx) => {
+      const repeated = firstRepeat(actions.map(({ name }) => name));
+      if (repeated !== -1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [repeated, 'name'],
+          message: 'action names repeat',
+        });
+      }
+    })
+    .default([]),
 });
 export type AppContent = z.infer<typeof AppContentSchema>;
+
+/** The content of a user's own app as its save carries it: always with a screen, never with actions. */
+export const AppBodyContentSchema = AppContentSchema.extend({
+  program: AppProgramSchema,
+  actions: z.tuple([]).default([]),
+});
+export type AppBodyContent = z.infer<typeof AppBodyContentSchema>;
 
 /** The app a successful `create_app` or `edit_app` call saved, kept in its `tool_result`: the web opens this version. */
 export const AppRefSchema = z.object({

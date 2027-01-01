@@ -1,25 +1,28 @@
 'use client';
 
-import { Fragment, useId } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
+import { Fragment, useId } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import { models } from '@overture-os/client';
 import {
   modelProvider,
   type MyModel,
   type MyModels,
 } from '@overture-os/contracts';
-import { models } from '@overture-os/client';
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { formatMonth, formatQuota, utcMonthOf } from '../../formats';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReadErrors } from '../../read-errors';
-import { useIsMobile } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { StateBadge } from '../../state-badge';
-import { useResource } from '../../use-resource';
+
+import { Button, Skeleton, StateBadge, useIsMobile } from '../../elements';
+import {
+  formatMonth,
+  formatQuota,
+  settingsHeading,
+  useResource,
+  utcMonthOf,
+} from '../../lib';
+import { useReloadOnReconnect } from '../../lib/shell';
 
 const EMPTY_VALUE = '—';
+
 const SKELETON_WIDTHS = [
   'w-full',
   'w-5/6',
@@ -41,22 +44,24 @@ function useModelValues(): (row: MyModel) => ModelValues {
   const format = useFormatter();
   const t = useTranslations('account.models');
   const usd = (value: number): string => format.number(value, 'usd');
+
+  const remaining = (row: MyModel): string => {
+    if (row.exhausted) return usd(0);
+
+    return row.remainingUsd === null ? EMPTY_VALUE : usd(row.remainingUsd);
+  };
+
   return (row) => ({
     spent: usd(row.spentUsd),
     quota:
       row.quotaUsd === null ? t('noLimit') : formatQuota(format, row.quotaUsd),
-    remaining: row.exhausted
-      ? usd(0)
-      : row.remainingUsd === null
-        ? EMPTY_VALUE
-        : usd(row.remainingUsd),
+    remaining: remaining(row),
   });
 }
 
 /**
- * MA-02 of UXRD Screen 3: a row per model allowed to the user with this month's spend, quota and
- * remaining, read when the page opens and when the connection is back.
- * A data table at comfortable density; below 768 px its two-line variant.
+ * A row per model allowed to the user with this month's spend, quota and remaining, read when the page opens and when
+ * the connection is back. A data table at comfortable density; below 768 px its two-line variant.
  */
 export function ModelsSection() {
   const headingId = useId();
@@ -64,13 +69,9 @@ export function ModelsSection() {
   const format = useFormatter();
   const t = useTranslations('account');
   const tErrors = useTranslations('errors');
-  const read = useResource(
-    models,
-    'my-models',
-    'account: access models',
-    useReadErrors(),
-  );
+  const read = useResource(models, 'my-models', 'account: access models');
   useReloadOnReconnect(read);
+
   const load: Load =
     read.status === 'ready' && read.data !== undefined
       ? { status: 'ready', data: read.data }
@@ -140,8 +141,8 @@ function ExhaustedLabel() {
 }
 
 /**
- * model-providers UXRD MP-08: the name with "not working" ("Off") when its provider does not work — the row
- * stays, its spend is real — and the provider as a Caption under it.
+ * The name with "not working" ("Off") when its provider does not work — the row stays, its spend is real — and the
+ * provider as a Caption under it.
  */
 function ModelName({ row }: { row: MyModel }) {
   const t = useTranslations('account.models');
@@ -162,6 +163,7 @@ function ModelName({ row }: { row: MyModel }) {
 
 const headClass =
   'border-b border-border px-3 py-2 text-caption font-medium text-muted-foreground';
+
 const cellClass = 'border-b border-border px-3 py-2.5';
 const numberClass = 'text-right tabular-nums';
 
@@ -223,7 +225,10 @@ function ModelsTable({
   );
 }
 
-/** data-table, two-line variant: no header; the name, under it the other cells through « · »; the column names stay for screen readers. */
+/**
+ * The two-line variant of the table: no header; the name, under it the other cells through « · »; the column names stay
+ * for screen readers.
+ */
 function ModelsTwoLines({ models }: { models: MyModel[] }) {
   const t = useTranslations('account.models');
   const valuesOf = useModelValues();
@@ -231,11 +236,13 @@ function ModelsTwoLines({ models }: { models: MyModel[] }) {
     <ul className="flex flex-col divide-y divide-border">
       {models.map((row) => {
         const values = valuesOf(row);
+
         const cells = [
           { label: t('spent'), value: values.spent },
           { label: t('quota'), value: values.quota },
           { label: t('remaining'), value: values.remaining },
         ];
+
         return (
           <li key={row.model} className="flex flex-col gap-0.5 py-3">
             <span className="text-ui font-medium break-words text-foreground">

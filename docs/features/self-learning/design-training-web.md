@@ -1,13 +1,13 @@
 # Самообучение глубокого агента — Design Document — training-web
 
-**Status:** На утверждении · **Date:** 2026-11-23 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [design-training.md#contract-definitions](./design-training.md#contract-definitions), [design-scripts.md#contract-definitions](./design-scripts.md#contract-definitions), [design-memory.md#contract-definitions](./design-memory.md#contract-definitions), [design-notepad.md#contract-definitions](./design-notepad.md#contract-definitions)
+**Status:** На утверждении · **Date:** 2027-01-01 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [design-training.md#contract-definitions](./design-training.md#contract-definitions), [design-scripts.md#contract-definitions](./design-scripts.md#contract-definitions), [design-memory.md#contract-definitions](./design-memory.md#contract-definitions), [design-notepad.md#contract-definitions](./design-notepad.md#contract-definitions)
 
 ## Snapshot
 
-**Overview.** Эта часть строит в вебе экраны обучения и скриптов глубокого агента поверх того, что уже есть. На карточке агента появляются блок «Самообучение» с кнопкой «Обучить» и скрипты с правкой на месте. Ход и итог обучения показывает вкладка «Обучение» правой панели беседы обучения (вид `run`, `features/training/run-tab.tsx`): цель, итог раунда и попытки с кнопками включения ([trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md)). Низ беседы обучения ведёт trainer-continue (TN-01). Вызов скрипта в беседе выглядит как вызов скрипта агента, а вызов из повтора — «записано, не выполнено». На странице роли администратор включает два права обучать, а в настройках задаёт потолок расхода. Может ли смотрящий обучать агента, веб узнаёт из состояния обучения этого агента.
+**Overview.** Эта часть строит в вебе вход в обучение и скрипты глубокого агента. На карточке агента стоят блок «Самообучение» с кнопкой «Обучить» и скрипты с правкой на месте. Вызов скрипта в беседе выглядит как вызов скрипта агента, а вызов из запуска проверки — «записано, не выполнено». На странице роли администратор включает два права обучать. Может ли смотрящий обучать агента, веб узнаёт из состояния обучения этого агента. Окно старта и вкладку «Обучение» строит [trainer-optimizer design-web.md](../trainer-optimizer/design-web.md), низ беседы обучения — [trainer-continue design-web.md](../trainer-continue/design-web.md).
 
 - **Не меняется**: беседа с глубоким агентом и карточка решения, кроме вида вызова скрипта; экран памяти агента и поле размера оглавления в AS-01 — их строит часть `memory`; карточка отчёта и вкладка «Документы» панели беседы — часть `notepad`; правка агента через чат.
-- **Главный риск**: контракты пока есть только в дизайнах `training` и `scripts`; веб строится после того, как они лягут в `@overture-os/contracts`.
+- **Главный риск**: права в вебе могут отстать от сервера на открытом экране ([Risks](#risks-and-mitigation)).
 - **Открытые вопросы**: нет.
 
 ### Key Decisions
@@ -16,15 +16,11 @@
 
 У `CurrentUser` и у записи библиотеки прав обучать нет. Право зависит от пары «сотрудник и агент»: автор ли он, системный ли агент, открыт ли он ролям. Это правило считает сервер и отдаёт `canTrain` в `TrainingState`. Поэтому каждый хост карточки — своя карточка, системный агент и агент сотрудника в панели, просмотр коллеги — читает `GET /api/library/:id/training` при открытии и без `canTrain` части «Обучение» не показывает. Выданное право видно при следующем открытии (AC-27.1). Кто ведёт идущее обучение и начал ли его смотрящий, веб берёт из того же состояния, а не из тела отказа: отказ показывается кодом и сообщением.
 
-#### KD-2: Ход и итог обучения — вкладка «Обучение» правой панели беседы обучения
+#### KD-3: Беседу обучения веб узнаёт по полю `training` вида, а не по адресу
 
-Вкладка (`run-tab.tsx`) читает `GET /api/library/:id/training/:trainingId` через `useResource` ([read-on-open.md](../../code-system/patterns/read-on-open.md)) и перечитывает вид по сигналам своей беседы обучения. Итог раунда, попытки и изменения каждой версии строит [trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md) (KD-1 – KD-4); инструкции «Было» и «Стало» стоят текстом как есть, один блок под другим. Сравнивать строки веб не берётся.
+Корень `trainer` приходит в список бесед и открывается по `/chat/<trainingId>` как обычная беседа. Поле `training` вида несёт id агента, id обучения и признак «сам тренер или агент под ним» ([trainer-optimizer design-server.md, Contract Definitions](../trainer-optimizer/design-server.md#contract-definitions)). Вкладка «Документы» части `notepad` не прячется: запуски проверки лежат в дереве беседы обучения, поэтому их документы она показывает, как только запуск написал первый.
 
-#### KD-3: Низ беседы обучения — `TrainerFooter` по trainer-continue (KD-1, TN-01)
-
-Корень `trainer` приходит в список бесед и открывается по `/chat/<trainingId>` как обычная беседа. Веб узнаёт её только по полю `training` вида — id обучаемого агента, id обучения и признак «корень обучения или повтор» ([design-training.md, «Беседа обучения и беседы повторов»](./design-training.md#contract-definitions)), а не по тому, каким маршрутом пришёл вид. Низ беседы строит общий подвал `TrainerFooter` ([trainer-continue design-web.md](../trainer-continue/design-web.md)), ход и итог показывает вкладка «Обучение» (KD-2). Вкладка «Документы» части `notepad` не прячется: повторы — запуски в дереве беседы обучения, поэтому их документы она показывает, как только повтор написал первый.
-
-Беседы повторов открываются из вкладки «Обучение» кнопками, которые открывают вкладку сабагента повтора (`useOpenAgent`). У повтора поле `training` вида агента говорит «повтор»: поля сообщения нет, «Стопа» тоже. Своего показа документов вкладка повтора и вкладка «Обучение» не добавляют: документы повторов — на вкладке «Документы» беседы обучения.
+Запуски открываются вкладкой сабагента (`useOpenAgent`). Поля сообщения и «Стопа» в ней нет. Своего показа документов ни она, ни вкладка «Обучение» не добавляют.
 
 #### KD-4: Вызов скрипта и пробный запуск — варианты одного блока вызова; их узнаёт функция контракта
 
@@ -32,7 +28,7 @@
 
 - **«Скрипт агента»**: заголовок — имя скрипта моноширинным, вторая строка — «скрипт агента · {описание}», аргументы — строки значения `input`, вывод скрипта — как у запуска кода. Описание приходит в `toolTitle`; сегодня `ToolBlock` читает `toolTitle` только у вызова с сервером, поэтому у вызова скрипта он читает его тоже.
 - **«Пробный запуск скрипта»**: подпись MC-10, имя черновика, аргументы со скриптом за раскрытием, вывод. Под выводом — строка «Не выполнено, только записано: {инструменты}» по полю `recorded` итога, которое лента переносит в данные блока; без поля строки нет.
-- **Исход `recorded`** получает в таблице вида исходов иконку `PencilOff` и текст «записано, не выполнено»; лента его не прячет и ошибкой не считает. Так записанные вызовы видны в беседах повтора (AC-18.1).
+- **Исход `recorded`** получает в таблице вида исходов иконку `PencilOff` и текст «записано, не выполнено»; лента его не прячет и ошибкой не считает. Так записанные вызовы видны в беседах запусков проверки (AC-18.1).
 - **Карточка решения** у вызова скрипта класса `write` показывает список «Может вызвать» из содержимого вопроса, как у `run_code` (AC-24.3). Для сохранённого скрипта агента или скилла содержимое несёт ещё `script` — описание и код (`RunCodeConfirmationContentSchema`): карточка читает скрипт по описанию и показывает его код тем же блоком, что код `run_code`. У `run_code` этого поля нет, его код лежит в аргументах вызова.
 
 #### KD-5: Скрипт сохраняется тем же сохранением записи, что переключатель; конфликт просит перечитать карточку
@@ -46,47 +42,42 @@
 ## Terms
 
 - **хост карточки** — экран, на котором стоит карточка глубокого агента: своя карточка в библиотеке, системный агент и агент сотрудника в панели, просмотр коллеги.
-- **состояние обучения** — `TrainingState`: может ли смотрящий обучать, потолок, идущее и последнее обучение.
-- **вид обучения** — `TrainingView`: всё, что показывает вкладка «Обучение».
+- **состояние обучения** — `TrainingState`: может ли смотрящий обучать, идущее и последнее обучение.
 
 ## Part
 
-Часть покрывает FR-22 – FR-24, FR-26, FR-27. Контракты обучения, прав и потолка — [design-training.md](./design-training.md#contract-definitions), скриптов — [design-scripts.md](./design-scripts.md#contract-definitions).
+Часть покрывает FR-22, FR-24, FR-27 и переход к результату из FR-23. Состояние и старт обучения — [trainer-optimizer design-server.md](../trainer-optimizer/design-server.md#contract-definitions), права — [design-training.md](./design-training.md#contract-definitions), скрипты — [design-scripts.md](./design-scripts.md#contract-definitions).
 
-- **Prerequisite ADRs**: [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md) (видимость записей библиотеки), [ADR-0020](../../adr/ADR-0020-next-intl-client-layer.md) (тексты интерфейса), [ADR-0025](../../adr/ADR-0025-settings-key-table.md) (настройки в базе и панели).
+- **Prerequisite ADRs**: [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md) (видимость записей библиотеки), [ADR-0020](../../adr/ADR-0020-next-intl-client-layer.md) (тексты интерфейса).
 
 **Out of scope**
 
-- Экран памяти агента, раздел «Моя память» и поле размера оглавления в форме AS-01 — часть `memory`; эта часть добавляет в ту же форму поле потолка.
+- Экран памяти агента, раздел «Моя память» и форма AS-01 — часть `memory`.
 - Документ-отчёт в ленте и вкладка «Документы» панели беседы — часть `notepad`.
-- Сервер: маршруты, права, повторы, судья, потолок — части `training` и `scripts`.
+- Окно старта, вкладка «Обучение», карточки проверок — trainer-optimizer `web`.
+- Сервер: маршруты, права, запуски проверки, скрипты.
 
 **Constraints**
 
 - Комфорт долгой работы: только токены дизайн-системы, без чистого белого и чёрного.
-- Тексты — в `translations/<язык>/<область>.json` на обоих языках ([interface-text.md](../../code-system/patterns/interface-text.md)): карточка, скрипты и результат — `library`, права и потолок — `admin`, блок вызова и беседа — `chat`, статусы обучения — `agents`, отказы — `errors`.
+- Тексты — в `translations/<язык>/<область>.json` на обоих языках ([interface-text.md](../../code-system/patterns/interface-text.md)): карточка и скрипты — `library`, права — `admin`, блок вызова и беседа — `chat`, статусы обучения — `agents`, отказы — `errors`.
 - Новых зависимостей нет.
 - Схемы — только из `@overture-os/contracts`; веб не объявляет своих копий.
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Перед `new` искал в `apps/web/src/components` (`library`, `admin`, `agents`, `shell`, `assistant-ui`).
+Follows the [code system](../../code-system/README.md). Перед `new` искал в `packages/ui/src/features` (`library`, `agents`, `shell`, `chat`) и в панели администратора `apps/web`.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Вкладка «Обучение» (`run-tab.tsx`) | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | перечитывание по `useReloadOnChange` (KD-2) |
-| Клиент обучения | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | функции в `libraryApi`; права и потолок — в `adminApi` |
+| Клиент обучения | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | состояние и старт — в `libraryApi`; права — в `adminApi` |
 | Блок «Самообучение» на трёх хостах | — | new | обёртывает существующий `SelfLearningField` |
-| Скрипты на карточке и форма скрипта | [agent-script.md](../../design-system/components/agent-script.md) | new | код — `ScriptToggle`; поле кода — `Textarea` |
-| Окно включения | `ConfirmDialog` | reused | текст и содержимое под ним — trainer-optimizer training-web, KD-6 |
-| Блок вызова: «Скрипт агента», «Пробный запуск скрипта», исход `recorded` | [tool-call.md](../../design-system/components/tool-call.md) | extended | KD-4 |
-| Карточка решения | [decision-card.md](../../design-system/components/decision-card.md) | extended | признак запуска кода — функция контракта |
-| Шапка, панель и композер беседы обучения | — | extended | `ChatHeader`, панель беседы, `thread.aui.tsx` (KD-3) |
-| Ход обучения | [run-task-list.md](../../design-system/components/run-task-list.md) | extended | строки `SessionTaskList`; состояние «Работа кончилась» |
-| Статусы обучения, состояние «Хуже» | [agent-status.md](../../design-system/components/agent-status.md), [state-badge.md](../../design-system/components/state-badge.md) | extended | новая таблица вида у `AgentStatus`, новое состояние у `StateBadge` |
-| Таблица в варианте «Две строки» | [data-table.md](../../design-system/components/data-table.md) | extended | эта часть добавляет вариант: таблицы итогов и задач на экране результата уже 768 px |
-| Права на странице роли | [settings-form.md](../../design-system/components/settings-form.md) | extended | подсказка `SavingSwitch` (KD-6) |
-| Поле потолка в форме AS-01 | [settings-form.md](../../design-system/components/settings-form.md) | extended | сумма от 0,1 до 100 $ |
+| Скрипты на карточке и форма скрипта | [agent-script.stories.tsx](../../../apps/storybook/src/library/agent-script.stories.tsx) | new | код — `ScriptToggle`; поле кода — `Textarea` |
+| Блок вызова: «Скрипт агента», «Пробный запуск скрипта», исход `recorded` | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | extended | KD-4 |
+| Карточка решения | [decision-card.stories.tsx](../../../apps/storybook/src/decisions/decision-card.stories.tsx) | extended | признак запуска кода — функция контракта |
+| Шапка и панель беседы обучения | — | extended | `ChatHeader`, панель беседы (KD-3) |
+| Статусы обучения | [agent-status.stories.tsx](../../../apps/storybook/src/layout/agent-status.stories.tsx) | extended | таблица вида у `AgentStatus` |
+| Права на странице роли | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | extended | подсказка `SavingSwitch` (KD-6) |
 
 ## Acceptance Criteria
 
@@ -95,22 +86,11 @@ Follows the [code system](../../code-system/README.md). Перед `new` иск�
 - From the PRD: AC-22.1, AC-22.2.
 - Часть «Обучение» стоит только при `canTrain` и включённом самообучении: на хостах с переключателем — по его текущему значению, на остальных — по флажку из `TrainingState`; без права её нет вовсе (DC-1).
 
-### FR-23: результат и включение
-
-- From the PRD: AC-23.2.
-- У начавшего экран идущего обучения обновляется сам по сигналам дерева; у остальных — после обновления страницы (DC-2).
-- «Сделать активной» стоит при `canActivate` и открывает окно включения; отказ сервера остаётся в окне с причиной, активная версия на экране прежняя (DC-3).
-- Прямая ссылка на результат при 404 или 403 ведёт на «Не найдено» (ME-04) (DC-4).
-
 ### FR-24: скрипты на карточке
 
 - From the PRD: AC-24.1, AC-24.2, AC-24.3.
 - Сохранение скрипта с устаревшей версией карточки показывает MC-15 с «Перечитать», введённое не пропадает (DC-5).
-- Вызов из повтора с исходом `recorded` показан «записано, не выполнено», без результата и не как ошибка (DC-6).
-
-### FR-26: потолок в панели
-
-- From the PRD: AC-26.1.
+- Вызов из запуска проверки с исходом `recorded` показан «записано, не выполнено», без результата и не как ошибка (DC-6).
 
 ### FR-27: права у роли
 
@@ -120,7 +100,7 @@ Follows the [code system](../../code-system/README.md). Перед `new` иск�
 
 ### Architecture (C1–C4)
 
-Контейнеры и связи не меняются: веб, как и прежде, зовёт API через пересылку `/api` и получает живые сигналы из потока `/api/events`, поэтому C1 и C2 не нарисованы. Меняется устройство веба — три C3 ниже.
+Контейнеры и связи не меняются: веб, как и прежде, зовёт API через пересылку `/api` и получает живые сигналы из потока `/api/events`, поэтому C1 и C2 не нарисованы. Меняется устройство веба — C3 ниже.
 
 #### C3 · Components: web — карточка агента
 
@@ -180,120 +160,7 @@ flowchart TB
 | Системный агент в панели (`DeepAgentCard`, режим `system`) | то же; вход на память — кнопкой в шапке |
 | Просмотр коллеги или записи компании (`RecordView`) | строку о самообучении и часть «Обучение» — только при `canTrain`; скрипты для чтения — всем, кто видит запись |
 
-Скрипты лежат в содержимом записи, которое хост уже прочитал. Часть «Обучение»: кнопка «Обучить» с текущим потолком из состояния, или идущее обучение — у начавшего со ссылкой в беседу обучения с вкладкой «Обучение» — и «потрачено … из …» по потолку, с которым оно началось, а ещё строка последнего обучения. Ошибка чтения состояния прячет часть «Обучение» и пишется в лог; переключатель и скрипты работают.
-
-#### C3 · Components: web — вкладка «Обучение»
-
-```mermaid
----
-title: "C3 · Components — web: вкладка «Обучение»"
-config:
-  theme: base
-  look: classic
-  themeVariables:
-    primaryColor: "#eef1f5"
-    primaryBorderColor: "#4b5563"
-    primaryTextColor: "#1a1a1a"
-    lineColor: "#6b7280"
-  flowchart:
-    curve: step
-  themeCSS: |
-    @keyframes litr_twc3b{0%,22.5%{stroke:#1d4ed8;stroke-width:6px}25%,100%{stroke:#9ec1f7;stroke-width:2px}}
----
-flowchart TB
-    entry(["▶ сотрудник открывает «Обучение»"])
-    subgraph web["web"]
-        route["1 · стор панели<br/>вкладка run"]
-        page["2 · вкладка «Обучение»<br/>итог, изменения, задачи"]
-        client["3 · libraryApi<br/>и apiRequest"]
-        live["события беседы<br/>useReloadOnChange"]
-        dialog["окно включения<br/>ConfirmDialog"]
-    end
-    api(["api"])
-    entry --> route
-    route e1@-->|"агент и обучение"| page
-    page e2@-->|"вид обучения"| client
-    client e3@-->|"GET training/:trainingId"| api
-    api e4@-->|"TrainingView"| page
-    live -.->|"перечитать"| page
-    page -.->|"«Сделать активной»"| dialog
-    dialog -.->|"POST activate"| client
-    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
-    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
-    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
-    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3b 4.8s linear 0s infinite
-    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3b 4.8s linear 1.2s infinite
-    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3b 4.8s linear 2.4s infinite
-    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3b 4.8s linear 3.6s infinite
-    class entry entry
-    class route,client changed
-    class page new
-    class live,dialog unchanged
-    class api unchanged
-    class e1 r1
-    class e2 r2
-    class e3 r3
-    class e4 r4
-```
-
-Вкладка собирает части и состояния UXRD TR-02 из одного `TrainingView`. Состояние — по статусу; у `stopped` с `cappedAt` — «Остановлено на потолке»; у `done` без версии — «Улучшать нечего». Итог раунда, попытки с метками и «Сделать активной» по `canActivate` строит часть trainer-optimizer training-web (KD-1, KD-2). Ход обучения — строки списка задач из пула; задача «В работе» у обучения, которое уже не идёт, показана «Работа кончилась». Скрипты в изменениях версии сопоставляются по имени: есть только в новой версии — новый, только в основе — убран, отличается любое поле — изменён.
-
-#### C3 · Components: web — беседа обучения
-
-```mermaid
----
-title: "C3 · Components — web: беседа обучения"
-config:
-  theme: base
-  look: classic
-  themeVariables:
-    primaryColor: "#eef1f5"
-    primaryBorderColor: "#4b5563"
-    primaryTextColor: "#1a1a1a"
-    lineColor: "#6b7280"
-  flowchart:
-    curve: step
-  themeCSS: |
-    @keyframes litr_twc3c{0%,22.5%{stroke:#1d4ed8;stroke-width:6px}25%,100%{stroke:#9ec1f7;stroke-width:2px}}
----
-flowchart TB
-    entry(["▶ начавший открывает беседу"])
-    subgraph web["web"]
-        feed["1 · лента беседы<br/>feed-store"]
-        client["2 · threadsApiClient<br/>и apiRequest"]
-        header["3 · вкладка «Обучение»<br/>run-tab"]
-        composer["низ беседы<br/>TrainerFooter"]
-        block["блок вызова<br/>скрипт, проба, записано"]
-    end
-    api(["api"])
-    entry --> feed
-    feed e1@-->|"вид беседы"| client
-    client e2@-->|"GET беседы"| api
-    api e3@-->|"вид с training"| feed
-    feed e4@-->|"агент обучения"| header
-    feed -.-> composer
-    feed -.-> block
-    composer -.->|"stop корня"| client
-    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
-    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
-    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
-    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3c 4.8s linear 0s infinite
-    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3c 4.8s linear 1.2s infinite
-    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3c 4.8s linear 2.4s infinite
-    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_twc3c 4.8s linear 3.6s infinite
-    class entry entry
-    class feed,header,composer,block changed
-    class client unchanged
-    class api unchanged
-    class e1 r1
-    class e2 r2
-    class e3 r3
-    class e4 r4
-```
-
-Лента отдаёт поле `training` вкладке «Обучение» и подвалу `TrainerFooter` (KD-2, KD-3); блок вызова рисует варианты KD-4.
+Скрипты лежат в содержимом записи, которое хост уже прочитал. Часть «Обучение»: кнопка «Обучить» или идущее обучение с потраченной суммой — у начавшего со ссылкой в беседу обучения с вкладкой «Обучение» — и строка последнего обучения. Ошибка чтения состояния прячет часть «Обучение» и пишется в лог; переключатель и скрипты работают.
 
 ### Runtime Flows
 
@@ -343,54 +210,7 @@ sequenceDiagram
     end
 ```
 
-После отказа блок перечитывает состояние: при `TRAINING_RUNNING` вместо кнопки встаёт идущее обучение со ссылкой по роли, при снятом праве часть «Обучение» уходит. Причину под кнопкой даёт `describeLibraryError` по коду: `TRAINING_NO_PAST_TASKS` (у агента меньше трёх подходящих прошлых задач) — текст MC-9, остальные — «Не удалось начать обучение: {причина}». Переход в беседу идёт по `/chat/<trainingId>` тем же путём, что открытие беседы по ссылке.
-
-#### Flow 2: включение версии
-
-**Starts when:** человек нажимает «Сделать активной» на результате, for AC-23.2, DC-3
-
-```mermaid
----
-title: "Flow 2 · включение версии"
-config:
-  theme: base
-  look: classic
-  themeVariables:
-    primaryColor: "#eef1f5"
-    primaryBorderColor: "#4b5563"
-    primaryTextColor: "#1a1a1a"
-    lineColor: "#6b7280"
-  themeCSS: |
-    @keyframes lit_tw2{0%,11.25%{stroke:#991b1b;stroke-width:6px}12.5%,100%{stroke:#37474f;stroke-width:2px}}
-    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tw2 9.6s linear 0s infinite}
-    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_tw2 9.6s linear 1.2s infinite}
-    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tw2 9.6s linear 2.4s infinite}
-    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:lit_tw2 9.6s linear 3.6s infinite}
-    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tw2 9.6s linear 4.8s infinite}
-    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tw2 9.6s linear 6s infinite}
-    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_tw2 9.6s linear 7.2s infinite}
-    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_tw2 9.6s linear 8.4s infinite}
----
-sequenceDiagram
-    actor Emp as сотрудник
-    box Overture OS
-    participant Web as web
-    participant Api as api
-    end
-    Emp->>Web: «Сделать активной»
-    Web-->>Emp: окно включения
-    Emp->>Web: подтверждает
-    Web->>Api: POST activate
-    alt включено
-    Api-->>Web: 200 версия и время
-    Web-->>Emp: «Версия n активна», итог «Активна с»
-    else отказ
-    Api-->>Web: 409 TRAINING_BASE_CHANGED или другой отказ
-    Web-->>Emp: «Не удалось включить: причина» в окне
-    end
-```
-
-После любого ответа экран перечитывает вид обучения.
+После отказа блок перечитывает состояние: при `TRAINING_RUNNING` вместо кнопки встаёт идущее обучение со ссылкой по роли, при снятом праве часть «Обучение» уходит. Причину под полем даёт `describeLibraryError` по коду: «Не удалось начать обучение: {причина}» (MC-9). Переход в беседу идёт по `/chat/<trainingId>` тем же путём, что открытие беседы по ссылке.
 
 #### Flow 3: сохранение скрипта на карточке
 
@@ -446,9 +266,9 @@ sequenceDiagram
 
 ### Contract Definitions
 
-Веб потребляет маршруты и формы [design-training.md](./design-training.md#contract-definitions) и [design-scripts.md](./design-scripts.md#contract-definitions) как есть: состояние, старт, вид и включение обучения, `ConversationViewSchema.training`, `PATCH /api/admin/roles/:id` с `trainOwn` и `trainAny`, `trainingCapUsd` в настройках самообучения, `scripts` в содержимом записи, функцию «вызов — запуск кода» и `toolTitle` вызова скрипта, исход `recorded`. Остановка беседы обучения — существующий `POST /api/agents/:agentId/stop`.
+Веб берёт маршруты и формы как есть: состояние и старт обучения и поле `training` вида беседы — из [trainer-optimizer design-server.md](../trainer-optimizer/design-server.md#contract-definitions); `PATCH /api/admin/roles/:id` с `trainOwn` и `trainAny` — из [design-training.md](./design-training.md#contract-definitions); `scripts` в содержимом записи, функцию «вызов — запуск кода», `toolTitle` вызова скрипта и исход `recorded` — из [design-scripts.md](./design-scripts.md#contract-definitions).
 
-**Отказы.** Каждый отказ показывается текстом по коду и причине из каталога `errors` через `describeLibraryError` или `describeAdminError` ([web-api-client.md](../../code-system/patterns/web-api-client.md)): под кнопкой «Обучить», в окне включения, в форме скрипта. 404 и 403 на экране результата ведут на «Не найдено» (ME-04).
+**Отказы.** Каждый отказ показывается текстом по коду и причине из каталога `errors` через `describeLibraryError` или `describeAdminError`: в окне старта, в форме скрипта, на странице роли.
 
 **Компоненты, которые ставят другие экраны**
 
@@ -457,44 +277,41 @@ sequenceDiagram
 
 ## Test Strategy
 
-Тесты пишутся один раз, в итоговом проходе тестов всей фичи, каждый на нижнем уровне, который ловит дефект: компонент с ответами API по схемам контрактов. Запись в повторе и пробе, потолок и рестарты проверяют тесты частей `training` и `scripts`; здесь — права, одно обучение на агента и главный путь экранов.
+Тесты пишутся один раз, в итоговом проходе тестов всей фичи, каждый на нижнем уровне, который ловит дефект: компонент с ответами API по схемам контрактов. Запись в запуске проверки и в пробе, включение версии и рестарты проверяют тесты сервера, вкладку — trainer-optimizer design-web; здесь — права, одно обучение на агента и скрипты.
 
-- **UC-1: кто видит и может нажать что** — covers AC-22.1, AC-24.2, AC-27.1, AC-27.2, DC-1, DC-4
+- **UC-1: кто видит и может нажать что** — covers AC-22.1, AC-24.2, AC-27.1, AC-27.2, DC-1
   - Given: агент с самообучением и агент с выключенным; `TrainingState` с `canTrain` и без него; коллега, который только запускает агента; роль «Супер-администратор».
-  - When: человек открывает карточку, просмотр, результат или страницу роли; автор выключает переключатель.
-  - Then: «Обучить» только при `canTrain` и включённом самообучении, в том числе сразу после выключения переключателя её нет; у коллеги скрипты без «Изменить»; результат без права — «Не найдено»; у «Супер-администратора» оба права включены и недоступны.
+  - When: человек открывает карточку, просмотр или страницу роли; автор выключает переключатель.
+  - Then: «Обучить» только при `canTrain` и включённом самообучении, в том числе сразу после выключения переключателя её нет; у коллеги скрипты без «Изменить»; у «Супер-администратора» оба права включены и недоступны.
 - **UC-2: одно обучение на агента** — covers AC-22.2
   - Given: у агента идёт обучение, начатое Аней.
   - When: карточку открывают Аня и другой сотрудник с правом; другой нажимает «Обучить» в старой вкладке и получает 409 `TRAINING_RUNNING`.
-  - Then: Ане — ссылка в беседу, другому — на результат; после отказа вместо кнопки идущее обучение.
-- **UC-3: главный путь экранов** — covers AC-23.2, AC-24.1, AC-24.3, AC-26.1, DC-2, DC-3, DC-5, DC-6
-  - Given: законченное обучение с версией и без версии; вызовы `script__…`, `try_script` и вызов с исходом `recorded` в истории; карточка с устаревшей версией.
-  - When: человек открывает результат и включает версию; читает беседы; сохраняет скрипт; задаёт потолок 5 $.
-  - Then: итог раунда и попытки; включение отправляет `activate` после подтверждения, отказ остаётся в окне; варианты блока вызова и «записано, не выполнено»; при конфликте MC-15 и «Перечитать»; потолок 5 $ виден после нового открытия.
+  - Then: Ане — ссылка в беседу, другому — только то, что обучение идёт; после отказа вместо кнопки идущее обучение.
+- **UC-3: скрипты на экране** — covers AC-24.1, AC-24.3, DC-5, DC-6
+  - Given: вызовы `script__…`, `try_script` и вызов с исходом `recorded` в истории; карточка с устаревшей версией.
+  - When: человек читает беседы; сохраняет скрипт.
+  - Then: варианты блока вызова и «записано, не выполнено»; при конфликте MC-15 и «Перечитать».
 
 ## L1-сценарии
 
-Проверка в настоящем браузере через Claude-in-Chrome на `next build && next start` с настоящим API, после частей `training` и `scripts`.
+Проверка в настоящем браузере через Claude-in-Chrome на `next build && next start` с настоящим API.
 
 | Сценарий | Шаги | Что проверить |
 |---|---|---|
-| Обучить и следить | автор с правом нажимает «Обучить», затем открывает беседу обучения | панель с вкладкой «Обучение», а после первого документа повтора — и с «Документами»; вкладка сама добавляет строки задач по мере сравнения |
-| Стоп | начавший жмёт «Стоп» во время повторов | запрос `…/stop`; вкладка «Обучение» — «Остановлено вручную» |
-| Повторы и включение | начавший открывает беседы повтора и включает версию | в беседе повтора меняющий вызов — «записано, не выполнено»; версия активна |
+| Обучить | автор с правом нажимает «Обучить» и начинает обучение | открыта беседа обучения; после первого документа запуска в панели есть «Документы» |
+| Записанный вызов | начавший открывает вкладку запуска проверки | меняющий вызов — «записано, не выполнено», поля сообщения нет |
 | Скрипт на карточке | автор пишет скрипт класса `write`, сохраняет, вызывает его в новой беседе | «Скрипт агента» в беседе, карточка решения со списком «Может вызвать» |
-| Комфорт и ширина | результат и карточка на 360 px, светлая и тёмная тема | нет прокрутки страницы вбок; блоки «Было» и «Стало» один под другим |
+| Комфорт и ширина | карточка на 360 px, светлая и тёмная тема | нет прокрутки страницы вбок |
 
 ## Security Considerations
 
-- **Authentication & Authorization**: показ в вебе — только удобство; права проверяет сервер на каждом маршруте (design-training, KD-8). По 403 и 404 веб показывает «Не найдено» без подробностей.
+- **Authentication & Authorization**: показ в вебе — только удобство; права проверяет сервер на каждом маршруте (design-training, KD-8).
 - **Input Validation**: форма скрипта проверяет имя, описание и код до запроса по правилам контракта; окончательная проверка — на сервере.
-- **Sensitive Data Handling**: в лог веба идут метод, путь, статус и код отказа, без тел запросов, кода скриптов и аргументов ([logging.md](../../code-system/patterns/logging.md)).
+- **Sensitive Data Handling**: в лог веба идут метод, путь, статус и код отказа, без тел запросов, кода скриптов и аргументов.
 
 ## Risks and Mitigation
 
-- **Контракты описаны в дизайнах, но ещё не построены** — высокий, вероятный. Веб строится после того, как `training` и `scripts` положат схемы в `@overture-os/contracts`.
-- **Форма AS-01 меняется частью `memory` раньше этой части** — средний. Поле потолка добавляется в форму, какой её оставит `memory`.
-- **Беседа с корнем не типа `chat` ведёт себя в ленте иначе** — средний. Корень обучения — первый такой; ленту, панель и законченный корень проверяют L1-сценарии.
+- **Право сняли, а карточка открыта** — низкий. Кнопка «Обучить» стоит до следующего чтения состояния; сервер отвечает 403, и карточка перечитывает состояние.
 
 ## Update History
 
@@ -505,3 +322,6 @@ sequenceDiagram
 | 2.4 | 2026-12-14 | Итог раунда, попытки, окно старта с целью и окно включения — по trainer-optimizer training-web (Overview, KD-2, окно включения, DC-3, вкладка, Flow 1, Flow 2, UC-3, L1) |
 | 2.5 | 2026-12-21 | Отказ в старте обучения — при меньше чем трёх подходящих прошлых задачах; карточка решения показывает описание и код сохранённого скрипта (KD-4) |
 | 2.6 | 2026-12-26 | По коду: повтор открывается вкладкой сабагента в правой панели |
+| 2.7 | 2026-12-30 | По коду: вкладка «Обучение» перечитывается хуком `useReloadOnThreadChange` |
+| 3.0 | 2027-01-01 | По trainer-optimizer 3.0: вкладку, включение версии и низ беседы строят trainer-optimizer и trainer-continue, здесь остались вход в обучение, скрипты и права; потолка и раундов нет (Snapshot, KD-3, Part, инвентарь, AC, C3, Flow 1, Contract Definitions, Test Strategy, Risks; удалены KD-2, Flow 2, DC-2 – DC-4) |
+| 3.1 | 2027-01-01 | По коду: окна включения в вебе нет, версию включает тренер по просьбе (Overview, Out of scope, Test Strategy) |

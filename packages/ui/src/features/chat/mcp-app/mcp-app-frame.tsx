@@ -1,6 +1,21 @@
 'use client';
 
 import {
+  getMcpAppFromToolPart,
+  McpAppRenderer,
+  McpAppsRemoteHost,
+  type McpAppBridgeHandlers,
+  type McpAppResourceOutput,
+  type ToolCallMessagePartProps,
+} from '@assistant-ui/react';
+import { resource, useResource } from '@assistant-ui/tap';
+import {
+  AppWindowIcon,
+  CircleXIcon,
+  LockIcon,
+  Maximize2Icon,
+} from 'lucide-react';
+import {
   useContext,
   useEffect,
   useRef,
@@ -10,46 +25,31 @@ import {
 } from 'react';
 import { useMessages, useTranslations } from 'use-intl';
 import { z } from 'zod';
-import {
-  AppWindowIcon,
-  CircleXIcon,
-  LockIcon,
-  Maximize2Icon,
-} from 'lucide-react';
-import {
-  getMcpAppFromToolPart,
-  McpAppRenderer,
-  McpAppsRemoteHost,
-  type McpAppBridgeHandlers,
-  type McpAppResourceOutput,
-  type ToolCallMessagePartProps,
-} from '@assistant-ui/react';
-import { resource, useResource } from '@assistant-ui/tap';
 
 import {
-  sourceOfKey,
   describeApiError,
-  isApiRequestError,
-  viewSourceKeyOf,
   feedAgentIdOf,
+  isApiRequestError,
+  sourceOfKey,
+  viewSourceKeyOf,
 } from '@overture-os/client';
-import { Button } from '../../../button';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Skeleton } from '../../../skeleton';
-import { toolCallNaming } from '../../../tool-outcome';
-import { AddressConfirmDialog } from '../content/address-confirm';
+
+import { Button, Skeleton, TooltipIconButton } from '../../../elements';
 import {
   offeredAddressOf,
+  toolCallNaming,
+  useLogger,
   type OfferedAddress,
-} from '../../../address-confirm';
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { AddressConfirmDialog } from '../content/address-confirm';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';
-import { ToolFallback } from '../thread/tool-fallback.aui';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   ComposerPlacementContext,
   useThreadComposerPlacement,
 } from '../thread/composer-placement';
-import { useLogger } from '../../../app-platform';
+import { ToolFallback } from '../thread/tool-fallback.aui';
+
 import {
   fetchThroughApi,
   jsonBodyOf,
@@ -57,7 +57,7 @@ import {
   useMcpAppHostContext,
 } from './mcp-app-host';
 
-/** The body's height limit in the feed (KD-5, mcp-app-frame.md, Anatomy 2); the lower limit is the body's `min-h-30`. */
+/** The body's height limit in the feed; the lower limit is the body's `min-h-30`. */
 const BODY_MAX_HEIGHT = 480;
 
 /** The text a widget's `ui/message` offers: its text blocks, one per line (MCP Apps, `ui/message`). */
@@ -67,12 +67,14 @@ const WidgetMessageSchema = z.object({
 
 function widgetMessageText(params: unknown): string | null {
   const blocks = WidgetMessageSchema.safeParse(params).data?.content ?? [];
+
   const text = blocks
     .flatMap((block) =>
       block.type === 'text' && block.text !== undefined ? [block.text] : [],
     )
     .join('\n')
     .trim();
+
   return text === '' ? null : text;
 }
 
@@ -81,7 +83,7 @@ const isFrameLoadError = (error: Error): boolean =>
   'code' in error &&
   (error.code === 'shim-unavailable' || error.code === 'shim-error');
 
-/** A route refusal of the widget's request (KD-6): the MCP server got nothing. */
+/** A route refusal of the widget's request: the MCP server got nothing. */
 const refusalOf = (error: unknown) =>
   isApiRequestError(error) && error.code === 'MCP_APP_REFUSED'
     ? (error.reason ?? null)
@@ -125,18 +127,24 @@ function FailedBody({
 }) {
   const t = useTranslations('chat.mcpApp');
   const { announcer } = useShellServices();
+
   useEffect(() => {
-    if (noAccess)
+    if (noAccess) {
       announcer.getState().announce('chat.mcpApp.noAccess', { server });
-    else announcer.getState().announce('chat.mcpApp.failed', { name });
+    } else {
+      announcer.getState().announce('chat.mcpApp.failed', { name });
+    }
   }, [announcer, noAccess, name, server]);
-  if (noAccess)
+
+  if (noAccess) {
     return (
       <div className="text-muted-foreground flex h-30 items-center justify-center gap-2 px-3 text-ui">
         <LockIcon aria-hidden className="size-4 shrink-0" />
         <span>{t('noAccess', { server })}</span>
       </div>
     );
+  }
+
   return (
     <div className="flex h-30 flex-col items-center justify-center gap-2 px-3">
       <div className="flex items-center gap-2 text-ui">
@@ -150,7 +158,7 @@ function FailedBody({
   );
 }
 
-/** Gives the frame `SafeContentFrame` builds the card's accessible name (mcp-app-frame.md, Accessibility). */
+/** Gives the frame `SafeContentFrame` builds the card's accessible name. */
 function useFrameTitle(
   body: RefObject<HTMLDivElement | null>,
   title: string,
@@ -158,10 +166,13 @@ function useFrameTitle(
   useEffect(() => {
     const element = body.current;
     if (element === null) return;
+
     const apply = () => {
-      for (const frame of element.querySelectorAll('iframe'))
+      for (const frame of element.querySelectorAll('iframe')) {
         frame.title = title;
+      }
     };
+
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(element, { childList: true, subtree: true });
@@ -173,7 +184,7 @@ function useFrameTitle(
 type FrameFit = { maxHeight?: number; className: string };
 
 /**
- * One copy of a call's MCP App widget (mcp-app-frame.md; chat-forms KD-5): the server's page in the isolated frame of
+ * One copy of a call's MCP App widget: the server's page in the isolated frame of
  * `McpAppRenderer`, the refusal line and the address dialog. The page's requests go through `McpAppsRemoteHost` to the
  * `mcp-apps` route of the feed's agent; the bridge's link, message and error handlers are ours, and a display mode or
  * model context request is not offered. Each copy loads the page itself and keeps its own state.
@@ -213,9 +224,11 @@ function useMcpAppWidget({
   // Every request of the page: a refused change puts the refusal line under the widget until the next call succeeds.
   const watchedFetch: typeof fetch = async (input, init) => {
     const method = RequestMethodSchema.safeParse(jsonBodyOf(init)).data?.method;
+
     try {
       const answer = await fetchThroughApi(input, init);
       if (method === 'tools/call') setRefused(false);
+
       return answer;
     } catch (error) {
       const reason = refusalOf(error);
@@ -231,11 +244,13 @@ function useMcpAppWidget({
           request: method,
           reason,
         });
+
         if (method === 'tools/call' && reason === 'not_read_only') {
           setRefused(true);
           announcer.getState().announce('chat.mcpApp.refused', { name });
         }
       }
+
       throw error;
     }
   };
@@ -243,10 +258,12 @@ function useMcpAppWidget({
   const handlers: McpAppBridgeHandlers = {
     openLink: ({ url }) => {
       const offered = offeredAddressOf(url);
-      if (offered === null)
+      if (offered === null) {
         throw new Error(
           'The widget asked to open an address a link may not open',
         );
+      }
+
       // One offered while the dialog is open is dropped.
       setAddress((current) => current ?? offered);
       return {};
@@ -254,8 +271,10 @@ function useMcpAppWidget({
     sendMessage: (params) => {
       const text = widgetMessageText(params);
       if (text === null) throw new Error('The widget message has no text');
-      if (placeText === null)
+      if (placeText === null) {
         throw new Error('This conversation takes no message now');
+      }
+
       placeText(text);
       announcer.getState().announce('chat.mcpApp.textInserted', { name });
       logger.info('mcp-app: text put in the message field', where);
@@ -269,6 +288,7 @@ function useMcpAppWidget({
         setFrameFailed(true);
         return;
       }
+
       // The page's own error text is its data: only that it happened is logged.
       logger.warn('mcp-app: widget reported an error', where);
     },
@@ -303,6 +323,7 @@ function useMcpAppWidget({
       ),
     }),
   );
+
   const Frame = renderer.render;
 
   return {
@@ -341,8 +362,8 @@ function useMcpAppWidget({
 }
 
 /**
- * The body in the feed (KD-5, Anatomy 2): filled with the card's colour until the page paints, and the page fades in
- * over it; the height the page asks for changes over 150 ms within 120–480 px (mcp-app-frame.md, States).
+ * The body in the feed: filled with the card's colour until the page paints, and the page fades in
+ * over it; the height the page asks for changes over 150 ms within 120–480 px.
  */
 const CARD_FIT: FrameFit = {
   maxHeight: BODY_MAX_HEIGHT,
@@ -350,14 +371,14 @@ const CARD_FIT: FrameFit = {
     'min-h-30 overflow-hidden transition-[height] duration-(--duration-fast) ease-(--ease-out) [&_iframe]:block [&_iframe]:animate-in [&_iframe]:fade-in [&_iframe]:duration-(--duration-fast) [&_iframe]:ease-(--ease-out)',
 };
 
-/** The body in the panel tab (mcp-app-frame.md, «Во вкладке панели»): the tab body's whole height, whatever the page asks. */
+/** The body in the panel tab: the tab body's whole height, whatever the page asks. */
 const TAB_FIT: FrameFit = {
   className:
     'min-h-0 flex-1 h-auto! overflow-hidden [&_iframe]:block [&_iframe]:size-full [&_iframe]:animate-in [&_iframe]:fade-in [&_iframe]:duration-(--duration-fast) [&_iframe]:ease-(--ease-out)',
 };
 
 /**
- * The widget of one call in the feed (mcp-app-frame.md, «В ленте»): the card with its header — the widget's name, its
+ * The widget of one call in the feed: the card with its header — the widget's name, its
  * server and ⤢ «Открыть в панели» where the feed can open a tab — the body and the refusal line under the card.
  */
 function McpAppCard({
@@ -372,12 +393,14 @@ function McpAppCard({
   onOpen: ((name: string, button: HTMLElement) => void) | null;
 }) {
   const t = useTranslations('chat.mcpApp');
+
   const { name, label, rootRef, body, refusal, dialog } = useMcpAppWidget({
     part,
     serverId,
     agentId,
     fit: CARD_FIT,
   });
+
   return (
     <div className="my-3">
       <div
@@ -421,7 +444,7 @@ function McpAppCard({
 }
 
 /**
- * The tab's copy of the widget (mcp-app-frame.md, «Во вкладке панели»): no card and no header — the pill names it —
+ * The tab's copy of the widget: no card and no header — the pill names it —
  * and the page on the tab body's whole height. A widget's text goes into the field of the conversation on screen.
  */
 export function McpAppTabBody({
@@ -456,6 +479,7 @@ function McpAppTabWidget({
     agentId,
     fit: TAB_FIT,
   });
+
   return (
     <div
       ref={rootRef}
@@ -471,22 +495,27 @@ function McpAppTabWidget({
 }
 
 /**
- * The slot's renderer: a call part with `mcp.app` and no record by its name (feed-widget.md). A part whose feed has no
+ * The slot's renderer: a call part with `mcp.app` and no record by its name. A part whose feed has no
  * agent yet, or whose `mcp.app` names no server, is the general call row.
  */
 const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
   const serverId = getMcpAppFromToolPart(part)?.serverId;
+
   const agentId = useFeedSelector(
     (state) => (state.view === null ? null : feedAgentIdOf(state.view)),
     null,
   );
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const openTab = useOpenTab('mcp_app');
-  if (serverId === undefined || agentId === null)
+  if (serverId === undefined || agentId === null) {
     return <ToolFallback {...part} />;
+  }
+
   const onOpen =
     openTab === null || sourceKey === null
       ? null
@@ -501,6 +530,7 @@ const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
             },
             button,
           );
+
   return (
     <McpAppCard
       part={part}
@@ -514,8 +544,8 @@ const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
 const MCP_APP_SLOT: McpAppResourceOutput = { render: McpAppPart };
 
 /**
- * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit` (chat-forms KD-5,
- * feed-widget.md): class `answer`, no record by tool name, since MCP tool names are arbitrary. Each card builds its own
+ * The MCP App slot the shell passes to the library's `Tools` next to the registry's `Toolkit`:
+ * class `answer`, no record by tool name, since MCP tool names are arbitrary. Each card builds its own
  * `McpAppRenderer`, so its host knows the feed's agent and its handlers know the card.
  */
 export const McpAppSlot = resource((): McpAppResourceOutput => MCP_APP_SLOT);

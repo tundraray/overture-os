@@ -31,8 +31,10 @@ import {
 import { $prose } from '@milkdown/kit/utils';
 import { shallow } from 'zustand/shallow';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { followLink, type LinkOpener } from '../../answer-link';
-import { linkPolicy } from '../../markdown-policy';
+
+import { followLink, type LinkOpener } from '../../elements';
+import { linkPolicy } from '../../lib';
+
 import { emptyParagraphAt, insertBlock, type InsertKind } from './insert-block';
 
 export type InsertMenu = {
@@ -102,14 +104,18 @@ function follow(
   tr: Transaction,
 ): TextMenusState['menu'] {
   if (menu === null) return null;
+
   const { empty, $from, from, to } = tr.selection;
-  if (menu.kind === 'link')
+  if (menu.kind === 'link') {
     return tr.docChanged ||
       (tr.selectionSet && (from < menu.from || to > menu.to))
       ? null
       : menu;
+  }
+
   const start = tr.mapping.map(menu.from, -1);
   if (!empty || start < $from.start() || start > from) return null;
+
   const typed = tr.doc.textBetween(start, from, null, '\ufffc');
   const { prefix } = menu;
   return typed.startsWith(prefix)
@@ -143,8 +149,10 @@ function formatsOf(ctx: Ctx, state: EditorState): Formats | null {
       selection instanceof TextSelection || selection instanceof AllSelection
     ) ||
     ($from.sameParent($to) && $from.parent.type.spec.code)
-  )
+  ) {
     return null;
+  }
+
   return {
     strong: isMarkActive(state, strongSchema.type(ctx)),
     emphasis: isMarkActive(state, emphasisSchema.type(ctx)),
@@ -166,10 +174,13 @@ function openAddress(
 ): void {
   const policy = linkPolicy(href);
   if (policy.kind === 'unsafe') return;
-  if (open !== null) followLink(policy, place, open);
-  else if (policy.kind === 'new-tab')
+  if (open !== null) {
+    followLink(policy, place, open);
+  } else if (policy.kind === 'new-tab') {
     window.open(policy.href, '_blank', 'noopener,noreferrer');
-  else window.location.assign(policy.href);
+  } else {
+    window.location.assign(policy.href);
+  }
 }
 
 /** The link around or right at a place of the document. */
@@ -211,6 +222,7 @@ export function createTextMenus(hint: string) {
           apply: (tr, menu) => {
             const opened: TextMenusState['menu'] | undefined =
               tr.getMeta(openMenu);
+
             return opened === undefined ? follow(menu, tr) : opened;
           },
         },
@@ -225,13 +237,15 @@ export function createTextMenus(hint: string) {
               menu !== shown.menu ||
               selected !== shown.selected ||
               formats !== shown.formats
-            )
+            ) {
               store.setState({ menu, selected, formats });
+            }
           },
         }),
         props: {
           handleTextInput: (view, from, _to, text, insertion) => {
             if (text !== '/' || !opensMenu(ctx, view.state, from)) return false;
+
             view.dispatch(
               insertion().setMeta(openMenu, {
                 kind: 'insert',
@@ -241,6 +255,7 @@ export function createTextMenus(hint: string) {
                 query: '',
               } satisfies InsertMenu),
             );
+
             return true;
           },
           // The card of a link opened from the text goes first; its block is chosen by the next Esc.
@@ -248,32 +263,37 @@ export function createTextMenus(hint: string) {
             if (
               event.key !== 'Escape' ||
               openMenu.getState(view.state)?.kind !== 'link'
-            )
+            ) {
               return false;
+            }
+
             event.stopPropagation();
             show(view, null);
             return true;
           },
           handleDOMEvents: {
             blur: (view) => {
-              if (openMenu.getState(view.state)?.kind === 'insert')
+              if (openMenu.getState(view.state)?.kind === 'insert') {
                 show(view, null);
+              }
             },
             click: (view, event) => {
               const place =
                 event.target instanceof Element
                   ? event.target.closest('a, [data-unsafe-href]')
                   : null;
+
               // A link inside a drawn chart or formula works as in the reading view.
-              if (place === null || place.closest('[data-drawn]') !== null)
-                return;
+              if (place?.closest('[data-drawn]') !== null) return;
+
               const link = linkAt(ctx, view.state, view.posAtDOM(place, 0));
               if (link === null) return;
               if (event.ctrlKey || event.metaKey || !view.editable) {
                 event.preventDefault();
                 openAddress(link.href ?? '', place, linkOpener);
-              } else if (document.getSelection()?.isCollapsed !== false)
+              } else if (document.getSelection()?.isCollapsed !== false) {
                 show(view, { ...link, takesFocus: false });
+              }
             },
           },
           decorations: ({ doc, selection: { empty, $from } }) =>
@@ -295,11 +315,14 @@ export function createTextMenus(hint: string) {
   const actions = (ctx: Ctx): TextMenus => {
     const view = ctx.get(editorViewCtx);
     const link = linkSchema.type(ctx);
+
     const openCard = (): LinkCard => {
       const menu = openMenu.getState(view.state);
       if (menu?.kind !== 'link') throw new Error('no link card is open');
+
       return menu;
     };
+
     return {
       state: store,
       close: () => show(view, null),
@@ -307,6 +330,7 @@ export function createTextMenus(hint: string) {
         view.focus();
         const tr = emptyParagraphAt(ctx, view.state.tr, pos);
         const { from } = tr.selection;
+
         view.dispatch(
           tr
             .setMeta(openMenu, {
@@ -323,6 +347,7 @@ export function createTextMenus(hint: string) {
         const menu = openMenu.getState(view.state);
         const { tr } = view.state;
         if (menu?.kind === 'insert') tr.delete(menu.from, menu.to);
+
         view.dispatch(insertBlock(ctx, tr, kind).setMeta(openMenu, null));
         view.focus();
       },
@@ -331,10 +356,13 @@ export function createTextMenus(hint: string) {
         const { doc, selection } = view.state;
         const { from, to, empty } = selection;
         let first: number | null = empty ? from : null;
+
         doc.nodesBetween(from, to, (node, pos) => {
           if (first === null && link.isInSet(node.marks)) first = pos;
         });
+
         const found = first === null ? null : linkAt(ctx, view.state, first);
+
         show(view, {
           ...(found ?? { kind: 'link', from, to, href: null }),
           takesFocus: true,
@@ -342,11 +370,13 @@ export function createTextMenus(hint: string) {
       },
       setLink: (href) => {
         const { from, to } = openCard();
+
         view.dispatch(
           view.state.tr
             .removeMark(from, to, link)
             .addMark(from, to, link.create({ href })),
         );
+
         view.focus();
       },
       removeLink: () => {

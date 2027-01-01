@@ -1,29 +1,14 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { useSavedShown } from '../../documents/use-saved-shown';
-import { CAPTION } from '../../documents/form-parts';
-import {
-  useEffect,
-  useId,
-  useRef,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
-import type { RecordFormStatus } from './use-record-form';
 
-/** A control that stays in the Tab order while unavailable (`aria-disabled`, record-editor.md, States). */
-const unavailable = (
-  event: MouseEvent<HTMLButtonElement>,
-  off: boolean,
-): boolean => {
-  if (off) event.preventDefault();
-  return off;
-};
+import { useSavedShown } from '../../documents';
+import { Button, CAPTION } from '../../elements';
+import { cn, unavailable } from '../../lib';
+
+import type { RecordFormStatus } from './use-record-form';
 
 export type SavePanelProps = {
   /** The editor's form: the panel stands in the page container's footer, outside the form's box. */
@@ -39,16 +24,16 @@ export type SavePanelProps = {
    */
   nextStep: { label: string; run: () => void } | null;
   onDiscard: () => void;
-  /** A new system record (deep-agents DA-14): "Cancel" in place of "Discard changes" leaves the page. */
+  /** A new system record: "Cancel" in place of "Discard changes" leaves the page. */
   onCancel?: () => void;
   /** The button that takes the focus after a save. */
   nextStepRef: Ref<HTMLButtonElement>;
 };
 
 /**
- * Part 10 of record-editor.md: the bottom panel of the page container. The state on the left (a dot only
- * below 768 px), "Discard changes" and "Save" (a submit of the form) on the right; after a save,
- * the next step takes their place. The panel keeps its height when its state changes.
+ * The bottom panel of the page container. The state on the left (a dot only below 768 px), "Discard changes" and "Save"
+ * (a submit of the form) on the right; after a save, the next step takes their place. The panel keeps its height when
+ * its state changes.
  */
 export function SavePanel({
   form,
@@ -183,7 +168,7 @@ export function SavePanel({
 }
 
 export type ConflictBlockProps = {
-  /** MC-10 with the fields the saved version changed, or without them when it could not be read. */
+  /** The version conflict, with the fields the saved version changed, or without them when it could not be read. */
   text: ReactNode;
   /** `false` — the saved version was not read, so there is nothing to take. */
   canTakeSaved: boolean;
@@ -193,7 +178,7 @@ export type ConflictBlockProps = {
   onTakeSaved: () => void;
 };
 
-/** Part 9 of record-editor.md: above the panel; takes the focus when it appears; the typed values stay. */
+/** The banner above the panel; takes the focus when it appears; the typed values stay. */
 export function ConflictBlock({
   text,
   canTakeSaved,
@@ -203,9 +188,11 @@ export function ConflictBlock({
 }: ConflictBlockProps) {
   const t = useTranslations('library.editor.panel');
   const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     ref.current?.focus();
   }, []);
+
   return (
     <div
       ref={ref}

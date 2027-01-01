@@ -3,7 +3,7 @@
   "close": "Закрыть",
   "notifications": "Уведомления",
   "sidebar": "Боковая панель",
-  "chatHistory": "История бесед",
+  "chatHistory": "История чатов",
   "resizeSidebar": "Изменить ширину боковой панели",
   "closeMenu": "Закрыть меню",
   "showPassword": "Показать пароль",
@@ -22,22 +22,22 @@
     "loadFailed": "Не удалось загрузить",
     "retry": "Повторить"
   },
-  "agentField": {
-    "label": "Агент",
-    "chatAgent": "Агент чата"
-  },
   "builtinNames": {
     "chat": "Главный чат",
+    "assistant": "Ассистент",
     "deep_agent": "Глубокий агент",
     "trainer": "Тренер",
     "judge": "Судья",
     "super_admin": "Супер-администратор",
-    "everyone": "Все пользователи"
+    "everyone": "Все пользователи",
+    "project_folder": "Папка проекта",
+    "codex": "Codex",
+    "claude_code": "Claude Code"
   },
-  "trainerRuns": {
-    "pairJudge": "Судья пары {pair}, попытка {attempt}",
-    "test": "Тест {test}",
-    "testJudge": "Судья теста {test}"
+  "builtinDescriptions": {
+    "project_folder": "Работает с файлами и программами папки проекта на вашем компьютере: ищет, читает и записывает файлы, запускает программы, добавляет файлы в чат и показывает изменения без коммита.",
+    "codex": "Работает на вашем компьютере под вашим входом в Codex: читает и меняет файлы выбранной папки и выполняет в ней команды.",
+    "claude_code": "Работает на вашем компьютере под вашим входом в Claude Code: читает и меняет файлы выбранной папки и выполняет в ней команды."
   },
   "versionHistory": {
     "current": "Текущая"
@@ -70,5 +70,10 @@
     "loadFailed": "Не удалось загрузить модели",
     "retry": "Повторить",
     "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
+  },
+  "trainerRuns": {
+    "check": "Проверка {check}",
+    "run": "Версия {version} на задаче {task}",
+    "judge": "Оценка задачи {task}"
   }
 }

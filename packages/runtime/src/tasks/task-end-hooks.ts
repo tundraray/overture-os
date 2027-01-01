@@ -1,13 +1,16 @@
-import type { TaskEndStatusSchema } from '@overture-os/contracts';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+
+import type { TaskEndStatusSchema } from '@overture-os/contracts';
+
 import type { StepMessage } from '../steps/step-contract';
+
 import type { TaskFailure } from './guarded-transition';
 
 /** How a task ended: `completed`, `failed` or `stopped`. */
 export type TaskEndStatus = z.infer<typeof TaskEndStatusSchema>;
 
-/** The end of a task as a hook receives it (design-runtime.md). */
+/** The end of a task as a hook receives it. */
 export interface TaskEndHookInput {
   readonly taskId: string;
   readonly rootId: string;
@@ -42,7 +45,7 @@ export interface NamedTaskEndHook {
 }
 
 /**
- * The hooks of the end of a task (KD-5): an upper layer registers them in `onModuleInit`; `endTask`
+ * The hooks of the end of a task: an upper layer registers them in `onModuleInit`; `TaskEnder.end`
  * calls every one on each end — `completed`, `failed`, `stopped` — after the status and the stop of
  * the descendants and before the parent's `child_finished`.
  */
@@ -55,6 +58,7 @@ export class TaskEndHooks {
     if (this.hooks.some((registered) => registered.name === name)) {
       throw new Error(`Task end hook "${name}" is already registered`);
     }
+
     this.hooks.push({ name, hook });
   }
 

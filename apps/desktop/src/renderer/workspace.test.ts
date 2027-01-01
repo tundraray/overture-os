@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { threadPath } from '@overture-os/client';
+
+import { threadPath } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
-import { sendFromSeat } from '@overture-os/ui';
-import { activeAddress } from './window-tabs';
+import { sendFromSeat } from '@overture-os/ui/testing';
+
 import { enterStorage, saveAddress } from './window-storage';
+import { activeAddress } from './window-tabs';
 import { closeWorkspace, openWorkspace, type Workspace } from './workspace';
 
 const ANNA = currentUser({ id: '00000000-0000-4000-8000-000000000001' });
@@ -89,11 +91,14 @@ it.each([
 ])('$name', async ({ sent, answer, expired, next, address, draft }) => {
   let reply = () => {};
   const answered = new Promise<void>((resolve) => (reply = resolve));
+
   vi.stubGlobal('fetch', async (path: string) => {
     if (!path.endsWith('/messages')) return refused();
+
     await answered;
     return answer();
   });
+
   const workspace = workspaceOf(ANNA);
   workspace.tabs.open(threadPath('other'));
   workspace.tabs.open(PLAN);
@@ -117,8 +122,11 @@ it('another employee finds nothing but drafts in the storage', () => {
   const draft = `aos_composer:${ANNA.id}:plan`;
   localStorage.setItem(draft, '{}');
   const tabs = `aos_panel_tabs:${ANNA.id}:plan`;
-  for (const key of ['theme', 'aos_sidebar_width', tabs])
+
+  for (const key of ['theme', 'aos_sidebar_width', tabs]) {
     localStorage.setItem(key, 'mine');
+  }
+
   saveAddress(PLAN);
 
   expect(enterStorage(BORIS.id)).toBeUndefined();

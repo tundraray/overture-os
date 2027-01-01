@@ -1,5 +1,6 @@
 import type { ArgumentMetadata, PipeTransform } from '@nestjs/common';
-import type { ZodType, z } from 'zod';
+import type { z, ZodType } from 'zod';
+
 import { apiError } from './api-error';
 
 /**
@@ -14,6 +15,7 @@ export function parseOrValidationFailed<T extends ZodType>(
   if (result.success) {
     return result.data;
   }
+
   throw apiError(
     400,
     'VALIDATION_FAILED',

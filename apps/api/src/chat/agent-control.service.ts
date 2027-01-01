@@ -1,22 +1,26 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
   agentTask,
   asAgent,
+  ControlOperations,
+  ConversationFiles,
+  ConversationOperations,
   McpApps,
-  type McpAppAnswer,
-  type McpAppScope,
   mcpToolName,
   ShownMessages,
-  ViewOperations,
-  ConversationOperations,
-  ControlOperations,
   StartOperations,
+  ViewOperations,
   type AgentView as AgentsAgentView,
+  type McpAppAnswer,
+  type McpAppScope,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   HISTORY_PAGE_SIZE,
+  type ActionUnavailableError,
   type AgentPageView,
+  type AgentTasksView,
   type AnswersInvalidError,
   type AwaitingCount,
   type DecisionRequest,
@@ -32,41 +36,43 @@ import {
   type RestartResponse,
   type SendMessageRequest,
   type SendMessageResponse,
-  type AgentTasksView,
   type SpendResponse,
   type StopResponse,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
   Db,
+  DelayedMessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
+  TrainingsRepository,
 } from '@overture-os/db';
 import {
   Inbox,
   monthOf,
   QUESTION_TASK_TYPE,
   RuntimeError,
-  type Task,
   TaskControl,
   TokenLedger,
+  type Task,
 } from '@overture-os/runtime';
-import { mcpAnswer, mcpAppToolResult } from '../agents/mcp.errors';
-import { apiError, httpError, httpErrorWith } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
+
+import { mcpAnswer, mcpAppToolResult } from '../agents';
+import { apiError, httpError, httpErrorWith, isUuid } from '../common';
+import { TrainingService } from '../training';
+
+import { CliAccessService } from './cli';
+import { toDelayedMessage } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
+  shownPending,
   toAgentTree,
   toAgentView,
   toConfirmation,
   toHistoryEntry,
-  toDeepAgentRunView,
-  shownPending,
   toPending,
-  testRunSummaryOf,
   toWindowFields,
 } from './threads/conversation-view';
-import { TrainingService } from '../training/training.service';
 
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
 
@@ -95,9 +101,15 @@ export class AgentControlService {
     private readonly conversations: ConversationsRepository,
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
-    /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
+    /** The training of an agent for its page and its closing reason. */
     private readonly training: TrainingService,
-    /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
+    private readonly trainings: TrainingsRepository,
+    private readonly cliAccess: CliAccessService,
+    @Inject(ConversationFiles)
+    private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
+    @Inject(DelayedMessagesRepository)
+    private readonly delayedRows: DelayedMessagesRepository,
+    /** The bridge of MCP App widgets. */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
     private readonly taskControl: Pick<TaskControl, 'get'>,
@@ -106,33 +118,45 @@ export class AgentControlService {
     this.logger = logger.child({ service: 'chat.agent-control' });
   }
 
-  /** NV-01: open decision requests across all the owner's conversations. */
+  /** open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
     const roots = await this.conversations.roots(ownerId);
+
     const open = await this.taskRows.listWaitingOfType(
       ownerId,
       QUESTION_TASK_TYPE,
       roots.map(({ rootId }) => rootId),
     );
+
     return { count: open.length };
   }
 
-  /** `AgentPageView`: the agent with its conversation, a window of its history (live-feed KD-5), its queue, own requests, subtree and background scripts. */
+  /** `AgentPageView`: the agent with its conversation, a window of its history, its queue, own requests, subtree and background scripts. */
   async history(
     requestedAgentId: string,
     ownerId: string,
     query: HistoryQuery,
+    installationId: string | null,
   ): Promise<AgentPageView> {
     const task = await this.seenAgentTask(requestedAgentId, ownerId);
     if (task.parentId === null) throw agentNotFound();
+
     const agentId = task.taskId;
+
     const [
       { agents: views, confirmations, scripts },
       window,
       messages,
       training,
+      conversation,
+      delayed,
     ] = await Promise.all([
-      this.views.historyTree(agentId, task.rootId, ownerId),
+      this.views.historyTree({
+        agentId,
+        rootId: task.rootId,
+        ownerId,
+        installationId,
+      }),
       this.views.window({
         agentId,
         ownerId,
@@ -141,22 +165,26 @@ export class AgentControlService {
       }),
       this.inbox.listPending(agentId, ownerId),
       this.training.ofAgent(agentId, ownerId),
+      this.conversations.find(agentId),
+      this.delayedRows.listOfConversation(agentId, ownerId),
     ]);
+
     const view = views.find((candidate) => candidate.agentId === agentId);
-    if (view === undefined) throw agentNotFound();
+    if (view === undefined || conversation === undefined) throw agentNotFound();
+
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
       (candidate) => candidate.agentId === view.parentId,
     );
+
     const parentDescription =
-      parent === undefined || parent.parentId === null
-        ? undefined
-        : parent.description;
+      parent?.parentId == null ? undefined : parent.description;
+
     return {
       agent: {
         ...toAgentView(view),
         threadId: task.rootId,
-        ...(parentDescription === undefined ? {} : { parentDescription }),
+        parentDescription,
       },
       ...toWindowFields(window, query),
       pending: await shownPending(
@@ -171,24 +199,17 @@ export class AgentControlService {
       scripts,
       training: await this.training.conversationTraining(training, {
         agentId,
-        run:
-          training?.id === agentId && training.description !== null
-            ? await testRunSummaryOf(
-                this.views,
-                this.training,
-                training,
-                ownerId,
-              )
-            : null,
         closedReason:
           training === undefined
             ? null
             : await this.training.closedReason(training),
       }),
+      cli: await this.cliAccess.view(conversation, installationId),
+      delayed: delayed.map(toDelayedMessage),
     };
   }
 
-  /** AV-05: the fork parent's entries through `throughSeq`; empty for an agent that is not a fork. */
+  /** the fork parent's entries through `throughSeq`; empty for an agent that is not a fork. */
   async inherited(
     agentId: string,
     ownerId: string,
@@ -196,33 +217,38 @@ export class AgentControlService {
   ): Promise<InheritedHistory> {
     const { forkedFrom } = await this.agent(agentId, ownerId);
     if (forkedFrom === null) return { entries: [], nextAfterSeq: null };
-    const page = await this.views.history({
+
+    const { entries: page } = await this.views.window({
       agentId: forkedFrom.agentId,
       ownerId,
       afterSeq,
       limit: HISTORY_PAGE_SIZE,
     });
+
     const entries: HistoryEntry[] = page
       .filter((entry) => entry.seq <= forkedFrom.throughSeq)
       .map(toHistoryEntry);
+
     const last = page.at(-1);
+
     // A full page that ends before the fork point has more to read; anything else is read through.
     const more =
       nextAfterSeqOf(page) !== null &&
       last !== undefined &&
       last.seq < forkedFrom.throughSeq;
+
     return { entries, nextAfterSeq: more ? last.seq : null };
   }
 
   /** A deep agent's run (`DeepAgentRunView`); any other agent is `RUN_NOT_FOUND` (from `agents`). */
   async run(agentId: string, ownerId: string): Promise<DeepAgentRunView> {
     await this.agent(agentId, ownerId);
-    return toDeepAgentRunView(await this.views.run(agentId, ownerId));
+    return this.views.run(agentId, ownerId);
   }
 
   /**
    * The task list of any of the owner's sessions, the conversation's root included, in number order; a
-   * session without one has an empty list (deep-agents KD-5), and the subagents of its `task` calls (design-task.md).
+   * session without one has an empty list, and the subagents of its `task` calls.
    * A malformed, missing or foreign id is `AGENT_NOT_FOUND`.
    */
   async tasks(agentId: string, ownerId: string): Promise<AgentTasksView> {
@@ -232,29 +258,67 @@ export class AgentControlService {
 
   /**
    * A message to the agent; to a finished agent it continues with its history. One transaction takes the send key
-   * first (runtime-fixes design-send.md, KD-1, KD-2), then checks the agent and queues the message; a key this
+   * first, then checks the agent and queues the message; a key this
    * user has already sent is a repeat: `messageId` null and nothing is queued.
    */
   async send(
     agentId: string,
     ownerId: string,
-    { text, sendKey }: SendMessageRequest,
+    { sendKey, ...message }: SendMessageRequest,
+    installationId: string | null,
   ): Promise<SendMessageResponse> {
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
-      await this.agent(agentId, ownerId);
-      return this.control.send({ agentId, ownerId, text });
+
+      return this.sendWithoutKey(agentId, ownerId, {
+        ...message,
+        installationId,
+      });
     });
+
     this.logger.info('agent send', {
       sendKey,
       ownerId,
       agentId,
       outcome: sent === undefined ? 'repeat' : 'new',
+      fileIds: message.files ?? [],
     });
+
     return { messageId: sent?.messageId ?? null };
   }
 
-  /** As the conversation's interrupt (FR-16). */
+  /**
+   * A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work, with the
+   * sender's own files and the choice it runs on from its next turn. An agent on a model takes text alone: `files` and
+   * `cli` are 400 `VALIDATION_FAILED`.
+   */
+  async sendWithoutKey(
+    agentId: string,
+    ownerId: string,
+    {
+      text,
+      files: fileIds,
+      cli,
+      installationId,
+    }: Pick<SendMessageRequest, 'text' | 'files' | 'cli'> & {
+      readonly installationId: string | null;
+    },
+  ): Promise<{ readonly messageId: string }> {
+    await this.agent(agentId, ownerId);
+    const withCli = (await this.conversations.find(agentId))?.cli != null;
+    if (!withCli && (fileIds !== undefined || cli !== undefined)) {
+      throw httpError('VALIDATION_FAILED');
+    }
+
+    await this.cliAccess.check(agentId, installationId);
+    const files = await this.files.ownSummaries(ownerId, fileIds ?? []);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
+    if (cli !== undefined) await this.conversations.update(agentId, { cli });
+
+    return this.control.send({ agentId, ownerId, text, files, installationId });
+  }
+
+  /** As the conversation's interrupt. */
   async interrupt(
     agentId: string,
     ownerId: string,
@@ -264,73 +328,79 @@ export class AgentControlService {
   }
 
   /**
-   * An agent, a background script by its id, or a training's root (the trainer): "Stop" of a training conversation
-   * stops it. A script that has already ended answers with an empty list.
+   * An agent, a version check included, a background script by its id, or a training's root (the trainer): "Stop" of
+   * a training conversation stops it. A script that has already ended answers with an empty list.
    */
   async stop(agentId: string, ownerId: string): Promise<StopResponse> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     const task = await asAgent(this.seenTask(agentId, ownerId));
     if (
       task.parentId === null &&
-      (await this.training.ofConversation(agentId)) === undefined
-    )
+      (await this.trainings.find(agentId)) === undefined
+    ) {
       throw agentNotFound();
+    }
+
     return { stopped: await this.control.stop({ agentId, ownerId }) };
   }
 
   /**
-   * A new agent with the same task; `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
+   * A new agent with the same task; one a CLI leads starts on its own computer, whichever client asks, while the CLI can
+   * work there. `NOT_FINISHED`, `PARENT_FINISHED` and `START_REFUSED` (409 with the
    * reason and the model) come from the packages.
    */
   async restart(agentId: string, ownerId: string): Promise<RestartResponse> {
     await this.agent(agentId, ownerId);
+    await this.cliAccess.checkRestart(agentId);
     return this.starts.restart({ agentId, ownerId });
   }
 
   /**
-   * Flow 4: a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
-   * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open
-   * (improvements design-server.md Flow 2). A token goes only on a connection card of a `token` server, and such a
-   * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
+   * a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
+   * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open. A token
+   * goes only on a connection card of a `token` server, and such a
+   * card is approved only with one: 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
-   * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
-   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400.
+   * card's form are 400 `answers_invalid` with the violations by id, and the card stays open; a
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400, as is
+   * «allow until the reply ends» on a card that does not offer it. A card of an action
+   * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
    */
   async decide(
     decisionId: string,
     ownerId: string,
     decision: DecisionRequest,
+    installationId: string | null,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
+
     await this.seenTask(decisionId, ownerId);
+
     const outcome = await mcpAnswer(
       this.control.resolveConfirmation({
         decisionId,
         ownerId,
-        approve: decision.approve,
-        ...(decision.args === undefined ? {} : { args: decision.args }),
-        ...(decision.allowInConversation === true
-          ? { allowInConversation: true }
-          : {}),
-        ...(decision.answers === undefined
-          ? {}
-          : { answers: decision.answers }),
-        ...(decision.token === undefined ? {} : { token: decision.token }),
-        ...(decision.comment === undefined
-          ? {}
-          : { comment: decision.comment }),
+        installationId,
+        ...decision,
       }),
     );
+
     switch (outcome.outcome) {
       case 'not_mcp_card':
       case 'not_question_card':
       case 'comment_refused':
+      case 'session_refused':
         throw httpError('VALIDATION_FAILED');
       case 'answers_invalid':
         throw httpErrorWith('VALIDATION_FAILED', {
           reason: 'answers_invalid',
           violations: outcome.violations,
         } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
+      case 'other_desktop':
+        throw httpErrorWith('ACTION_UNAVAILABLE', {
+          reason: outcome.outcome,
+        } satisfies Pick<ActionUnavailableError, 'reason'>);
       case 'connect_mismatch':
         throw apiError(
           400,
@@ -355,12 +425,14 @@ export class AgentControlService {
   ): Promise<McpAppResponse> {
     await this.seenAgentTask(agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
+
     const scope: McpAppScope = {
       ownerId,
       server: request.params.serverId,
-      source: { kind: 'widget', agentId },
+      source: { kind: 'widget' },
     };
-    if (request.method === 'tools/call')
+
+    if (request.method === 'tools/call') {
       return mcpAppToolResult(
         await this.mcpApps.callTool(scope, {
           tool: request.params.name,
@@ -368,16 +440,17 @@ export class AgentControlService {
         }),
         mcpToolName(scope.server, request.params.name),
       );
+    }
+
     return mcpAppResourceResult(
       await this.mcpApps.readResource(scope, request.params.uri),
     );
   }
 
-  /** The owner's spend in the current UTC month (AC-29.1). */
+  /** The owner's spend in the current UTC month. */
   async spend(ownerId: string): Promise<SpendResponse> {
     const month = monthOf(new Date());
-    const { costUsd } = await this.ledger.monthSpend(ownerId, month);
-    return { month, costUsd };
+    return { month, costUsd: await this.ledger.monthSpend(ownerId, month) };
   }
 
   /**
@@ -386,14 +459,17 @@ export class AgentControlService {
    */
   private async seenTask(taskId: string, ownerId: string): Promise<Task> {
     const task = await this.taskControl.get(taskId, ownerId);
-    if ((await this.conversationOps.root(task.rootId, ownerId)) === undefined)
+    if ((await this.conversationOps.root(task.rootId, ownerId)) === undefined) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${taskId} not found`);
+    }
+
     return task;
   }
 
   /** The task of an agent in a conversation the owner sees, its root included. */
   private seenAgentTask(agentId: string, ownerId: string): Promise<Task> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     return agentTask(
       { get: (id, owner) => this.seenTask(id, owner) },
       agentId,
@@ -407,12 +483,15 @@ export class AgentControlService {
     ownerId: string,
   ): Promise<AgentsAgentView> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     const view = await this.views.get(agentId, ownerId);
     if (
       view.parentId === null ||
       (await this.conversationOps.root(view.rootId, ownerId)) === undefined
-    )
+    ) {
       throw agentNotFound();
+    }
+
     return view;
   }
 }

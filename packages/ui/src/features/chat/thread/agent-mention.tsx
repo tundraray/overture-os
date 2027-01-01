@@ -1,83 +1,118 @@
 'use client';
-import {
-  useState,
-  useMemo,
-  useId,
-  useLayoutEffect,
-  type ComponentProps,
-} from 'react';
+
 import {
   ComposerPrimitive,
-  useAui,
   useAuiState,
-  type TriggerCategory,
   type TriggerAdapter,
+  type TriggerCategory,
   type TriggerItem,
   type TriggerMatcher,
 } from '@assistant-ui/react';
-import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 import {
-  type AgentMention,
-  type ComposerOption,
-  type ComposerGroup,
-  useComposerTriggers,
-  serverMatched,
-  ComposerOptionGroups,
-  ComposerOptionLabel,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from 'react';
+
+import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
+
+import { useCompactCommand } from '../../../elements';
+import { foldForMatch } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import {
   COMPOSER_LIST_CLASS,
   COMPOSER_OPTION_CLASS,
-} from '../../../composer-triggers';
+  ComposerOptionGroups,
+  ComposerOptionLabel,
+  serverMatched,
+  useComposerTriggers,
+  type AgentMention,
+  type ComposerGroup,
+  type ComposerOption,
+} from '../../../shared';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAgentCommands, useChatRecords } from './composer-actions';
-import { useReadErrors } from '../../../read-errors';
 
-export function useAgentMention(target: SeedTarget): AgentMention {
-  const aui = useAui();
+import {
+  seedOfRow,
+  useAgentCommands,
+  useChatRecords,
+} from './composer-actions';
+
+/** `cli` — the message goes to a CLI: `@` is plain text there, and `/` offers only what Overture does itself. */
+export function useAgentMention(
+  target: SeedTarget,
+  cli: boolean,
+): AgentMention {
   const text = useAuiState((s) => s.composer.text);
   const { apiClient, composerSeed, announcer } = useShellServices();
   const feed = useFeed();
+
   const compactable = useFeedSelector(
     (s) => s.view?.kind === 'thread' && s.view.chat.compactable,
     false,
   );
+
+  const { agents, skills } = useChatRecords(target);
+  const compactName = useCompactCommand().name;
+
+  // Any other text after `/` is the program's own command.
+  const cliCommand =
+    compactable &&
+    /^\/\S*$/.test(text) &&
+    foldForMatch(compactName).includes(foldForMatch(text.slice(1)));
+
   const triggers = useComposerTriggers({
-    enabled: true,
+    enabled: !cli || cliCommand,
     text,
     threadId: isNewChatTarget(target) ? undefined : target,
-    ...useChatRecords(),
+    agents,
+    skills: skills ?? [],
     agentCommands: useAgentCommands(target),
+    compactOnly: cli,
     mentionOptions: apiClient.mentionOptions,
-    errors: useReadErrors(),
     compact:
       feed && compactable
         ? () => {
             void feed.compact().catch(() => undefined);
           }
         : undefined,
-    prepend: (prefix) =>
-      aui.composer.setText(prefix + aui.composer.getState().text),
-    chooseRecord: (record) => composerSeed.put(target, { record }),
+    chooseRecord: (row) => composerSeed.put(target, seedOfRow(row, target)),
     addPill: (pill) => {
       composerSeed.addPills(target, [pill]);
+
       announcer
         .getState()
         .announce('announce.mentionAdded', { name: pill.title });
     },
   });
+
   return {
     fieldProps: triggers.fieldProps,
     onKeyDown: (event) => {
-      if (triggers.active && event.key === 'Escape') triggers.dismiss();
+      if (triggers.active === null) return;
+      if (event.key === 'Escape') triggers.dismiss();
+      if (
+        (event.key === 'Enter' || event.key === 'Tab') &&
+        activeOption(event.currentTarget)?.ariaDisabled === 'true'
+      ) {
+        event.preventDefault();
+      }
     },
     lists: (
       <>
-        <TriggerList {...triggers.slash} />
-        <TriggerList {...triggers.atSign} />
+        {(!cli || cliCommand) && <TriggerList {...triggers.slash} />}
+        {!cli && <TriggerList {...triggers.atSign} />}
       </>
     ),
   };
 }
+
+/** The row the open list marks active for its field. */
+const activeOption = (field: HTMLElement): HTMLElement | null =>
+  document.getElementById(field.getAttribute('aria-activedescendant') ?? '');
+
 const NO_CATEGORIES: readonly TriggerCategory[] = [];
 const NO_ITEMS: readonly TriggerItem[] = [];
 
@@ -85,7 +120,7 @@ const NO_ITEMS: readonly TriggerItem[] = [];
 const itemId = (row: ComposerOption): string => `${row.group}:${row.key}`;
 
 /**
- * mention.md, «Список над полем»: the groups are flat, so the list is the adapter's search alone — no category to step
+ * The groups are flat, so the list is the adapter's search alone — no category to step
  * into. A group the server matched stays as it is; the others narrow by name.
  */
 function listAdapter(items: readonly TriggerItem[]): TriggerAdapter {
@@ -93,11 +128,10 @@ function listAdapter(items: readonly TriggerItem[]): TriggerAdapter {
     categories: () => NO_CATEGORIES,
     categoryItems: () => NO_ITEMS,
     search: (query) => {
-      const wanted = query.toLocaleLowerCase();
+      const wanted = foldForMatch(query);
       return items.filter(
         (item) =>
-          serverMatched(item.type) ||
-          item.label.toLocaleLowerCase().includes(wanted),
+          serverMatched(item.type) || foldForMatch(item.label).includes(wanted),
       );
     },
   };
@@ -128,14 +162,16 @@ function useStableItems(
     label: row.name,
     description: row.hint,
   }));
+
   const [stable, setStable] = useState<readonly TriggerItem[]>(items);
   if (sameItems(stable, items)) return stable;
+
   setStable(items);
   return items;
 }
 
 /**
- * One list over the field — the `@` or the `/` one (mention.md, «Список над полем»): its rows in `groups`, the line of
+ * One list over the field — the `@` or the `/` one: its rows in `groups`, the line of
  * `lineOf` — searching, the error or nothing found — under the first group.
  */
 function TriggerList({
@@ -208,6 +244,10 @@ function Option({
       render={<OptionButton />}
       aria-label={row.label}
       aria-describedby={row.label === undefined ? undefined : hintId}
+      aria-disabled={row.disabled === true ? true : undefined}
+      onClick={(event) => {
+        if (row.disabled === true) event.preventDefault();
+      }}
       // The field keeps focus: a press must not blur it before the choice.
       onMouseDown={(event) => event.preventDefault()}
       className={COMPOSER_OPTION_CLASS}
@@ -220,9 +260,12 @@ function Option({
 /** The option's button: ↑ ↓ past the visible rows keep the active one, which the library marks selected, in view. */
 function OptionButton(props: ComponentProps<'button'>) {
   const { id, 'aria-selected': selected } = props;
+
   useLayoutEffect(() => {
     if (selected !== true || id === undefined) return;
+
     document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
   }, [id, selected]);
+
   return <button {...props} />;
 }

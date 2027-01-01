@@ -1,5 +1,6 @@
 import type { GateTool } from '@overture-os/agents';
 import { toolCoverage, type ToolCoverage } from '@overture-os/contracts';
+
 import type { GrantRow, GrantRowTarget } from './grant-rows';
 import {
   NO_LEVEL,
@@ -21,7 +22,7 @@ export type ModelAccess =
     };
 
 export interface EffectiveAccess {
-  /** The coverage rule's answer for a tool the gate is asked about (access-levels KD-3, KD-4). */
+  /** The coverage rule's answer for a tool the gate is asked about. */
   tool(tool: GateTool, superAdmin: boolean): ToolCoverage;
   model(model: string): ModelAccess;
   allowedModels(): string[];
@@ -30,15 +31,16 @@ export interface EffectiveAccess {
 type Match = (target: GrantRowTarget) => boolean;
 
 /**
- * The user's rights now. Tools (access-levels KD-1, KD-3): the MCP rows of each role and the personal ones
+ * The user's rights now. Tools: the MCP rows of each role and the personal ones
  * become levels by server, and the coverage rule answers for the tool. The gate is asked only of a tool the
- * admin left on: a switched-off one is refused before it (`checkCall`, the tool set). Models (design-access
- * KD-2): a model deny wins over any allow; quotas of all allows of a model add up, one allow without a quota
+ * admin left on: a switched-off one is refused before it (`checkCall`, the tool set). Models: a model deny wins over
+ * any allow; quotas of all allows of a model add up, one allow without a quota
  * lifts the limit.
  */
 export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
   const allows = rows.filter((row) => row.effect === 'allow');
   const denies = rows.filter((row) => row.effect === 'deny');
+
   const allowed = (match: Match) =>
     allows.some((row) => match(row.target)) &&
     !denies.some((row) => match(row.target));
@@ -46,15 +48,18 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
   const personal = serverLevels(
     rows.filter((row) => row.holder.kind === 'user'),
   );
+
   const roleIds = new Set(
     rows.flatMap((row) => (row.holder.kind === 'role' ? [row.holder.id] : [])),
   );
+
   const roles = [...roleIds].map((id) => ({
     id,
     levels: serverLevels(
       rows.filter((row) => row.holder.kind === 'role' && row.holder.id === id),
     ),
   }));
+
   const levelOn = (levels: ReadonlyMap<string, ServerLevel>, server: string) =>
     levels.get(server) ?? NO_LEVEL;
 
@@ -65,9 +70,11 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
 
   function model(id: string): ModelAccess {
     if (!allowed(modelMatch(id))) return { allowed: false };
+
     const parts = allows
       .filter((row) => modelMatch(id)(row.target))
       .map((row) => ({ grantId: row.id, quotaUsd: row.quotaUsd }));
+
     return {
       allowed: true,
       quotaUsd: sumQuotas(parts.map((part) => part.quotaUsd)),
@@ -90,6 +97,7 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
       const ids = allows.flatMap((row) =>
         row.target.kind === 'model' ? [row.target.model] : [],
       );
+
       return [...new Set(ids)].filter((id) => allowed(modelMatch(id)));
     },
   };
@@ -97,7 +105,7 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
 
 /**
  * The catalogue models the rights allow, in catalogue order (by name, then id — `listModels`), quota
- * aside: an exhausted quota is temporary (KD-4). A model allowed but missing from the catalogue is left out.
+ * aside: an exhausted quota is temporary. A model allowed but missing from the catalogue is left out.
  */
 export function allowedCatalogue<Model extends { readonly id: string }>(
   access: EffectiveAccess,
@@ -110,9 +118,11 @@ export function allowedCatalogue<Model extends { readonly id: string }>(
 /** Quotas are in cents, so the sum is rounded to the cent against float drift. */
 function sumQuotas(quotas: readonly (number | null)[]): number | null {
   if (quotas.some((quota) => quota === null)) return null;
+
   const cents = quotas.reduce<number>(
     (sum, quota) => sum + Math.round((quota ?? 0) * 100),
     0,
   );
+
   return cents / 100;
 }

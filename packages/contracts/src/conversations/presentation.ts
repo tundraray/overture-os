@@ -6,28 +6,27 @@ const MAX_BLOCKS = 12;
 const MAX_SECTIONS = 4;
 const MAX_BYTES = 64 * 1024;
 /** The status of a metric (`present` and the app's `Metrics`). */
-export const PresentStatusSchema = z.enum([
-  'neutral',
-  'success',
-  'warning',
-  'error',
-]);
+const PresentStatusSchema = z.enum(['neutral', 'success', 'warning', 'error']);
+
 /** The status of a step or a phase (`present` and the app's `StatusList` and `Timeline`). */
-export const PresentStepStatusSchema = z.enum([
+const PresentStepStatusSchema = z.enum([
   'pending',
   'running',
   'success',
   'warning',
   'error',
 ]);
+
 /** The kind of a chart (`present` and the app's `Chart`). */
-export const PresentChartVariantSchema = z
+const PresentChartVariantSchema = z
   .enum(['bar', 'line', 'area', 'pie', 'scatter'])
   .describe(
     'pie: one series of shares; scatter: the first series is X, the others Y',
   );
+
 const DIAGRAM_TYPES =
   /^(?:(?:flowchart|graph)\s|(?:sequenceDiagram|gantt|stateDiagram(?:-v2)?|classDiagram|erDiagram|timeline)\b)/;
+
 /**
  * Whether a Mermaid source is a plain diagram of a supported type: no HTML, links, click handlers, styles, init
  * directives or front matter. Arrows (`-->>`, `==>`, `<|--`) are syntax; only the start of an HTML tag is refused.
@@ -40,6 +39,7 @@ export function isPlainMermaidDiagram(source: string): boolean {
     )
   );
 }
+
 /**
  * What bounds the props of a block: `present` caps every text and list of a report and refuses unknown fields; an
  * app's component takes the same props without limits.
@@ -47,7 +47,7 @@ export function isPlainMermaidDiagram(source: string): boolean {
 export interface BlockBounds {
   readonly object: <S extends z.core.$ZodLooseShape>(
     shape: S,
-  ) => z.ZodObject<S, z.core.$strip>;
+  ) => z.ZodObject<S>;
   readonly text: (min: number, max: number) => z.ZodString;
   readonly list: <T extends z.ZodType>(
     item: T,
@@ -180,29 +180,39 @@ export const PresentArgsSchema = z
   .superRefine((report, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
+
     const sameLength = (
       lists: readonly { values: readonly unknown[] }[],
       length: number,
       path: (string | number)[],
       key: 'points' | 'matrix',
       message: string,
-    ) =>
-      lists.forEach((list, i) => {
-        if (list.values.length !== length)
+    ) => {
+      for (const [i, list] of lists.entries()) {
+        if (list.values.length !== length) {
           issue([...path, key, i, 'values'], message);
-      });
-    report.blocks.forEach((item, i) => {
-      const path = ['blocks', i];
+        }
+      }
+    };
+
+    const checkBlock = (
+      item: (typeof report.blocks)[number],
+      path: (string | number)[],
+    ): void => {
       switch (item.kind) {
         case 'progress':
-          if (item.completed > item.total)
+          if (item.completed > item.total) {
             issue([...path, 'completed'], 'Completed must not exceed total');
+          }
+
           break;
         case 'table':
-          item.rows.forEach((row, j) => {
-            if (row.length !== item.columns.length)
+          for (const [j, row] of item.rows.entries()) {
+            if (row.length !== item.columns.length) {
               issue([...path, 'rows', j], 'One cell per column is required');
-          });
+            }
+          }
+
           break;
         case 'chart':
           sameLength(
@@ -212,20 +222,25 @@ export const PresentArgsSchema = z
             'points',
             'One value per series is required',
           );
-          if (item.variant === 'pie' && item.series.length !== 1)
+
+          if (item.variant === 'pie' && item.series.length !== 1) {
             issue([...path, 'series'], 'A pie chart has exactly one series');
+          }
           if (
             item.variant === 'pie' &&
             item.points.some(({ values }) =>
               values.some((v) => v !== null && v < 0),
             )
-          )
+          ) {
             issue([...path, 'points'], 'Pie shares must not be negative');
-          if (item.variant === 'scatter' && item.series.length < 2)
+          }
+          if (item.variant === 'scatter' && item.series.length < 2) {
             issue(
               [...path, 'series'],
               'A scatter chart needs the X series and at least one Y series',
             );
+          }
+
           break;
         case 'heatmap':
           sameLength(
@@ -235,25 +250,37 @@ export const PresentArgsSchema = z
             'matrix',
             'One value per column is required',
           );
+
           break;
         case 'diagram':
-          if (!isPlainMermaidDiagram(item.source))
+          if (!isPlainMermaidDiagram(item.source)) {
             issue(
               [...path, 'source'],
               'Use a plain Mermaid diagram of a supported type without HTML, links, styles or directives',
             );
+          }
+
           break;
       }
-    });
+    };
+
+    for (const [i, item] of report.blocks.entries()) {
+      checkBlock(item, ['blocks', i]);
+    }
+
     const sections = report.blocks.filter(
       (item) => item.kind === 'section',
     ).length;
-    if (sections > MAX_SECTIONS)
+
+    if (sections > MAX_SECTIONS) {
       issue(['blocks'], `At most ${MAX_SECTIONS} sections are allowed`);
-    if (report.blocks.length - sections > MAX_BLOCKS)
+    }
+    if (report.blocks.length - sections > MAX_BLOCKS) {
       issue(['blocks'], `At most ${MAX_BLOCKS} content blocks are allowed`);
-    if (new TextEncoder().encode(JSON.stringify(report)).length > MAX_BYTES)
+    }
+    if (new TextEncoder().encode(JSON.stringify(report)).length > MAX_BYTES) {
       issue(['blocks'], 'Report exceeds 64 KiB');
+    }
   });
 
 export type PresentArgs = z.infer<typeof PresentArgsSchema>;

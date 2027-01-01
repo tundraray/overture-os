@@ -3,36 +3,32 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   describeApiError,
-  THEME_SECTION_ID,
   effectiveTheme,
+  THEME_SECTION_ID,
   userApi,
-  type CurrentUserStore,
 } from '@overture-os/client';
-import { useAppPlatform } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
+
 import {
   ORGANIZATION_CHOICE,
   ThemePicker,
   type ThemeChoice,
-} from '../../theme-picker';
+} from '../../elements';
+import { useAppPlatform } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 /**
- * TP-01 of the theming UXRD, the variant "User" (theme-picker): the checked card is the user's own theme
- * of the store, "Same as organization" while it is empty (UXRD KD-4). A choice applies its theme to the page at once and
- * is saved in the background, each choice by its own request (KD-5); after a 204 the store knows the new own theme.
- * A refusal returns the page and the check to the saved theme and shows MC-6. It is the target of the menu's
- * "Theme: …".
+ * The user's own theme: the checked card is the user's own theme of the store, "Same as organization" while it is
+ * empty. A choice applies its theme to the page at once and is saved in the background, each choice by its own request;
+ * after a 204 the store knows the new own theme. A refusal returns the page and the check to the saved theme and says
+ * so. It is the target of the menu's "Theme: …".
  */
-export function ThemeSection({
-  currentUser,
-}: {
-  currentUser: CurrentUserStore;
-}) {
+export function ThemeSection() {
   const t = useTranslations('account.theme');
   const { applyTheme, logger } = useAppPlatform();
-  const { announcer } = useShellServices();
+  const { announcer, currentUser } = useShellServices();
   const headingId = useId();
   const user = useStore(currentUser, (state) => state.user);
   /** The last choice while its save is in flight. */
@@ -46,17 +42,21 @@ export function ThemeSection({
 
   const choose = async (choice: ThemeChoice): Promise<void> => {
     const own = choice === ORGANIZATION_CHOICE ? null : choice;
+
     const applied = effectiveTheme({
       theme: own,
       organizationTheme: user.organizationTheme,
     });
+
     const order = ++latestChoice.current;
     setPending(choice);
     setFailed(false);
     applyTheme(applied);
+
     announcer
       .getState()
       .announce('account.theme.announced', { theme: t(`names.${applied}`) });
+
     try {
       await userApi.saveTheme(own);
       logger.info('account: theme saved', { theme: own });
@@ -67,8 +67,10 @@ export function ThemeSection({
         theme: own,
         ...describeApiError(cause),
       });
+
       const stored = currentUser.getState().user;
       if (stored !== null) applyTheme(effectiveTheme(stored));
+
       setPending(null);
       setFailed(true);
     }

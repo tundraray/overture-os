@@ -1,53 +1,72 @@
-import {
-  AGENT_TASK_TYPES,
-  AGENTS_ELICITATION_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
-  AgentMessageKindSchema,
-  type AgentVersion,
-  type AgentTasksView,
-  type BackgroundScript,
-  ConfirmationKindSchema,
-  type ConfirmationStatus,
-  type DeepAgentContent,
-  DELEGATION_ANSWER_MAX_CHARS,
-  DELEGATION_ITEM_MAX_CHARS,
-  type DelegationStatus,
-  type DelegationView,
-  FormSchema,
-  scriptNameOf,
-  procedureNameOf,
-  ToolCallStateSchema,
-  TaskStatusSchema,
-  WaitReasonSchema,
-} from '@overture-os/contracts';
-import {
-  MessagesRepository,
-  ConversationTasksRepository,
-  RuntimeInboxRepository,
-} from '@overture-os/db';
-import { type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  type AgentView,
+  AgentMessageKindSchema,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
+  AGENTS_QUESTION_CONFIRMATION,
+  CliPermissionSchema,
+  CliPlanSchema,
+  ConfirmationKindSchema,
+  DELEGATION_ANSWER_MAX_CHARS,
+  DELEGATION_ITEM_MAX_CHARS,
+  FormSchema,
+  procedureNameOf,
+  scriptNameOf,
+  TaskStatusSchema,
+  ToolCallStateSchema,
+  type AgentTasksView,
+  type BackgroundScript,
+  type ConfirmationStatus,
+  type DeepAgentContent,
+  type DelegationStatus,
+  type DelegationView,
+} from '@overture-os/contracts';
+import {
+  ConversationTasksRepository,
+  MessagesRepository,
+  RuntimeInboxRepository,
+} from '@overture-os/db';
+import { TaskControl, type Task } from '@overture-os/runtime';
+
+import { procedureView } from '../agents/deep';
+import type { ToolDisplay } from '../mcp';
+import {
+  agentTasksOf,
+  ConfirmationResolutionSchema,
+  foldCalls,
+  History,
+  isQuestion,
+  launchedAgentIds,
+  openCalls,
   reasoningText,
+  reportOf,
+  Sessions,
+  ShownMessages,
+  stopEvent,
+  stoppedTogether,
   toAgentView,
-} from '../session/agent-view';
-import { reportOf } from '../agent/step/deliver';
-import { RECORD_LIBRARY } from '../agents.tokens';
-import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
-import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
-import { procedureView } from '../deep/procedures/procedure-view';
-import type { RecordLibrary } from '../start/record-library';
-import { History, type PageEntry } from '../session/history';
-import { type Session, Sessions } from '../session/sessions';
-import type { ToolDisplay } from '../tools/tool';
-import { ToolRegistry, type ToolTarget } from '../tools/tool-registry';
+  type AgentView,
+  type HistoryEntry,
+  type PageEntry,
+  type Session,
+} from '../session';
+import { AgentsError, RECORD_LIBRARY } from '../shared';
+import { DeepAgentBriefSchema, type RecordLibrary } from '../start';
+import {
+  backgroundScriptsOf,
+  interruptedResults,
+  ToolRegistry,
+  type ToolTarget,
+} from '../tools';
+
 import type {
   AgentConfirmation,
   AgentHistoryEntry,
   AnswerToolCall,
-  HistoryRequest,
+  DeepAgentRun,
+  HistoryTreeRequest,
   HistoryWindow,
   HistoryWindowRequest,
   ShownResult,
@@ -56,26 +75,14 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  answeredElsewhere,
   ElicitationQuestionSchema,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import {
-  agentTasksOf,
-  ConfirmationResolutionSchema,
-  hasOpenQuestion,
-  isQuestion,
-} from '../session/task-tree';
-import type { HistoryEntry } from '../session/history-entries';
-import { ShownMessages } from '../session/shown-messages';
-import { backgroundScriptsOf } from '../session/script-ending';
-import { stopEvent, stoppedTogether } from '../session/resume';
 
-import { interruptedResults } from '../session/call-records';
+const { queued, running, stopped, completed, failed } = TaskStatusSchema.enum;
 
-const { queued, running, waiting, stopped, completed, failed } =
-  TaskStatusSchema.enum;
-const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
 /**
@@ -90,10 +97,11 @@ function shownResult(entry: StoredResult): ShownResult {
     procedureValue: _procedureValue,
     ...content
   } = entry.content;
+
   return { ...entry, content };
 }
 
-/** The status of a delegation (design-task.md): the runtime task's, in four. */
+/** The status of a delegation: the runtime task's, in four. */
 function delegationStatus(status: Task['status']): DelegationStatus {
   switch (status) {
     case completed:
@@ -118,6 +126,26 @@ function confirmationStatus(status: Task['status']): ConfirmationStatus {
     default:
       return 'open';
   }
+}
+
+function runNotFound(agentId: string, cause?: unknown): AgentsError {
+  return new AgentsError(
+    'RUN_NOT_FOUND',
+    `Deep agent run ${agentId} is not found`,
+    { cause },
+  );
+}
+
+/** A saved script's description and code for its call, which the history never holds; empty for any other call. */
+function scriptDisplay(
+  { tool, server }: ToolTarget,
+  content: DeepAgentContent | null,
+): ToolDisplay {
+  const name = scriptNameOf(tool, server);
+  const script = content?.scripts.find((candidate) => candidate.name === name);
+  return script === undefined
+    ? {}
+    : { toolTitle: script.description, scriptCode: script.code };
 }
 
 /** A delegation row: the subagent's task and its session. */
@@ -159,45 +187,19 @@ export class ViewOperations {
     private readonly inboxRows: Pick<RuntimeInboxRepository, 'withPending'>,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'displays'>,
-    /** The version a run's session names, for the view of a run. */
+    /** The version of an agent, for its calls of scripts and procedures. */
     @Inject(RECORD_LIBRARY)
     private readonly library: Pick<RecordLibrary, 'version'>,
     @Inject(ShownMessages) private readonly shownMessages: ShownMessages,
   ) {}
 
-  /**
-   * The version the agent runs on and the team member it is, read from its session (KD-8), for the view of a
-   * run; `null` when the task is not an agent.
-   */
-  async version(
-    agentId: string,
-    ownerId: string,
-  ): Promise<{ version: AgentVersion; subagent: string | null } | null> {
-    const task = await agentTask(this.tasks, agentId, ownerId);
-    const session = AGENT_TASK_TYPES.includes(task.type)
-      ? await this.sessions.get(agentId)
-      : null;
-    if (session === undefined)
-      throw new Error(`Agent ${agentId} has no session`);
-    return session === null
-      ? null
-      : {
-          version: await this.library.version(session.versionId),
-          subagent: session.origin.subagent,
-        };
-  }
-
   async get(agentId: string, ownerId: string): Promise<AgentView> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    // A task without a session — not an agent's, or a defect (KD-8) — is not shown.
+    // A task without a session — not an agent's, or a defect — is not shown.
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
-    // Only an agent waiting for its children can have an open question, which the tree holds.
-    const tree =
-      task.status === waiting && task.waitReason === children
-        ? await this.tasks.listTree(task.rootId, ownerId)
-        : [];
-    const [view] = await this.views([{ task, session, tree }], ownerId);
+
+    const [view] = await this.views([{ task, session }], ownerId);
     return view;
   }
 
@@ -206,20 +208,23 @@ export class ViewOperations {
   }
 
   /** One owner's tree supplies the agents, all decisions and the selected agent's scripts for a history page. */
-  async historyTree(
-    agentId: string,
-    rootId: string,
-    ownerId: string,
-  ): Promise<{
+  async historyTree({
+    agentId,
+    rootId,
+    ownerId,
+    installationId,
+  }: HistoryTreeRequest): Promise<{
     agents: AgentView[];
     confirmations: AgentConfirmation[];
     scripts: BackgroundScript[];
   }> {
     const tree = await this.tree(rootId, ownerId);
+
     const [agents, confirmations] = await Promise.all([
       this.agentsOf(tree, ownerId),
-      this.confirmationsOf(tree),
+      this.confirmationsOf(tree, installationId),
     ]);
+
     return {
       agents,
       confirmations,
@@ -232,31 +237,23 @@ export class ViewOperations {
     ownerId: string,
   ): Promise<AgentView[]> {
     const agents = agentTasksOf(tree);
+
     const found = await this.sessions.getMany(
       agents.map((task) => task.taskId),
     );
+
     return this.views(
       agents.flatMap((task) => {
         const session = found.get(task.taskId);
-        return session === undefined ? [] : [{ task, session, tree }];
+        return session === undefined ? [] : [{ task, session }];
       }),
       ownerId,
     );
   }
 
-  async history({
-    agentId,
-    ownerId,
-    afterSeq = 0,
-    limit,
-  }: HistoryRequest): Promise<AgentHistoryEntry[]> {
-    const task = await agentTask(this.tasks, agentId, ownerId);
-    return this.pageAfter(task, ownerId, afterSeq, limit);
-  }
-
   /**
-   * A window of the user's history (live-feed KD-5): the last `limit` shown entries, the `limit` before
-   * `beforeSeq`, or the page after `afterSeq` as `history` reads it. One more stored entry is read to tell
+   * A window of the user's history: the last `limit` shown entries, the `limit` before
+   * `beforeSeq`, or the page after `afterSeq`. One more stored entry is read to tell
    * `hasOlder`; the derived stop entries come last, so only a window that reaches the end holds them.
    */
   async window({
@@ -267,20 +264,24 @@ export class ViewOperations {
     limit,
   }: HistoryWindowRequest): Promise<HistoryWindow> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    if (afterSeq !== undefined)
+    if (afterSeq !== undefined) {
       return {
         entries: await this.pageAfter(task, ownerId, afterSeq, limit),
         // Entry 1 is the session's `task`, which is shown: a page after any later entry has older ones.
         hasOlder: afterSeq > 0,
       };
+    }
+
     const stored = await this.entries.pageBefore(
       task.taskId,
       beforeSeq,
       limit + 1,
     );
+
     const derived = (await this.derivedEntries(task, ownerId)).filter(
       (entry) => beforeSeq === undefined || entry.seq < beforeSeq,
     );
+
     const shown = [...(await this.shown(task, ownerId, stored)), ...derived];
     return {
       entries: shown.slice(-limit),
@@ -289,8 +290,8 @@ export class ViewOperations {
   }
 
   /**
-   * The successful results of the named tools of the agent and the user's first message after each, in order
-   * (live-feed KD-6): the selection the record in focus and a test run's summary read instead of the whole history.
+   * The successful results of the named tools of the agent and the user's first message after each, in order: the
+   * selection the record in focus reads instead of the whole history.
    */
   async successfulResults(
     agentId: string,
@@ -320,12 +321,13 @@ export class ViewOperations {
     return page.slice(0, limit);
   }
 
-  /** The entries a stopped agent's history ends with (Flow 7); none for any other agent. */
+  /** The entries a stopped agent's history ends with; none for any other agent. */
   private async derivedEntries(
     task: Task,
     ownerId: string,
   ): Promise<AgentHistoryEntry[]> {
     if (task.status !== stopped) return [];
+
     return stopEntries(
       { history: this.entries, messageRows: this.messageRows },
       { task, parent: await parentOf(this.tasks, task, ownerId) },
@@ -333,7 +335,7 @@ export class ViewOperations {
   }
 
   /**
-   * Stored entries as the user reads them: each answer with its calls, each result without the child's id, each message
+   * Stored entries as the user reads them: each answer and each action of a CLI with its calls, each result without the child's id, each message
    * with what he sees of its references.
    */
   private async shown(
@@ -341,15 +343,24 @@ export class ViewOperations {
     ownerId: string,
     stored: readonly PageEntry[],
   ): Promise<AgentHistoryEntry[]> {
-    const answers = stored.filter((entry) => entry.kind === 'model_answer');
     const calls = await this.callsOf(
       task.taskId,
-      answers,
+      stored,
       task.status === stopped,
     );
+
     const entries = await this.shownMessages.entries(ownerId, stored);
     return entries.map((entry) => {
       if (entry.kind === 'tool_result') return shownResult(entry);
+      if (entry.kind === 'action_call') {
+        const [call] = calls.get(entry.seq) ?? [];
+        if (call === undefined) {
+          throw new Error(`Call ${entry.content.call.callId} has no state`);
+        }
+
+        return { ...entry, content: { call } };
+      }
+
       return entry.kind === 'model_answer'
         ? {
             ...entry,
@@ -359,6 +370,9 @@ export class ViewOperations {
               toolCalls: calls.get(entry.seq) ?? [],
               reasoning: reasoningText(entry.content),
               firstTokenAt: entry.content.firstTokenAt,
+              ...(entry.content.parentCallId === undefined
+                ? {}
+                : { parentCallId: entry.content.parentCallId }),
             },
           }
         : entry;
@@ -367,27 +381,36 @@ export class ViewOperations {
 
   private async confirmationsOf(
     tree: readonly Task[],
+    installationId: string | null,
   ): Promise<AgentConfirmation[]> {
     // A question's input is the confirmation request and its result is the decision.
     const questions = tree.filter(isQuestion);
+
     const requests = questions.map((question) => ({
       question,
       ...QuestionInputSchema.parse(question.input),
     }));
+
     const displays = await this.registry.displays(
       requests.map(({ payload }) => payload),
     );
+
     return requests.map(
       ({ question, kind, payload }, index): AgentConfirmation => {
         const status = confirmationStatus(question.status);
+
         const resolved =
           status === 'resolved'
             ? ConfirmationResolutionSchema.parse(question.result)
             : null;
+
         const card = {
           decisionId: question.taskId,
           agentId: payload.agentId,
           callId: payload.callId,
+          ...(answeredElsewhere(payload, installationId)
+            ? { otherDesktop: true as const }
+            : {}),
           description: payload.description,
           tool: payload.tool,
           server: payload.server,
@@ -403,23 +426,28 @@ export class ViewOperations {
                   ...(resolved.allowInConversation === true
                     ? { allowInConversation: true as const }
                     : {}),
-                  // An answered question card's answers; a skipped one has none (agent-guidance KD-1).
+                  // An answered question card's answers; a skipped one has none.
                   ...(resolved.answers === undefined
                     ? {}
                     : { answers: resolved.answers }),
                   ...(resolved.comment === undefined
                     ? {}
                     : { comment: resolved.comment }),
+                  ...(resolved.forSession === undefined
+                    ? {}
+                    : { forSession: resolved.forSession }),
                 },
           createdAt: question.createdAt,
           resolvedAt: status === 'resolved' ? question.finishedAt : null,
           ...displays[index],
         };
+
         const confirmationKind = ConfirmationKindSchema.parse(kind);
         if (confirmationKind === AGENTS_ELICITATION_CONFIRMATION) {
           const request = ElicitationQuestionSchema.parse(
             question.input,
           ).payload;
+
           return {
             ...card,
             kind: confirmationKind,
@@ -429,29 +457,47 @@ export class ViewOperations {
             serverMessage: request.serverMessage,
           };
         }
-        if (confirmationKind === AGENTS_QUESTION_CONFIRMATION)
-          return {
-            ...card,
-            kind: confirmationKind,
-            content: FormSchema.parse(payload.content),
-          };
-        return { ...card, kind: confirmationKind };
+
+        switch (confirmationKind) {
+          case AGENTS_QUESTION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: FormSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PERMISSION_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPermissionSchema.parse(payload.content),
+            };
+          case AGENTS_CLI_PLAN_CONFIRMATION:
+            return {
+              ...card,
+              kind: confirmationKind,
+              content: CliPlanSchema.parse(payload.content),
+            };
+          default:
+            return { ...card, kind: confirmationKind };
+        }
       },
     );
   }
 
   /**
-   * The task list of the session by number (design-task-list.md, `GET /api/agents/:agentId/tasks`), the root
-   * included, and its delegations in call order (design-task.md); each empty when there
+   * The task list of the session by number, the root
+   * included, and its delegations in call order; each empty when there
    * is none. A missing and another owner's agent are alike `AGENT_NOT_FOUND`.
    */
   async taskList(agentId: string, ownerId: string): Promise<AgentTasksView> {
-    // The owner check first: the list is read only for the owner's session (AC-17.1).
+    // The owner check first: the list is read only for the owner's session.
     const agent = await agentTask(this.tasks, agentId, ownerId);
+
     const [tasks, delegations] = await Promise.all([
       this.sessionTaskRows.list(agentId),
       this.delegationsOf(agent, ownerId),
     ]);
+
     return {
       delegations,
       tasks: tasks.map((task) => ({
@@ -465,22 +511,47 @@ export class ViewOperations {
   }
 
   /**
-   * The run view of a deep agent: its record and brief.
-   * A missing agent, another owner's and one that is not a deep agent are alike `RUN_NOT_FOUND`.
+   * The run view of a deep agent: its record and the brief it was started with.
+   * A missing agent, another owner's and one that is not a deep agent's own run (a team member runs on its deep
+   * agent's version too) are alike `RUN_NOT_FOUND`.
    */
-  run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
-    return readDeepAgentRun(this, agentId, ownerId);
+  async run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
+    const task = await agentTask(this.tasks, agentId, ownerId).catch(
+      (error: unknown) => {
+        if (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND') {
+          throw runNotFound(agentId, error);
+        }
+
+        throw error;
+      },
+    );
+
+    const session = await this.sessions.get(agentId);
+    if (
+      task.parentId === null ||
+      session?.origin.kind !== 'deep_agent' ||
+      session.origin.subagent !== null
+    ) {
+      throw runNotFound(agentId);
+    }
+
+    const brief = await this.entries.taskText(agentId);
+    return {
+      origin: session.origin,
+      brief: DeepAgentBriefSchema.parse(JSON.parse(brief)),
+    };
   }
 
   /** The owner's tree; `AGENT_NOT_FOUND` for another owner's or no tree. */
   private async tree(rootId: string, ownerId: string): Promise<Task[]> {
     const tasks = await this.tasks.listTree(rootId, ownerId);
     if (tasks.length === 0) throw agentNotFound(rootId);
+
     return tasks;
   }
 
   /**
-   * The delegations of an agent (data-model/design-runtime.md): the children in `taskIds` of
+   * The delegations of an agent: the children in `taskIds` of
    * every `tool_sent` of its `task` calls, in call order, with the status, answer and reason of their tasks from
    * the tree and the task of the list the call named. The calls are found through the children's sessions,
    * which keep the call that started them; a child whose session is not written yet is left out.
@@ -492,18 +563,22 @@ export class ViewOperations {
     const tree = await this.tasks.listTree(agent.rootId, ownerId);
     const children = tree.filter((task) => task.parentId === agent.taskId);
     if (children.length === 0) return [];
+
     const found = await this.sessions.getMany(
       children.map((task) => task.taskId),
     );
+
     const callIds = new Set(
       [...found.values()].flatMap((session) =>
         session.startCallId === null ? [] : [session.startCallId],
       ),
     );
+
     const records = await this.entries.callRecords(agent.taskId, [...callIds]);
     const byId = new Map(children.map((task) => [task.taskId, task]));
     return records.flatMap((record) => {
       if (record.kind !== 'tool_sent') return [];
+
       return (record.content.taskIds ?? []).flatMap((childId) => {
         const task = byId.get(childId);
         const session = found.get(childId);
@@ -514,20 +589,21 @@ export class ViewOperations {
     });
   }
 
-  /** The views of the owner's agents, each with its tree; what all of them need is read at once. */
+  /** The views of the owner's agents; what all of them need is read at once. */
   private async views(
     agents: readonly {
       readonly task: Task;
       readonly session: Session;
-      readonly tree: readonly Task[];
     }[],
     ownerId: string,
   ): Promise<AgentView[]> {
     const tasks = agents.map(({ task }) => task);
+
     // Only a queued or running agent can have an `interrupt` waiting in its queue.
     const active = tasks.filter(
       ({ status }) => status === queued || status === running,
     );
+
     const interrupted =
       active.length === 0
         ? new Set<string>()
@@ -535,118 +611,101 @@ export class ViewOperations {
             active.map((task) => task.taskId),
             interrupt,
           );
+
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
-    return agents.map(({ task, session, tree }) =>
+    return agents.map(({ task, session }) =>
       toAgentView(task, session, {
-        pendingInterrupt: interrupted.has(task.taskId),
-        openQuestion: hasOpenQuestion(tree, task.taskId),
+        // A CLI works until its computer has stopped it, and the step then closes the turn.
+        pendingInterrupt:
+          interrupted.has(task.taskId) && (session.cli?.turn ?? null) === null,
         waitsForSlot: waitingForSlot.has(task.taskId),
       }),
     );
   }
 
-  /**
-   * How the given calls read for the user (`ToolRegistry.displays`), with a saved script's description as
-   * the `toolTitle` and its code as the `scriptCode` of its call (self-learning scripts): from
-   * the version of the calling agent's session, read once per agent; the history never holds them.
-   */
-  private async withScripts(
-    calls: readonly (ToolTarget & { readonly agentId: string })[],
-    versions: Map<string, Promise<DeepAgentContent | null>>,
-  ): Promise<ToolDisplay[]> {
-    const displays = await this.registry.displays(calls);
-    return Promise.all(
-      calls.map(async (call, index): Promise<ToolDisplay> => {
-        const display = displays[index];
-        const name = scriptNameOf(call.tool, call.server);
-        if (name === null) return display;
-        const content = await this.versionContent(call.agentId, versions);
-        const script = content?.scripts.find(
-          (candidate) => candidate.name === name,
-        );
-        return script === undefined
-          ? display
-          : {
-              ...display,
-              toolTitle: script.description,
-              scriptCode: script.code,
-            };
-      }),
-    );
-  }
-
-  /** The immutable definition, read once per agent for this history request. */
-  private versionContent(
+  /** The content of the version the agent runs on; `null` when it is not a deep agent's. */
+  private async versionContent(
     agentId: string,
-    versions: Map<string, Promise<DeepAgentContent | null>>,
   ): Promise<DeepAgentContent | null> {
-    const existing = versions.get(agentId);
-    if (existing !== undefined) return existing;
-    const pending = (async () => {
-      const session = await this.sessions.get(agentId);
-      if (session === undefined)
-        throw new Error(`Agent ${agentId} has no session`);
-      const version = await this.library.version(session.versionId);
-      return version.kind === 'deep_agent' ? version.content : null;
-    })();
-    versions.set(agentId, pending);
-    return pending;
+    const session = await this.sessions.get(agentId);
+    if (session === undefined) {
+      throw new Error(`Agent ${agentId} has no session`);
+    }
+
+    const version = await this.library.version(session.versionId);
+    return version.kind === 'deep_agent' ? version.content : null;
   }
 
-  /** The tool calls of the given answers with their state, by answer and position. */
+  /** The tool calls the given entries opened with their state, by the seq of their entry and by position. */
   private async callsOf(
     agentId: string,
-    answers: readonly Extract<PageEntry, { kind: 'model_answer' }>[],
+    stored: readonly PageEntry[],
     shownClosed: boolean,
   ): Promise<Map<number, AnswerToolCall[]>> {
     const byAnswer = new Map<number, AnswerToolCall[]>();
-    const callIds = answers.flatMap((answer) =>
-      answer.content.toolCalls.map((call) => call.callId),
-    );
+    const answers = stored.filter((entry) => entry.kind === 'model_answer');
+    const actions = stored.filter((entry) => entry.kind === 'action_call');
+
+    const callIds = [
+      ...answers.flatMap((answer) => answer.content.toolCalls),
+      ...actions.map((action) => action.content.call),
+    ].map((call) => call.callId);
+
     const parentIds = answers.flatMap((answer) =>
       answer.content.toolCalls
         .filter((call) => procedureNameOf(call.tool, call.server) !== null)
         .map((call) => call.callId),
     );
+
     const [records, operations] = await Promise.all([
       this.entries.callRecords(agentId, callIds),
       this.entries.procedureRecords(agentId, parentIds),
     ]);
+
     const all = foldCalls(
       [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
     );
-    const calls = all.filter((call) => call.origin.kind === 'model');
-    const versions = new Map<string, Promise<DeepAgentContent | null>>();
-    const displays = await this.withScripts(
-      calls.map((call) => ({ ...call, agentId })),
-      versions,
-    );
-    const content =
-      parentIds.length === 0
-        ? null
-        : await this.versionContent(agentId, versions);
+
+    const calls = all.filter((call) => call.origin.kind !== 'procedure');
+    const displays = await this.registry.displays(calls);
+
+    const content = calls.some(
+      ({ tool, server }) =>
+        scriptNameOf(tool, server) !== null ||
+        procedureNameOf(tool, server) !== null,
+    )
+      ? await this.versionContent(agentId)
+      : null;
+
     for (const [index, call] of calls.entries()) {
       const ofAnswer = byAnswer.get(call.answerSeq) ?? [];
       const name = procedureNameOf(call.tool, call.server);
+
       const definition = content?.procedures.find(
         (procedure) => procedure.name === name,
       );
+
       const agentIds = launchedAgentIds(call);
+
       ofAnswer.push({
         callId: call.callId,
         tool: call.tool,
         server: call.server,
+        ...(call.action === undefined ? {} : { action: call.action }),
         args: call.args,
-        // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
+        // A stopped agent's open calls are shown closed: the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,
         ...displays[index],
+        ...scriptDisplay(call, content),
         ...(definition === undefined
           ? {}
           : { procedure: procedureView(definition, call, all, shownClosed) }),
         ...(agentIds === undefined ? {} : { agentIds }),
       });
+
       byAnswer.set(call.answerSeq, ofAnswer);
     }
+
     return byAnswer;
   }
 }
@@ -665,9 +724,9 @@ export interface StopEntriesInput {
 }
 
 /**
- * The stop records of a stopped agent that `history` shows derived (Flow 7): the runtime stops an
- * agent without a write of `agents`, so its open calls are shown closed — «interrupted», a call in
- * `sending` «unknown» — followed by the `stopped` event, or `stopped_with_parent` when the same command
+ * The stop records of a stopped agent that `window` shows derived: the end hook has closed the calls it had
+ * sent, and the calls that never went out are shown closed «interrupted» — followed by the `stopped` event, or
+ * `stopped_with_parent` when the same command
  * stopped its parent (`stoppedTogether`). The records are the ones the first step after a continuation
  * writes for real, with the numbers after the last stored one and the time of the stop.
  */
@@ -681,19 +740,22 @@ async function stopEntries(
   const { task, parent } = input;
   const stoppedAt = task.finishedAt ?? task.updatedAt;
 
-  // An open call never stands before the last compaction, so the entries a step works on hold them all.
+  // Only a parked call may stand open before the last compaction, where the history shows no call of its own.
   const visible = await deps.history.visible(task.taskId);
   const lastSeq = await deps.messageRows.lastSeq(task.taskId);
   const open = openCalls(visible);
+
   const internal = new Set(
     open
       .filter((call) => call.origin.kind === 'procedure')
       .map((call) => call.callId),
   );
+
   const records = [
     ...interruptedResults(open, stoppedAt),
     stopEvent(stoppedTogether(task, parent)),
   ];
+
   // Each record keeps its own kind and content; TypeScript cannot correlate them across the spread.
   return records
     .map(

@@ -25,6 +25,31 @@ import {
 } from '@assistant-ui/tap/react-shim';
 
 import {
+  describeApiError,
+  isActionChip,
+  isApiRequestError,
+  isBusy,
+  isCliChip,
+  isRecordChip,
+  isThreadTaken,
+  liveTail,
+  NEW_THREAD_TARGET,
+  quotedText,
+  returnMessage,
+  screenOf,
+  settledFeed,
+  TEST_RUN_ACTION,
+  type CliChip,
+  type ComposerFile,
+  type ComposerSeed,
+  type FeedState,
+  type FeedStore,
+  type FeedView,
+  type Pill,
+  type SeedTarget,
+  type SendFailure,
+} from '@overture-os/client';
+import {
   choosesTrainer,
   chosenRecords,
   inPlanMode,
@@ -34,66 +59,56 @@ import {
   type Screen,
 } from '@overture-os/contracts';
 
-import type { AppLogger } from '../../../app-platform';
-
 import {
-  quotedText,
-  describeApiError,
-  isApiRequestError,
-  isActionChip,
-  isRecordChip,
-  returnMessage,
-  screenOf,
-  TEST_RUN_ACTION,
-  type ComposerFile,
-  type ComposerSeed,
-  type Pill,
-  type SeedTarget,
-  type SendFailure,
-  type FeedState,
-  type FeedStore,
-  isBusy,
-  isThreadTaken,
-  liveTail,
-  settledFeed,
-  type FeedView,
-} from '@overture-os/client';
-
-import { stepsFirst, turnPathOf } from '../thread/turn-chain';
-import { standsAlone, type FeedWidgets } from './feed-widgets';
-import type { ShellServices } from '../../../lib/shell/shell-services';
+  focusShellTarget,
+  noSubscription,
+  type AppLogger,
+  type CliOnComputer,
+} from '../../../lib';
+import type { FeedWidgets, ShellServices } from '../../../lib/shell';
+import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
 import { isQuoteInfo } from '../quote';
-import { noSubscription } from '../../../no-subscription';
+import { stepsFirst, turnPathOf } from '../thread/turn-chain';
+
+import { standsAlone } from './feed-widgets';
 
 /** A part of a message's content as the feed gives it. */
 type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
+
 /** One function for every render: the library translates the whole feed again when it changes. */
 const convertMessage = (message: ThreadMessageLike): ThreadMessageLike =>
   message;
+
 /** One empty list, so the composer sees no change in the queue on every render. */
 const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
 
 /**
- * The text of a composer message; attachments are hidden (D-04), so only text parts count. The field's quote, which the
- * library carries in the message's metadata, goes first (composer-context KD-3): the send contract keeps one text.
+ * The text of a composer message; attachments are hidden, so only text parts count. The field's quote, which the
+ * library carries in the message's metadata, goes first: the send contract keeps one text.
  */
 function textOf(message: AppendMessage): string {
   const text = message.content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('');
+
   const quote = message.metadata.custom['quote'];
   // The library sends nothing without text, so a quote never goes alone here.
   return quotedText(isQuoteInfo(quote) ? quote.text : undefined, text) ?? text;
 }
 
-/** Where a composer stands: its message carries this target's chips, pills and plan mode (Invariant 4, turn-context KD-2). */
-export type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
+/** Where a composer stands: its message carries this target's chips, pills and plan mode. */
+export type ComposerSeat = {
+  composerSeed: ComposerSeed;
+  target: SeedTarget;
+  /** Where a message for a CLI has its folder and files prepared; absent in a browser. */
+  computer?: CliOnComputer | undefined;
+};
 
 /**
  * What the user chose in the seat, as a message carries it: the trainer when the action chip stands — it replaces every
- * other chip, and plan mode does not apply to it (turn-context KD-2) — else its records, then plan mode.
+ * other chip, and plan mode does not apply to it — else its records, then plan mode.
  */
 export function seatTools({
   composerSeed,
@@ -102,6 +117,7 @@ export function seatTools({
   const { chips, plans } = composerSeed.getState();
   const seated = chips.get(target) ?? [];
   if (seated.some(isActionChip)) return [{ kind: 'trainer' }];
+
   const records = seated.filter(isRecordChip);
   return plans.has(target) ? [...records, { kind: 'plan' }] : records;
 }
@@ -111,67 +127,107 @@ const isRecordNotFound = (error: unknown): boolean =>
 
 /** What a composer's message carries besides its text and the seat's tools and pills. */
 type SeatExtras = {
-  /** The model choice of a new conversation's first message (turn-context KD-1). */
+  /** The model choice of a conversation's first message. */
   choice?: ModelChoice;
-  /** The tiles the send took from the seat (conversation-files KD-1): uploaded or still uploading. */
-  files?: readonly ComposerFile[];
+  /** The tiles the send took from the seat: uploaded or still uploading. */
+  files: readonly ComposerFile[];
   /** The document or file open beside the field at the press. */
   screen?: Screen | undefined;
-  /** The message creates its conversation, which a failure removes. */
-  createsConversation?: boolean;
+  /** The new chat whose message creates the conversation, which a failure removes. */
+  createdFrom?: SeedTarget;
 };
 
 /**
- * Sends through the store. A refused or lost message is already logged by the store and kept in
- * `sendFailure`, which the composer shows with its text (KD-4, MC-27); assistant-ui gets no error,
- * because an error there would not return the text and would mark nothing the UXRD asks for.
- * The chips, pills and plan mode are taken at the press, as the tiles are, so a message sent while this one waits does
- * not carry them again (conversation-files KD-3); the pills go as references, without their titles (composer-context
- * KD-2), and the optimistic entry shows them until the re-read. A failure puts them back for the next try (KD-5, turn-context AC-09.1, composer-context Invariant 4): the
- * pills always, the action chip while the seat has no chip, the records unless the action chip was put meanwhile or the
- * message's only record is the one the server cannot start (404 `RECORD_NOT_FOUND`, DC-10); of several the user
- * removes the missing one himself. The message's tiles go back with its text through `sendFailure` (conversation-files KD-1, Invariant 1).
+ * Sends through the store. A refused or lost message is already logged by the store and kept in `sendFailure`, which
+ * the composer shows with its text; assistant-ui gets no error, because an error there would not return the text and
+ * would mark nothing on screen. The chips, pills and plan mode are taken at the press, as the tiles are, so a message
+ * sent while this one waits does not carry them again; the pills go as references, without their titles, and the
+ * optimistic entry shows them until the re-read. A failure puts them back for the next try: the pills always, the
+ * action chip while the seat has no chip, the records unless the action chip was put meanwhile or the message's only
+ * record is the one the server cannot start (404 `RECORD_NOT_FOUND`); of several the user removes the missing one
+ * himself. The message's tiles go back with its text through `sendFailure`.
  */
 async function sendToFeed(
   feed: FeedStore,
   text: string,
-  seat?: ComposerSeat,
-  { choice, files = [], screen, createsConversation = false }: SeatExtras = {},
+  seat: ComposerSeat,
+  { choice, files, screen, createdFrom }: SeatExtras,
 ): Promise<void> {
-  const { tools, pills } =
-    seat === undefined ? { tools: [], pills: [] } : takeSeat(seat);
+  const { tools, pills, cliChip } = takeSeat(seat);
+  const from = createdFrom ?? seat.target;
+
+  const cli = cliSendOf(feed, {
+    composerSeed: seat.composerSeed,
+    threadId: seat.target,
+    from,
+    chip: cliChip,
+    computer: seat.computer,
+  });
+
+  const chosen = takeCliChoice(seat.composerSeed, from);
+
   try {
     await feed.send(text, {
       tools,
       choice,
       files,
       pills,
-      screen,
-      createsConversation,
+      // A CLI works with the folder's files, not with what is open beside the chat.
+      screen: cli === undefined ? screen : undefined,
+      createsConversation: createdFrom !== undefined,
+      cli,
     });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (seat !== undefined) putBack(seat, { tools, pills, error });
+    // Read before the chip goes back: a chip put in the field clears the model chosen there.
+    const { chips, cliChoices, folders } = seat.composerSeed.getState();
+    putBack(seat, { tools, pills, cliChip, error });
+
+    // Another CLI chosen meanwhile has models of its own.
+    if (cliChip !== undefined && chips.get(from)?.some(isCliChip) === true) {
+      return;
+    }
+
+    seat.composerSeed.chooseCli(from, cliChoices.get(from) ?? chosen.choice);
+    seat.composerSeed.chooseFolder(from, folders.get(from) ?? chosen.folder);
   }
 }
 
+/** Takes the model and the folder chosen for a CLI at `target`: once the message went, the conversation keeps both. */
+function takeCliChoice(composerSeed: ComposerSeed, target: SeedTarget) {
+  const { cliChoices, folders } = composerSeed.getState();
+  composerSeed.chooseCli(target, null);
+  composerSeed.chooseFolder(target, null);
+  return {
+    choice: cliChoices.get(target) ?? null,
+    folder: folders.get(target) ?? null,
+  };
+}
+
 /**
- * Takes what a message carries from its seat besides the text and tiles: the action chip, the records, plan mode and
- * the pills. The send takes them at the press, and «Send later» once its message was accepted (composer-context KD-5).
+ * Takes what a message carries from its seat besides the text and tiles: the action or CLI chip, the records, plan
+ * mode and
+ * the pills. The send takes them at the press, and «Send later» once its message was accepted.
  */
 export function takeSeat(seat: ComposerSeat): {
   tools: readonly MessageTool[];
   pills: readonly Pill[];
+  cliChip: CliChip | undefined;
 } {
   const { composerSeed, target } = seat;
   const tools = seatTools(seat);
   const pills = composerSeed.takePills(target);
-  const action = composerSeed.getState().chips.get(target)?.find(isActionChip);
-  if (action !== undefined) composerSeed.removeChip(target, action);
-  for (const record of chosenRecords(tools))
+  const chips = composerSeed.getState().chips.get(target);
+  const cliChip = chips?.find(isCliChip);
+  const alone = cliChip ?? chips?.find(isActionChip);
+  if (alone !== undefined) composerSeed.removeChip(target, alone);
+
+  for (const record of chosenRecords(tools)) {
     composerSeed.removeChip(target, record);
+  }
+
   composerSeed.setPlan(target, false);
-  return { tools, pills };
+  return { tools, pills, cliChip };
 }
 
 /** A message that did not go gives the seat back its chips, pills and plan mode (see `sendToFeed`). */
@@ -180,38 +236,54 @@ function putBack(
   {
     tools,
     pills,
+    cliChip,
     error,
   }: {
     tools: readonly MessageTool[];
     pills: readonly Pill[];
+    cliChip: CliChip | undefined;
     error: unknown;
   },
 ): void {
   if (inPlanMode(tools)) composerSeed.setPlan(target, true);
+
   composerSeed.addPills(target, pills);
   const { chips, texts } = composerSeed.getState();
   if (choosesTrainer(tools)) {
-    if (chips.get(target) === undefined)
+    if (chips.get(target) === undefined) {
       composerSeed.put(target, {
         action: TEST_RUN_ACTION,
         text: texts.get(target),
       });
+    }
+
     return;
   }
+  if (cliChip !== undefined) {
+    if (chips.get(target) === undefined) {
+      composerSeed.put(target, { cli: cliChip, text: texts.get(target) });
+    }
+
+    return;
+  }
+
   const records = chosenRecords(tools);
   if (
     (records.length === 1 && isRecordNotFound(error)) ||
     chips.get(target)?.some(isActionChip) === true
-  )
+  ) {
     return;
-  for (const record of records)
+  }
+
+  for (const record of records) {
     composerSeed.put(target, { record, text: texts.get(target) });
+  }
 }
 
 /**
- * The send of a conversation's own field: its tiles, chips, pills and plan mode go with the text (Invariant 4); a second
- * submit while the first is on its way finds the tiles taken, and an empty message is nothing to send. The beside
- * conversation's tab sends through it (feed-widgets design-beside.md, KD-2).
+ * The send of a conversation's own field: its tiles, chips, pills and plan mode go with the text; a second submit while
+ * the first is on its way finds the tiles taken, and an empty message is nothing to send. The beside conversation's tab
+ * sends through it.
  */
 export function sendFromSeat(
   feed: FeedStore,
@@ -219,11 +291,22 @@ export function sendFromSeat(
   seat: ComposerSeat,
   screen?: Screen,
 ): Promise<void> {
-  // conversation-files KD-2: the tiles are taken where the chips are read.
-  const files = seat.composerSeed.takeFiles(seat.target);
+  // The tiles are taken where the chips are read.
+  const { composerSeed, target } = seat;
+  const files = composerSeed.takeFiles(target);
   if (text === '' && files.length === 0) return Promise.resolve();
-  return seat.composerSeed.sending(
-    sendToFeed(feed, text, seat, { files, screen }),
+
+  // Only the assistant's conversation has a field, with a choice kept in it, before its first message.
+  const choice = composerSeed.getState().choices.get(target);
+  const sent = sendToFeed(feed, text, seat, { choice, files, screen });
+  return composerSeed.sending(
+    choice === undefined
+      ? sent
+      : sent.then(() => {
+          if (feed.getState().sendFailure === null) {
+            composerSeed.choose(target, null);
+          }
+        }),
   );
 }
 
@@ -242,7 +325,7 @@ const noQueueEdit = (): never => {
 
 /**
  * The library's queue over the server's: a message sent while the agent works goes to the server at once, which keeps
- * it pending and the tray shows it (FR-09). The library holds no items of its own, so it never re-sends one.
+ * it pending and the tray shows it. The library holds no items of its own, so it never re-sends one.
  */
 function feedQueue(
   send: (text: string) => Promise<void>,
@@ -251,6 +334,7 @@ function feedQueue(
     // `send` handles its own failure (`sendToFeed`); a working feed always exists, so it never rejects here.
     void send(textOf(message));
   };
+
   return {
     items: NO_QUEUE_ITEMS,
     steerItems: NO_QUEUE_ITEMS,
@@ -275,6 +359,7 @@ function chainsFirst(
       part.type === 'tool-call' &&
         standsAlone(tools, { ...part, args: part.args ?? {} }, kind),
     );
+
   return messages.map((message) =>
     message.role === 'assistant' && Array.isArray(message.content)
       ? { ...message, content: stepsFirst(message.content, pathOf) }
@@ -292,13 +377,17 @@ function useFeedMessages(
 ): ThreadMessageLike[] {
   const view = state?.view ?? null;
   const reasoningTimes = state?.reasoningTimes;
+
   const settled = useMemo(() => {
     if (view === null || reasoningTimes === undefined) return null;
+
     const feed = settledFeed(view, reasoningTimes);
     return { ...feed, messages: chainsFirst(feed.messages, tools, view.kind) };
   }, [view, reasoningTimes, tools]);
+
   return useMemo(() => {
     if (state === null || settled === null) return NO_MESSAGES;
+
     const tail = liveTail(settled, state.draft, state.optimistic);
     return [
       ...settled.messages,
@@ -308,20 +397,22 @@ function useFeedMessages(
 }
 
 /**
- * assistant-ui over a feed store (design-web.md, KD-1, Contract «useFeedRuntime»): messages from
- * `useFeedMessages`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window.
- * `isRunning` is the feed's own agent working or waiting for a decision (`isBusy`; background agents do not count); with it the library
- * would close "Send", so the `queue` keeps it open and takes the message straight to the server (FR-09). `onCancel`
- * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt" (agent-platform KD-1). No
+ * assistant-ui over a feed store: messages from
+ * `useFeedMessages`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an
+ * earlier window.
+ * `isRunning` is the feed's own agent working or waiting for a decision (`isBusy`; background agents do not count);
+ * with it the library
+ * would close "Send", so the `queue` keeps it open and takes the message straight to the server. `onCancel`
+ * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt". No
  * `onEdit` or `onReload`.
- * `feed` is null for a conversation not created yet; `send` then decides where the text goes. It has no `queue`: with one
+ * `feed` is null for a conversation not created yet; `send` then decides where the text goes. It has no `queue`: with
+ * one
  * the library waits for the creation before `send` and loses the text when it fails.
  */
 export function useFeedRuntime(
   feed: FeedStore | null,
   tools: FeedWidgets['tools'],
-  send: (text: string) => Promise<void> = (text) =>
-    feed === null ? Promise.resolve() : sendToFeed(feed, text),
+  send: (text: string) => Promise<void>,
 ): AssistantRuntime {
   const state = useFeedState(feed);
   const messages = useFeedMessages(state, tools);
@@ -332,7 +423,7 @@ export function useFeedRuntime(
     convertMessage,
     isLoading: state !== null && !state.loaded && state.loadError === null,
     isRunning: isBusy(state?.view ?? null),
-    // "Show earlier messages" (live-feed KD-2); the store keeps a failure itself and never rejects here.
+    // "Show earlier messages"; the store keeps a failure itself and never rejects here.
     hasEarlier: state?.view?.hasOlder ?? false,
     ...(feed !== null && {
       queue,
@@ -345,38 +436,42 @@ export function useFeedRuntime(
 }
 
 /**
- * Whether the first message that failed so surely left no conversation on the server: its files did not upload, so it
- * was not sent, or the server refused it. After a lost answer or a server error the message may have been saved.
+ * Whether the first message that failed so surely left no conversation on the server: its files did not upload or its
+ * folder was not prepared, so it was not sent, or the server refused it. After a lost answer or a server error the
+ * message may have been saved.
  */
-export function neverSaved({
+function neverSaved({
   uploadFailed,
   cause,
 }: Pick<SendFailure, 'uploadFailed' | 'cause'>): boolean {
-  if (uploadFailed) return true;
+  if (uploadFailed || cause instanceof PlaceError) return true;
+
   const status = isApiRequestError(cause) ? cause.status : undefined;
   return status !== undefined && status >= 400 && status < 500;
 }
 
 /**
- * The conversation's runtime, called by the thread list's `runtimeHook` once per hosted thread.
- * An item without `remoteId` creates the conversation on its first message: `initialize()` of the
- * list item, then the stream watches it (≤ 1 s, so the first parts of the answer are not lost), then
- * the message is sent (KD-1, KD-2). Once the feed shows the first model answer, the item asks for
- * its title once (spike S-1, c): the library asks only right after `initialize()`, before any answer.
- * Every message carries the chips of its own composer target (custom-agents KD-5): the conversation's
- * id, or the page's new chat for the first message of a new one.
+ * The conversation's runtime, called by the thread list's `runtimeHook` once per hosted thread. An item without
+ * `remoteId` creates the conversation on its first message: `initialize()` of the list item, then the stream watches it
+ * (≤ 1 s, so the first parts of the answer are not lost), then the message is sent. Once the feed shows the first model
+ * answer, the item asks for its title once: the library asks only right after `initialize()`, before any answer. Every
+ * message carries the chips of its own composer target: the conversation's id, or the page's new chat for the first
+ * message of a new one.
  */
 export function useThreadFeedRuntime(
   services: ShellServices,
   logger: AppLogger,
+  computer?: CliOnComputer,
 ): AssistantRuntime {
   const aui = useAui();
   const itemId = useAuiState((s) => s.threadListItem.id);
   const itemRemoteId = useAuiState((s) => s.threadListItem.remoteId);
+
   const titled = useAuiState(
     (s) => (s.threadListItem.title ?? '').trim() !== '',
   );
-  // `initialize()` resolves before the item's state carries the remoteId (spike S-1, a).
+
+  // `initialize()` resolves before the item's state carries the remoteId.
   const [createdId, setCreatedId] = useState<string | undefined>(undefined);
   const remoteId = itemRemoteId ?? createdId;
 
@@ -398,30 +493,34 @@ export function useThreadFeedRuntime(
         composerSeed.append(target, text);
         return;
       }
+
       // The tiles are taken before a new conversation is created.
       const files = composerSeed.takeFiles(target);
       if (text === '' && files.length === 0) return;
+
       const screen = screenOf(panel.getState(), target);
       // The library empties the field, whose hook may no longer be on this page to save that.
       composerSeed.type(target, '');
       composerSeed.quote(target, undefined);
-      // turn-context KD-1: the choice stays on the new conversation's composer until the first message is accepted.
+      // The choice stays on the new conversation's composer until the first message is accepted.
       const choice = composerSeed.getState().choices.get(target);
+
       const { setNewThreadSendFailure, setCreatingFrom } =
         services.status.getState();
+
       setNewThreadSendFailure(null);
       setCreatingFrom(itemId, target);
-      let created: string;
-      try {
-        ({ remoteId: created } = await aui.threadListItem.initialize());
-      } catch (error) {
+
+      const cliChip = composerSeed
+        .getState()
+        .chips.get(target)
+        ?.find(isCliChip);
+
+      /** The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat. */
+      const notCreated = (cause: unknown): void => {
         setCreatingFrom(itemId, null);
-        logger.error(
-          '[web-shell] thread create failed',
-          describeApiError(error),
-        );
-        // The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat.
         returnMessage(composerSeed, target, { text, files });
+
         // The library would return the text to the field on screen, which may be another page's by now.
         setNewThreadSendFailure({
           target,
@@ -429,24 +528,58 @@ export function useThreadFeedRuntime(
           files,
           uploadFailed: false,
           sendKey: crypto.randomUUID(),
-          cause: error,
+          cause,
           context: { where: 'first_message' },
         });
+      };
+
+      if (
+        cliChip !== undefined &&
+        target === NEW_THREAD_TARGET &&
+        !composerSeed.getState().folders.has(target)
+      ) {
+        notCreated(
+          new PlaceError({ status: 'folder_not_chosen' }, cliChip.cli, null),
+        );
+
+        focusShellTarget('folder', logger, { byCommand: true });
         return;
       }
+
+      let created: string;
+
+      try {
+        ({ remoteId: created } = await aui.threadListItem.initialize());
+      } catch (error) {
+        logger.error(
+          '[web-shell] thread create failed',
+          describeApiError(error),
+        );
+
+        notCreated(error);
+        return;
+      }
+
       setCreatedId(created);
+
       // The chips, pills, plan mode and what was typed since follow their conversation: the created one's field holds
       // them until the send is accepted.
+      if (cliChip !== undefined) {
+        listAdapter.startsWithCli(created, cliChip.cli);
+      }
+
       composerSeed.move(target, created);
       panel.move(target, created);
       // The created conversation is already watched (the list adapter's `initialize`), so its answer is not lost.
       const createdFeed = services.feeds.forThread(created, itemId);
+
       await sendToFeed(
         createdFeed,
         text,
-        { composerSeed, target: created },
-        { choice, files, screen, createsConversation: true },
+        { composerSeed, target: created, computer },
+        { choice, files, screen, createdFrom: target },
       );
+
       const { sendFailure: failure } = createdFeed.getState();
       if (failure === null) {
         composerSeed.choose(target, null);
@@ -455,19 +588,35 @@ export function useThreadFeedRuntime(
       // A message sent after the first still waits in this conversation: the conversation stays for it, and its
       // composer returns the first message's failure.
       if (!failure.conversationRemoved) return;
+
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
       // removed, and its failure (text, tiles and notice), chips, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
-      setNewThreadSendFailure({ ...failure, target, threadId: created });
+      setNewThreadSendFailure({
+        ...failure,
+        target,
+        threadId: created,
+        // A refusal for the CLI's plugin names it.
+        ...(cliChip !== undefined && {
+          context: { ...failure.context, name: cliChip.name },
+        }),
+      });
+
       composerSeed.move(created, target);
       panel.move(created, target);
       if (neverSaved(failure)) listAdapter.markUnsaved(created);
       else listAdapter.markEmpty(created);
+
       // The library opens a new conversation, which moves the URL back to the page of the new chat.
       aui.threadListItem.delete();
+
+      if (isFolderError(failure.cause)) {
+        focusShellTarget('folder', logger, { byCommand: true });
+      }
     },
-    [aui, itemId, logger, services],
+    [aui, computer, itemId, logger, services],
   );
+
   const send = useCallback(
     (text: string): Promise<void> => {
       const { composerSeed, panel } = services;
@@ -475,12 +624,12 @@ export function useThreadFeedRuntime(
         ? sendFromSeat(
             feed,
             text,
-            { composerSeed, target: remoteId },
+            { composerSeed, target: remoteId, computer },
             screenOf(panel.getState(), remoteId),
           )
         : composerSeed.sending(sendFirst(text));
     },
-    [feed, remoteId, sendFirst, services],
+    [computer, feed, remoteId, sendFirst, services],
   );
 
   const hasModelAnswer = useSyncExternalStore(
@@ -488,15 +637,32 @@ export function useThreadFeedRuntime(
     () =>
       feed
         ?.getState()
-        .view?.entries.some((entry) => entry.kind === 'model_answer') ?? false,
+        .view?.entries.some(
+          (entry) =>
+            entry.kind === 'model_answer' &&
+            entry.content.parentCallId === undefined,
+        ) ?? false,
     () => false,
   );
+
+  // The assistant's conversation is called by the assistant's name and gets no title.
+  const askTitle = useCallback(async (): Promise<void> => {
+    if (
+      remoteId !== undefined &&
+      !(await services.currentUser.isAssistant(remoteId))
+    ) {
+      aui.threadListItem.generateTitle();
+    }
+  }, [aui, remoteId, services]);
+
   const titleRequestedRef = useRef(false);
+
   useEffect(() => {
     if (!hasModelAnswer || titled || titleRequestedRef.current) return;
+
     titleRequestedRef.current = true;
-    aui.threadListItem.generateTitle();
-  }, [aui, hasModelAnswer, titled]);
+    void askTitle();
+  }, [askTitle, hasModelAnswer, titled]);
 
   // A test run's agent created or renamed: the server has renamed the conversation and the library holds the agent.
   // `undefined` until the first read, so opening a conversation re-reads nothing.
@@ -505,19 +671,22 @@ export function useThreadFeedRuntime(
     () => {
       const state = feed?.getState();
       return state?.loaded === true
-        ? (state.view?.training?.run?.agent?.name ?? null)
+        ? (state.view?.training?.agentName ?? null)
         : undefined;
     },
     () => undefined,
   );
+
   const seenAgentRef = useRef(agentName);
+
   useEffect(() => {
     const seen = seenAgentRef.current;
     seenAgentRef.current = agentName;
     if (seen === undefined || agentName == null || agentName === seen) return;
-    aui.threadListItem.generateTitle();
+
+    void askTitle();
     void services.libraryIndex.refresh();
-  }, [aui, agentName, services]);
+  }, [askTitle, agentName, services]);
 
   return useFeedRuntime(feed, services.slots.feedWidgets.tools, send);
 }

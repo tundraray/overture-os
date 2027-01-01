@@ -1,6 +1,6 @@
 import { LanguageSchema, type Language } from '@overture-os/contracts';
 
-/** An interface language: the contract's closed set (design-web.md, KD-4). */
+/** An interface language: the contract's closed set. */
 export type Locale = Language;
 
 export type LocaleSource = 'cookie' | 'default';
@@ -15,5 +15,6 @@ const isLocale = (value: string | undefined): value is Locale =>
  */
 export function pickLocale(cookieValue: string | undefined): LocalePick {
   if (isLocale(cookieValue)) return { locale: cookieValue, source: 'cookie' };
+
   return { locale: 'en', source: 'default' };
 }

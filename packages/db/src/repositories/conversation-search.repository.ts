@@ -1,22 +1,24 @@
 import { and, sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import {
   MatchPlaceSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TASK_TOOL,
 } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
   agentVersions,
   conversations,
-  USER_MESSAGE_KINDS,
   messages,
   messageText,
   runtimeTasks,
   SEARCHED_MESSAGE_KINDS,
   toolResults,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import {
   isOneOf,
@@ -26,6 +28,7 @@ import {
   searchVector,
   storableText,
 } from '../schema/helpers';
+
 import { seenByOwner } from './seen-by-owner';
 import { isStarredText } from './starred-text';
 
@@ -46,11 +49,11 @@ export interface ConversationSearchInput {
    * (a fleeting vowel: «зимородка» → `зимородк`, «зимородок» → `зимородок`, both start with `зимород`).
    */
   readonly loose: boolean;
-  /** Only the places of archived conversations (history-organisation KD-3). */
+  /** Only the places of archived conversations. */
   readonly archived: boolean;
   /**
-   * Only the title of this root conversation and the entries of its root agent, not its subagents' (chat-elements
-   * KD-6); compared as text, so an id that is no uuid finds nothing instead of failing.
+   * Only the title of this root conversation and the entries of its root agent, not its subagents'; compared as text,
+   * so an id that is no uuid finds nothing instead of failing.
    */
   readonly threadId?: string;
   /** Places of the page; one more row is read to tell whether a next page exists. */
@@ -112,7 +115,7 @@ export interface SentTextInput {
 }
 
 /**
- * One sent text (composer-context KD-5): its last message — `threadId`, `seq`, `at` (ISO with ms) — the title of
+ * One sent text: its last message — `threadId`, `seq`, `at` (ISO with ms) — the title of
  * that conversation (`''` until one is written), whether the text is starred, and `headline` — the whole text with
  * the found words between U+0001 and U+0002, `null` without a query and on the extra row past `limit`.
  */
@@ -134,7 +137,7 @@ const WHOLE_TEXT_OPTIONS = `${MARKS}, HighlightAll=true`;
 /** One fragment: the default cover can start inside a hyphenated word (`provider-adapter` from `adapter`). */
 const TEXT_OPTIONS = `${MARKS}, MaxFragments=1`;
 
-/** Results whose text is a sub-agent's report, found in its own conversation (KD-3). */
+/** Results whose text is a sub-agent's report, found in its own conversation. */
 const START_TOOLS = [START_AGENT_TOOL, START_DEEP_AGENT_TOOL, TASK_TOOL];
 const { title, message, tool_result: toolResult } = MatchPlaceSchema.enum;
 
@@ -175,7 +178,7 @@ const atMs = (column: AnyPgColumn): SQL =>
   sql`date_trunc('milliseconds', ${column})`;
 
 /**
- * Full text search over the user's live conversations (conversation-search KD-1 – KD-6): conversation
+ * Full text search over the user's live conversations: conversation
  * titles, history entries and stored tool results, each found by its own index expression.
  */
 export class ConversationSearchRepository {
@@ -192,34 +195,41 @@ export class ConversationSearchRepository {
     const result = await this.db.client.execute<ConversationSearchRow>(
       this.pageQuery(input),
     );
+
     return result.rows;
   }
 
   /**
    * `found` and `page` carry only the position and ids of a place; its text is read again for the page rows
    * alone (`entry_seq` names the history entry, `null` for a title or a stored result). `seq` is the entry of a
-   * message or the `tool_result` entry of a result, a stored one too (live-feed KD-5).
+   * message or the `tool_result` entry of a result, a stored one too.
    */
   private pageQuery(input: ConversationSearchInput): SQL {
     const query = WORDS_QUERY;
+
     const inThread =
       input.threadId === undefined
         ? sql``
         : sql`and ${place.id}::text = ${input.threadId} and ${place.parentId} is null`;
+
     const live = sql`${task.taskId} = ${place.id} and ${root.id} = ${task.rootId}
       and ${seenByOwner({ conversation: place, task, root }, input.ownerId)} ${inThread}`;
+
     /** A built-in start tool (an MCP tool of the same name has a server and is searched). */
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;
+
     const after = input.after
       ? sql`(found.at < ${input.after.at.toISOString()}::timestamptz
           or (found.at = ${input.after.at.toISOString()}::timestamptz and found.key collate "C" < ${input.after.key}))`
       : undefined;
+
     /** One condition on the root of the found place: it holds for the three kinds of places. */
     const archived = input.archived
       ? sql`exists (select 1 from ${conversations} ${root}
           where ${root.id} = found.root_id and ${root.archivedAt} is not null)`
       : undefined;
+
     const pageWhere = and(after, archived);
     return sql`
       with ${wordsOf(input.query, input.loose)},
@@ -311,44 +321,51 @@ export class ConversationSearchRepository {
       ) fragment
       order by page.at desc, page.key collate "C" desc`;
   }
+
   /**
    * The owner's sent texts after `after`, starred first, newest first within each group, `limit + 1` rows; the
-   * headline is built for the first `limit` only (composer-context KD-5).
+   * headline is built for the first `limit` only.
    */
   async prompts(input: SentTextInput): Promise<SentTextRow[]> {
     const result = await this.db.client.execute<SentTextRow>(
       this.promptsQuery(input),
     );
+
     return result.rows;
   }
 
   /**
    * `sent` — the owner's own messages at live roots: the match repeats the index expression and its kinds word for
-   * word, so the planner proves the partial index; a schedule's message, an empty text and the start message of a
-   * tracker task's conversation are left out, a forwarded tracker comment stays (DC-13). `latest` keeps the last
-   * message of each text.
+   * word, so the planner proves the partial index; a message a task sent at its time and an empty text are
+   * left out. `latest` keeps the last message of each text.
    */
   private promptsQuery(input: SentTextInput): SQL {
     const searched = input.query !== undefined;
+
     const words = searched
       ? sql`with ${wordsOf(input.query ?? '', input.loose)},`
       : sql`with`;
+
     const match = searched
       ? sql`${searchVector(messageText(entry.content))} @@ ${WORDS_QUERY} and`
       : sql``;
+
     const inThread =
       input.threadId === undefined
         ? sql``
         : sql`and ${place.id} = ${input.threadId}`;
+
     const after = input.after
       ? sql`where listed.starred < ${input.after.starred}
           or (listed.starred = ${input.after.starred} and (listed.at < ${input.after.at.toISOString()}::timestamptz
             or (listed.at = ${input.after.at.toISOString()}::timestamptz and listed.key collate "C" < ${input.after.key})))`
       : sql``;
+
     const headline = searched
       ? sql`case when page.n <= ${input.limit}
           then ts_headline(${SEARCH_CONFIG}, ${searchedText(sql`page.text`)}, ${WORDS_QUERY}, ${WHOLE_TEXT_OPTIONS}) end`
       : sql`null::text`;
+
     return sql`
       ${words}
       sent as (
@@ -363,8 +380,7 @@ export class ConversationSearchRepository {
           and ${task.taskId} = ${place.id} and ${seenByOwner({ conversation: place, task, root: place }, input.ownerId)}
           ${inThread}
           and ${messageText(entry.content)} <> ''
-          and jsonb_typeof(${entry.content} -> 'schedule') is distinct from 'object'
-          and not (${entry.kind} = ${literal('task')} and (${task.input} ->> 'trackerTask') is not null)
+          and ${entry.content} ->> 'trackerTaskId' is null
       ),
       latest as (
         select distinct on (sent.text) sent.* from sent

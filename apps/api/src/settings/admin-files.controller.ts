@@ -1,19 +1,24 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
-  type FileSettings,
   UpdateFileSettingsBodySchema,
+  type FileSettings,
   type UpdateFileSettingsBody,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-import { SettingsService, settingsResponse } from './settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
+
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+
+import { settingsResponse, SettingsService } from './settings.service';
 
 const FILE_SETTINGS = 'file_settings';
 
 /**
- * The limit of a conversation file for an administrator (conversation-files KD-3), the key `file_settings` of
+ * The limit of a conversation file for an administrator, the key `file_settings` of
  * `settings`; the upload route and `save_file` read it on every write. The body is checked by the contract schema
  * (400 VALIDATION_FAILED, nothing changes); `SettingsService` writes the key with its `admin_change`.
  */

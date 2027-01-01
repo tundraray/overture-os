@@ -9,26 +9,29 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
-  type AddCommentBody,
   AddCommentBodySchema,
+  HandCommentBodySchema,
+  ReplyCommentBodySchema,
+  ResolveCommentBodySchema,
+  type AddCommentBody,
   type DocumentComment,
   type DocumentCommentsView,
   type HandCommentBody,
-  HandCommentBodySchema,
   type ReplyCommentBody,
-  ReplyCommentBodySchema,
   type ResolveCommentBody,
-  ResolveCommentBodySchema,
 } from '@overture-os/contracts';
+
 import {
   PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
+
 import { DocumentCommentsService } from './document-comments.service';
 
 /** The comment a route wrote, in the log; the words and the quote never go there. */
@@ -132,6 +135,7 @@ export class DocumentCommentsController {
       documentId,
       commentId,
       body.language,
+      req.user.installationId,
     );
   }
 }

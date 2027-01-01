@@ -1,35 +1,38 @@
 import { z } from 'zod';
+
 import {
   FixtureSourceSchema,
   type FixtureServer,
   type FixtureSource,
 } from '../fixture-server';
 import { defineTool } from '../tools/fixture-tool';
+
 import type { FixtureAuthorizationServer } from './authorization-server';
 import type { PersonalTokens } from './personal-tokens';
 
 /**
- * What the test controls change: the authorization server, the sources, the shared token per source and the
- * personal tokens.
+ * What the test controls change: the authorization server, the sources and the personal tokens.
  */
 export interface ControlTargets {
   readonly auth: FixtureAuthorizationServer;
   readonly sources: Readonly<Record<FixtureSource, FixtureServer>>;
-  readonly revokedShared: Set<FixtureSource>;
   readonly personalTokens: PersonalTokens;
 }
 
 const TokenLifetimeSchema = z.strictObject({ seconds: z.int().min(1) });
+
 const RevokeSchema = z.strictObject({
   account: z.string().min(1),
   which: z.enum(['access', 'refresh', 'all']),
 });
-const RevokeSharedSchema = z.strictObject({ source: FixtureSourceSchema });
+
 const AddToolSchema = z.strictObject({
   source: FixtureSourceSchema,
   name: z.string().min(1),
 });
+
 const PersonalTokenSchema = z.strictObject({ account: z.string().min(1) });
+
 const HoldRefreshSchema = z.strictObject({
   account: z.string().min(1),
   path: z.string().min(1).optional(),
@@ -51,7 +54,9 @@ export async function handleControl(
       account === null ? targets.auth.stats() : targets.auth.stats(account),
     );
   }
+
   const body: unknown = await request.json().catch(() => undefined);
+
   try {
     switch (name) {
       case 'token-lifetime':
@@ -62,9 +67,6 @@ export async function handleControl(
         targets.auth.revoke(account, which);
         break;
       }
-      case 'revoke-shared':
-        targets.revokedShared.add(RevokeSharedSchema.parse(body).source);
-        break;
       case 'add-tool': {
         const { source, name: toolName } = AddToolSchema.parse(body);
         targets.sources[source].addTool(addedTool(toolName));
@@ -91,8 +93,10 @@ export async function handleControl(
         status: 400,
       });
     }
+
     throw error;
   }
+
   return new Response(null, { status: 204 });
 }
 

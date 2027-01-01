@@ -1,10 +1,10 @@
 import {
-  type FileSummary,
   GENERATED_THREAD_TITLE_MAX_LENGTH,
+  type FileSummary,
 } from '@overture-os/contracts';
 
 /**
- * The system instruction of the title call (read-marks KD-5): the user's messages, oldest first, are data; the answer
+ * The system instruction of the title call: the user's messages, oldest first, are data; the answer
  * is the title only, naming the topic of the conversation by its latest messages. The first title sends one message.
  */
 export const TITLE_SYSTEM_PROMPT = [
@@ -24,12 +24,13 @@ export type TitleSource = {
 };
 
 /**
- * The title of a message without text but with files (conversation-files DC-4): their names joined with
+ * The title of a message without text but with files: their names joined with
  * ", ", cut to `GENERATED_THREAD_TITLE_MAX_LENGTH` code points, with no model call; `null` when the message has text
  * or no files, and the title model decides.
  */
 export function fileNamesTitle({ text, files }: TitleSource): string | null {
   if (text.trim() !== '' || files.length === 0) return null;
+
   return Array.from(files.map((file) => file.name).join(', '))
     .slice(0, GENERATED_THREAD_TITLE_MAX_LENGTH)
     .join('')
@@ -37,7 +38,7 @@ export function fileNamesTitle({ text, files }: TitleSource): string | null {
 }
 
 /** At most this many characters of the user's messages, all together, reach the title model. */
-const TITLE_SOURCE_MAX_LENGTH = 2_000;
+const TITLE_SOURCE_MAX_LENGTH = 2000;
 
 const MESSAGE_TAG = /<\/?message>/gi;
 
@@ -54,16 +55,20 @@ export function buildTitlePrompt(texts: readonly string[]): {
 } {
   const sent: string[] = [];
   let left = TITLE_SOURCE_MAX_LENGTH;
+
   for (const text of texts.toReversed()) {
     const chars = Array.from(text.trim());
     if (sent.length > 0 && chars.length > left) break;
+
     const kept = chars.slice(0, left);
     left -= kept.length;
-    sent.unshift(kept.join('').replace(MESSAGE_TAG, ''));
+    sent.unshift(kept.join('').replaceAll(MESSAGE_TAG, ''));
   }
+
   const prompt = sent
     .map((text) => `<message>\n${text}\n</message>`)
     .join('\n');
+
   return { prompt, sent };
 }
 
@@ -74,6 +79,7 @@ const LETTER = /^\p{L}$/u;
 const WHITESPACE_RUN = /\s+/g;
 const TRAILING_PERIOD = /\s*\.+$/;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
+
 /** The start of an answer that talks about the task instead of being the title. */
 const META_START =
   /^(?:(?:title|topic|заголовок|название|тема)\s*:|here is |here's |вот заголовок)/iu;
@@ -88,6 +94,7 @@ function stripQuotes(text: string): string {
     .filter((char, index) => {
       if (QUOTE_MARK.test(char)) return false;
       if (!APOSTROPHE.test(char)) return true;
+
       return (
         LETTER.test(chars[index - 1] ?? '') &&
         LETTER.test(chars[index + 1] ?? '')
@@ -107,19 +114,24 @@ export function normalizeGeneratedTitle(
   text: string,
   sentTexts: readonly string[] = [],
 ): string {
-  const withoutThinking = text.replace(THINK_BLOCK, '');
+  const withoutThinking = text.replaceAll(THINK_BLOCK, '');
+
   const firstLine =
     withoutThinking
       .split(/\r?\n/)
       .map((line) => line.trim())
       .find((line) => line !== '') ?? '';
+
   const collapsed = stripQuotes(firstLine)
-    .replace(WHITESPACE_RUN, ' ')
+    .replaceAll(WHITESPACE_RUN, ' ')
     .trim()
     .replace(TRAILING_PERIOD, '');
+
   if (META_START.test(collapsed)) return '';
+
   const newest = sentTexts.at(-1) ?? '';
   if (CYRILLIC.test(newest) && !CYRILLIC.test(collapsed)) return '';
+
   return Array.from(collapsed)
     .slice(0, GENERATED_THREAD_TITLE_MAX_LENGTH)
     .join('')

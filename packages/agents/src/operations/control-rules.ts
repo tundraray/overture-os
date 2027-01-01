@@ -4,9 +4,10 @@ import {
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
-import { hasOpenQuestion } from '../session/task-tree';
 
-/** Failures a retry of the same turn would hit again: the quota, the disabled account (turn-context KD-5, AC-04.6) and the model's refusal, whose messages are not sent again. */
+import { hasOpenQuestion } from '../session';
+
+/** Failures a retry of the same turn would hit again: the quota, the disabled account and the model's refusal, whose messages are not sent again. */
 const UNRETRYABLE_REASONS: readonly string[] = [
   AgentFailureReasonSchema.enum.quota_exhausted,
   AgentFailureReasonSchema.enum.owner_disabled,
@@ -14,7 +15,7 @@ const UNRETRYABLE_REASONS: readonly string[] = [
 ];
 
 /**
- * Whether a conversation's failed turn may be retried (turn-context KD-5): its root is `failed`, and not for a
+ * Whether a conversation's failed turn may be retried: its root is `failed`, and not for a
  * reason a retry would meet again. One rule for the retry route and the view's `retryable`.
  */
 export function isRetryable(root: {
@@ -32,17 +33,18 @@ export function isRetryable(root: {
 type InterruptAction = 'nothing' | 'stop' | 'interrupt';
 
 /**
- * Picks what an interrupt does to an agent: nothing while it waits for messages, a stop of it and its tree while it waits
- * for the user's answer to one of its requests, and the interrupt message otherwise.
+ * Picks what an interrupt does to an agent by its state: a stop of it and its tree while a request to the user holds it,
+ * nothing while it waits for messages with no request open, its subagents working or not, and the interrupt message
+ * otherwise. With a request open an agent that waits for messages gets the message too: the runtime drops the request
+ * with it.
  */
 export function interruptActionOf(
   agent: Pick<Task, 'taskId' | 'status' | 'waitReason'>,
   tree: readonly Task[],
 ): InterruptAction {
   if (agent.status !== TaskStatusSchema.enum.waiting) return 'interrupt';
-  if (agent.waitReason === WaitReasonSchema.enum.messages) return 'nothing';
-  return agent.waitReason === WaitReasonSchema.enum.children &&
-    hasOpenQuestion(tree, agent.taskId)
-    ? 'stop'
-    : 'interrupt';
+
+  if (agent.waitReason === WaitReasonSchema.enum.children) return 'stop';
+
+  return hasOpenQuestion(tree, agent.taskId) ? 'interrupt' : 'nothing';
 }

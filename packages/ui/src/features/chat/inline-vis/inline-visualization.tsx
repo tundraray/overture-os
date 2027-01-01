@@ -1,10 +1,5 @@
 'use client';
 
-import { useMarkdownWriting, PlainCodeBlock } from '../content/markdown-text';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { StatusGlyph } from '../../../status-glyph';
-import { FenceCaption } from '../../../fence-caption';
 import type {
   CodeHeaderProps,
   SyntaxHighlighterProps,
@@ -14,7 +9,6 @@ import {
   LoaderCircleIcon,
   PanelRightOpenIcon,
 } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import {
   createContext,
   useContext,
@@ -25,36 +19,36 @@ import {
   type FC,
   type RefObject,
 } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
-import {
-  offeredAddressOf,
-  type OfferedAddress,
-} from '../../../address-confirm';
-import { useAppPlatform } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { AddressConfirmDialog } from '../content/address-confirm';
-import { MermaidFence } from '../presentation/mermaid-fence';
-import { ReportFence } from '../presentation/report-fence';
-import { subscribeThemeChange } from '../../../theme-change';
 
-import {
-  fenceTitle,
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '../../../visualization-fence';
-import { useFenceInText } from '../content/use-fence-in-text';
+import { Button, FenceCaption, StatusGlyph } from '../../../elements';
 import {
   buildFrameDocument,
+  cn,
   ERROR_TEXT_LIMIT,
+  fenceTitle,
   FRAME_SANDBOX,
+  INLINE_VIS_LANGUAGE,
+  MERMAID_LANGUAGE,
+  offeredAddressOf,
   readFrameMessage,
   readThemeTokens,
+  subscribeThemeChange,
+  useAppPlatform,
   type FrameMessage,
+  type OfferedAddress,
   type TokensMessage,
-} from '../../../visualization-document';
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { AddressConfirmDialog } from '../content/address-confirm';
+import { PlainCodeBlock, useMarkdownWriting } from '../content/markdown-text';
+import { useFenceInText } from '../content/use-fence-in-text';
+import { MermaidFence } from '../presentation/mermaid-fence';
+import { ReportFence } from '../presentation/report-fence';
 
-/** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
+/** The frame's height limits in px; 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 640;
 
@@ -71,18 +65,22 @@ function useCaptionHeight(
 ): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
+
   useLayoutEffect(() => {
     const row = ref.current;
     if (!measured || row === null) return;
+
     const measure = (): void =>
       setHeight(
         row.offsetHeight + Number.parseFloat(getComputedStyle(row).marginTop),
       );
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();
   }, [measured]);
+
   return [ref, height];
 }
 
@@ -96,7 +94,7 @@ export type OpenVisualization = (
 ) => void;
 
 /**
- * Where the block stands (inline-visualization.md): in an answer of the feed, which may offer "Open in panel" (FW-08),
+ * Where the block stands: in an answer of the feed, which may offer "Open in panel",
  * in the visualization tab, on the whole body, or in other text — a report or a document.
  */
 type VisualizationPlace =
@@ -122,6 +120,27 @@ type Frame =
       error: string | null;
     };
 
+/** The failure the block shows; `before` — the page failed before it got a height. */
+function failureOf(
+  shown: Frame | null,
+): { before: boolean; text: string } | null {
+  if (shown === null) return null;
+  if ('buildError' in shown) return { before: true, text: shown.buildError };
+  if (shown.error === null) return null;
+
+  return { before: shown.height === null, text: shown.error };
+}
+
+function frameHeight(
+  height: number | null,
+  inTab: boolean,
+  captionHeight: number,
+): number | string {
+  if (height === null) return 0;
+
+  return inTab ? tabFrameHeight(captionHeight) : height;
+}
+
 function applyMessage(
   frame: Frame,
   message: Exclude<FrameMessage, { type: 'link' }>,
@@ -135,8 +154,10 @@ function applyMessage(
       Math.max(Math.ceil(message.height), MIN_HEIGHT),
       maxHeight,
     );
+
     return { ...frame, height, settled: frame.height !== null };
   }
+
   return { ...frame, error: message.message };
 }
 
@@ -160,7 +181,7 @@ type CodeBlockProps = Pick<
 >;
 
 /**
- * The visualization block of a closed, non-empty fragment (design-inline-vis.md, State Transitions): the status line
+ * The visualization block of a closed, non-empty fragment: the status line
  * while the document builds and the hidden frame loads, then the frame, the caption row and the code on request.
  */
 function VisualizationBlock({
@@ -178,8 +199,10 @@ function VisualizationBlock({
   const t = useTranslations('chat.inlineVis');
   const place = useContext(VisualizationPlaceContext);
   const inTab = place.kind === 'tab';
+
   const openInPanel =
     place.kind === 'answer' && offsets !== null ? place.open : null;
+
   const { code } = codeBlock;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
@@ -188,20 +211,25 @@ function VisualizationBlock({
   // Built once per code; a late result for a code that changed, or after unmount, is dropped.
   useEffect(() => {
     if (writing) return;
+
     let current = true;
+
     buildFrameDocument(code, readThemeTokens()).then(
       (srcdoc) => {
-        if (current)
+        if (current) {
           setFrame({ code, srcdoc, height: null, settled: false, error: null });
+        }
       },
       (error: unknown) => {
-        if (current)
+        if (current) {
           setFrame({
             code,
             buildError: String(error).slice(0, ERROR_TEXT_LIMIT),
           });
+        }
       },
     );
+
     return () => {
       current = false;
     };
@@ -210,19 +238,23 @@ function VisualizationBlock({
   const shown = !writing && frame?.code === code ? frame : null;
   const srcdoc = shown !== null && 'srcdoc' in shown ? shown.srcdoc : null;
 
-  // Only the window of this frame is heard, and every field is data (KD-6).
+  // Only the window of this frame is heard, and every field is data.
   useEffect(() => {
     if (srcdoc === null) return;
+
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
+
       const message = readFrameMessage(event.data);
       if (message === null) return;
       if (message.type === 'link') {
         const offered = offeredAddressOf(message.href);
         // Unsafe addresses and anchors open nothing; one offered while the dialog is open is dropped.
         if (offered !== null) setAddress((current) => current ?? offered);
+
         return;
       }
+
       setFrame((previous) =>
         previous !== null && 'srcdoc' in previous && previous.srcdoc === srcdoc
           ? applyMessage(
@@ -233,35 +265,36 @@ function VisualizationBlock({
           : previous,
       );
     };
+
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [srcdoc, inTab]);
 
-  // New theme, mode or contrast values go to the page without restarting it (KD-5, Flow 2).
+  // New theme, mode or contrast values go to the page without restarting it.
   useEffect(() => {
     if (srcdoc === null) return;
+
     return subscribeThemeChange(() => sendTokens(iframeRef.current));
   }, [srcdoc]);
 
-  const failure =
-    shown === null
-      ? null
-      : 'buildError' in shown
-        ? { before: true, text: shown.buildError }
-        : shown.error === null
-          ? null
-          : { before: shown.height === null, text: shown.error };
+  const failure = failureOf(shown);
+
   const failedBefore = failure?.before === true;
   const failedText = failure?.text ?? null;
 
   const announcedStages = useRef(new Set<boolean>());
+
   useEffect(() => {
-    if (failedText === null || announcedStages.current.has(failedBefore))
+    if (failedText === null || announcedStages.current.has(failedBefore)) {
       return;
+    }
+
     announcedStages.current.add(failedBefore);
+
     logger.error('inline-vis: page error', {
       stage: failedBefore ? 'before-render' : 'after-render',
     });
+
     const { announce } = announcer.getState();
     if (failedBefore) announce('chat.inlineVis.failed');
     else announce('chat.inlineVis.failedAfter', { text: failedText });
@@ -298,22 +331,19 @@ function VisualizationBlock({
           srcDoc={visualizationFrame ? undefined : srcdoc}
           key={srcdoc}
           onLoad={({ currentTarget: frame }) => {
-            if (visualizationFrame)
+            if (visualizationFrame) {
               frame.contentWindow?.postMessage(
                 { type: 'visualization-document', html: srcdoc },
                 '*',
               );
+            }
+
             sendTokens(frame);
           }}
           style={{
-            // In its tab the frame runs to the bottom of the body, less the caption row (FW-05); elsewhere the
+            // In its tab the frame runs to the bottom of the body, less the caption row; elsewhere the
             // page's own height within 70 % of the window.
-            height:
-              height === null
-                ? 0
-                : inTab
-                  ? tabFrameHeight(captionHeight)
-                  : height,
+            height: frameHeight(height, inTab, captionHeight),
           }}
           className={cn(
             'block w-full border-0 bg-transparent',
@@ -389,7 +419,7 @@ function sendTokens(iframe: HTMLIFrameElement | null) {
 }
 
 /**
- * The `inline-vis` fragment (design-inline-vis.md, KD-1, KD-2). Closed and non-empty — the visualization block; still
+ * The `inline-vis` fragment. Closed and non-empty — the visualization block; still
  * written while the text is revealed — the status line; cut off or empty — the ordinary code block.
  */
 const InlineVisualization: FC<SyntaxHighlighterProps> = ({
@@ -411,6 +441,7 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
       />
     );
   }
+
   return (
     <VisualizationBlock
       node={node}

@@ -1,14 +1,15 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   ARCHIVE_PATH,
-  NOTIFICATIONS_PATH,
   newChatPath,
+  NOTIFICATIONS_PATH,
   pathOf,
   threadIdOf,
-  threadPath,
   type ShellStatusStore,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
 import { hasSectionScreen } from '@overture-os/ui';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export const NEW_CHAT_PATH = '/';
 
@@ -69,6 +70,7 @@ const withAddress = (
 ): WindowTab[] =>
   tabs.map((tab) => {
     if (tab.key !== key) return tab;
+
     const samePath = pathOf(tab.address) === pathOf(address);
     return { key, address, name: samePath ? tab.name : undefined };
   });
@@ -76,6 +78,7 @@ const withAddress = (
 /** One tab at the address; an address the window has no screen for opens a new chat. */
 export function createWindowTabs(address = NEW_CHAT_PATH): WindowTabs {
   const first = tabAt(opensInTab(address) ? address : NEW_CHAT_PATH);
+
   const store = createStore<WindowTabsState>()(() => ({
     tabs: [first],
     active: first.key,
@@ -85,19 +88,23 @@ export function createWindowTabs(address = NEW_CHAT_PATH): WindowTabs {
     open: (address: string): void =>
       store.setState(({ tabs }) => {
         const known = tabOf(tabs, address);
-        if (known !== undefined)
+        if (known !== undefined) {
           return {
             tabs: withAddress(tabs, known.key, address),
             active: known.key,
           };
+        }
+
         const opened = tabAt(address);
         return { tabs: [...tabs, opened], active: opened.key };
       }),
     move: (key: string, address: string): void =>
       store.setState(({ tabs, active }) => {
         const other = tabOf(tabs, address);
-        if (other === undefined || other.key === key)
+        if (other === undefined || other.key === key) {
           return { tabs: withAddress(tabs, key, address) };
+        }
+
         return {
           tabs: withAddress(
             tabs.filter((tab) => tab.key !== key),
@@ -143,24 +150,30 @@ export const followConversations = (
       failure !== previous.newThreadSendFailure
     ) {
       const unsent = tabOf(tabs.getState().tabs, threadPath(failure.threadId));
-      if (unsent !== undefined)
+      if (unsent !== undefined) {
         tabs.move(unsent.key, newChatPath(failure.target));
+      }
     }
-    if (history !== previous.history)
+    if (history !== previous.history) {
       for (const { key, address } of tabs.getState().tabs) {
         const threadId = threadIdOf(pathOf(address));
         if (
           threadId !== undefined &&
           threadId in previous.history &&
           !(threadId in history)
-        )
+        ) {
           tabs.move(key, NEW_CHAT_PATH);
+        }
       }
+    }
     if (startedFrom === previous.startedFrom) return;
+
     for (const [threadId, target] of Object.entries(startedFrom)) {
       if (threadId in previous.startedFrom) continue;
+
       const waiting = tabOf(tabs.getState().tabs, newChatPath(target));
-      if (waiting !== undefined && waiting.key !== tabs.getState().active)
+      if (waiting !== undefined && waiting.key !== tabs.getState().active) {
         tabs.move(waiting.key, threadPath(threadId));
+      }
     }
   });

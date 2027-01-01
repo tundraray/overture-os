@@ -1,19 +1,19 @@
-import { useState } from 'react';
-import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
+
 import {
   NEW_THREAD_TARGET,
   projectPath,
-  projectTarget,
   type PanelTab,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
 import { currentUser, threadSummary } from '@overture-os/contracts/testing';
-import { PageHeaderSlotProvider } from '../../page-header';
-import { TestAppPlatform } from '../../testing';
-import { TooltipProvider } from '../../tooltip';
-import { SidebarProvider } from '../../sidebar';
+
+import { SidebarProvider } from '../../elements/sidebar';
+import { TooltipProvider } from '../../elements/tooltip';
+import { PageHeaderSlotProvider } from '../../shared/page-header';
 import {
   createTestLiveSource,
   createTestShellServices,
@@ -22,6 +22,8 @@ import {
   server,
   waitFor,
 } from '../../test-support';
+import { TestAppPlatform } from '../../testing/app-platform';
+
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { MainView } from './main-view';
 
@@ -38,12 +40,21 @@ const project = (id: string): ProjectView => ({
   documents: [],
 });
 
-/** The main area over the shell's real runtime and stores; `at` goes to a page. */
+const serverError = () =>
+  HttpResponse.json({ statusCode: 500, message: 'Failed' }, { status: 500 });
+
+/**
+ * The main area over the shell's real runtime and stores; `at` goes to a page. `answer` — what the server says to a
+ * message, a server error by default; `removed` — the conversations the page asked the server to delete.
+ */
 function openMainArea(
   start: string,
   created: Promise<void> = Promise.resolve(),
+  answer: () => Response = serverError,
 ) {
   const sent = vi.fn();
+  const removed: unknown[] = [];
+
   server.use(
     http.get('/api/threads', () =>
       HttpResponse.json({ threads: [], nextCursor: null }),
@@ -60,24 +71,29 @@ function openMainArea(
     }),
     http.post('/api/threads/:id/messages', async ({ request }) => {
       sent(await request.json());
-      return HttpResponse.json(
-        { statusCode: 500, message: 'Failed' },
-        { status: 500 },
-      );
+      return answer();
+    }),
+    http.delete('/api/threads/:id', ({ params }) => {
+      removed.push(params['id']);
+      return new HttpResponse(null, { status: 204 });
     }),
   );
-  const services = createTestShellServices({
-    openEventSource: createTestLiveSource().open,
-  });
+
+  createTestLiveSource();
+  const services = createTestShellServices();
+
   services.currentUser.load();
   let go: (path: string) => void = () => undefined;
   let path = start;
+
   function Page() {
     const [current, setPath] = useState(start);
+
     go = (next) => {
       path = next;
       setPath(next);
     };
+
     return (
       <TestAppPlatform
         overrides={{
@@ -99,16 +115,19 @@ function openMainArea(
       </TestAppPlatform>
     );
   }
+
   render(<Page />);
   return {
     services,
     sent,
+    removed,
     at: (next: string) => waitFor(() => go(next)),
     path: () => path,
   };
 }
 
 const field = () => screen.findByRole('textbox', { name: 'Message' });
+
 const holds = (text: string) =>
   waitFor(async () => expect(await field()).toHaveValue(text));
 
@@ -132,11 +151,13 @@ it('each project and "New chat" keep their own text, and a project page starts i
 
   await screen.findByText(/^No chats yet/);
   await user.type(await field(), '{Enter}');
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'for one', projectId: P1 }),
     ),
   );
+
   // The server took nothing: the text is back on the project's page, and nowhere else.
   await holds('for one');
   expect(path()).toBe(projectPath(P1));
@@ -146,6 +167,7 @@ it('each project and "New chat" keep their own text, and a project page starts i
 
 const REPORT = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c51';
 const NOTES = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c52';
+
 const fileTab = (fileId: string): PanelTab => ({
   kind: 'file',
   fileId,
@@ -161,7 +183,7 @@ it('a page left while its conversation is created sends what stood in it and lea
   const { sent, at, services } = openMainArea(projectPath(P1), created.promise);
   const { panel } = services;
   await screen.findByText(/^No chats yet/);
-  panel.show(projectTarget(P1));
+  panel.show(`project:${P1}`);
   panel.open(null, fileTab(REPORT));
   await user.type(await field(), 'for one{Enter}');
   await holds('');
@@ -171,6 +193,7 @@ it('a page left while its conversation is created sends what stood in it and lea
   panel.open(null, fileTab(NOTES));
   await user.type(await field(), 'ordinary');
   created.resolve();
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -179,6 +202,7 @@ it('a page left while its conversation is created sends what stood in it and lea
       }),
     ),
   );
+
   await holds('ordinary');
   await at(projectPath(P1));
   await holds('for one');
@@ -196,17 +220,77 @@ it('while one project creates its conversation, a message written elsewhere wait
   await holds('');
 
   await at('/');
+
   await user.click(
     await screen.findByRole('button', { name: /^Draft a meeting plan/ }),
   );
+
   await user.type(await field(), 'ordinary{Enter}');
   await holds('ordinary');
   created.resolve();
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'for one' }),
     ),
   );
+
   expect(sent).toHaveBeenCalledTimes(1);
   await holds('ordinary');
+});
+
+// Catches: a delete of a conversation the server never had; a conversation the server did save left in the list with its
+// message back in the field, to be sent and paid for twice.
+it.each([
+  {
+    row: 'refused',
+    answer: () =>
+      HttpResponse.json(
+        { statusCode: 409, message: 'Refused' },
+        { status: 409 },
+      ),
+    deleted: [],
+  },
+  { row: 'no answer came', answer: () => Response.error(), deleted: [CREATED] },
+  { row: 'server error', answer: serverError, deleted: [CREATED] },
+])(
+  'a first message that did not go returns; the conversation is deleted on the server only when it may have been saved: $row',
+  async ({ answer, deleted }) => {
+    const user = userEvent.setup();
+    const { sent, removed } = openMainArea('/', undefined, answer);
+
+    await user.type(await field(), 'hello{Enter}');
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    await holds('hello');
+    // A delete that must not come has had its time.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(removed).toEqual(deleted);
+  },
+);
+
+it('a first message whose file did not upload is not sent, and nothing is deleted on the server', async () => {
+  const user = userEvent.setup();
+  const { sent, removed, services } = openMainArea('/');
+  const upload = Promise.withResolvers<never>();
+  upload.promise.catch(() => undefined);
+  await field();
+
+  services.composerSeed.addFiles(NEW_THREAD_TARGET, [
+    {
+      key: 'file-1',
+      file: new File(['a'], 'a.txt', { type: 'text/plain' }),
+      upload: new AbortController(),
+      outcome: upload.promise,
+      status: 'uploading',
+      progress: 0,
+    },
+  ]);
+
+  await user.type(await field(), 'hello{Enter}');
+  await holds('');
+  upload.reject(new Error('lost'));
+  await holds('hello');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).not.toHaveBeenCalled();
+  expect(removed).toEqual([]);
 });

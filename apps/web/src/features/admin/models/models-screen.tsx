@@ -1,26 +1,30 @@
 'use client';
 
-import { useResource } from '@/hooks/use-resource';
+import { PageHeader, useAdminTitles } from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 import { CatalogSection } from './catalog-section';
 import { FileSettingsForm } from './file-settings-form';
 import { ModelDefaultsForm } from './model-defaults-form';
 import { ModelProvidersTable } from './model-providers-table';
-import { PageHeader, useAdminTitles } from '@overture-os/ui';
 
 /**
- * model-providers design-web.md, KD-1: "Models" — blocks one under another. The first three depend on each other
+ * "Models" — blocks one under another. The first three depend on each other
  * (models per provider, "No provider", the defaults' warnings), so the screen holds their three reads and any
- * change of any of them re-reads all three through `reloadAll`. The last block, "Files in conversations"
- * (conversation-files KD-7), depends on none of them and reads on its own.
+ * change of any of them re-reads all three through `reloadAll`. The last block, "Files in conversations", depends on
+ * none of them and reads on its own.
  */
 export function ModelsScreen() {
   const titles = useAdminTitles();
   const defaults = useResource(adminApi.modelDefaults.get, 'models:defaults');
+
   const providers = useResource(
     adminApi.modelProviders.list,
     'models:providers',
   );
+
   const catalog = useResource(adminApi.models.list, 'models:catalog');
 
   const reloadAll = (): void => {

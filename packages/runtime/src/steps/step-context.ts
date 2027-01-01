@@ -1,12 +1,12 @@
 import type { Logger } from '@overture-os/common';
 import { TaskStatusSchema } from '@overture-os/contracts';
 import type { Db, RuntimeInboxRow, RuntimeTaskRow } from '@overture-os/db';
-import type { CrashPoints } from '../crash-points';
-import type { Inbox } from '../messaging/inbox';
+
+import { toStepMessage, type Inbox } from '../messaging/inbox';
 import type { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
+
 import type { GuardResult, StepContext, StepMessage } from './step-contract';
-import { toStepMessage } from '../messaging/inbox';
 
 const { running } = TaskStatusSchema.enum;
 
@@ -15,7 +15,6 @@ export interface StepContextDeps {
   db: Db;
   tasks: Tasks;
   inbox: Inbox;
-  crashPoints: CrashPoints;
   /** The runtime's logger; the step's logger is its child. */
   logger: Logger;
 }
@@ -34,7 +33,7 @@ export interface ClaimedStep {
 }
 
 /**
- * The context of one claimed step (design-runtime.md, StepContext). Besides the handler's view it
+ * The context of one claimed step (StepContext). Besides the handler's view it
  * carries what the step's commit needs: the attempt (the fencing token) and the messages it took.
  */
 export class TaskStepContext implements StepContext {
@@ -47,13 +46,14 @@ export class TaskStepContext implements StepContext {
   readonly input: unknown;
   readonly stepNo: number;
   readonly resumedAfterLoss: boolean;
-  readonly messages: readonly StepMessage[];
   readonly signal: AbortSignal;
   readonly deadline: number;
   readonly yieldSlot: () => void;
   readonly logger: Logger;
   /** The claim's attempt: only it may write (Invariant 1). */
   readonly attempt: number;
+  /** The messages this step takes: its end marks them delivered. */
+  private taken: readonly StepMessage[];
 
   constructor(
     private readonly deps: StepContextDeps,
@@ -71,12 +71,15 @@ export class TaskStepContext implements StepContext {
     this.attempt = task.attempt;
     // Only the recovery sweeper counts a loss; an interrupt and a shutdown requeue reset it.
     this.resumedAfterLoss = task.recoveries > 0;
-    this.messages = [...claimed.messages]
+
+    this.taken = [...claimed.messages]
       .sort((left, right) => left.seq - right.seq)
       .map(toStepMessage);
+
     this.signal = claimed.signal;
     this.deadline = claimed.deadline;
     this.yieldSlot = claimed.freeSlot;
+
     this.logger = deps.logger.child({
       taskId: task.taskId,
       rootId: task.rootId,
@@ -87,9 +90,17 @@ export class TaskStepContext implements StepContext {
     });
   }
 
-  /** Ids of the messages the step took, for its log records. */
+  /** Ids of the messages the step takes, for its log records. */
   get messageIds(): string[] {
     return this.messages.map((message) => message.messageId);
+  }
+
+  get messages(): readonly StepMessage[] {
+    return this.taken;
+  }
+
+  leaveInQueue(messages: readonly StepMessage[]): void {
+    this.taken = this.taken.filter((message) => !messages.includes(message));
   }
 
   /**
@@ -115,11 +126,13 @@ export class TaskStepContext implements StepContext {
         return value;
       },
     );
+
     if (result.outcome === 'committed') {
       this.logger.info('step messages delivered by guard', {
         messageIds: this.messageIds,
       });
     }
+
     return result;
   }
 
@@ -128,6 +141,7 @@ export class TaskStepContext implements StepContext {
     work: (task: RuntimeTaskRow) => Promise<T>,
   ): Promise<GuardResult<T>> {
     const startedAt = Date.now();
+
     try {
       const result = await withTxRetry(
         {
@@ -142,10 +156,13 @@ export class TaskStepContext implements StepContext {
             from: [running],
             attempt: this.attempt,
           });
+
           if (!own) return { outcome: 'fenced' };
+
           return { outcome: 'committed', value: await work(own) };
         },
       );
+
       const durationMs = Date.now() - startedAt;
       if (result.outcome === 'fenced') {
         this.logger.warn('guard fenced: the attempt is no longer current', {
@@ -153,14 +170,16 @@ export class TaskStepContext implements StepContext {
           outcome: 'fenced',
           durationMs,
         });
+
         return result;
       }
+
       this.logger.debug('guard committed', {
         operation,
         outcome: 'committed',
         durationMs,
       });
-      this.deps.crashPoints.hit('step.after-guard');
+
       return result;
     } catch (error) {
       this.logger.warn('guard rolled back', {
@@ -169,6 +188,7 @@ export class TaskStepContext implements StepContext {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }

@@ -39,7 +39,7 @@
       "comment": "can comment",
       "edit": "can edit"
     },
-    "stillWriting": "The agent is still writing this document. Refresh the page to see more.",
+    "stillWriting": "The agent is still writing this document. The rest appears here once it is accepted.",
     "dimensions": "{width}×{height} px"
   },
   "delete": {

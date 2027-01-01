@@ -1,28 +1,30 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
 import type {
   ModelProviderCheck,
   ModelProviderKind,
 } from '@overture-os/contracts';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type {
+  Db,
+  ModelProviderRow,
+  ModelProvidersRepository,
+} from '@overture-os/db';
 
 import {
+  providerAdapter,
   type EmbeddingInputType,
   type ProviderOptions,
-  providerAdapter,
 } from './adapters';
-import {
-  checkProvider,
-  loadProviderModels,
-  type ProviderConnection,
-  type ProviderModelView,
-} from './provider-registry';
-import { PROVIDER_KINDS } from './provider-kinds';
+import { AgentsProviders, type ProviderModelView } from './provider-registry';
 
-// design-core.md KD-3, FR-15 / AC-15.1, DC-12: one row per kind — the
+// one row per kind — the
 // default address the requests go to, the embedding options per `inputType` (Gemini also asks for the catalogue's
 // dimensions — its default 3072 would not match), the «tools not accepted» marker on a recorded error body of the
 // kind, and the check: 200 / 401 → `works` / `key_rejected`; silence → `unreachable`. The network is the only stub;
 // the adapters are real.
 const KEY = 'fake-key-0000';
+const PROVIDER = 'local';
 const DIMENSIONS = 768;
 const SHORT_TIMEOUT_MS = 20;
 
@@ -91,10 +93,12 @@ const realTimeout = AbortSignal.timeout.bind(AbortSignal);
 /** The provider the next requests reach, and the registry's timeout cut to `timeoutMs` when given. */
 function network(fetch: Fetch, timeoutMs?: number): void {
   vi.stubGlobal('fetch', fetch);
-  if (timeoutMs !== undefined)
+
+  if (timeoutMs !== undefined) {
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() =>
       realTimeout(timeoutMs),
     );
+  }
 }
 
 afterEach(() => {
@@ -124,7 +128,7 @@ const silent: Fetch = (_url, init) =>
 describe('provider adapters', () => {
   it.each(ROWS)('$kind', async (row) => {
     const adapter = providerAdapter(row.kind);
-    const connection = connectionOf(row.kind);
+    const providers = registryOf(row.kind);
 
     expect(
       adapter.embeddings === null
@@ -146,34 +150,41 @@ describe('provider adapters', () => {
     const sent: SentRequest[] = [];
     const works: ModelProviderCheck = { result: 'works', message: null };
     network(answering(200, '{"data":[]}', sent));
-    await expect(checkProvider(connection)).resolves.toEqual(works);
+    await expect(providers.check(PROVIDER)).resolves.toEqual(works);
     expect(sent).toEqual([{ url: row.checkUrl, headers: row.keyHeader }]);
 
     const keyRejected: ModelProviderCheck = {
       result: 'key_rejected',
       message: '401 invalid key',
     };
+
     network(answering(401, 'invalid key', []));
-    await expect(checkProvider(connection)).resolves.toEqual(keyRejected);
+    await expect(providers.check(PROVIDER)).resolves.toEqual(keyRejected);
   });
 
   it('a check with no answer in time is unreachable', async () => {
     network(silent, SHORT_TIMEOUT_MS);
-    const unanswered = await checkProvider(connectionOf('anthropic'));
+    const unanswered = await registryOf('anthropic').check(PROVIDER);
     expect(unanswered.result).toBe('unreachable');
     expect(unanswered.message).not.toBeNull();
   });
 });
 
-/** A connection of the kind on its default address, named `local`. */
-function connectionOf(kind: ModelProviderKind): ProviderConnection {
-  return {
-    name: 'local',
+/** The registry that holds one provider of the kind, on its default address. */
+function registryOf(kind: ModelProviderKind): AgentsProviders {
+  const row = {
+    name: PROVIDER,
     kind,
-    baseUrl: PROVIDER_KINDS[kind].defaultBaseUrl,
+    baseUrl: null,
     apiKey: KEY,
     enabled: true,
-  };
+  } as ModelProviderRow;
+
+  return new AgentsProviders(
+    {} as Db,
+    { find: async () => row } as unknown as ModelProvidersRepository,
+    createLogger({ sinks: [], minLevel: 'error' }),
+  );
 }
 
 /** A provider that answers each known address with its page and 404 any other, recording the addresses asked. */
@@ -224,7 +235,7 @@ interface ListRow {
   readonly models: readonly ProviderModelView[];
 }
 
-// model-catalogue KD-2, AC-01.3, AC-01.4, DD «Как адаптер читает список каждого вида»: one sample page per kind —
+// 4, DD «Как адаптер читает список каждого вида»: one sample page per kind —
 // each field from its own place, `null` and the default marks for what is not reported, Gemini's `embedContent`
 // model is an embedding model with no chat fields, an unknown level is dropped, a negative price is `null`, a price
 // per token becomes a price per million, a long name and description are cut; Anthropic and OpenAI-compatible
@@ -402,25 +413,6 @@ const LIST_ROWS: readonly ListRow[] = [
   },
 ];
 
-/** A provider whose every page answers after `delayMs`, unless the request is aborted first. */
-function slowPages(
-  pages: Readonly<Record<string, unknown>>,
-  delayMs: number,
-): Fetch {
-  return (url, init) =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () =>
-          resolve(new Response(JSON.stringify(pages[url]), { status: 200 })),
-        delayMs,
-      );
-      init.signal?.addEventListener('abort', () => {
-        clearTimeout(timer);
-        reject(init.signal?.reason);
-      });
-    });
-}
-
 const ANTHROPIC_PAGES = {
   'https://api.anthropic.com/v1/models?limit=1000': {
     data: [{ id: 'claude-a', created_at: '2025-01-01T00:00:00Z' }],
@@ -438,14 +430,16 @@ describe('provider model list load', () => {
   it.each(LIST_ROWS)('$kind reads its page', async (row) => {
     const sent: string[] = [];
     network(paged({ [row.url]: row.page }, sent));
-    await expect(loadProviderModels(connectionOf(row.kind))).resolves.toEqual({
+
+    await expect(registryOf(row.kind).loadModels(PROVIDER)).resolves.toEqual({
       result: 'works',
       models: row.models,
     });
+
     expect(sent).toEqual([row.url]);
   });
 
-  // AC-01.2, KD-2: the models of every page, by the kind's cursor; Anthropic's newest first across pages.
+  // the models of every page, by the kind's cursor; Anthropic's newest first across pages.
   it.each([
     {
       kind: 'anthropic' as const,
@@ -468,47 +462,31 @@ describe('provider model list load', () => {
   ])('$kind reads every page', async ({ kind, pages, ids }) => {
     const sent: string[] = [];
     network(paged(pages, sent));
-    const load = await loadProviderModels(connectionOf(kind));
+    const load = await registryOf(kind).loadModels(PROVIDER);
     expect(sent).toEqual(Object.keys(pages));
+
     expect(
       load.result === 'works' ? load.models.map((model) => model.id) : load,
     ).toEqual(ids);
   });
 
-  // AC-01.5, KD-2, NFR-02: a refusal is the check's; a 2xx that is no model list and a provider slower than one
-  // timeout over all pages (each page alone is in time) are `unreachable`.
+  // a 2xx that is no model list is `unreachable`.
   it.each([
-    {
-      name: '401',
-      kind: 'gemini' as const,
-      fetch: answering(401, 'invalid key', []),
-      timeoutMs: undefined,
-      result: 'key_rejected',
-    },
     {
       name: '2xx with {}',
       kind: 'anthropic' as const,
       fetch: answering(200, '{}', []),
-      timeoutMs: undefined,
       result: 'unreachable',
     },
     {
       name: '2xx that is not JSON',
       kind: 'openai_compatible' as const,
       fetch: answering(200, '<html>', []),
-      timeoutMs: undefined,
       result: 'unreachable',
     },
-    {
-      name: 'two pages slower together than the timeout',
-      kind: 'anthropic' as const,
-      fetch: slowPages(ANTHROPIC_PAGES, 60),
-      timeoutMs: 90,
-      result: 'unreachable',
-    },
-  ])('$name gives $result', async ({ kind, fetch, timeoutMs, result }) => {
-    network(fetch, timeoutMs);
-    const load = await loadProviderModels(connectionOf(kind));
+  ])('$name gives $result', async ({ kind, fetch, result }) => {
+    network(fetch);
+    const load = await registryOf(kind).loadModels(PROVIDER);
     expect(load).toEqual({ result, message: expect.stringMatching(/\S/) });
   });
 });

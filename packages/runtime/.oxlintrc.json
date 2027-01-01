@@ -5,7 +5,7 @@
   },
   "overrides": [
     {
-      // The shared list plus the layer rule of the engine (KD-6 of design-schema.md): its source
+      // The shared list plus the layer rule of the engine of the runtime: its source
       // builds no SQL and knows no table; the repositories of @overture-os/db do. Every table of the
       // schema is exported under a lower-case name, while repositories, `Db`, modules, row types and
       // tokens start upper-case, so one name pattern bans all tables, present and future. Tests
@@ -19,23 +19,23 @@
               {
                 "group": ["@overture-os/db"],
                 "importNamePattern": "^[a-z]",
-                "message": "KD-6: the runtime knows no table; call a repository of @overture-os/db."
+                "message": "the runtime knows no table; call a repository of @overture-os/db."
               },
               {
                 "group": ["drizzle-orm", "drizzle-orm/**"],
-                "message": "KD-6: the runtime builds no SQL; the repositories of @overture-os/db do."
+                "message": "the runtime builds no SQL; the repositories of @overture-os/db do."
               },
               {
                 "group": ["@sentry/*", "@sentry/**"],
-                "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+                "message": "packages log through the logger of @overture-os/common; Sentry stays in the applications."
               },
               {
                 "group": ["@mastra/*", "@mastra/**"],
-                "message": "ADR-0004: Mastra is declared by packages/agents only."
+                "message": "Mastra is declared by packages/agents only."
               },
               {
                 "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+                "message": "a package is imported only through its single entry `.` (or `./testing`)."
               }
             ]
           }

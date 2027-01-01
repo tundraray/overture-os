@@ -1,8 +1,10 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
+
+import { Button } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 type ShellErrorProps = {
@@ -24,6 +26,7 @@ const digestOf = (error: unknown): string | undefined =>
  */
 export default function ShellError({ error }: ShellErrorProps) {
   const t = useTranslations('pages.error');
+
   useEffect(() => {
     logger.error('chat shell: render failed', { digest: digestOf(error) });
   }, [error]);

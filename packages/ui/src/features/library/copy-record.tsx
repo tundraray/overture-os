@@ -1,39 +1,45 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  formatModel,
+  libraryApi,
+  recordPath,
+} from '@overture-os/client';
 import {
   ALL_SERVERS,
   isStartable,
+  LanguageSchema,
   type CopyResult,
   type MissingRight,
   type RecordDetail,
   type RecordSummary,
-  LanguageSchema,
 } from '@overture-os/contracts';
+
 import {
-  formatModel,
-  describeApiError,
-  recordPath,
-  libraryApi,
-} from '@overture-os/client';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
-import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { LibraryTranslator } from '../../translators';
-import { copyFailed } from './library-errors';
+  FormError,
+} from '../../elements';
+import {
+  builtinName,
+  failedText,
+  useAppPlatform,
+  useLogger,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';
 
@@ -51,7 +57,7 @@ type CopyPlan = {
   allServers: readonly string[] | null;
   /** The record's skills by id, as its read names them; empty for a skill. */
   skillNames: ReadonlyMap<string, string>;
-  /** Skills the copy loses: the copier's library list does not hold them (agent-guidance KD-7, AC-06.8). */
+  /** Skills the copy loses: the copier's library list does not hold them. */
   hiddenSkills: readonly string[];
 };
 
@@ -70,7 +76,7 @@ const hasAllServers = (record: RecordDetail): boolean =>
 
 /**
  * What the dialog must name before the copy. A library row has no content, so an agent or a deep agent is read first:
- * its skills the copier does not see in `records` are lost (agent-guidance KD-7). Only a company record can hold
+ * its skills the copier does not see in `records` are lost. Only a company record can hold
  * "All systems", and the copier's own systems then come from `choices`.
  */
 async function planCopy(
@@ -78,19 +84,24 @@ async function planCopy(
   records: ReadonlyMap<string, RecordSummary> | null,
 ): Promise<CopyPlan> {
   const dropped = droppedOf(record.missingRights);
+
   const detail =
     'content' in record || record.kind === 'skill'
       ? record
       : await libraryApi.get(record.id);
+
   const connected = 'connectedSkills' in detail ? detail.connectedSkills : [];
   const skillNames = new Map(connected.map((skill) => [skill.id, skill.name]));
+
   const hiddenSkills = connected
     .filter((skill) => records?.has(skill.id) !== true)
     .map((skill) => skill.name);
+
   const allServers =
     record.author === null && 'content' in detail && hasAllServers(detail)
       ? (await libraryApi.choices()).servers
       : null;
+
   return { record, dropped, allServers, skillNames, hiddenSkills };
 }
 
@@ -102,24 +113,25 @@ const partLine = (
     ? servers.join(', ')
     : t('subagentLine', { subagent, text: servers.join(', ') });
 
-/**
- * The notice of MC-4 (and MC-19): the copy's name, then the dropped systems in the wording of MC-13 and both
- * models of every replacement.
- */
+/** The notice of a finished copy: the copy's name, then the dropped systems and both models of every replacement. */
 function copiedNotice(
   t: LibraryTranslator,
   result: CopyResult,
   skillNames: ReadonlyMap<string, string>,
 ): { title: string; description: string | undefined } {
   const { name } = result.record;
+
   const removedSkills = result.removedSkills.flatMap(
     (id) => skillNames.get(id) ?? [],
   );
+
   const runsNowhere =
     result.replacedModels.length === 0 &&
     result.record.missingRights.some((right) => right.model !== null);
+
   const replaced = (from: string, to: string): string =>
     t('copy.replaced', { from: formatModel(from), to: formatModel(to) });
+
   const details = [
     ...(result.removedServers.length === 0
       ? []
@@ -135,11 +147,12 @@ function copiedNotice(
         ? replaced(from, to)
         : t('subagentLine', { subagent, text: replaced(from, to) }),
     ),
-    // A removed skill the source read does not name was deleted meanwhile: it vanishes without a mark (UXRD SK-01).
+    // A removed skill the source read does not name was deleted meanwhile: it vanishes without a mark.
     ...(removedSkills.length === 0
       ? []
       : [t('copy.removedSkills', { names: removedSkills.join(', ') })]),
   ];
+
   return {
     title: runsNowhere
       ? t('copy.noModels', { name })
@@ -153,14 +166,14 @@ type CopyRecord = {
   copy: (record: CopySource) => void;
   /** A copy or its preparation is running: the trigger shows `LoaderCircle` and is unavailable. */
   pending: boolean;
-  /** MC-4 "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
+  /** "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
   error: ReactNode;
-  /** The dialog of LB-03; the caller renders it. */
+  /** The copy dialog; the caller renders it. */
   dialog: ReactNode;
 };
 
 /**
- * "Copy to yourself" (UXRD LB-03, MC-4): one `POST …/copy` through `recordAction`, then `libraryIndex` is
+ * "Copy to yourself": one `POST …/copy` through `recordAction`, then `libraryIndex` is
  * re-read (the copy joins "Mine"), the notice names the dropped systems and both models of a replacement,
  * and its "Open" leads to the copy's page.
  */
@@ -182,8 +195,10 @@ export function useCopyRecord(): CopyRecord {
       { recordId: record.id, kind: record.kind, action: 'copy', version: null },
       () => libraryApi.copy(record.id, locale),
     );
+
     void libraryIndex.refresh();
     const notice = copiedNotice(tLibrary, result, skillNames);
+
     toast.success(notice.title, {
       description: notice.description,
       action: {
@@ -192,6 +207,7 @@ export function useCopyRecord(): CopyRecord {
           leaveThenGo(() => navigate(recordPath(result.record.id))),
       },
     });
+
     announcer
       .getState()
       .announce('announce.copySaved', { name: result.record.name });
@@ -199,9 +215,11 @@ export function useCopyRecord(): CopyRecord {
 
   async function copy(record: CopySource): Promise<void> {
     if (pending) return;
+
     setPending(true);
     setError(null);
     let next: CopyPlan;
+
     try {
       next = await planCopy(record, libraryIndex.getState().records);
     } catch (cause) {
@@ -209,10 +227,12 @@ export function useCopyRecord(): CopyRecord {
         recordId: record.id,
         ...describeApiError(cause),
       });
-      setError(copyFailed(t, cause));
+
+      setError(failedText(t, 'copy', cause));
       setPending(false);
       return;
     }
+
     if (
       next.dropped.length > 0 ||
       next.allServers !== null ||
@@ -222,11 +242,12 @@ export function useCopyRecord(): CopyRecord {
       setPending(false);
       return;
     }
+
     try {
       await run(next);
     } catch (cause) {
       // `recordAction` has logged the refusal.
-      setError(copyFailed(t, cause));
+      setError(failedText(t, 'copy', cause));
     } finally {
       setPending(false);
     }
@@ -234,13 +255,15 @@ export function useCopyRecord(): CopyRecord {
 
   async function confirm(): Promise<void> {
     if (plan === null || pending) return;
+
     setPending(true);
     setError(null);
+
     try {
       await run(plan);
       setPlan(null);
     } catch (cause) {
-      setError(copyFailed(t, cause));
+      setError(failedText(t, 'copy', cause));
     } finally {
       setPending(false);
     }
@@ -248,6 +271,7 @@ export function useCopyRecord(): CopyRecord {
 
   const close = (open: boolean): void => {
     if (open || pending) return;
+
     setPlan(null);
     setError(null);
   };
@@ -324,10 +348,14 @@ function CopyLines({
 }) {
   const t = useTranslations('library');
   if (parts.length === 0) return null;
+
   const single =
     parts.length === 1 && parts[0]?.subagent === null ? parts[0] : null;
-  if (single !== null)
+
+  if (single !== null) {
     return <p>{`${heading} ${single.servers.join(', ')}`}</p>;
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <p>{heading}</p>
