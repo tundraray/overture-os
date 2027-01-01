@@ -167,6 +167,7 @@ if (typeof window.PointerEvent !== 'function') {
 }
 
 Element.prototype.scrollIntoView = function scrollIntoView() {};
+Element.prototype.scrollTo = function scrollTo() {};
 
 Element.prototype.hasPointerCapture = function hasPointerCapture() {
   return false;

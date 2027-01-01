@@ -1,5 +1,5 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { render, screen } from '../../../test-support';
 
@@ -57,5 +57,31 @@ describe('MarkdownText link and image policy', () => {
 
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('MarkdownText dollar signs', () => {
+  // Catches: prices set as a formula, which swallows the words between them.
+  it.each(['0,0045 $ against 0,003 $', '$0.5 or $0.3', 'from $5 to $10'])(
+    'keeps %s as text',
+    async (text) => {
+      const { container } = renderMarkdown(text);
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(container.querySelector('.katex')).toBeNull();
+    },
+  );
+
+  // Catches: a formula left as its source.
+  it.each([
+    ['$x^2$', '.katex'],
+    ['$$x^2$$', '.katex-display'],
+    ['$$\nx^2\n$$', '.katex-display'],
+  ])('sets %j as a formula', async (text, selector) => {
+    const { container } = renderMarkdown(text);
+
+    await vi.waitFor(() =>
+      expect(container.querySelector(selector)).not.toBeNull(),
+    );
   });
 });
