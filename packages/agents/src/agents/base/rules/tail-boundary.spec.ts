@@ -10,7 +10,11 @@ const createdAt = new Date('2026-12-05T10:00:00Z');
 const THRESHOLD = 9000;
 const OUTPUT_ROOM = 1000;
 
-function answer(seq: number, callIds: readonly string[]): HistoryEntry {
+function answer(
+  seq: number,
+  callIds: readonly string[],
+  tool = 'read_page',
+): HistoryEntry {
   return {
     seq,
     kind: 'model_answer',
@@ -19,7 +23,7 @@ function answer(seq: number, callIds: readonly string[]): HistoryEntry {
       text: '',
       toolCalls: callIds.map((callId) => ({
         callId,
-        tool: 'read_page',
+        tool,
         server: null,
         args: {},
       })),
@@ -174,6 +178,22 @@ describe('the tail boundary keeps the last whole steps that fit a quarter of the
       ],
       throughSeq: 5,
       tailEntries: 2,
+      oversized: false,
+    },
+    {
+      row: 'a procedure that went on through an answer stays one step with it',
+      entries: [
+        userMessage(1),
+        answer(2, ['c1']),
+        result(3, 'c1', 10),
+        answer(4, ['p1'], 'procedure__investigate'),
+        userMessage(5),
+        answer(6, ['c2']),
+        result(7, 'c2', 10),
+        result(8, 'p1', 10),
+      ],
+      throughSeq: 3,
+      tailEntries: 5,
       oversized: false,
     },
   ])('$row', ({ entries, throughSeq, tailEntries, oversized }) => {

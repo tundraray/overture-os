@@ -55,7 +55,7 @@ export function judgeFields(answers: number, criteria: number) {
     })),
     {
       name: criticalField(answer),
-      description: `The critical errors of answer ${answer} the criteria do not name, or "${NO_CRITICAL}"`,
+      description: `The critical errors of answer ${answer} the criteria do not name, or "none"`,
     },
   ]);
 }

@@ -6,6 +6,7 @@ import {
   createLatch,
   modelError,
   type AgentTurnMessage,
+  type Latch,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
@@ -24,6 +25,7 @@ import {
   type RecordDetail,
   type Script,
 } from '@overture-os/contracts';
+import { waitFor } from '@overture-os/db/testing';
 
 import {
   allowRole,
@@ -69,6 +71,7 @@ import {
   activateCall,
   hypothesisOf,
   judgeReplyOf,
+  trainingView,
   untilTraining,
 } from './support/training';
 
@@ -146,19 +149,23 @@ function promptsOf(tag: string): Prompts {
 
 /**
  * The deep agent's answers, told apart by the prompt of the run's version: the past run answers its report (after `pastCalls`), the
- * base's run makes `baseCalls` first, the proposed version answers at once.
+ * base's run makes `baseCalls` first, the proposed version answers at once or, with `proposedLatch`, once it opens.
  */
 function deepAgentReply(
   prompts: Prompts,
   calls: {
     readonly past?: ScriptedAnswer['calls'];
     readonly base?: ScriptedAnswer['calls'];
+    readonly proposedLatch?: Latch;
   } = {},
 ): ScriptedReply {
   return (messages: readonly AgentTurnMessage[], call: RecordedModelCall) => {
     const first = conversationMessages(messages).at(-1)?.role === 'user';
     if (call.instructions.includes(prompts.proposed)) {
-      return { text: PROPOSED_REPORT };
+      return {
+        text: PROPOSED_REPORT,
+        ...(calls.proposedLatch && { latch: calls.proposedLatch }),
+      };
     }
 
     const own = call.instructions.includes(prompts.past)
@@ -264,6 +271,7 @@ async function agentWithPastTasks(
     readonly scripts?: readonly Script[];
     readonly pastCalls?: ScriptedAnswer['calls'];
     readonly baseCalls?: ScriptedAnswer['calls'];
+    readonly proposedLatch?: Latch;
     readonly plugin?: { readonly recipients: readonly Session[] };
   } = {},
 ): Promise<{
@@ -291,6 +299,7 @@ async function agentWithPastTasks(
     thereafter: deepAgentReply(prompts, {
       ...(options.pastCalls === undefined ? {} : { past: options.pastCalls }),
       ...(options.baseCalls === undefined ? {} : { base: options.baseCalls }),
+      ...(options.proposedLatch && { proposedLatch: options.proposedLatch }),
     }),
   });
 
@@ -721,6 +730,102 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
           outcome: 'ok',
         }),
       ]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Catches: a trainer that stays silent while a check runs; runs that go on and cost money after the check is stopped; a
+  //   stopped check that is told as a comparison or opens a turn of its own.
+  it(
+    'the trainer answers its starter while a check runs -> asked to, it stops the check with its runs -> nothing more comes of the check',
+    async () => {
+      const anya = await user(ownTrainers);
+      const api = chatApi(harness.app, anya);
+      const held = createLatch();
+
+      const { record, prompts, pastIds } = await agentWithPastTasks(
+        anya,
+        'stop',
+        { proposedLatch: held },
+      );
+
+      let checkId = '';
+
+      const trainer = harness.model.script(
+        { task: trainerTask(record.name, 2) },
+        [
+          {
+            calls: [
+              {
+                tool: 'propose_version',
+                args: {
+                  prompt: prompts.proposed,
+                  scripts: [],
+                  hypothesis: hypothesisOf(CHANGES),
+                },
+              },
+            ],
+          },
+          { calls: [checkCall(pastIds)] },
+          { text: 'Version 3 is being checked.' },
+          { text: 'The check still runs.' },
+          () => ({
+            calls: [{ tool: 'stop_agent', args: { agentId: checkId } }],
+          }),
+          { text: 'The check is stopped.' },
+        ],
+      );
+
+      const trainingId = await started(anya, record.id);
+      await held.reached(PAST_TASKS);
+      await trainer.called(3);
+      await api.send(trainingId, 'How is it going?');
+
+      await waitFor(
+        () => api.history(trainingId),
+        ({ entries }) =>
+          JSON.stringify(entries).includes('The check still runs.'),
+        'the answer during the check',
+      );
+
+      const [running] = (await trainingView(harness.app, anya, trainingId))
+        .checks;
+
+      expect(running).toMatchObject({ status: 'running', comparisons: [] });
+      checkId = running!.id;
+      await api.send(trainingId, 'Stop the check, please.');
+
+      const done = await untilTraining(
+        harness.app,
+        anya,
+        trainingId,
+        (view) => view.status === 'completed',
+        'completed',
+      );
+
+      expect(done.checks).toMatchObject([
+        { status: 'stopped', comparisons: [] },
+      ]);
+
+      const { agents } = await api.history(trainingId);
+
+      const runs = treeOf(agents).filter(
+        ({ agentId }) => agentId !== trainingId && agentId !== checkId,
+      );
+
+      expect(runs.length).toBeGreaterThanOrEqual(PAST_TASKS);
+
+      expect(
+        runs.filter(({ status }) => status !== 'completed').length,
+      ).toBeGreaterThanOrEqual(PAST_TASKS);
+
+      expect(
+        runs.filter(
+          ({ status }) => status !== 'completed' && status !== 'stopped',
+        ),
+      ).toEqual([]);
+
+      expect(trainer.calls).toHaveLength(6);
     },
     TEST_TIMEOUT_MS,
   );

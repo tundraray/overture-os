@@ -75,6 +75,18 @@ describe('assessmentsOf', () => {
   });
 });
 
+// Catches: a remark after "none" failing a good answer, and a real error that begins with "None" lost.
+it.each([
+  ['none', []],
+  ['None.', []],
+  ['none - all fine', []],
+  ['None of the totals match', ['None of the totals match']],
+])('the critical errors of an answer on "%s"', (critical, expected) => {
+  expect(assessmentsOf(judge(answer(1, { critical })), 1, 1)).toMatchObject([
+    { critical: expected },
+  ]);
+});
+
 describe('testVerdict', () => {
   it.each<[TestVerdict, CriterionAnswer[], string[]]>([
     ['passed', ['met', 'met'], []],

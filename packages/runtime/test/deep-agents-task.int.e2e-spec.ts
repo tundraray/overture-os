@@ -190,6 +190,100 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
     TEST_TIMEOUT_MS,
   );
 
+  // Catches: the end of one child that came during the parent's own step keeping the parent awake, or lost with that step.
+  it(
+    'one of two awaited children ends while the parent works on a message: the parent waits again, and the last end wakes it once with both',
+    async () => {
+      const parentType = uniqueType('mid-step-parent');
+      const childType = uniqueType('mid-step-child');
+      const gates = createGateBook();
+      const seen: StepView[] = [];
+      const spawned = new Map<number, string[]>();
+
+      const parent = awaitingParentHandler({
+        type: parentType,
+        groups: [[0, 1].map((item) => ({ type: childType, input: { item } }))],
+        seen,
+        spawned,
+      });
+
+      const harness = await createRuntimeHarness({
+        config: { concurrency: 4, dbPoolMax: 6 },
+        handlers: [
+          {
+            ...parent,
+            async step(ctx) {
+              if (ctx.stepNo === 1) await gates.of('message').pass(ctx.signal);
+
+              return parent.step(ctx);
+            },
+          },
+          childHandler(childType, gates),
+        ],
+      });
+
+      try {
+        const ownerId = await newUser();
+
+        const parentId = await harness.tasks.create({
+          type: parentType,
+          ownerId,
+          input: {},
+        });
+
+        const [first, last] = await waitFor(
+          async () => spawned.get(0) ?? [],
+          (ids) => ids.length === 2,
+          'the awaited children',
+        );
+
+        await harness.inbox.enqueue({
+          recipientId: parentId,
+          ownerId,
+          kind: 'note',
+          payload: {},
+        });
+
+        await gates.of('message').reached;
+        gates.of(first).open();
+
+        await waitFor(
+          () => statusesOf([first]),
+          (statuses) => statuses.get(first) === 'completed',
+          'the first child to complete',
+        );
+
+        gates.of('message').open();
+
+        await waitFor(
+          () => parentState(harness, parentId, ownerId),
+          (state) => state.status === 'waiting',
+          'the parent to wait again',
+        );
+
+        expect(wokenSteps(seen)).toHaveLength(1);
+        gates.of(last).open();
+
+        const views = await waitFor(
+          async () => wokenSteps(seen),
+          (steps) => steps.length > 1,
+          'the parent to be woken by the last child',
+        );
+
+        expect(
+          views.map(({ messages }) =>
+            messages.map(
+              ({ payload }) => (payload as { taskId?: string }).taskId,
+            ),
+          ),
+        ).toEqual([[undefined], [first, last]]);
+      } finally {
+        await harness.close();
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   it(
     'a child fails at once with the end of another: one wake-up right after the failure, no child row written by it, no repeated transaction; the last end of the old group wakes the parent while its new group works',
     async () => {

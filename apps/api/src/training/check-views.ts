@@ -131,6 +131,6 @@ export function checkViews(
 const taskSet = (tasks: readonly CheckTask[]): string =>
   JSON.stringify(
     tasks
-      .map(({ pastConversationId, text }) => pastConversationId ?? text)
+      .map(({ pastConversationId, text }) => `${pastConversationId ?? text}`)
       .sort(),
   );
