@@ -100,7 +100,7 @@ const version = (
   number: number,
   texts: Version['texts'],
   hypothesis: Version['hypothesis'] = HYPOTHESIS,
-): Version => ({ number, texts, hypothesis, activatedAt: null });
+): Version => ({ number, texts, hypothesis });
 
 const numbers = (costUsd: number, toolCalls: number): RunNumbers => ({
   ending: 'completed',

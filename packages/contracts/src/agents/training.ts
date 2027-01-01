@@ -422,8 +422,6 @@ export const TrainingViewSchema = z.object({
       /** `null` — not a version of a trainer. */
       hypothesis: HypothesisSchema.nullable(),
       texts: VersionTextsSchema,
-      /** Its latest activation by this training. */
-      activatedAt: z.iso.datetime().nullable(),
     }),
   ),
   checks: z.array(CheckViewSchema),

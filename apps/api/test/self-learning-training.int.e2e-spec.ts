@@ -555,7 +555,6 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
             number: 3,
             hypothesis: hypothesisOf(CHANGES),
             texts: { prompt: past.prompts.proposed },
-            activatedAt: null,
           },
         ],
         checks: [
@@ -689,7 +688,6 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
       ).toEqual(['refused', 'success', 'success']);
 
       expect(revived).toMatchObject({ activeVersion: 3 });
-      expect(revived.versions[1]?.activatedAt).not.toBeNull();
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
 
       // The start is audited: who started the training and of which agent

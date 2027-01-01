@@ -200,10 +200,6 @@ export class TrainingService {
         number: version.number,
         hypothesis: version.hypothesis,
         texts: versionTexts(version, skillRows, reader),
-        activatedAt:
-          training.activations.findLast(
-            ({ versionId }) => versionId === version.id,
-          )?.activatedAt ?? null,
       })),
       checks: checkViews(
         {

@@ -618,7 +618,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       // One check, no fix
       expect(done).toMatchObject({
-        versions: [{ number: 1, activatedAt: null }],
+        versions: [{ number: 1 }],
         checks: [{ status: 'completed', versions: [1], compareWith: null }],
       });
 
@@ -811,7 +811,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         {
           number: 2,
           hypothesis: { change: 'A more precise prompt.' },
-          activatedAt: expect.any(String),
         },
       ]);
 
