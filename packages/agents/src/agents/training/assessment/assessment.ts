@@ -18,7 +18,8 @@ const REASON_MAX_CHARS = 1000;
 /** The judge's mark of a dimension that does not apply to the task. */
 const NOT_APPLICABLE = 'n/a';
 
-const NO_CRITICAL = 'none';
+/** The judge names no critical error: `none`, with a remark or a full stop after it or without. */
+const NO_CRITICAL = /^none\s*(?:[.,;:!(–—-]|$)/i;
 
 const NO_VALID_ANSWER = 'The judge gave no valid answer.';
 
@@ -116,7 +117,7 @@ function shownAnswer(
   return {
     kind: 'assessed',
     criteria: met,
-    critical: critical.toLowerCase() === NO_CRITICAL ? [] : [critical],
+    critical: NO_CRITICAL.test(critical) ? [] : [critical],
     scores,
   };
 }

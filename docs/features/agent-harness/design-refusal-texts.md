@@ -154,7 +154,7 @@ Write the full result for the user as a notepad document marked as the report, a
 The platform asks every run of a deep agent to write its full result as a notepad document marked as the report; a run that wrote none rightly ends with its text as the result.
 ```
 
-- В задании судьи он стоит сразу после первого абзаца и продолжается словами `Never count the presence or the absence of this document against a run.` (AC-14.1).
+- В задании судьи он стоит сразу после первого абзаца и продолжается словами `Never count the presence or the absence of this document against an answer.` (AC-14.1).
 - `agent_definition` отдаёт его первым полем результата, `platformRule`, с продолжением `No version of the agent changes this: neither the presence nor the absence of the document is a reason to change the agent.` (AC-14.2). Первое поле видно и в начале длинного результата, который модель получает частями.
 
 **Отказ сотрудника** (AC-15.1, AC-15.2). Комментарий стоит следующей строкой; без него строки нет.

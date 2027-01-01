@@ -66,6 +66,11 @@ const CheckArgsSchema = z.object({
         ),
       }),
     )
+    .refine(
+      (tasks) =>
+        new Set(tasks.map((task) => task.conversation)).size === tasks.length,
+      { error: 'name each past task once' },
+    )
     .optional()
     .describe(
       'The past tasks to run the versions on. Leave it out for a new agent: its tasks are the tests of the confirmed plan',
