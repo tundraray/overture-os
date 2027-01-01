@@ -12,7 +12,8 @@ import {
 import { ConversationsRepository, MessagesRepository } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
 
-import { latestComputer } from '../apps';
+import { trainingIdOf } from '../agents/training/mark';
+import { latestComputer } from '../plugin-actions';
 import {
   agentTaskInputOf,
   descriptionOf,
@@ -34,7 +35,6 @@ import {
   type StartSource,
 } from '../start';
 import { childTypeOf } from '../tools';
-import { trainingIdOf } from '../training/mark';
 
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
 import { agentNotFound, agentTask, asAgent } from './operation-support';

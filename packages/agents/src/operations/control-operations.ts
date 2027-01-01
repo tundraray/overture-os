@@ -34,7 +34,8 @@ import {
   type TaskFailure,
 } from '@overture-os/runtime';
 
-import { OwnTools } from '../agent';
+import { OwnTools } from '../agents/base';
+import { trainingMember } from '../agents/training/mark';
 import { McpAccounts } from '../mcp';
 import {
   hasOpenDelegation,
@@ -58,7 +59,6 @@ import {
   STOPPED_BY_USER,
   ToolRegistry,
 } from '../tools';
-import { trainingMember } from '../training/mark';
 
 import type {
   AgentRef,

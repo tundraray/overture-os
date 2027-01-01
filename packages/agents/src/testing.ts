@@ -37,8 +37,8 @@ import {
 import type { CallUsage } from '@overture-os/runtime';
 
 import { McpError, type McpRegistry } from './mcp';
-import type { McpServerWrite } from './mcp/mcp-registry';
-import { type ListedMcpTool } from './mcp/mcp-tool';
+import type { McpServerWrite } from './mcp/registry/mcp-registry';
+import { type ListedMcpTool } from './mcp/registry/mcp-tool';
 import type { AgentsProviders, AgentToolCall, AgentTurnMessage } from './model';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import type {
@@ -63,7 +63,7 @@ import type { VectorStore } from './tools/memory/vector-store';
 
 export { AgentsEmbeddings, type AgentTurnMessage } from './model';
 export { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from './shared';
-export { skillScriptToolName } from './tools/script-tool-name';
+export { skillScriptToolName } from './tools/skills/script-tool-name';
 
 /**
  * The scripted model of the integration tests (a test double of the package's contract,

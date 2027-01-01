@@ -13,12 +13,12 @@ import type {
 
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { AgentsConfig } from '../../shared/config';
-import type { CallRecords } from '../call-records';
-import type { CodeCalls, CodeCallScope } from '../code-call';
+import type { CallRecords } from '../calls/call-records';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
 
 import { BackgroundRuns } from './background-runs';
+import type { CodeCalls, CodeCallScope } from './code-call';
 import { RunCodeTool } from './run-code';
 
 type RunRequest = Parameters<CodeRunner['run']>[0];

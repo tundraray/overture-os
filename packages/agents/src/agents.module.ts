@@ -10,15 +10,17 @@ import {
 import { createCodeRunner, type CodeRunner } from '@overture-os/code-runner';
 import { LOGGER, maskSecrets, type Logger } from '@overture-os/common';
 
-import { OwnTools, PromptBlocks } from './agent';
-import { AgentFactory } from './agent-factory';
 import { AgentsRegistration } from './agents-registration';
+import { AgentFactory } from './agents/agent-factory';
+import { OwnTools, PromptBlocks } from './agents/base';
+import { ReviewTools } from './agents/review';
 import {
-  AppFunctions,
-  AppStore,
-  LocalActionRuns,
-  PluginActionTools,
-} from './apps';
+  StartTrainer,
+  TrainerTools,
+  TrainingOperations,
+} from './agents/training';
+import { TrainingBudget } from './agents/training/mark';
+import { AppFunctions, AppStore } from './apps';
 import { ConversationFiles } from './files';
 import {
   ConnectRequests,
@@ -47,7 +49,7 @@ import {
   StartOperations,
   ViewOperations,
 } from './operations';
-import { ReviewTools } from './review';
+import { LocalActionRuns, PluginActionTools } from './plugin-actions';
 import { ConversationNews, History, Sessions, ShownMessages } from './session';
 import {
   AGENT_TURN_CLIENT,
@@ -77,8 +79,6 @@ import {
   ToolRunner,
   UnreadMessages,
 } from './tools';
-import { StartTrainer, TrainerTools, TrainingOperations } from './training';
-import { TrainingBudget } from './training/mark';
 
 /**
  * Where the composition root gets the agents settings from (parsed by `parseAgentsConfig`), the modules that

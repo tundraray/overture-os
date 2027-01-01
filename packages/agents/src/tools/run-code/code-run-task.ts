@@ -21,14 +21,14 @@ import {
 
 import { agentOwner, ScriptTaskInputSchema } from '../../session';
 import { AGENTS_LOGGER } from '../../shared';
-import { CallRecords } from '../call-records';
+import { CallRecords } from '../calls/call-records';
+import type { ToolExecution } from '../calls/tool-execution';
+import { failureTextOf } from '../calls/tool-runner';
 import {
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';
 import type { BackgroundExecution } from '../tool';
-import type { ToolExecution } from '../tool-execution';
-import { failureTextOf } from '../tool-runner';
 
 import {
   BackgroundRuns,

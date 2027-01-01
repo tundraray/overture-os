@@ -16,12 +16,12 @@ import type {
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { ScriptTaskInput } from '../../session/task-tree';
 import type { AgentsConfig } from '../../shared/config';
-import type { CallRecords } from '../call-records';
-import type { CodeCalls } from '../code-call';
+import type { CallRecords } from '../calls/call-records';
 import type { OutsideAgentTool, ToolCaller } from '../tool';
 import type { ToolRegistry } from '../tool-registry';
 
 import { BackgroundRuns } from './background-runs';
+import type { CodeCalls } from './code-call';
 import { CodeRunTask } from './code-run-task';
 import { RunCodeTool } from './run-code';
 

@@ -122,11 +122,12 @@ export class RuntimeModelCallsRepository {
       .orderBy(asc(runtimeModelCalls.calledAt));
   }
 
-  /** Cost of the calls of each run with the subtree of its subagents; a run with no call is absent. */
+  /** Cost of the calls of each run with the subtree of its subagents, by run; a run with no call costs zero. */
   async sumRuns(
     runIds: readonly string[],
-  ): Promise<{ runId: string; costUsd: string }[]> {
-    if (runIds.length === 0) return [];
+  ): Promise<ReadonlyMap<string, number>> {
+    const costs = new Map(runIds.map((id) => [id, 0]));
+    if (runIds.length === 0) return costs;
 
     const result = await this.db.client.execute<{
       runId: string;
@@ -137,7 +138,11 @@ export class RuntimeModelCallsRepository {
       from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
       group by tree.run_id`);
 
-    return result.rows;
+    for (const { runId, costUsd } of result.rows) {
+      costs.set(runId, Number(costUsd));
+    }
+
+    return costs;
   }
 
   /** The calls of the given tasks by task, purpose and model. */
@@ -159,20 +164,6 @@ export class RuntimeModelCallsRepository {
         runtimeModelCalls.purpose,
         runtimeModelCalls.model,
       );
-  }
-
-  /** Cost of the calls of the given tasks; none gives zero. */
-  async sumTasks(taskIds: readonly string[]): Promise<string> {
-    if (taskIds.length === 0) return '0';
-
-    const [row] = await this.db.client
-      .select({
-        costUsd: sql<string>`coalesce(sum(${runtimeModelCalls.costUsd}), 0)`,
-      })
-      .from(runtimeModelCalls)
-      .where(inArray(runtimeModelCalls.taskId, [...taskIds]));
-
-    return row!.costUsd;
   }
 }
 

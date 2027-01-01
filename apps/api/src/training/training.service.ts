@@ -123,12 +123,11 @@ export class TrainingService {
       };
     }
 
-    const [unfinished, last] = await Promise.all([
-      this.trainings.unfinishedOf(target.agentId),
+    const [running, last] = await Promise.all([
+      this.trainings.runningTraining(target.agentId),
       this.trainings.latestFinished(target.agentId),
     ]);
 
-    const running = unfinished.find((row) => row.description === null);
     return {
       canTrain: true,
       selfLearning: target.selfLearning,
@@ -705,10 +704,9 @@ export class TrainingService {
       throw httpError('SELF_LEARNING_OFF');
     }
 
-    const unfinished = await this.trainings.unfinishedOf(target.agentId);
     return {
       target,
-      running: unfinished.find((row) => row.description === null),
+      running: await this.trainings.runningTraining(target.agentId),
     };
   }
 

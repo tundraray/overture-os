@@ -31,8 +31,8 @@ import {
 } from '@overture-os/db';
 import { TaskControl, type Task } from '@overture-os/runtime';
 
-import { reportOf } from '../agent';
-import { procedureView } from '../deep';
+import { reportOf } from '../agents/base';
+import { procedureView } from '../agents/deep';
 import type { ToolDisplay } from '../mcp';
 import {
   agentTasksOf,

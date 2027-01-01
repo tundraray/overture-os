@@ -55,20 +55,21 @@ export class TrainingsRepository {
     return row;
   }
 
-  /** The agent's trainings and test runs whose `trainer` task has not finished; a training has no `description`. */
-  async unfinishedOf(agentId: string): Promise<TrainingRow[]> {
-    const rows = await this.db.client
+  /** The agent's training whose `trainer` task has not finished; a test run, which has a `description`, is none. */
+  async runningTraining(agentId: string): Promise<TrainingRow | undefined> {
+    const [row] = await this.db.client
       .select({ training: trainings })
       .from(trainings)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, trainings.id))
       .where(
         and(
           eq(trainings.agentId, agentId),
+          isNull(trainings.description),
           inArray(runtimeTasks.status, unfinished),
         ),
       );
 
-    return rows.map((row) => row.training);
+    return row?.training;
   }
 
   /** The conversation the owner's unfinished test run is in, with its title; one in a project he does not see is none. */

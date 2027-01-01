@@ -38,14 +38,17 @@ import {
   type AgentsConfig,
   type CodeRunConfig,
 } from '../../shared';
-import { CallRecords } from '../call-records';
-import { CodeCalls, type CodeCallScope } from '../code-call';
+import { CallRecords } from '../calls/call-records';
+import { failureTextOf } from '../calls/tool-runner';
+import {
+  UNREAD_MESSAGE_REFUSAL,
+  UnreadMessages,
+} from '../calls/unread-messages';
 import {
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';
 import { valueResult } from '../results/value-result';
-import { searchTools } from '../search-tools';
 import {
   inheritedWork,
   refused,
@@ -57,8 +60,6 @@ import {
   type ToolRunResult,
 } from '../tool';
 import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
-import { failureTextOf } from '../tool-runner';
-import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from '../unread-messages';
 
 import {
   BackgroundRuns,
@@ -69,7 +70,9 @@ import {
   type ScriptEnd,
 } from './background-runs';
 import { canCallOf, type CanCallEntry } from './can-call';
+import { CodeCalls, type CodeCallScope } from './code-call';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
+import { searchTools } from './search-tools';
 import { checkFields } from './typed-fields';
 
 /** The text of a `write` run whose decided request has no readable list. */

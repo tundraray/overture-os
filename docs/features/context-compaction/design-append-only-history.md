@@ -187,7 +187,7 @@ flowchart TB
 
 **Constraints**
 
-- **Один путь для всех агентов.** Чат, агент, глубокий агент, тренер, ночная проверка памяти и судьи получают начало и сообщения из общих шагов `BaseAgent`. Вид агента переопределяет только то, что уже переопределяет: `executionPrompt` и `instructionBlocks`.
+- **Один путь для всех агентов.** Чат, агент, глубокий агент, тренер, ночная проверка памяти и судьи получают начало и сообщения из общих шагов `ModelAgent`. Вид агента переопределяет только то, что уже переопределяет: `executionPrompt` и `instructionBlocks`.
 - **Список инструментов.** Та же колонка хранит и его, а сообщение платформы несёт разделы каталогов, недоступных инструментов и режима по тому же правилу KD-3 ([design-append-only-tools.md](./design-append-only-tools.md)).
 - **ADR не нужен.** Решение «начало неизменно, изменения дописываются» выбрано из нескольких вариантов и обязательно для будущего кода, но отменить его недорого: одна колонка и код шага. Общее правило держит образец [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md).
 - **Базы пересоздаются.** Миграция схемы генерируется заново, старые беседы не переносятся.
@@ -455,13 +455,13 @@ sequenceDiagram
 | `packages/agents/src/session/history-entries.ts`, `history.ts` | схема содержимого, `parts`, `HIDDEN_KINDS` |
 | `packages/agents/src/session/sessions.ts` | подготовка хода пишет начало, `compacted` его сбрасывает |
 | `packages/agents/src/operations/export-file.ts`, `operations/import-file.ts`, `operations/conversation-operations.ts` | выгрузка без вида, импорт без `parts` |
-| `packages/agents/src/agent/agent-state.ts` | чтение начала, отбор сообщений платформы по `seq`, форк родителя без них |
-| `packages/agents/src/agent/base-agent.ts` | одно чтение разделов до оценки, новый аргумент шагов; `training/trainer.ts` повторяет подпись |
-| `packages/agents/src/agent/step/model-step.ts`, `compaction-step.ts`, `step-common.ts` | начало вместо `withStepBlocks`, запись изменения, обычный и отдельный запрос сводки, пояс по порядку записей |
-| `packages/agents/src/agent/step/state-message.ts`, `skill-block.ts`, `turn-context.ts`, `offered-tools.ts` | тексты разделов по отдельности, фраза о поясе, отметки от доставленных записей |
+| `packages/agents/src/agents/base/agent-state.ts` | чтение начала, отбор сообщений платформы по `seq`, форк родителя без них |
+| `packages/agents/src/agents/base/base-agent.ts` | одно чтение разделов до оценки, новый аргумент шагов; `agents/training/trainer.ts` повторяет подпись |
+| `packages/agents/src/agents/base/step/model-step.ts`, `compaction-step.ts`, `step-common.ts` | начало вместо `withStepBlocks`, запись изменения, обычный и отдельный запрос сводки, пояс по порядку записей |
+| `packages/agents/src/agents/base/step/state-message.ts`, `skill-block.ts`, `turn-context.ts`, `offered-tools.ts` | тексты разделов по отдельности, фраза о поясе, отметки от доставленных записей |
 | `packages/agents/src/files/conversation-files.ts` | список файлов агента принимает записи, которых ещё нет в базе |
 | `packages/db/src/repositories/files.repository.ts` | `listInTree` принимает id файлов из ещё не записанных сообщений и включает их в список |
-| `packages/agents/src/agent/rules/compaction-rules.ts` | вид не считается новой записью; оценка без сообщения состояния, с текстом начала |
+| `packages/agents/src/agents/base/rules/compaction-rules.ts` | вид не считается новой записью; оценка без сообщения состояния, с текстом начала |
 | `packages/agents/src/model/provider-messages.ts`, `model-client.ts`, `mastra-turn.ts`, `providers/adapters.ts`, `file-parts.ts` | обёртка и экранирование тега, порядок частей, признак адаптера, правила платформы до разделов |
 | `packages/agents/src/tools/agents/read-agent-history.ts` | вид пропускается |
 
@@ -471,11 +471,11 @@ sequenceDiagram
 
 | Уровень | Файл | Почему |
 |---|---|---|
-| unit, `packages/agents/src` | `agent/rules/compaction-rules.spec.ts` | параметр `stateMessage` оценки; новый вид в строке «нет новых записей» |
-| | `agent/step/state-message.spec.ts` | общий заголовок и общий конверт исчезают |
-| | `agent/step/turn-context.spec.ts` | фраза о поясе |
-| | `agent/step/offered-tools.spec.ts` | отметки принимают доставленные записи |
-| | `agent/step/skill-block.spec.ts` | скиллы отдельными разделами |
+| unit, `packages/agents/src` | `agents/base/rules/compaction-rules.spec.ts` | параметр `stateMessage` оценки; новый вид в строке «нет новых записей» |
+| | `agents/base/step/state-message.spec.ts` | общий заголовок и общий конверт исчезают |
+| | `agents/base/step/turn-context.spec.ts` | фраза о поясе |
+| | `agents/base/step/offered-tools.spec.ts` | отметки принимают доставленные записи |
+| | `agents/base/step/skill-block.spec.ts` | скиллы отдельными разделами |
 | | `model/model-client.spec.ts` | правила платформы больше не дописывает клиент |
 | | `model/mastra-turn.spec.ts`, `model/provider-messages.spec.ts` | порядок частей, правило уровня `off`, экранирование тега |
 | | `operations/import-file.spec.ts`, `operations/export-file.spec.ts`, `tools/agents/read-agent-history.spec.ts` | новый вид и `parts` |

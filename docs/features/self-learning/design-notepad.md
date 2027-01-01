@@ -201,7 +201,7 @@ flowchart TB
     class deep,deliver,prov changed
 ```
 
-Инструменты блокнота берут запуск из `ToolCaller` (KD-3), считают новый текст чистым правилом правки и проверяют предел до записи. `DeepAgent` читает самый новый документ-отчёт запуска в конце хода и кладёт его номер и заголовок в результат задачи (KD-4). Доставка отчёта ([deliver.ts](../../../packages/agents/src/agent/deliver.ts)) переносит ссылку из результата в запись `child_report` истории чата. Сообщения модели чата (`provider-messages.ts`) показывают модели короткий ответ и строку с номером и заголовком документа.
+Инструменты блокнота берут запуск из `ToolCaller` (KD-3), считают новый текст чистым правилом правки и проверяют предел до записи. `DeepAgent` читает самый новый документ-отчёт запуска в конце хода и кладёт его номер и заголовок в результат задачи (KD-4). Доставка отчёта ([packages/agents/src/agents/base/step/deliver.ts](../../../packages/agents/src/agents/base/step/deliver.ts)) переносит ссылку из результата в запись `child_report` истории чата. Сообщения модели чата (`provider-messages.ts`) показывают модели короткий ответ и строку с номером и заголовком документа.
 
 ### Runtime Flows
 
@@ -271,7 +271,7 @@ sequenceDiagram
 
 #### Результат агента и отчёт в истории
 
-- **`AgentResultSchema`** (`packages/agents/src/agent/step/deliver.ts`) — результат завершённой задачи агента: `report` (текст последнего ответа; у глубокого агента с документом-отчётом он короткий) и `document` (номер `id` и `title` документа-отчёта у глубокого агента; `null` у всех остальных агентов и у глубокого агента, чей запуск кончился без документа, KD-4). `reportOf` отдаёт текст; его читают `DeepAgent.finalSubagentReport`, правила делегирования, `childReport` и `view-operations.ts`.
+- **`AgentResultSchema`** (`packages/agents/src/agents/base/step/deliver.ts`) — результат завершённой задачи агента: `report` (текст последнего ответа; у глубокого агента с документом-отчётом он короткий) и `document` (номер `id` и `title` документа-отчёта у глубокого агента; `null` у всех остальных агентов и у глубокого агента, чей запуск кончился без документа, KD-4). `reportOf` отдаёт текст; его читают `DeepAgent.finalSubagentReport`, правила делегирования, `childReport` и `view-operations.ts`.
 - **`ChildFinishedPayload.result`** (`packages/contracts/src/runtime.ts`) — без изменений: поле несёт результат как есть.
 - **`child_report`** — содержимое записи истории (`HistoryContent` в `packages/agents/src/history/history.ts`, `HistoryEntrySchema` в `packages/contracts/src/chat.ts`) получает поле `document`: `{ id, title }` или `null`. Вид записи тот же, поэтому перечень видов и проверка колонки `messages.kind` не меняются. Модель чата видит после текста отчёта строку с номером и заголовком документа и пометкой, что сотрудник видит документ в беседе.
 

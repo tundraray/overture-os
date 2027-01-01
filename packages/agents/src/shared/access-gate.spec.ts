@@ -20,10 +20,10 @@ import {
 } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
-import { PromptBlocks } from '../agent/prompt-blocks';
-import { historyFacts } from '../agent/rules/compaction-rules';
-import { readStepRequest } from '../agent/step/step-request';
-import { ChatAgent } from '../chat/chat-agent';
+import { PromptBlocks } from '../agents/base/prompt-blocks';
+import { historyFacts } from '../agents/base/rules/compaction-rules';
+import { readStepRequest } from '../agents/base/step/step-request';
+import { ChatAgent } from '../agents/chat/chat-agent';
 import { ModelClient } from '../model/model-client';
 import { History } from '../session/history';
 import type { RunStart } from '../session/run-start';
@@ -40,12 +40,12 @@ import {
   emptyDatabase,
   QUOTA_REFUSAL,
 } from '../testing';
-import { CallRecords } from '../tools/call-records';
+import { CallRecords } from '../tools/calls/call-records';
+import { McpCalls } from '../tools/calls/tool-execution';
+import { ToolRunner } from '../tools/calls/tool-runner';
 import { BackgroundRuns } from '../tools/run-code/background-runs';
 import type { AgentTool } from '../tools/tool';
-import { McpCalls } from '../tools/tool-execution';
 import { ToolRegistry } from '../tools/tool-registry';
-import { ToolRunner } from '../tools/tool-runner';
 
 import type {
   AccessDeniedEntry,

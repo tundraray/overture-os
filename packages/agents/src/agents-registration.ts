@@ -28,11 +28,15 @@ import {
   TaskInterruptHooks,
 } from '@overture-os/runtime';
 
-import { closeSentCalls, writeDelivered, writePartialAnswer } from './agent';
-import { AgentFactory } from './agent-factory';
-import { endCliTurn } from './cli';
+import { AgentFactory } from './agents/agent-factory';
+import {
+  closeSentCalls,
+  writeDelivered,
+  writePartialAnswer,
+} from './agents/base';
+import { endCliTurn } from './agents/cli';
+import { logReviewSummary } from './agents/review';
 import { ModelClient } from './model';
-import { logReviewSummary } from './review';
 import {
   agentOwner,
   AgentTaskInputSchema,

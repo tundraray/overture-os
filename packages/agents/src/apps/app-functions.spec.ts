@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CodeRunner, RequestAnswer } from '@overture-os/code-runner';
 import { silentLogger } from '@overture-os/common/testing';
 
-import type { McpApps, McpAppToolAnswer } from '../mcp/mcp-apps';
+import type { McpApps, McpAppToolAnswer } from '../mcp/calls/mcp-apps';
 import type { AgentsConfig } from '../shared/config';
 
 import { AppFunctions } from './app-functions';

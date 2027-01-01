@@ -5,6 +5,12 @@ import { MEMORY_REVIEW_TASK_TYPE } from '@overture-os/contracts';
 import { ConversationsRepository, type FinishedWindow } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 
+import {
+  answerOf,
+  firstPhrase,
+  pastRun,
+  pastTaskIds,
+} from '../agents/training';
 import { envelope, MODEL_AUTHOR } from '../model';
 import { History } from '../session';
 import {
@@ -23,7 +29,6 @@ import {
   type StartRefusal,
 } from '../start';
 import { ToolRegistry } from '../tools';
-import { answerOf, firstPhrase, pastRun, pastTaskIds } from '../training';
 
 /** At most this many runs, the newest, go into one review. */
 const REVIEW_RUNS_MAX = 20;

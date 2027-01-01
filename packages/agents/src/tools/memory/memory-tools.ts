@@ -14,10 +14,10 @@ import type {
   VisibleMemories,
 } from '@overture-os/db';
 
+import { recordedMemoryCall, trainingMemory } from '../../agents/training/mark';
 import { envelope, MODEL_AUTHOR, tokensOfBytes, utf8Bytes } from '../../model';
 import type { RunStart } from '../../session';
 import { descriptionLine } from '../../start';
-import { recordedMemoryCall, trainingMemory } from '../../training/mark';
 import {
   done,
   refused,

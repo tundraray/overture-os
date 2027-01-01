@@ -17,9 +17,9 @@ import {
 import type { Database } from '@overture-os/db/testing';
 import type { StepContext, Task } from '@overture-os/runtime';
 
-import type { BaseAgent } from '../../agent/base-agent';
-import { ChatAgent } from '../../chat/chat-agent';
-import type { McpAccounts } from '../../mcp/mcp-accounts';
+import type { ModelAgent } from '../../agents/base/model-agent';
+import { ChatAgent } from '../../agents/chat/chat-agent';
+import type { McpAccounts } from '../../mcp/accounts/mcp-accounts';
 import type { JsonSchemaObject } from '../../model/mastra-turn';
 import type { CallState } from '../../session/call-state';
 import { History } from '../../session/history';
@@ -32,18 +32,18 @@ import {
   type GateTool,
 } from '../../shared/access-gate';
 import { START_AGENT_ARGS } from '../../testing';
-import { checkCall } from '../call-check';
-import { CallRecords } from '../call-records';
-import { CodeCalls } from '../code-call';
+import { checkCall } from '../calls/call-check';
+import { CallRecords } from '../calls/call-records';
+import { McpCalls } from '../calls/tool-execution';
+import { ToolRunner } from '../calls/tool-runner';
 import { BackgroundRuns } from '../run-code/background-runs';
+import { CodeCalls } from '../run-code/code-call';
 import type { AgentTool, ToolCaller } from '../tool';
-import { McpCalls } from '../tool-execution';
 import {
   sessionToolOf,
   type McpSessionTool,
   type SessionTool,
 } from '../tool-registry';
-import { ToolRunner } from '../tool-runner';
 
 import {
   createMessageAgentTool,
@@ -503,7 +503,7 @@ describe('a call from code is admitted only when the gate allows its server–to
         admission(['logs/search'], async ({ runner }, audits) => {
           // The start and the tool step read only these of the agent's dependencies.
           const deps: Pick<
-            BaseAgent,
+            ModelAgent,
             | 'runner'
             | 'audit'
             | 'history'
@@ -516,20 +516,20 @@ describe('a call from code is admitted only when the gate allows its server–to
               listVisible: async () => [],
               skills: async () => [],
               version: async () => HELPER_VERSION,
-            } as unknown as BaseAgent['library'],
+            } as unknown as ModelAgent['library'],
             sessions: {
               get: async () => SESSION,
-            } as unknown as BaseAgent['sessions'],
+            } as unknown as ModelAgent['sessions'],
             conversationRows: {
               recordCounts: async () => [],
               requestStart: async () => null,
-            } as unknown as BaseAgent['conversationRows'],
+            } as unknown as ModelAgent['conversationRows'],
             history: {
               lastMessage: async () => undefined,
               cardsPageBefore: async () => [],
               visible: async () => [],
-            } as unknown as BaseAgent['history'],
-            ownTools: {} as BaseAgent['ownTools'],
+            } as unknown as ModelAgent['history'],
+            ownTools: {} as ModelAgent['ownTools'],
             runner,
             audit: async (entry) => {
               audits.push(entry);

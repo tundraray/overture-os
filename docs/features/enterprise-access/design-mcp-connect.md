@@ -114,7 +114,7 @@ Follows the [code system](../../code-system/README.md).
 | `McpRegistry` — серверы и их инструменты, таблица `mcp_servers` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Операции возвращают «было» и «стало» для аудита (KD-1) |
 | `McpAccounts`, `ConnectRequests` — подключение, токены, обновление | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Таблица `mcp_accounts`; запросы подключения в памяти (KD-4, KD-5, KD-6) |
 | `ToolRegistry` | — | extended | `toolsFor`, `declaredMcpTools`, `displays` из базы (KD-2) |
-| `ToolRunner`, `mcp-outcome`, `mcp-failure` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Владелец в вызове, исход `auth_required`, ошибки OAuth и HTTP (KD-5) |
+| `ToolRunner`, `mcp/calls/mcp-outcome`, `mcp/calls/mcp-failure` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Владелец в вызове, исход `auth_required`, ошибки OAuth и HTTP (KD-5) |
 | `parseAgentsConfig`, `AgentsModule` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `MCP_CALL_TIMEOUT_MS`, разрешение `http`; операции `mcp` (Contract Definitions) |
 | Контроллеры `McpConnectionsController`, `AdminMcpServersController` в `apps/api/src/agents` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | Все маршруты под сеансом; администратор — `@AdminOnly()` |
 | `AuditLog`, `IdentitySettings.publicUrlFor`, `IdentitySettings.savedPublicUrl` | контракты `identity` | reused | Аудит изменений реестра; адрес возврата OAuth |

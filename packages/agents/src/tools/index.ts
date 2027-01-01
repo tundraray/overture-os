@@ -14,14 +14,14 @@ export {
   type StartChildRequest,
 } from './agents/start-child';
 export { createAskUserTool } from './ask-user';
-export { actionArguments } from './call-arguments';
+export { actionArguments } from './calls/call-arguments';
 export {
   checkCall,
   isInCommit,
   parseArgs,
   reportCheck,
   type ResolvedCall,
-} from './call-check';
+} from './calls/call-check';
 export {
   type CallEnding,
   CallRecords,
@@ -32,7 +32,7 @@ export {
   LOST_ON_COMPUTER_TEXT,
   lostEnding,
   procedureStoredResult,
-} from './call-records';
+} from './calls/call-records';
 export {
   answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
@@ -41,8 +41,8 @@ export {
   planRefusal,
   READ_ONLY_REFUSAL,
   type ToolFacts,
-} from './call-rule';
-export { CodeCalls } from './code-call';
+} from './calls/call-rule';
+export { CodeCalls } from './run-code/code-call';
 export {
   connectMismatch,
   createConnectServerTool,
@@ -67,11 +67,10 @@ export {
 } from './notepad/notepad-documents';
 export { createNotepadTools } from './notepad/notepad-tools';
 export { pluginActionPair } from './plugin-action';
-export { presentTool } from './presentation/present';
-export { REPORT_BLOCK_RULE } from './presentation/report-block';
+export { REPORT_BLOCK_RULE } from './notepad/report-block';
 export { procedureReadTool } from './procedure-read-only';
 export { proposeStepsTool } from './propose-steps';
-export { createReadSkillTool, skillReading } from './read-skill';
+export { createReadSkillTool, skillReading } from './skills/read-skill';
 export {
   fullChars,
   pageAnswer,
@@ -99,10 +98,14 @@ export {
   type FieldValues,
   procedureArgsSchema,
 } from './run-code/typed-fields';
-export { scriptToolName } from './script-tool-name';
-export { skillScriptTools } from './skill-script-tools';
+export { scriptToolName } from './skills/script-tool-name';
+export { skillScriptTools } from './skills/skill-script-tools';
 export { taskLine } from './task-list/task-list-rules';
-export { McpCalls, type NotSent, type ToolExecution } from './tool-execution';
+export {
+  McpCalls,
+  type NotSent,
+  type ToolExecution,
+} from './calls/tool-execution';
 export {
   type ActionTool,
   argsJsonSchema,
@@ -128,7 +131,7 @@ export {
   type ConfirmedSend,
   failureTextOf,
   ToolRunner,
-} from './tool-runner';
+} from './calls/tool-runner';
 export {
   type AgentTool,
   type Attendance,
@@ -146,4 +149,4 @@ export {
   type ToolRunResult,
   type TurnWork,
 } from './tool';
-export { UnreadMessages } from './unread-messages';
+export { UnreadMessages } from './calls/unread-messages';

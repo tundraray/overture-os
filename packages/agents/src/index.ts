@@ -87,7 +87,7 @@ export {
   McpRegistry,
   type McpServerAuditState,
 } from './mcp';
-export { openSpendWindow, runTasks, trainingIdOf } from './training/mark';
+export { openSpendWindow, trainingIdOf } from './agents/training/mark';
 export {
   actionArguments,
   type Attendance,
@@ -108,7 +108,6 @@ export {
   type UserRevert,
 } from './tools';
 export {
-  type ActionPlace,
   type AppFunctionRunAnswer,
   AppFunctions,
   type AppFunctionTrialAnswer,
@@ -116,14 +115,17 @@ export {
   type AppStoreScope,
   appToolData,
   type AppToolFailure,
+} from './apps';
+export {
+  type ActionPlace,
   type DesktopAddress,
   FailedProgramSchema,
   type LocalActionAnswer,
   type LocalActionRun,
   type LocalActions,
-} from './apps';
-export { compactionThreshold, reportOf } from './agent';
-export type { CliAttachment, CliAttachmentEnd, CliTurns } from './cli';
+} from './plugin-actions';
+export { compactionThreshold, reportOf } from './agents/base';
+export type { CliAttachment, CliAttachmentEnd, CliTurns } from './agents/cli';
 export {
   FIX_TASK,
   pairSolved,
@@ -139,7 +141,7 @@ export {
   type TrainingReader,
   trainingStatus,
   versionSkills,
-} from './training';
+} from './agents/training';
 export {
   ActionOperations,
   type ActionTarget,
