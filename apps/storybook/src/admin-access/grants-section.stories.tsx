@@ -8,6 +8,7 @@ import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { CATALOG, GRANTS, PERSONAL_GRANTS, SRE_ID } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Grants section',
   component: GrantsSection,
   args: { holder: { kind: 'role', id: SRE_ID } },
   decorators: [

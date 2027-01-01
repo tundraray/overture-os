@@ -18,6 +18,7 @@ const TODOS: PlanTodo[] = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Plan',
   component: PlanCompact,
   args: { todos: TODOS },
   decorators: [

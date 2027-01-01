@@ -18,6 +18,7 @@ const entry = threadSummary({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Archive row',
   component: ArchiveRow,
   args: {
     entry,

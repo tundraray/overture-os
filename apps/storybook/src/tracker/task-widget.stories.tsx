@@ -16,6 +16,7 @@ const named = (items: readonly { id: string }[]) =>
   ({ status: 'ready', items }) as const;
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Task widget',
   component: TaskWidget,
   args: { widget: named(TASKS.slice(0, 4)), openerId: TASKS[1]!.id },
   decorators: [

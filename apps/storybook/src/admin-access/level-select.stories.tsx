@@ -60,6 +60,7 @@ function RowParts() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Level select',
   component: Demo,
   args: { variant: 'role', canPick: true, disabled: false },
   parameters: {

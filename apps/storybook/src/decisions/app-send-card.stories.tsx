@@ -45,6 +45,7 @@ const pendingSend = (message: typeof MESSAGE | { context: null }) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/App send card',
   component: AppSendCard,
   args: {
     record: RECORD,

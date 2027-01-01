@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { ConflictBlock, SavePanel } from '@ui/features/library/save-panel';
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Save panel',
   component: SavePanel,
   args: {
     form: 'record',

@@ -13,6 +13,7 @@ import {
 } from '@ui/elements/thread-menu-items';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Thread menu items',
   component: DeleteThreadItem,
   args: { onClick: fn() },
   render: ({ onClick }) => (

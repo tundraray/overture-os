@@ -29,6 +29,7 @@ const answers = (resolver: Parameters<typeof http.post>[1]) =>
   reads(VIEW, http.post('/api/agents/:agentId/mcp-apps', resolver));
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/MCP app frame',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

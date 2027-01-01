@@ -9,6 +9,7 @@ import {
 } from '@ui/elements/history-mark';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/History mark',
   component: HistoryMark,
   args: { event: 'compacted', at: FIXTURE_TIME, cli: null },
   parameters: {

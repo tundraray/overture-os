@@ -23,6 +23,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Components/Fields/Clearable search',
   parameters: {
     docs: {
       description: {

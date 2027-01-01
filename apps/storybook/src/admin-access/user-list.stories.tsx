@@ -12,6 +12,7 @@ import { signedIn } from '../handlers';
 import { USERS } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/User list',
   component: UserList,
   render: () => <WebShell path="/admin/users" />,
   parameters: {

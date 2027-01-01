@@ -15,6 +15,7 @@ const select = (names: RegExp[]) => async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/History selection',
   render: () => <ThreadHistoryList />,
   decorators: [
     (Story) => (

@@ -9,6 +9,7 @@ import { startingWith, text } from '../testing/play';
 import { centre } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Rail button',
   component: NavRail,
   args: { onMobilePick: fn() },
   decorators: [

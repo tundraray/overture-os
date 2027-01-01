@@ -10,6 +10,7 @@ import { text } from '../testing/play';
 import { CATALOG, DEFAULTS, PROVIDERS } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Model dialog',
   component: ModelDialog,
   args: {
     open: true,

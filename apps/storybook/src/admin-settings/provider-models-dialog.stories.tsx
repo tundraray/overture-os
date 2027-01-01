@@ -43,6 +43,7 @@ const add = async ({ userEvent }: Played, count: number) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Provider models dialog',
   component: ProviderModelsDialog,
   args: {
     open: true,

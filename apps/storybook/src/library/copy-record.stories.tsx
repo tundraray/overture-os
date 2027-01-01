@@ -39,6 +39,7 @@ const LOSING_A_SKILL = detailOf(SHARED_AGENT, {
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Copy record',
   component: Copy,
   args: { record: LOSING_A_SKILL },
   decorators: [

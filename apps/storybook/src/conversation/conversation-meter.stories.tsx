@@ -16,6 +16,7 @@ const chat = (overrides: Partial<ConversationView['chat']>) => ({
 const HALF = chat({ contextTokens: 45_200, costUsd: 0.42 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat header/Conversation meter',
   component: ChatMeter,
   args: { chat: HALF },
   decorators: [

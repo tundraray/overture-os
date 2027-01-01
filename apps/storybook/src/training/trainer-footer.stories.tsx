@@ -34,6 +34,7 @@ const view = (
   });
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Trainer footer',
   component: Conversation,
   args: { threadId: TRAINING },
   parameters: {

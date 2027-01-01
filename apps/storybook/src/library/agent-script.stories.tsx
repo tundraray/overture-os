@@ -69,6 +69,7 @@ const edit = async ({ userEvent }: Play) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Agent script',
   component: AgentScripts,
   args: { scripts: SCRIPTS },
   render: () => <Card />,

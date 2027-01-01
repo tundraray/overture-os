@@ -42,6 +42,7 @@ function Demo({ language, initial, organizationTheme, failed }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Theme picker',
   parameters: {
     docs: {
       description: {

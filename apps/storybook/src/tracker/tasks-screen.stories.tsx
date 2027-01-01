@@ -18,6 +18,7 @@ import {
 const OPEN = `/tasks/${TASK_ID}`;
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Tasks screen',
   component: WebShell,
   args: { path: '/tasks' },
   parameters: {

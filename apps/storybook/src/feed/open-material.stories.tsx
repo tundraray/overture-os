@@ -5,6 +5,7 @@ import { MaterialPill } from '@ui/features/chat/thread/open-material';
 import { InShell } from '../environments';
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Open material',
   component: MaterialPill,
   args: {
     onRemove: fn(),

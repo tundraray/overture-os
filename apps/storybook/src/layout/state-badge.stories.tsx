@@ -15,6 +15,7 @@ const STATES: [StateBadgeState, string][] = [
 ];
 
 const meta = preview.meta({
+  title: 'Components/Status/State badge',
   component: StateBadge,
   args: { state: 'ok', children: 'Connected' },
   parameters: {

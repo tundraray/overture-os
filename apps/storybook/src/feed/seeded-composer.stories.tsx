@@ -13,6 +13,7 @@ import { ANSWER, ask, say } from '../testing/turns';
 import { fieldReads, VIEW } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Seeded composer',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

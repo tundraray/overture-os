@@ -51,6 +51,7 @@ const MODELS = [
 const CHOICE: ModelChoice = { model: SONNET.model, reasoning: 'medium' };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Model picker',
   parameters: {
     docs: {
       description: {

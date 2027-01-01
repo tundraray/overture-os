@@ -45,6 +45,7 @@ function Demo({ initial = false }: { initial?: boolean }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Dialogs/Alert dialog',
   parameters: {
     docs: {
       description: {

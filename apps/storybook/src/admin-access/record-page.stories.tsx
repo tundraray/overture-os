@@ -11,6 +11,7 @@ import { signedIn } from '../handlers';
 import { rolePageHandlers, SRE_ID } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/Record page',
   component: RecordPage,
   args: {
     section: 'roles',

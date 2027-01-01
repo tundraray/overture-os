@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { ShowMoreButton } from '@ui/elements/show-more-button';
 
 const meta = preview.meta({
+  title: 'Components/Buttons/Show more button',
   component: ShowMoreButton,
   args: { label: 'Show more', onLoadMore: () => undefined },
   parameters: {

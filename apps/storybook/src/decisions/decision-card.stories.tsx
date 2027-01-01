@@ -8,6 +8,7 @@ import { CODE_RUN, REFUND } from './requests';
 import { pending, refused, Stacked, taken } from './stack';
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Decision card',
   component: ActionCard,
   args: { confirmation: REFUND, byChat: true, onDecide: taken },
   decorators: [

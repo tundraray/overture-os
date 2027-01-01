@@ -30,6 +30,7 @@ const MENTIONS: MessageMention[] = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Mention pill',
   parameters: {
     docs: {
       description: {

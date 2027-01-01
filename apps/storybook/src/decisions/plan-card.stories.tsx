@@ -34,6 +34,7 @@ const PLAN = confirmation({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Plan card',
   component: TrainerPlanCard,
   args: { confirmation: PLAN, byChat: false, onDecide: taken },
   decorators: [

@@ -21,6 +21,7 @@ const instructions = (decisionId: string, text: string) =>
   });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Instructions card',
   component: InstructionsCard,
   args: {
     confirmation: instructions(

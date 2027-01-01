@@ -13,6 +13,7 @@ function Filter({ initial = 'all' }: { initial?: StatusChoice }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Status filter',
   component: Filter,
   parameters: {
     docs: {

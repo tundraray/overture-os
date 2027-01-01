@@ -24,6 +24,7 @@ const GROUP = lines(
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App components',
   component: Screen,
   args: { record: appRecord(DISPLAY) },
   parameters: {

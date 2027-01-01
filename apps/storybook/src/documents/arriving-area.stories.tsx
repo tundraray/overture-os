@@ -9,6 +9,7 @@ const LINES = Array.from(
 ).join('\n');
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Arriving area',
   component: ArrivingArea<string>,
   args: {
     content: 'Raise the connection limit and',

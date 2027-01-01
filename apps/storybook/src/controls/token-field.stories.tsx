@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { TokenField } from '@ui/elements/token-field';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Token field',
   component: TokenField,
   args: {
     id: 'token',

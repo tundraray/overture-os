@@ -78,6 +78,7 @@ function Leaving(props: ComponentProps<typeof DataTable>) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Data table',
   component: DataTable,
   args: { caption: 'Users', columns: COLUMNS, state: ready(links) },
   parameters: {

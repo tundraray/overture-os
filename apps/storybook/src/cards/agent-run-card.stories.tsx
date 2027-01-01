@@ -78,6 +78,7 @@ const fleet = (statuses: AgentNode['status'][]) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent run card',
   component: LaunchBlock,
   args: {
     calls: [call([LOGS]), call([INCIDENT], { callId: 'c2' })],

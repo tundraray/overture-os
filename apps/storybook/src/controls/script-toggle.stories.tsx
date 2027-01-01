@@ -6,6 +6,7 @@ const SCRIPT = `const orders = await tools.shop.search({ status: 'failed' });
 return orders.map((order) => order.id);`;
 
 const meta = preview.meta({
+  title: 'Components/Buttons/Script toggle',
   component: ScriptToggle,
   args: { script: SCRIPT, density: 'data' },
   parameters: {

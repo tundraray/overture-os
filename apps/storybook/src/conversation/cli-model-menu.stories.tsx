@@ -17,6 +17,7 @@ const MODELS: CliModel[] = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI model menu',
   parameters: {
     docs: {
       description: {

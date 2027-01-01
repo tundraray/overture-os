@@ -17,6 +17,7 @@ const text = (title: string, detail: string) => (
 );
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Link row',
   component: LinkRow,
   args: {
     href: '/library',

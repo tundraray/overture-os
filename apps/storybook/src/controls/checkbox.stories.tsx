@@ -4,6 +4,7 @@ import { Checkbox } from '@ui/elements/checkbox';
 import { Label } from '@ui/elements/label';
 
 const meta = preview.meta({
+  title: 'Components/Choice/Checkbox',
   component: Checkbox,
   args: { defaultChecked: false },
   parameters: {

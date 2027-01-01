@@ -8,6 +8,7 @@ import { startingWith, text } from '../testing/play';
 import { ANTHROPIC, GATEWAY } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Model provider dialog',
   component: ModelProviderDialog,
   args: {
     open: true,

@@ -24,6 +24,7 @@ const libraryAgent = agentPageView({
 }).agent;
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Agent meta',
   component: AgentMeta,
   args: { agent: agentPageView().agent },
   decorators: [

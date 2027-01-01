@@ -29,6 +29,7 @@ function Demo({ checkbox, summary }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Tool group',
   component: Demo,
   args: { checkbox: true, summary: 'checked 1 of 2' },
   parameters: {

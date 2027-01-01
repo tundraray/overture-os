@@ -17,6 +17,7 @@ const NOTES = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/File view',
   component: FileView,
   args: {
     shown: {

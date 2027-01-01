@@ -21,6 +21,7 @@ const shown = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Library section',
   component: LibrarySection,
   args: { page: { kind: 'list' } },
   render: () => <WebShell path="/admin/library" />,

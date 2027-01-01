@@ -4,6 +4,7 @@ import { Input } from '@ui/elements/input';
 import { BORIS } from '../testing/people';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Input',
   component: Input,
   args: { 'aria-label': 'Name', placeholder: 'Name' },
   parameters: {

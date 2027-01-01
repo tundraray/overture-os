@@ -12,6 +12,7 @@ import { text } from '../testing/play';
 import { rolesHandler } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Role list',
   component: RoleList,
   render: () => <WebShell path={adminPath('roles')} />,
   parameters: {

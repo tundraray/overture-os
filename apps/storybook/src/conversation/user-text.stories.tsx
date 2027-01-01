@@ -4,6 +4,7 @@ import { ChatMessageRow, UserMessageRoot } from '@ui/elements/chat';
 import { UserText } from '@ui/elements/user-text';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/User text',
   component: UserText,
   args: { text: 'Why did the checkout time out last night?' },
   decorators: [

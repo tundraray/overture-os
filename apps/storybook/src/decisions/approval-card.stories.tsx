@@ -13,6 +13,7 @@ const answer = (label: string, pressed = false) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Approval card',
   component: ApprovalActions,
   args: {
     allowOnce: answer('Approve'),

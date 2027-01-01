@@ -17,6 +17,7 @@ const notifications = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Thread notifications menu',
   component: ThreadNotificationsMenu,
   args: { level: null, notifications },
   render: (args) => (

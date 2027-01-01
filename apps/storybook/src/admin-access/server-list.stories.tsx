@@ -11,6 +11,7 @@ import { signedIn } from '../handlers';
 import { SERVER_LIST } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Server list',
   component: ServerList,
   render: () => <WebShell path={adminPath('servers')} />,
   parameters: {

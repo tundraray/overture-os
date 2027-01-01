@@ -46,6 +46,7 @@ const plain = trainingView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Activate attempt dialog',
   component: Activate,
   args: { view: plain, number: 1, onConfirm: fn(() => Promise.resolve()) },
   parameters: {

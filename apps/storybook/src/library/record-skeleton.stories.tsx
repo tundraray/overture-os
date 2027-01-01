@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { RecordSkeleton } from '@ui/features/library/record-skeleton';
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Record skeleton',
   component: RecordSkeleton,
   parameters: {
     docs: {

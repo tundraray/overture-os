@@ -10,6 +10,7 @@ import { text } from '../testing/play';
 import { TALK } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Ask aside',
   render: () => <Conversation threadId="t1" />,
   parameters: {
     layout: 'fullscreen',

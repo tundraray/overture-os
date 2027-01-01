@@ -12,6 +12,7 @@ const settings = '/api/admin/settings/running-agents';
 const answer = () => HttpResponse.json(runningAgentsSettings());
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Running agents settings form',
   component: RunningAgentsSettingsForm,
   decorators: [
     (Story) => (

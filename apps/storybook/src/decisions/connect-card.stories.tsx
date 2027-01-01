@@ -51,6 +51,7 @@ const Going = cardOf({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Connect card',
   component: ConnectCardView,
   args: {
     confirmation: connectRequest('token'),

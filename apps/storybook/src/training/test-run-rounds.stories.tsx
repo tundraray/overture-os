@@ -19,6 +19,7 @@ function Rounds({ view }: { view: TestRunView }) {
 const deleted = testRunView();
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Test run rounds',
   component: Rounds,
   args: { view: testRunView() },
   decorators: [

@@ -38,6 +38,7 @@ const ASSISTANT_REQUEST = confirmation({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Waiting stack',
   component: WaitingCards,
   args: { threadId: ONE.thread.id },
   parameters: {

@@ -47,6 +47,7 @@ function History({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document versions',
   component: History,
   parameters: {
     layout: 'fullscreen',

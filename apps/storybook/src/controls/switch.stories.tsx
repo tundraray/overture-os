@@ -4,6 +4,7 @@ import { Label } from '@ui/elements/label';
 import { Switch } from '@ui/elements/switch';
 
 const meta = preview.meta({
+  title: 'Components/Choice/Switch',
   component: Switch,
   args: { defaultChecked: false },
   parameters: {

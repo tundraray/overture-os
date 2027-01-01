@@ -4,6 +4,7 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { TooltipIconButton } from '@ui/elements/tooltip-icon-button';
 
 const meta = preview.meta({
+  title: 'Components/Buttons/Tooltip icon button',
   component: TooltipIconButton,
   args: { tooltip: 'Edit', children: <PencilIcon /> },
   parameters: {

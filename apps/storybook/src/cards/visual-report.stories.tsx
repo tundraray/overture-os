@@ -136,6 +136,7 @@ const DIAGRAM: Block = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Visual report',
   component: ReportView,
   ...report(
     [

@@ -72,6 +72,7 @@ const shown = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Actions section',
   component: ActionsSection,
   render: () => <WebShell path="/admin/actions" />,
   parameters: {

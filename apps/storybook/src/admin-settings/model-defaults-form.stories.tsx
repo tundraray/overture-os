@@ -40,6 +40,7 @@ function Defaults() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Model defaults form',
   component: Defaults,
   decorators: [
     (Story) => (

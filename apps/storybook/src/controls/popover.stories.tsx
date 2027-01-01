@@ -40,6 +40,7 @@ function Card() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Popover',
   parameters: {
     docs: {
       description: {

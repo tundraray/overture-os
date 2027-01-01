@@ -15,6 +15,7 @@ import {
 } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Role page',
   component: RolePage,
   args: { id: SRE_ID },
   render: () => <WebShell path={adminRecordPath('roles', SRE_ID)} />,

@@ -4,6 +4,7 @@ import { fn } from 'storybook/test';
 import { ThreadTitleField } from '@ui/elements/thread-title-field';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat header/Thread title field',
   component: ThreadTitleField,
   args: {
     label: 'Conversation title',

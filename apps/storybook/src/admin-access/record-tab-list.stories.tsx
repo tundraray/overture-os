@@ -30,6 +30,7 @@ function Demo({ changedTab }: { changedTab: Tab | null }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/Record tab list',
   component: Demo,
   args: { changedTab: null },
   parameters: {

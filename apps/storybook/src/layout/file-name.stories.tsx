@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { FileNameSlot } from '@ui/elements/file-name';
 
 const meta = preview.meta({
+  title: 'Components/Images and files/File name',
   component: FileNameSlot,
   args: { children: 'incident-review.pdf' },
   parameters: {

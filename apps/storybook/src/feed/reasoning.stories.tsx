@@ -16,6 +16,7 @@ const DONE = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Reasoning',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

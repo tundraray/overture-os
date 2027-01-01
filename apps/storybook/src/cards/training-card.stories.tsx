@@ -40,6 +40,7 @@ const ended = (result: TrainingRound | null, last = false) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Training card',
   component: TrainingCompact,
   args: { data: CARD, onOpen: fn() },
   decorators: [

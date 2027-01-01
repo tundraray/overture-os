@@ -15,6 +15,7 @@ const connections = (rows: unknown[]) =>
   http.get('/api/mcp/connections', () => HttpResponse.json(rows));
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Connections section',
   component: ConnectionsSection,
   decorators: [inSection],
   parameters: {

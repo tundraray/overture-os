@@ -4,7 +4,7 @@ The live catalogue of the interface: every component, card and screen of `packag
 
 ## A story file
 
-- One file per component: `src/<area>/<component>.stories.tsx`. Its path is its place in the tree, so it has no `title`.
+- One file per component: `src/<area>/<component>.stories.tsx`. The folder follows the code; the place in the tree is the `title` of `preview.meta`, by what the reader looks for: `Components/<kind>/<Name>` for a basic element any screen may use, `Blocks/<part of the product>/<Name>` for a piece of one part of the product, `Screens/<Section>` for a whole page filled with data (`src/screens/`), `Rules/<Name>` for a rule of the whole interface (`src/pages/`). A new story takes an existing group; the order of the groups is in `.storybook/main.ts`.
 - The format is `import preview from '#.storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`; no default export.
 - Files of `apps/web/src` are imported through `@/`, files of `packages/ui/src` through `@ui/`.
 - Each state the component has is a story: loading, empty, error, disabled, long text, narrow screen (`globals: { viewport: { value: 'mobile2' } }`).
@@ -39,7 +39,8 @@ They are in `src/environments.tsx` and all but `ShellServicesProvider` load the 
 
 - `src/handlers.ts` answers what the shell reads on every mount. A story adds or replaces answers in `beforeEach: ({ msw }) => { msw.use(...) }`: `conversationHandlers(view)` for a conversation, `signedIn({ isAdmin: true })` for the panel. `parameters.msw` does nothing here. A file whose stories differ only in answers spreads `...reads(view)` or `...uses(...handlers)` instead of writing `beforeEach`; `usesAfter(setUp, ...handlers)` also prepares what the browser keeps.
 - Records come from `@overture-os/contracts/testing`, `@overture-os/client/testing` and `@/test/fixtures`; the conversation list from `threadListHandler` of `@/test/web-handlers`, a refusal from `apiError` of `@/test/api-error`, a load that never ends from `delay('infinite')` of `msw`. They are not copied into a story.
-- What two areas share is in `src/testing/`: `people.ts`, `library-choices.ts`, `turns.ts` (the messages, steps and calls of a feed), `documents.ts`, `panel-tab.tsx` (the body of a tab), `hours-ago.ts` and `play.ts` (`text`, `startingWith`, `find`, `press`, `pressButton` for a `play`). What one area uses stays in its folder.
+- What two areas share is in `src/testing/`: `people.ts`, `library-choices.ts`, `turns.ts` (the messages, steps and calls of a feed), `documents.ts`, `panel-tab.tsx` (the body of a tab), `hours-ago.ts`, `conversation-list.ts` (a row of the list, the panel left open) and `play.ts` (`text`, `startingWith`, `find`, `press`, `pressButton` for a `play`). What one area uses stays in its folder.
+- Every file of `src/screens/` shows the same made-up company from `screens/data.ts`: its people, chats, projects, agents and tasks stand on every screen, and `inCompany(...)` answers for them. What the feeds of its conversations hold is in `conversations.ts`, the admin panel in `admin-data.ts`; a screen adds to them and keeps no data of its own.
 - `@ui/test-support`, `@overture-os/ui/testing`, and `@/test/msw-server` are for tests only: they load Vitest, Testing Library or `msw/node`.
 - A request without an answer is a warning with its address in the console and a 404 for the screen: a finished story has none.
 - Stories of one Docs page share the answers and the page. Where the answers differ, and for `Conversation` and `WebShell`, every story but the first has `tags: ['!autodocs']`. The first is always shown: a dialog open on load, or a whole screen, stands in a frame of its own by `docs: { story: { inline: false, height } }`.

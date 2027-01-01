@@ -67,6 +67,7 @@ const tasksAnswer = (tasks: AgentTasksView['tasks']) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Plan card',
   component: Conversation,
   args: { threadId: PLAN.thread.id },
   parameters: {

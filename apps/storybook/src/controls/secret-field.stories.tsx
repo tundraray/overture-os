@@ -43,6 +43,7 @@ function Token() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Fields/Secret field',
   parameters: {
     docs: {
       description: {

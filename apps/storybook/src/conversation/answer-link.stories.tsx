@@ -5,6 +5,7 @@ import { AnswerLink, AnswerLinkContext } from '@ui/elements/answer-link';
 import { LINK_CLASS } from '@ui/lib';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Answer link',
   component: AnswerLink,
   args: {
     policy: { kind: 'new-tab', href: 'https://wiki.example.com/pay/timeouts' },

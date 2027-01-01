@@ -24,6 +24,7 @@ const inMessage = conversationMatch({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Search result',
   component: SearchResult,
   args: {
     match: inMessage,

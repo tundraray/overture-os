@@ -7,6 +7,7 @@ import { SCRIPTS } from './data';
 const [before, other] = [SCRIPTS[0]!, SCRIPTS[1]!];
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Agent script change',
   component: AgentScriptChange,
   args: {
     heading: 'h3',

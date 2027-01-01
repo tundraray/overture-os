@@ -56,6 +56,7 @@ const deepAgent = {
 } as const;
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Definition view',
   component: DefinitionView,
   args: {
     definition: agent,

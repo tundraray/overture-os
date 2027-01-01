@@ -19,6 +19,7 @@ function Leaving({ subject }: { subject: LeaveSubject }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Leave guard dialog',
   component: LeaveGuardDialog,
   decorators: [
     (Story) => (

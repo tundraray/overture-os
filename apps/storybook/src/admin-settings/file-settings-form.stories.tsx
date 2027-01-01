@@ -10,6 +10,7 @@ import { text } from '../testing/play';
 const files = '/api/admin/files';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/File settings form',
   component: FileSettingsForm,
   decorators: [
     (Story) => (

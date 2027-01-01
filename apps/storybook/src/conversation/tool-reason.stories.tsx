@@ -6,6 +6,7 @@ import { CONNECT_SERVER_TOOL } from '@overture-os/contracts';
 import { reasonLine, ReasonParagraph } from '@ui/elements/tool-reason';
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Tool reason',
   parameters: {
     docs: {
       description: {

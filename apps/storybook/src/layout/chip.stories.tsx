@@ -4,6 +4,7 @@ import { FileTextIcon } from 'lucide-react';
 import { Chip } from '@ui/elements/chip';
 
 const meta = preview.meta({
+  title: 'Components/Status/Chip',
   component: Chip,
   args: { icon: FileTextIcon, name: 'Incident review' },
   parameters: {

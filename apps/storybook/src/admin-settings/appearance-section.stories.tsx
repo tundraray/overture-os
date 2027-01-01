@@ -12,6 +12,7 @@ const appearance = '/api/admin/appearance/settings';
 const shown = () => screen.findByRole('radiogroup', {}, { timeout: 10_000 });
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Appearance section',
   component: AppearanceSection,
   render: () => <WebShell path="/admin/appearance" />,
   parameters: {

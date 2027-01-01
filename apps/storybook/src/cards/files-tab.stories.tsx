@@ -25,6 +25,7 @@ const answers = (resolver: Parameters<typeof http.get>[1]) =>
   uses(http.get('/api/threads/t1/files', resolver));
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Files tab',
   component: FilesTab,
   args: { threadId: 't1' },
   decorators: [

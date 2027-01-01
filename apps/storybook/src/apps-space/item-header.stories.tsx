@@ -30,6 +30,7 @@ const ownPage = at(filePath(OWN.id), [
 ]);
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Item header',
   component: OwnerHeaderActions,
   parameters: {
     layout: 'fullscreen',

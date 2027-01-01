@@ -58,6 +58,7 @@ const SCRIPT = {
 const open = press('[data-slot="conversation-agents"] > button');
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent tree',
   component: ConversationAgents,
   args: { agents: AGENTS, scripts: [] },
   decorators: [

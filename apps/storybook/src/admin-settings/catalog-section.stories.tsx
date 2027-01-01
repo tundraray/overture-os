@@ -43,6 +43,7 @@ function Catalog() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Catalog section',
   component: Catalog,
   decorators: [
     (Story) => (

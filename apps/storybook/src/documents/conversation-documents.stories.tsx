@@ -33,6 +33,7 @@ const resource = {
 } as const;
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Conversation documents',
   component: DocumentsListBody,
   args: { documents: resource, onOpen: () => undefined },
   decorators: [

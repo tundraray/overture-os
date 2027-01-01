@@ -41,6 +41,7 @@ const CREATE = recordConfirmation(
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Record card',
   component: RecordCard,
   args: { confirmation: CREATE, byChat: true, onDecide: taken },
   decorators: [

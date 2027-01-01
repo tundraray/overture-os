@@ -15,6 +15,7 @@ import {
 } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Plugin dialogs',
   component: NewPluginDialog,
   args: { open: true, onOpenChange: () => undefined },
   decorators: [

@@ -7,6 +7,7 @@ import { turnOf } from '../testing/turns';
 import { cliView } from './cli';
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI closed',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

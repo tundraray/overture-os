@@ -14,6 +14,7 @@ import {
 import { Input } from '@ui/elements/input';
 
 const meta = preview.meta({
+  title: 'Components/Forms/Field',
   component: Field,
   parameters: {
     docs: {

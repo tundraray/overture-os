@@ -54,6 +54,7 @@ function AppIcon() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/App icon',
   component: AppIcon,
   parameters: {
     docs: {

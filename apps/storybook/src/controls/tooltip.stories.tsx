@@ -4,6 +4,7 @@ import { Button } from '@ui/elements/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/elements/tooltip';
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Tooltip',
   component: TooltipContent,
   args: { children: 'New chat · Ctrl+Shift+O' },
   parameters: {

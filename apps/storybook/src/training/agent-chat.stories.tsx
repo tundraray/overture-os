@@ -123,6 +123,7 @@ const deepHandlers = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Agent chat',
   component: Chat,
   args: { agentId: 'a1' },
   parameters: {

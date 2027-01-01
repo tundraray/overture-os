@@ -15,6 +15,7 @@ const ready = (data: typeof TASKS) =>
   }) as const;
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Task table',
   component: TaskTable,
   args: { list: ready(TASKS), openId: null, narrowed: false },
   decorators: [

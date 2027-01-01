@@ -9,6 +9,7 @@ import { WebShell } from '../environments';
 import { APP, appReads, appSummary, dashboard, othersSummary } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App page',
   component: AppPage,
   args: { id: APP },
   render: () => <WebShell path={`/apps/${APP}`} />,

@@ -1,9 +1,11 @@
-import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks';
 
 import * as Code from '../conversation/code-highlight.stories';
 import * as MarkdownStories from '../conversation/markdown.stories';
 
 import { TypeScale } from './specimens';
+
+<Meta title="Rules/Typography" />
 
 # Typography
 
@@ -71,6 +73,6 @@ A code block, a display formula and a diagram each keep 16 px above and below.
   and scrolling inside its own line. One that cannot be parsed shows its source as inline code.
 - **A diagram** is a `mermaid` block drawn across the column in the theme's roles, without shadows or gradients, with
   “Show code” under it. It stays a code block while it is being written and when it cannot be drawn. A node's picture
-  from an outside address is not loaded. See [the diagram stories](?path=/docs/cards-mermaid-fence--docs).
+  from an outside address is not loaded. See [the diagram stories](?path=/docs/blocks-answer-content-mermaid-fence--docs).
 
 <Canvas of={Code.TypeScript} />

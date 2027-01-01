@@ -34,6 +34,7 @@ const outline = (rows: OutlineRow[]) =>
   http.get('/api/threads/:threadId/outline', () => HttpResponse.json({ rows }));
 
 const meta = preview.meta({
+  title: 'Blocks/Chat header/Conversation outline',
   component: OutlineTab,
   args: { threadId: 't1' },
   decorators: [

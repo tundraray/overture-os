@@ -5,6 +5,7 @@ import { MarkedTextView } from '@ui/elements/marked-text';
 const TEXT = 'The payment gateway returned 502 after 30 seconds of waiting.';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Marked text',
   component: MarkedTextView,
   args: { text: TEXT, marks: [{ start: 4, end: 19 }] },
   parameters: {

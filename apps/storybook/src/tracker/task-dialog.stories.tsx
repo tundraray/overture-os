@@ -31,6 +31,7 @@ function Demo({ initiallyOpen = true, ...props }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Task dialog',
   component: Demo,
   args: { task: null, onSaved: fn() },
   decorators: [
@@ -45,7 +46,7 @@ const meta = preview.meta({
       description: {
         component: `The window of a new task and of a change of one. The instruction and the time are in sight; the agent, the time zone, where to reply, "New chat for each run" and the access are under "More".
 
-- A new task offers "Now" first; with a time the [rule](?path=/docs/tracker-schedule-rule--docs) and the [access](?path=/docs/tracker-schedule-access--docs) apply.
+- A new task offers "Now" first; with a time the [rule](?path=/docs/blocks-tasks-schedule-rule--docs) and the [access](?path=/docs/blocks-tasks-schedule-access--docs) apply.
 - A refusal at a field moves focus to the first such field and unfolds "More" when the field is there; any other refusal is an alert above the buttons.
 - While it is sent the fields and buttons are unavailable.
 - A change sends only what the user changed. A created task takes focus to its title.`,

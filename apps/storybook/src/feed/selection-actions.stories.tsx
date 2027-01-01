@@ -45,6 +45,7 @@ const BESIDE = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Selection actions',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

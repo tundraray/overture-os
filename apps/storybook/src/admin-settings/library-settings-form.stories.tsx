@@ -13,6 +13,7 @@ const answer = () =>
   HttpResponse.json({ defaultMaxTurns: 20, updatedAt: null });
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Library settings form',
   component: LibrarySettingsForm,
   decorators: [
     (Story) => (

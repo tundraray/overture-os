@@ -5,6 +5,7 @@ import { NotificationsSection } from '@ui/features/account/notifications-section
 import { inSection } from './section-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Notifications section',
   component: NotificationsSection,
   decorators: [inSection],
   parameters: {

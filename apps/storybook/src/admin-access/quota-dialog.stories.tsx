@@ -29,6 +29,7 @@ function Demo({ grant }: { grant: Grant }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Quota dialog',
   component: Demo,
   args: { grant: GRANTS[0]! },
   decorators: [

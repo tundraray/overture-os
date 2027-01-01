@@ -4,6 +4,7 @@ import { BellIcon } from 'lucide-react';
 import { RailBadge } from '@ui/elements/rail-badge';
 
 const meta = preview.meta({
+  title: 'Components/Navigation/Rail badge',
   component: RailBadge,
   args: { count: 3 },
   parameters: {

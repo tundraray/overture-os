@@ -13,6 +13,7 @@ import {
 import { DocumentStory, proposed } from './harness';
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document view',
   component: DocumentStory,
   parameters: {
     layout: 'fullscreen',

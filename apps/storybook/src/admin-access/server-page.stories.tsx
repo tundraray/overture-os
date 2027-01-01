@@ -19,6 +19,7 @@ const refuseRefresh = (status: number, code: string) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Server page',
   component: ServerPage,
   args: { name: 'jira' },
   render: () => <WebShell path={PATH} />,

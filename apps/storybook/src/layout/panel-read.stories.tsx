@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { PanelReadError, TabError } from '@ui/elements/panel-read';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Panel read',
   component: PanelReadError,
   args: { text: "Couldn't load the document.", onRetry: () => undefined },
   parameters: {

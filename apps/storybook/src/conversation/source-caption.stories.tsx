@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { SourceCaption, TaskCaption } from '@ui/shared/source-caption';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Source caption',
   component: SourceCaption,
   args: { text: 'From the chat' },
   parameters: {

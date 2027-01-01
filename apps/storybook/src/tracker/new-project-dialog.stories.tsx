@@ -50,6 +50,7 @@ const submit = async ({
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/New project dialog',
   component: Demo,
   args: { onCreated: fn() },
   decorators: [

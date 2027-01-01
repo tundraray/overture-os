@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { KeyPlate } from '@ui/elements/key-plate';
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Key plate',
   component: KeyPlate,
   args: { children: 'Enter' },
   decorators: [

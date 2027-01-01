@@ -9,6 +9,7 @@ import { VIEW } from './view';
 const month = new Date().toISOString().slice(0, 7);
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Quota line',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

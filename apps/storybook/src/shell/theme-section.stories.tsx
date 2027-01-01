@@ -5,6 +5,7 @@ import { ThemeSection } from '@ui/features/account/theme-section';
 import { inSection } from './section-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Theme section',
   component: ThemeSection,
   decorators: [inSection],
   parameters: {

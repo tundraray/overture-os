@@ -56,6 +56,7 @@ const search = async ({
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Share dialog',
   component: ShareRecordDialog,
   args: {
     record: RECORD,

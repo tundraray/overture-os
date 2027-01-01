@@ -8,6 +8,7 @@ import { WebShell } from '../environments';
 import { signedIn } from '../handlers';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/Admin gate',
   component: AdminGate,
   args: { route: { kind: 'admin', section: 'roles', page: { kind: 'list' } } },
   render: () => <WebShell path={adminPath('roles')} />,

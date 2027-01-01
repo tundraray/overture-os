@@ -5,6 +5,7 @@ import { LoginForm } from '@/features/auth/login-form';
 import { LoginLayout } from '@/features/auth/login-layout';
 
 const meta = preview.meta({
+  title: 'Blocks/Sign-in/Login layout',
   component: LoginLayout,
   args: { heading: 'heading', children: <LoginForm /> },
   parameters: {

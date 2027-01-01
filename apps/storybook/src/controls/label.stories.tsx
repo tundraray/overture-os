@@ -4,6 +4,7 @@ import { Input } from '@ui/elements/input';
 import { Label } from '@ui/elements/label';
 
 const meta = preview.meta({
+  title: 'Components/Forms/Label',
   component: Label,
   args: { children: 'Name' },
   parameters: {

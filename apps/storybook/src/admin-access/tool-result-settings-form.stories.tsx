@@ -9,6 +9,7 @@ import { startingWith, text } from '../testing/play';
 const PATH = '/api/admin/tool-results/settings';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Tool result settings form',
   component: ToolResultSettingsForm,
   decorators: [
     (Story) => (

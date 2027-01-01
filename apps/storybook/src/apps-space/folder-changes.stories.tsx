@@ -103,6 +103,7 @@ function FolderTab({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Folder changes',
   component: FolderTab,
   parameters: {
     docs: {

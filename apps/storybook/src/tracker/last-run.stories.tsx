@@ -6,6 +6,7 @@ import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { LONG_ANSWER, run } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Last run',
   component: LastRun,
   args: { run: run(), waiting: false },
   decorators: [

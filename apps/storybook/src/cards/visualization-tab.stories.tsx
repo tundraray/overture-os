@@ -24,6 +24,7 @@ const VIEW = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Visualization tab',
   component: VisualizationTab,
   args: {
     visualization: {

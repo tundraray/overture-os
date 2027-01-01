@@ -82,6 +82,7 @@ const of = (status: Status | 'awaiting' | 'library' | 'gone') => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Agent header',
   component: AgentTabHeader,
   args: { name: 'Collect the logs', agentId: 'working' },
   render: ({ agentId, name }: { agentId: string; name: string }) => (

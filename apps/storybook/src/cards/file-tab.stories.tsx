@@ -33,6 +33,7 @@ const content = http.get(fileContentUrl(FILE.id), () =>
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/File tab',
   component: FileTab,
   args: {
     tab: { kind: 'file', threadId: 't1', fileId: FILE.id, name: FILE.name },

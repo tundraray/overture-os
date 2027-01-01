@@ -33,6 +33,7 @@ const uploaded: ComposerAttachment = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Conversation file',
   component: ComposerFileTile,
   args: { tile: uploaded, onRemove: fn(), removeRef: null },
   parameters: {

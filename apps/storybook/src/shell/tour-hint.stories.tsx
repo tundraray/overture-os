@@ -31,6 +31,7 @@ const next = (times: number) => async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Tour hint',
   component: Tour,
   render: () => <WebShell path="/" />,
   parameters: {

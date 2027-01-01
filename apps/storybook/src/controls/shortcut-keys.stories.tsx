@@ -17,6 +17,7 @@ function Window() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Shortcut keys',
   component: ShortcutKeys,
   args: { shortcut: 'new-chat' },
   parameters: {

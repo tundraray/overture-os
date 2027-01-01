@@ -8,6 +8,7 @@ import {
 } from '@ui/elements/composer-add-menu';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Composer add menu',
   component: ComposerAddMenu,
   args: {
     maxFileMb: 20,

@@ -12,6 +12,7 @@ import { text } from '../testing/play';
 import { inSection } from './section-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Password section',
   component: PasswordSection,
   args: { hasPassword: true },
   decorators: [inSection],

@@ -17,6 +17,7 @@ const FAILED: AnswerOutcome = { state: 'failed', label: 'failed' };
 const run = (name: string) => ({ agentId: 'a1', label: 'Run', name });
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Answer scores',
   component: OneAnswerScores,
   args: {
     name: 'First version',

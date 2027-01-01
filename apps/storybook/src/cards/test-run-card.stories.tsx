@@ -68,6 +68,7 @@ const view = (run: Partial<TestRunSummary>) =>
   });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Test run card',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

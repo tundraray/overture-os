@@ -12,6 +12,7 @@ const openMenu = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Composer actions',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

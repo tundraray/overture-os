@@ -17,13 +17,14 @@ function Demo({ initial = 'all' }: { initial?: StateChoice }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/State filter',
   component: Demo,
   parameters: {
     docs: {
       description: {
         component: `"Show" in the header of "Tasks": every task, or those in one state. Exactly one value is chosen.
 
-- "All" stands first, then the states, each with the icon and word of its [status](?path=/docs/tracker-tracker-status--docs); the chosen one has a check.
+- "All" stands first, then the states, each with the icon and word of its [status](?path=/docs/blocks-tasks-tracker-status--docs); the chosen one has a check.
 - While a state is chosen its word stands on the button, so it is seen that not every row is shown.
 - The button is a menu button named "Show: {item}"; the items are radio menu items and the current one is checked.
 - ↑ and ↓ move over the items, Enter chooses, Esc closes without a change; focus returns to the button.`,

@@ -18,6 +18,7 @@ import {
 } from './space';
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Space card',
   component: SpaceCard,
   args: { item: DOCUMENT, onDeleted: fn() },
   render: (args) => (

@@ -9,6 +9,7 @@ import { reads } from '../handlers';
 import { VIEW } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Archived strip',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -4,6 +4,7 @@ import { CopyTextButton } from '@ui/shared/copy-text-button';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 
 const meta = preview.meta({
+  title: 'Components/Buttons/Copy text button',
   component: CopyTextButton,
   args: { getText: () => 'The payment gateway answered in 31 seconds.' },
   decorators: [

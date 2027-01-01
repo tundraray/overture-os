@@ -36,6 +36,7 @@ const at = (file: FileItem) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Space/File page',
   component: FilePage,
   args: { fileId: TEXT.id },
   render: () => <WebShell path={filePath(TEXT.id)} />,

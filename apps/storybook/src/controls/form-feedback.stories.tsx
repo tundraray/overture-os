@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { FormError, FormNote } from '@ui/elements/form-feedback';
 
 const meta = preview.meta({
+  title: 'Components/Forms/Form feedback',
   parameters: {
     docs: {
       description: {

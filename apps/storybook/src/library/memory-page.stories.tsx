@@ -43,6 +43,7 @@ const memory = (body: () => Response | Promise<Response>) =>
 const reads = (...more: RequestHandler[]) => recordReads(RECORD, ...more);
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Memory page',
   component: MemoryPage,
   args: { id: DEEP_AGENT.id, variant: 'library' },
   render: () => <WebShell path={PATH} />,

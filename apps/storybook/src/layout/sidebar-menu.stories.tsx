@@ -13,6 +13,7 @@ import {
 } from '@ui/elements/sidebar-menu';
 
 const meta = preview.meta({
+  title: 'Components/Navigation/Sidebar menu',
   component: SidebarMenu,
   parameters: {
     docs: {

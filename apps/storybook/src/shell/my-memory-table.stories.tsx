@@ -17,6 +17,7 @@ const records = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Account/My memory table',
   component: MyMemoryTable,
   args: { threadId: null },
   decorators: [inSection],

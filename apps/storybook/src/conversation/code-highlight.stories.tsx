@@ -4,6 +4,7 @@ import { HighlightedCode } from '@ui/elements/code-highlight';
 import { CODE_BLOCK_CLASS } from '@ui/lib';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Code highlight',
   component: HighlightedCode,
   args: {
     language: 'ts',

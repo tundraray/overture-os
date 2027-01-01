@@ -7,6 +7,7 @@ const PICTURE = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 const meta = preview.meta({
+  title: 'Components/Images and files/Image',
   component: ImagePreview,
   args: { src: PICTURE, errorLabel: "The picture didn't load" },
   parameters: {

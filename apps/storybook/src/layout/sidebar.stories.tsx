@@ -11,6 +11,7 @@ import {
 } from '@ui/elements/sidebar';
 
 const meta = preview.meta({
+  title: 'Components/Navigation/Sidebar',
   component: SidebarProvider,
   args: { defaultOpen: true },
   parameters: {

@@ -34,6 +34,7 @@ function Demo({ initial = 1, labels = LABELS }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Question flow',
   parameters: {
     docs: {
       description: {

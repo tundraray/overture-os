@@ -21,6 +21,7 @@ const model = (name: string, more: object = {}) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Models section',
   component: ModelsSection,
   decorators: [inSection],
   parameters: {

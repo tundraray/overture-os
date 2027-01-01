@@ -56,6 +56,7 @@ const editAndSave = async (context: Played) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Instruction field',
   component: InstructionsSection,
   render: () => <WebShell path="/admin/instructions" />,
   parameters: {

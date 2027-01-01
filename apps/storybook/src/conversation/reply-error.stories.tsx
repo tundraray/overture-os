@@ -6,6 +6,7 @@ import { ApiRequestError } from '@overture-os/client';
 import { ReplyError } from '@ui/shared/reply-error';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Reply error',
   component: ReplyError,
   args: {
     reason: null,

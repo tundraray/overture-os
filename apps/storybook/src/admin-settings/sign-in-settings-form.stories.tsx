@@ -10,6 +10,7 @@ import { signInSettingsHandler } from './sign-in';
 const settings = '/api/admin/settings/sign-in';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Sign-in settings form',
   component: SignInSettingsForm,
   decorators: [
     (Story) => (

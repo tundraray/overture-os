@@ -11,6 +11,7 @@ import { ImportThreadAction } from '@ui/features/shell/history/import-thread';
 import { text } from '../testing/play';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Import thread',
   component: ImportThreadAction,
   args: { onClick: fn() },
   decorators: [

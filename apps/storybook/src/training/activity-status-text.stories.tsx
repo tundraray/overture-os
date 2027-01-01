@@ -5,6 +5,7 @@ import { ActivityStatusSchema } from '@overture-os/contracts';
 import { ActivityStatusText } from '@ui/features/activities/activity-status-text';
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Activity status text',
   component: ActivityStatusText,
   args: { status: 'needs_decision' },
   parameters: {

@@ -5,6 +5,7 @@ import { PlaceFailure } from '@ui/features/chat/cli/place-failure';
 import { InShell } from '../environments';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Place failure',
   component: PlaceFailure,
   args: {
     error: new PlaceError({ status: 'folder_not_chosen' }, 'claude_code', null),

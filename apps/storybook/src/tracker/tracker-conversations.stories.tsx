@@ -28,6 +28,7 @@ const previousRuns = () => (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Tracker conversations',
   component: ProjectLists,
   args: { project: PROJECT_VIEW },
   decorators: [

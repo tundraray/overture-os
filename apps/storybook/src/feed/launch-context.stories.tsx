@@ -18,6 +18,7 @@ const ORIGIN: RunOrigin = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Launch context',
   component: ChangedAfterRun,
   args: {
     origin: ORIGIN,

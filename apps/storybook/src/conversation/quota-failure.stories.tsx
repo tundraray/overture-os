@@ -16,6 +16,7 @@ const ROW = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Quota failure',
   component: QuotaFailureLine,
   args: { at: FIXTURE_TIME, row: ROW, month: '2026-10', settled: true },
   parameters: {

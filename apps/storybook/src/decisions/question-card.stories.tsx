@@ -55,6 +55,7 @@ const refusedValue = () =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Question card',
   component: QuestionCard,
   args: {
     confirmation: question('q1', ONE_CHOICE),

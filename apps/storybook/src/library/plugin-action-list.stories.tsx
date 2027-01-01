@@ -15,6 +15,7 @@ const answers = (body: () => Response | Promise<Response>) =>
   http.get('/api/plugin-actions', body);
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Plugin action list',
   component: PluginActionList,
   args: { pluginId: FOLDER_PLUGIN.id },
   decorators: [

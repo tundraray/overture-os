@@ -79,6 +79,7 @@ const showEditor =
   };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Access level editor',
   component: WebShell,
   args: { path: ROLE_TOOLS },
   parameters: {

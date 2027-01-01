@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { Separator } from '@ui/elements/separator';
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Separator',
   component: Separator,
   parameters: {
     docs: {

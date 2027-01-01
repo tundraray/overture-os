@@ -76,6 +76,7 @@ const changedUnder = () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document editor',
   component: DocumentStory,
   args: { act: typed },
   parameters: {

@@ -9,6 +9,7 @@ import { signedIn } from '../handlers';
 import { libraryHandler } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Library screen',
   component: LibraryScreen,
   render: () => <WebShell path="/library" />,
   parameters: {

@@ -9,6 +9,7 @@ import {
 import { StatusGlyph } from '@ui/elements/status-glyph';
 
 const meta = preview.meta({
+  title: 'Components/Status/Status glyph',
   component: StatusGlyph,
   args: { Icon: LoaderCircleIcon, spinning: true },
   parameters: {

@@ -10,6 +10,7 @@ import { uses } from '../handlers';
 import { TASK_ID, taskHandlers } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Task tab',
   component: TaskTab,
   args: { taskId: TASK_ID, onClose: fn() },
   decorators: [

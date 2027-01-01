@@ -40,6 +40,7 @@ const SUMMARY = {
 } as const;
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Brief card',
   component: BriefCard,
   args: { confirmation: BRIEF, byChat: true, onDecide: taken },
   decorators: [

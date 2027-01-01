@@ -20,6 +20,7 @@ const list = (activities: ActivitySummary[]) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Activity tab',
   component: ActivityTab,
   args: { threadId: 't1', activityId: null },
   render: (args) => (

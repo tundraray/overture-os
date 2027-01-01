@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { CliName } from '@ui/shared/cli-name';
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI name',
   component: CliName,
   args: { executor: 'codex' },
 });

@@ -9,6 +9,7 @@ import { InShell } from '../environments';
 import { uses } from '../handlers';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Delete thread dialog',
   component: DeleteThreadDialog,
   args: {
     open: true,

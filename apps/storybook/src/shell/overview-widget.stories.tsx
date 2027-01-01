@@ -27,6 +27,7 @@ const rows = (items: readonly string[]) => (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Overview widget',
   component: OverviewWidget<string>,
   args: {
     Icon: FileTextIcon,

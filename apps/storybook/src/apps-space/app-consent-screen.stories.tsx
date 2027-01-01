@@ -14,6 +14,7 @@ import { APP, DASHBOARD, othersRecord } from './data';
 const consent = `/api/apps/${APP}/consent`;
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App consent screen',
   component: AppConsentScreen,
   args: { record: othersRecord(DASHBOARD, false), onGiven: fn() },
   decorators: [

@@ -11,6 +11,7 @@ import {
 } from '@ui/elements/table';
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Table',
   component: Table,
   parameters: {
     docs: {

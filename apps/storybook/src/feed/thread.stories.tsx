@@ -27,6 +27,7 @@ const LONG = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Thread',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -15,6 +15,7 @@ import {
 } from '@ui/elements/chat';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Chat',
   parameters: {
     layout: 'fullscreen',
     docs: {

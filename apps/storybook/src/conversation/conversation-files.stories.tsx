@@ -38,6 +38,7 @@ const read = (
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Conversation files',
   component: ConversationFiles,
   args: {
     files: read('ready', FILES),

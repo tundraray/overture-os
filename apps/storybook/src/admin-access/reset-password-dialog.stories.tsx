@@ -29,6 +29,7 @@ function Demo() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Reset password dialog',
   component: ResetPasswordDialog,
   args: {
     open: true,

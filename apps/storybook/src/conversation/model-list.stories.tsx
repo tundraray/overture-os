@@ -37,6 +37,7 @@ const MANY = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Model list',
   parameters: {
     docs: {
       description: {

@@ -19,6 +19,7 @@ const ROWS = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Model field',
   component: ModelField,
   args: {
     id: 'story-model',

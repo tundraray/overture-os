@@ -18,6 +18,7 @@ const AUDIENCE: ItemAudience = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Item share dialog',
   component: ItemShareDialog,
   args: {
     item: {

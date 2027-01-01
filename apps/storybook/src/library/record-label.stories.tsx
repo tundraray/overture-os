@@ -48,6 +48,7 @@ const SOURCES = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Record label',
   component: RecordLabel,
   args: { variant: 'row', summary: AGENT },
   parameters: {
@@ -57,7 +58,7 @@ const meta = preview.meta({
           'Whose record this is: its name and its source in plain words. It stands wherever a record of the library or its run shows, so a record of one’s own is told from a namesake of a plugin, a built-in or a system one. No source where it is plain from the place: the group "Mine", the header of one’s own editor. A version only where the number explains the behaviour. The word "record" never stands in the label.',
           'Text: the name is not translated or quoted, it is cut at the end to one line and whole in the hint. The source, the marks and the version are never cut; they wrap whole.',
           'Keyboard and screen reader: the label reads as one phrase, such as "{name}, your agent", "{name}, plugin {plugin}", "{name}, open to you, by {author}", "{name}, built-in". The link’s name is the record’s name alone. Marks take no focus and say their state in words. A chip is a group named by the record or the action, with the button "Remove: {name}".',
-          'Chip: Enter or Space on "✕" removes it and moves focus to the field next to it; Backspace in the empty message field removes the chip there, Esc does not; chips of "Can start" in the editor are not removed by Backspace. A sent chip has no "✕" and is not pressed. The action "Create and test an agent" is a chip too, in the same place and without a hint; an action and a record replace each other. Both are shown in [the message field](?path=/docs/feed-seeded-composer--docs) and in [the user’s message](?path=/docs/feed-user-message--docs).',
+          'Chip: Enter or Space on "✕" removes it and moves focus to the field next to it; Backspace in the empty message field removes the chip there, Esc does not; chips of "Can start" in the editor are not removed by Backspace. A sent chip has no "✕" and is not pressed. The action "Create and test an agent" is a chip too, in the same place and without a hint; an action and a record replace each other. Both are shown in [the message field](?path=/docs/blocks-chat-composer-seeded-composer--docs) and in [the user’s message](?path=/docs/blocks-chat-messages-user-message--docs).',
         ].join('\n\n'),
       },
     },

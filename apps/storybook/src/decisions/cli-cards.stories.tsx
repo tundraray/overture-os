@@ -81,6 +81,7 @@ const PLAN = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI cards',
   component: CliPermissionCard,
   args: { confirmation: COMMAND, byChat: true, onDecide: taken },
   decorators: [

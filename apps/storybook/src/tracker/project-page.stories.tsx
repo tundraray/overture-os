@@ -21,6 +21,7 @@ const answer = (resolver: Parameters<typeof http.get>[1]) =>
   uses(http.get('/api/projects/:id', resolver));
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/Project page',
   component: WebShell,
   args: { path: path(PROJECT_VIEW) },
   parameters: {

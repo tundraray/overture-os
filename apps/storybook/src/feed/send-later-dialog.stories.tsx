@@ -10,6 +10,7 @@ import { turnOf } from '../testing/turns';
 import { fieldReads, loaded } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Send later dialog',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -18,6 +18,7 @@ import {
 const SAVED = detailOf(DEEP_AGENT);
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Deep agent card',
   render: () => <WebShell path={`/library/${DEEP_AGENT.id}`} />,
   parameters: {
     layout: 'fullscreen',

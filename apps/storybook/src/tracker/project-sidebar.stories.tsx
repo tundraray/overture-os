@@ -17,6 +17,7 @@ const keeps = (preferences: ProjectPreferences) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/Project sidebar',
   component: WebShell,
   args: { path: `/projects/${PROJECT_VIEW.id}` },
   parameters: {
@@ -24,7 +25,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'The sidebar takes the settings the user keeps for a project, on its page and in its chats, and leaves them outside it. Nothing of its own is drawn: the marks are in the [project’s actions](?path=/docs/tracker-project-actions--docs). A setting that could not be saved is told in a toast.',
+          'The sidebar takes the settings the user keeps for a project, on its page and in its chats, and leaves them outside it. Nothing of its own is drawn: the marks are in the [project’s actions](?path=/docs/blocks-projects-project-actions--docs). A setting that could not be saved is told in a toast.',
       },
     },
   },

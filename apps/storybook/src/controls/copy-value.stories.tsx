@@ -4,6 +4,7 @@ import { CopyValue } from '@/components/copy-value';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Copy value',
   component: CopyValue,
   args: {
     label: 'Sign-in redirect URI',

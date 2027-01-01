@@ -14,6 +14,7 @@ const request = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Sign-in/Desktop login',
   component: DesktopLogin,
   args: { request },
   decorators: [

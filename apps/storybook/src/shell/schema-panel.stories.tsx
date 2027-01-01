@@ -12,6 +12,7 @@ const ID = fixtureId(61);
 const record = recordDetail({ id: ID, name: 'Log analysis' });
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/Schema panel',
   component: FocusSchema,
   args: { focus: { recordId: ID, action: 'read', at: FIXTURE_TIME } },
   decorators: [

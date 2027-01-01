@@ -7,6 +7,7 @@ const HREF =
   'https://status.example.com/incidents/2026-12-20?service=checkout&window=last-night';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Address confirm',
   component: AddressConfirmDialog,
   args: {
     address: { kind: 'new-tab', href: HREF },

@@ -52,6 +52,7 @@ const refused = (name: string, reason: 'no_access' | 'not_read_only') =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App block',
   component: Screen,
   args: { record: appRecord(BLOCK) },
   parameters: {

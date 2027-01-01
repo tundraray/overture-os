@@ -77,6 +77,7 @@ function PersonalDemo({ selected }: { selected: boolean }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Tool picker',
   component: Demo,
   args: { disabled: false },
   parameters: {

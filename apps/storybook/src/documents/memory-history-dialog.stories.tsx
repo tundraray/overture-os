@@ -17,6 +17,7 @@ const revertAnswers = (answer: () => Response | Promise<Response>) =>
   http.post('/api/memory/:memoryId/revert', answer);
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Memory history dialog',
   component: MemoryHistoryDialog,
   args: {
     memoryId: '66666666-6666-4666-8666-666666666666',

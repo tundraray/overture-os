@@ -23,6 +23,7 @@ function Demo(props: Omit<ComponentProps<typeof ProjectActions>, 'menuRef'>) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/Project actions',
   component: Demo,
   args: { id: PROJECT_VIEW.id, name: NAME, own: true, onRename: fn() },
   decorators: [

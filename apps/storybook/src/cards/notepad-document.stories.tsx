@@ -29,6 +29,7 @@ const documents = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Notepad document',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

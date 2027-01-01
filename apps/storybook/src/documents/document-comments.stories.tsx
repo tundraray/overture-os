@@ -55,6 +55,7 @@ function ListPanel() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document comments',
   component: ListPanel,
   parameters: {
     layout: 'fullscreen',

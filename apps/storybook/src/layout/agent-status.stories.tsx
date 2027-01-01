@@ -13,6 +13,7 @@ const STATUSES: AgentStatusView[] = [
 ];
 
 const meta = preview.meta({
+  title: 'Components/Status/Agent status',
   component: AgentStatus,
   args: { status: 'working', variant: 'label' },
   parameters: {

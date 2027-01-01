@@ -121,7 +121,7 @@ export const versionHandlers = [
   ),
 ];
 
-const comment = (
+export const comment = (
   fields: Partial<DocumentComment> & Pick<DocumentComment, 'id' | 'quote'>,
 ): DocumentComment => ({
   author: BORIS,
