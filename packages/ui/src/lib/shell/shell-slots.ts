@@ -1,7 +1,6 @@
 import type { Toolkit } from '@assistant-ui/react';
 import type { ComponentType, FC, ReactNode, Ref } from 'react';
 
-import type { SeedTarget } from '@overture-os/client';
 import type { ConversationTraining } from '@overture-os/contracts';
 
 import type { BlockEditor } from '../../documents/block-editor';
@@ -48,8 +47,6 @@ export type DocumentParts = {
 
 export type TrainerFooterProps = {
   training: NonNullable<ConversationTraining>;
-  /** The conversation's `composerSeed` target: the model picker stands only where the user writes. */
-  target: SeedTarget | undefined;
   composer: ReactNode;
 };
 

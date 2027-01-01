@@ -14,7 +14,6 @@ import {
 import {
   AdminTextField,
   Button,
-  CAPTION,
   Dialog,
   DialogClose,
   DialogContent,
@@ -25,7 +24,6 @@ import {
   TrainingStatusLabel,
 } from '../../elements';
 import {
-  cn,
   formatListTime,
   useAppPlatform,
   useLogger,
@@ -40,25 +38,23 @@ import {
 import { ShellLink } from '../../shared';
 import { describeLibraryError } from '../library/library-errors';
 
-import { LINK } from './link';
+import { LINK } from './styles';
 
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';
 
 /**
- * «Train» and its start window: an optional goal, the spend line and «Start training». The goal goes trimmed and
+ * «Train» and its start window: an optional goal and «Start training». The goal goes trimmed and
  * a blank one not at all; a started training opens its conversation. A refusal stays in the window as a form error
  * with the goal kept, and `onRefused` rereads the state.
  */
 function StartTrainingDialog({
   id,
   name,
-  spendLine,
   onRefused,
 }: {
   id: string;
   name: string;
-  spendLine: string;
   onRefused: () => void;
 }) {
   const logger = useLogger();
@@ -135,7 +131,6 @@ function StartTrainingDialog({
             onChange={setGoal}
           />
         </fieldset>
-        <p className={cn(CAPTION, 'text-muted-foreground')}>{spendLine}</p>
         {error !== null && <FormError>{error}</FormError>}
         <DialogFooter>
           <DialogClose
@@ -182,9 +177,8 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
 
   if (state.data === undefined || !state.data.canTrain) return null;
 
-  const { running, lastFinished, capUsd, attemptLimit } = state.data;
+  const { running, lastFinished } = state.data;
   const on = selfLearning ?? state.data.selfLearning;
-  const usd = (value: number) => format.number(value, 'usd');
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -196,29 +190,12 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
       {on && (
         <>
           {running === null ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <StartTrainingDialog
-                id={id}
-                name={name}
-                spendLine={t('training.startSpend', {
-                  cap: usd(capUsd),
-                  attempts: attemptLimit,
-                })}
-                onRefused={state.reload}
-              />
-              <span className={cn(CAPTION, 'text-muted-foreground')}>
-                {t('training.willSpend', { cap: usd(capUsd) })}
-              </span>
-            </div>
+            <StartTrainingDialog id={id} name={name} onRefused={state.reload} />
           ) : (
             <>
               <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-caption">
-                <TrainingStatusLabel
-                  status="running"
-                  capped={false}
-                  reason={null}
-                />
-                {`· ${t('training.spent', { spent: usd(running.spentUsd), cap: usd(running.capUsd) })}`}
+                <TrainingStatusLabel status="running" reason={null} />
+                {`· ${t('training.spent', { spent: format.number(running.spentUsd, 'usd') })}`}
               </p>
               {running.startedByMe && (
                 <ShellLink
@@ -239,15 +216,8 @@ export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
                 })}
                 <TrainingStatusLabel
                   status={lastFinished.status}
-                  capped={false}
                   reason={null}
                 />
-                {lastFinished.status === 'done' &&
-                  t(
-                    lastFinished.recommended
-                      ? 'training.lastRecommended'
-                      : 'training.lastNotRecommended',
-                  )}
               </p>
               <ShellLink
                 href={threadPath(lastFinished.id)}

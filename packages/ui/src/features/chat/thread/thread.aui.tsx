@@ -243,7 +243,6 @@ const ThreadRoot: FC<{
       return (
         <TrainerFooter
           training={trainer}
-          target={seedTarget}
           composer={
             <>
               <FeedTray />

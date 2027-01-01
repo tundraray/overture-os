@@ -59,7 +59,7 @@ const launchPath = (stepSeq: unknown): readonly TurnGroupKey[] => [
  * A part's group path in its turn's message: reasoning, the general call row, a source and a step line are the
  * steps of the turn's one chain, which the collapsed chain hides whole. A launch call and a document its step's agents
  * named join the step's subagent block. The turn's text, a result — a call its record draws as a card or an answer,
- * the file `save_file` saved, a trainer's or a report's card — the waiting call, the trainer's training-round line
+ * the file `save_file` saved, a check's or a report's card — the waiting call
  * and the event that ended the turn get no path: they stand in the turn's flow, in their order, under the
  * chain (`stepsFirst`). `alone` — the call's record draws it on its own (`standsAlone`).
  */
@@ -103,7 +103,6 @@ export function turnPathOf(
       if (name === FEED_PART.document && typeof stepSeq === 'number') {
         return launchPath(stepSeq);
       }
-      if (name === FEED_PART.trainingRound) return NO_GROUP;
 
       return STEP_LINES.has(name) ? STEPS : NO_GROUP;
     }

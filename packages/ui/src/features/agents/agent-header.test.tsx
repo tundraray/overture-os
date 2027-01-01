@@ -30,10 +30,10 @@ async function renderHeader(training: { testRun: boolean; isRoot: boolean }) {
           training: {
             agentId: null,
             trainingId: training.isRoot ? AGENT_ID : fixtureId(2),
-            run: null,
+            status: 'running',
+            checks: [],
             closedReason: null,
             agentName: null,
-            round: null,
             ...training,
           },
         }),

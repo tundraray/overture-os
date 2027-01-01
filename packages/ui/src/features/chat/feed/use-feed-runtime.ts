@@ -671,7 +671,7 @@ export function useThreadFeedRuntime(
     () => {
       const state = feed?.getState();
       return state?.loaded === true
-        ? (state.view?.training?.run?.agent?.name ?? null)
+        ? (state.view?.training?.agentName ?? null)
         : undefined;
     },
     () => undefined,

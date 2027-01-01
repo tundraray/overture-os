@@ -22,9 +22,11 @@ import {
   type BackgroundScript,
   type ChatRecordTool,
   type ChatStatus,
+  type CheckSummary,
   type ChipRecord,
   type Confirmation,
   type ConversationNews,
+  type ConversationTraining,
   type ConversationView,
   type FileSummary,
   type HistoryEntry,
@@ -32,12 +34,9 @@ import {
   type MessageTool,
   type PendingMessage,
   type ProcedureCallView,
-  type TestRunSummary,
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
-  type TRAINER_TOOLS,
-  type TrainingRound,
 } from '@overture-os/contracts';
 
 import type { LaunchData, LaunchReport } from './agent-launch';
@@ -266,32 +265,16 @@ export type NewDocumentData = {
   text: string;
 };
 
-/** A test run card: its rounds, numbered from 1; `last` shows the run's status and step. */
-export type TestRunCardPartData = {
-  createdAt: string;
-  first: boolean;
-  last: boolean;
-  rounds: readonly (TestRunSummary['rounds'][number] & { number: number })[];
-};
-/**
- * A training's card: one per training of the conversation in the read window. `number` counts
- * back from the latest card, which is `training.round`; the latest card follows `TrainingView`, an earlier one shows
- * the result its `notice` left.
- */
-export type TrainingCardPartData = {
-  number: number;
-  /** The training's agent, kept after its deletion (`training.agentName`). */
-  name: string;
-  last: boolean;
-  /** The training's result from its `notice` entry; null — it left none, or there was nothing to improve. */
-  result: TrainingRound | null;
+/** A check's card on the trainer's page, at the `check_versions` call that started it. */
+export type CheckCardPartData = {
+  check: CheckSummary;
+  /** The training's agent, kept after its deletion. */
+  agentName: string;
 };
 
-/** The trainer's line with a training's result, from the `notice` entry's `trainingRound`. */
-export type TrainingRoundPartData = {
-  createdAt: string;
-  /** Null — the trainer found nothing to improve. */
-  result: TrainingRound | null;
+/** The one card of a test run in the chat that started it, from its first check on. */
+export type TestRunCardPartData = {
+  training: NonNullable<ConversationTraining>;
 };
 
 /** The plan card carries nothing: it shows the conversation's current list. */
@@ -358,9 +341,8 @@ export type FeedPartData = {
   [FEED_PART.event]: EventPartData;
   [FEED_PART.answerRefused]: AnswerRefusedPartData;
   [FEED_PART.news]: NewsPartData;
+  [FEED_PART.checkCard]: CheckCardPartData;
   [FEED_PART.testRunCard]: TestRunCardPartData;
-  [FEED_PART.trainingCard]: TrainingCardPartData;
-  [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.queued]: QueuedPartData;
   [FEED_PART.cliOffline]: CliOfflineData;
 };
@@ -903,7 +885,7 @@ function dataPart(id: string, { name, data }: DataPart): FeedPart {
   return { type: `data-${name}`, id, data };
 }
 
-/** A feed message of `data-*` parts of its own: a report's document, a line between turns, the first training card. */
+/** A feed message of `data-*` parts of its own: a report's document, a line between turns. */
 function partsMessage(
   id: string,
   createdAt: string,
@@ -918,158 +900,44 @@ function partsMessage(
   };
 }
 
-/**
- * The line a notice gives: a training's result is the trainer's line, a refusal over a
- * lacking final report names the subagent; null for a notice meant for the model only.
- */
+/** The line of a notice over a lacking final report; null for a notice meant for the model only. */
 function noticeLineOf(
-  content: NoticeContent,
+  { missingReport }: NoticeContent,
   createdAt: string,
 ): DataPart | null {
-  if (content.trainingRound !== undefined) {
-    return {
-      name: FEED_PART.trainingRound,
-      data: { createdAt, result: content.trainingRound },
-    };
-  }
-
-  const { missingReport } = content;
   return missingReport === undefined
     ? null
     : { name: FEED_PART.answerRefused, data: { missingReport, createdAt } };
 }
 
-/** A test run card as `testRunCardsOf` places it; the answer of its call gives its time. */
-type TestRunCard = Omit<TestRunCardPartData, 'createdAt'> & { key: string };
-
 /**
- * The test run's cards by the call they stand right after. In the chat that started the run: one card with every round,
- * at the call that launched the trainer. On the trainer's page: the first card at the call that started round 1
- * (`create_agent`) with the rounds not asked for; a card of its own at the call that started each round asked for after
- * the summary.
+ * The cards of a training by the call each stands right after: in the chat that started a test run, one card at the
+ * trainer's launch once there is a check; on the trainer's page, a card per check at its `check_versions` call.
  */
-function testRunCardsOf(
-  view: FeedView,
+function trainingCardsOf(
+  { kind, training }: FeedView,
   launchCalls: ReadonlyMap<string, string>,
-): Map<string, TestRunCard[]> {
-  const cards = new Map<string, TestRunCard[]>();
-  const { training } = view;
-  if (training?.run == null) return cards;
+): Map<string, DataPart> {
+  const cards = new Map<string, DataPart>();
+  if (training === null || training.checks.length === 0) return cards;
 
-  const rounds = training.run.rounds.map((round, index) => ({
-    ...round,
-    number: index + 1,
-  }));
-
-  if (view.kind === 'thread' && !training.isRoot) {
+  if (kind === 'thread' && !training.isRoot) {
     const launch = launchCalls.get(training.trainingId);
-    if (launch !== undefined && rounds.length > 0) {
-      cards.set(launch, [
-        { key: 'test-run-first', first: true, last: true, rounds },
-      ]);
+    if (launch !== undefined) {
+      cards.set(launch, { name: FEED_PART.testRunCard, data: { training } });
     }
 
     return cards;
   }
 
-  const asked = rounds.filter((round) => round.requested);
-
-  const place = (callId: string, card: TestRunCard) =>
-    cards.set(callId, [...(cards.get(callId) ?? []), card]);
-
-  const [first] = rounds;
-  if (first !== undefined) {
-    place(first.startCallId, {
-      key: 'test-run-first',
-      first: true,
-      last: asked.length === 0,
-      rounds: rounds.filter((round) => !round.requested),
-    });
-  }
-
-  for (const [index, round] of asked.entries()) {
-    place(round.startCallId, {
-      key: `test-run-${round.number}`,
-      first: false,
-      last: index === asked.length - 1,
-      rounds: [round],
+  for (const check of training.checks) {
+    cards.set(check.callId, {
+      name: FEED_PART.checkCard,
+      data: { check, agentName: training.agentName ?? '' },
     });
   }
 
   return cards;
-}
-
-/** The trainer's tool that starts the next training of the conversation. */
-const RETRAIN_TOOL = 'retrain' satisfies (typeof TRAINER_TOOLS)[number];
-
-/** The training cards of a feed: the first at the start of the feed, each next one by the `retrain` call it follows. */
-type TrainingCards = {
-  start: TrainingCardPartData | null;
-  byCall: ReadonlyMap<string, TrainingCardPartData>;
-};
-
-/**
- * The training cards of a training's own conversation by where they stand: the first one at the start of the feed,
- * which only a window holding the history's start shows; each next one right after the `retrain` call that succeeded. A
- * `notice` with `trainingRound` gives its result to the card before it. None outside a training's root.
- */
-function trainingCardsOf(
-  view: FeedView,
-  entries: readonly HistoryEntry[],
-  results: ReadonlyMap<string, ToolResult>,
-): TrainingCards {
-  const training = view.kind === 'thread' ? view.training : null;
-  if (training === null || training.testRun || !training.isRoot) {
-    return { start: null, byCall: new Map() };
-  }
-
-  const cards: { callId: string | null; result: TrainingRound | null }[] =
-    view.hasOlder ? [] : [{ callId: null, result: null }];
-
-  for (const entry of entries) {
-    if (entry.kind === 'model_answer') {
-      cards.push(
-        ...entry.content.toolCalls
-          .filter(
-            (call) =>
-              call.tool === RETRAIN_TOOL &&
-              call.server === null &&
-              results.get(call.callId)?.outcome === 'success',
-          )
-          .map((call) => ({ callId: call.callId, result: null })),
-      );
-    }
-
-    const last = cards.at(-1);
-    if (
-      entry.kind === 'notice' &&
-      entry.content.trainingRound !== undefined &&
-      last !== undefined
-    ) {
-      last.result = entry.content.trainingRound;
-    }
-  }
-
-  const latest = training.round ?? cards.length;
-
-  const data = cards.map(({ callId, result }, index) => ({
-    callId,
-    card: {
-      number: latest - (cards.length - 1 - index),
-      name: training.agentName ?? '',
-      last: index === cards.length - 1,
-      result,
-    },
-  }));
-
-  return {
-    start: data.find(({ callId }) => callId === null)?.card ?? null,
-    byCall: new Map(
-      data.flatMap(({ callId, card }) =>
-        callId === null ? [] : [[callId, card] as const],
-      ),
-    ),
-  };
 }
 
 /**
@@ -1469,8 +1337,8 @@ function messageStatusOf(
 }
 
 /**
- * The turn's message: the chain, the waiting calls, the final answer, the training's result line after
- * it, the event that ended the turn. The reasoning a going turn stands on — after its last call and text, while no call
+ * The turn's message: the chain, the waiting calls, the final answer, the event that ended the turn.
+ * The reasoning a going turn stands on — after its last call and text, while no call
  * waits for the user — is marked `running`: the chain stands first, so its place in the message no longer tells it.
  * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
  * failure is `incomplete` with the error block's data.
@@ -1503,15 +1371,6 @@ function turnMessage(
     cutParts.has(part) || (index >= answerFrom && isAnswerText(part));
 
   const final = parts.filter(isFinal);
-  // A training's result line a notice gave after the final answer stays under it, where the trainer's line reads.
-  const lastFinal = parts.findLastIndex(isFinal);
-
-  const isClosingLine = (part: FeedPart, index: number): boolean =>
-    lastFinal !== -1 &&
-    index > lastFinal &&
-    part.type === `data-${FEED_PART.trainingRound}`;
-
-  const closing = parts.filter(isClosingLine);
 
   const thinkingFrom =
     running && turn.awaiting.length === 0
@@ -1521,7 +1380,7 @@ function turnMessage(
       : parts.length;
 
   const chain = parts.flatMap((part, index): FeedPart[] => {
-    if (isFinal(part, index) || isClosingLine(part, index)) return [];
+    if (isFinal(part, index)) return [];
     if (part.type === 'reasoning' && index >= thinkingFrom) {
       return [{ ...part, status: { type: 'running' } }];
     }
@@ -1543,7 +1402,6 @@ function turnMessage(
       ...chain,
       ...turn.awaiting,
       ...final,
-      ...closing,
       ...(turn.end === null ? [] : [turn.end]),
     ],
     status: messageStatusOf(turn.failure, running),
@@ -1570,8 +1428,7 @@ type CallContext = {
   fileNames: ReadonlyMap<string, string>;
   /** Entries up to this `seq` are a fork's copy; 0 — none. */
   inheritedThrough: number;
-  testRunCards: ReadonlyMap<string, readonly TestRunCard[]>;
-  trainingCards: TrainingCards;
+  trainingCards: ReadonlyMap<string, DataPart>;
   agentReports: ReadonlyMap<string, AgentReports>;
   /** The reasoning times the feed's store measured live, by the answer's `seq`. */
   reasoningTimes: ReadonlyMap<number, ReasoningTime>;
@@ -1580,15 +1437,11 @@ type CallContext = {
 };
 
 /**
- * What stands right after a call, in order: its sources, the file `save_file` saved, the test run cards and the
- * training card it started. The documents of the agents a step launched stand after its last launch call
+ * What stands right after a call, in order: its sources, the file `save_file` saved and the card of the training or
+ * the check it started. The documents of the agents a step launched stand after its last launch call
  * (`launchDocumentParts`).
  */
-function resultParts(
-  call: AnswerToolCall,
-  answeredAt: string,
-  context: CallContext,
-): FeedPart[] {
+function resultParts(call: AnswerToolCall, context: CallContext): FeedPart[] {
   const result = context.results.get(call.callId);
 
   const parts: FeedPart[] = (result?.sources ?? []).map((source) => {
@@ -1621,24 +1474,8 @@ function resultParts(
     parts.push(part);
   }
 
-  for (const { key, ...card } of context.testRunCards.get(call.callId) ?? []) {
-    parts.push(
-      dataPart(key, {
-        name: FEED_PART.testRunCard,
-        data: { ...card, createdAt: answeredAt },
-      }),
-    );
-  }
-
-  const training = context.trainingCards.byCall.get(call.callId);
-  if (training !== undefined) {
-    parts.push(
-      dataPart(`training-card-${call.callId}`, {
-        name: FEED_PART.trainingCard,
-        data: training,
-      }),
-    );
-  }
+  const card = context.trainingCards.get(call.callId);
+  if (card !== undefined) parts.push(dataPart(`card-${call.callId}`, card));
 
   return parts;
 }
@@ -1739,7 +1576,7 @@ function addCall(
 
   turn.calls += 1;
   if (awaiting) turn.awaiting.push(part);
-  else turn.parts.push(part, ...resultParts(call, source.createdAt, context));
+  else turn.parts.push(part, ...resultParts(call, context));
 }
 
 /** A model answer joins its turn: its reasoning and text, then each call with what it gave. */
@@ -2089,7 +1926,7 @@ export type SettledFeed = {
 /**
  * The feed of what the store has read, with stable ids: each opening entry its own message (`seq-*`), then one message
  * per turn (`turn-*`) with the turn's parts in entry order, each call's results right after it; lines between turns
- * (`seq-*`); the first training card first. The turn still open is left to `liveTail`.
+ * (`seq-*`). The turn still open is left to `liveTail`.
  */
 export function settledFeed(
   view: FeedView,
@@ -2117,8 +1954,6 @@ export function settledFeed(
     }
   }
 
-  const trainingCards = trainingCardsOf(view, entries, results);
-
   const context: CallContext = {
     times: turnTimes(entries),
     results,
@@ -2128,23 +1963,13 @@ export function settledFeed(
     decisions: decisionsByCallOf(view.decisions, feedAgentIdOf(view)),
     fileNames: fileNamesOf(entries),
     inheritedThrough,
-    testRunCards: testRunCardsOf(view, launched),
-    trainingCards,
+    trainingCards: trainingCardsOf(view, launched),
     agentReports: agentReportsOf(entries, inheritedThrough),
     reasoningTimes,
     subagentAnswers,
   };
 
-  const first = entries[0];
   const messages: FeedMessage[] = [];
-  if (first !== undefined && trainingCards.start !== null) {
-    messages.push(
-      partsMessage('training-card-start', first.createdAt, [
-        { name: FEED_PART.trainingCard, data: trainingCards.start },
-      ]),
-    );
-  }
-
   const feed = { view, messages, context, launched };
   let turn: Turn | null = null;
 

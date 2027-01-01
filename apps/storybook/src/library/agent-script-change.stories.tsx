@@ -10,7 +10,6 @@ const meta = preview.meta({
   title: 'Blocks/Library/Agent script change',
   component: AgentScriptChange,
   args: {
-    heading: 'h3',
     before,
     after: {
       ...before,
@@ -21,7 +20,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'A script in the result of a training or of a check, marked new, changed or removed. Each changed schema and the code stand as "Before" and "After" one under the other; an unchanged part is not shown. No actions. The part headings sit one level under the heading the change stands under.',
+          'A script in the result of a training or of a check, marked new, changed or removed. Each changed schema and the code stand as "Before" and "After" one under the other; an unchanged part is not shown. No actions.',
       },
     },
   },

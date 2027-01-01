@@ -57,9 +57,9 @@ export const ThreadComponentsContext =
 
 /** The training the feed's agent belongs to; null for a chat that carries the test run it started: it stays an ordinary one. */
 export const useThreadTraining = (): ConversationTraining =>
-  useFeedSelector((state) => {
-    const own = state.view?.training ?? null;
-    return own !== null && !own.isRoot && own.run !== null ? null : own;
+  useFeedSelector(({ view }) => {
+    const own = view?.training ?? null;
+    return view?.kind === 'thread' && own?.isRoot === false ? null : own;
   }, null);
 
 /** A training's own conversation: its trainer talks with the user. A test run's trainer does not: the user answers its cards. */

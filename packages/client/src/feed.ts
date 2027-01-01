@@ -210,9 +210,8 @@ export const FEED_PART = {
   event: 'event',
   answerRefused: 'answer-refused',
   news: 'news',
+  checkCard: 'check-card',
   testRunCard: 'test-run-card',
-  trainingCard: 'training-card',
-  trainingRound: 'training-round',
   queued: 'queued',
   cliOffline: 'cli-offline',
 } as const;

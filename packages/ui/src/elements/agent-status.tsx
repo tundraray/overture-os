@@ -75,7 +75,7 @@ const DELEGATION_STATUS_LOOK: Record<DelegationStatus, StatusLook> = {
 /** Training statuses; their labels are `agents.trainingStatus.*`. */
 const TRAINING_STATUS_LOOK: Record<TrainingStatus, StatusLook> = {
   running: STATUS_LOOK.working,
-  done: STATUS_LOOK.completed,
+  completed: STATUS_LOOK.completed,
   stopped: STATUS_LOOK.stopped,
   failed: STATUS_LOOK.failed,
 };
@@ -152,20 +152,15 @@ export function AgentStatus(props: AgentStatusProps) {
 }
 
 /** The word of a training's status under `agents.trainingStatus`, without a failure's reason. */
-export function trainingStatusKey(status: TrainingStatus, capped: boolean) {
-  if (status === 'failed') return 'failedNoReason';
+export const trainingStatusKey = (status: TrainingStatus) =>
+  status === 'failed' ? 'failedNoReason' : status;
 
-  return status === 'stopped' && capped ? 'capped' : status;
-}
-
-/** A training's status in the label variant: "Stopped at the cap" and the failure's reason are in its label. */
+/** A training's status in the label variant: a failure's reason is in its label. */
 export function TrainingStatusLabel({
   status,
-  capped,
   reason,
 }: {
   status: TrainingStatus;
-  capped: boolean;
   reason: string | null;
 }) {
   const t = useTranslations('agents.trainingStatus');
@@ -173,7 +168,7 @@ export function TrainingStatusLabel({
   const label =
     status === 'failed' && reason !== null
       ? t('failed', { reason })
-      : t(trainingStatusKey(status, capped));
+      : t(trainingStatusKey(status));
 
   return (
     <StatusView
@@ -186,23 +181,13 @@ export function TrainingStatusLabel({
   );
 }
 
-/**
- * A task's status icon: decorative, because the task row says its status in words, `agents.taskStatus.{status}`.
- * `ended` — the session no longer runs: a task left "In progress" shows the still icon of work that ended.
- */
-export function TaskStatusGlyph({
-  status,
-  ended = false,
-}: {
-  status: SessionTaskStatus;
-  ended?: boolean;
-}) {
-  const unfinished = ended && status === 'in_progress';
+/** A task's status icon: decorative, because the task row says its status in words, `agents.taskStatus.{status}`. */
+export function TaskStatusGlyph({ status }: { status: SessionTaskStatus }) {
   return (
     <ToneGlyph
-      look={unfinished ? STATUS_LOOK.stopped : TASK_STATUS_LOOK[status]}
-      status={unfinished ? 'stopped' : status}
-      spinning={!unfinished && status === 'in_progress'}
+      look={TASK_STATUS_LOOK[status]}
+      status={status}
+      spinning={status === 'in_progress'}
     />
   );
 }

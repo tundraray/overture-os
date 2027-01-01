@@ -11,12 +11,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  useFormatter,
-  useLocale,
-  useMessages,
-  useTranslations,
-} from 'use-intl';
+import { useLocale, useMessages, useTranslations } from 'use-intl';
 
 import {
   canUseInChat,
@@ -69,13 +64,12 @@ export type ComposerCommand = {
  * an agent" the test-run chip — the latter only for a user who may train their own agents.
  */
 export function useRecordCommands(
-  user: Pick<CurrentUser, 'trainOwn' | 'trainingCapUsd'> | null,
+  user: Pick<CurrentUser, 'trainOwn'> | null,
   template: (text: string) => void,
   testRun: () => void,
 ): ComposerCommand[] {
   const t = useTranslations('chat.composer');
   const tLibrary = useTranslations('library');
-  const format = useFormatter();
 
   const createAgent: ComposerCommand = {
     key: 'createAgent',
@@ -93,9 +87,7 @@ export function useRecordCommands(
       key: 'testRun',
       icon: TEST_RUN_ICON,
       name: t('testRun.name'),
-      hint: t('testRun.hint', {
-        cap: format.number(user.trainingCapUsd, 'usd'),
-      }),
+      hint: t('testRun.hint'),
       run: testRun,
     },
   ];

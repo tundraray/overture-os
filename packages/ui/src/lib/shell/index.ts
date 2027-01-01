@@ -8,8 +8,7 @@ export {
   type ChatTasks,
   ChatTasksContext,
   useChatTasksContext,
-  usePlanTodos,
-  useTaskSubject,
+  planTodos,
 } from './chat-tasks';
 export { copyLink } from './copy-link';
 export { DeleteThreadDialog } from './delete-thread-dialog';

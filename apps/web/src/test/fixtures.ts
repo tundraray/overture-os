@@ -308,12 +308,7 @@ export function modelDefaults(
 export function selfLearningSettings(): SelfLearningSettings {
   return SelfLearningSettingsSchema.parse({
     memoryIndexTokens: 2_000,
-    trainingCapUsd: 2,
     nightlyReview: false,
-    trainingAttempts: 3,
-    trainingPastTasks: 5,
-    qualityThreshold: 3,
-    qualityDrop: 0.25,
     lastReviewStartedAt: null,
     updatedAt: null,
     vectorStore: { store: 'postgres', qdrant: null },

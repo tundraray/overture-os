@@ -7,9 +7,8 @@ import type { PlanCardData } from '@overture-os/client';
 
 import { PlanCompact, Skeleton } from '../../../elements';
 import {
+  planTodos,
   useChatTasksContext,
-  usePlanTodos,
-  useTaskSubject,
   type OpenCard,
 } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
@@ -27,11 +26,9 @@ const PLAN_CARD_VISIBLE_TASKS = 5;
 export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
   const t = useTranslations('chat.planCard');
   const tViews = useTranslations('shell.panel.views');
-  const planTodos = usePlanTodos();
-  const taskSubject = useTaskSubject();
   const { tasks } = useChatTasksContext();
 
-  // A test run's or a training's own conversation has no tab «Plan»: its card opens nothing.
+  // A trainer's own conversation has no tab «Plan»: its card opens nothing.
   const runRoot = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,
@@ -70,7 +67,7 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
     return t('progressNow', {
       done,
       total: list.length,
-      subject: taskSubject(current.subject),
+      subject: current.subject,
     });
   };
 

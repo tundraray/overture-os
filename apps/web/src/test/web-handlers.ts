@@ -53,8 +53,6 @@ export const webHandlers = [
     HttpResponse.json({
       canTrain: false,
       selfLearning: false,
-      capUsd: 2,
-      attemptLimit: 3,
       running: null,
       lastFinished: null,
     } satisfies TrainingState),

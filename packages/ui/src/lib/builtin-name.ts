@@ -102,8 +102,8 @@ export function builtinDescription(
 const AGENT_NAME_MAX_LENGTH = 80;
 
 /**
- * An agent's name in the page's language, wherever it is shown: a judge's or a test's run of the trainer, or a run
- * described by its built-in record's seeded name; any other description as it is stored, a long one by its start.
+ * An agent's name in the page's language, wherever it is shown: a check of the trainer, a run or an assessment in
+ * it, or a run described by its built-in record's seeded name; any other description as it is stored, a long one by its start.
  */
 export function agentDescription(
   agent: {

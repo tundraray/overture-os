@@ -249,15 +249,12 @@
   "taskStatus": {
     "pending": "Ожидает",
     "in_progress": "В работе",
-    "completed": "Готов",
-    "unfinished": "Не закончен",
-    "skipped": "Не потребовался"
+    "completed": "Готов"
   },
   "trainingStatus": {
     "running": "Идёт",
-    "done": "Готово",
+    "completed": "Готово",
     "stopped": "Остановлено вручную",
-    "capped": "Остановлено на потолке",
     "failed": "Сбой: {reason}",
     "failedNoReason": "Сбой"
   },

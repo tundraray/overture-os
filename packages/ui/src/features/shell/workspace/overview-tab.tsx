@@ -28,7 +28,7 @@ import {
   widgetHidden,
   type WidgetItems,
 } from '../../../elements';
-import { usePlanTodos, useShellServices } from '../../../lib/shell';
+import { planTodos, useShellServices } from '../../../lib/shell';
 import {
   AgentsWidget,
   DelayedWidget,
@@ -227,7 +227,6 @@ function PlanWidget({
 }) {
   const t = useTranslations('shell.panel.overview');
   const tViews = useTranslations('shell.panel.views');
-  const planTodos = usePlanTodos();
   return (
     <OverviewWidget
       Icon={PANEL_TAB_ICON.tasks}

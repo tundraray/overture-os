@@ -1,8 +1,10 @@
 import preview from '#.storybook/preview';
+import { useState } from 'react';
 import { userEvent, within } from 'storybook/test';
 
 import type { PresentArgs } from '@overture-os/contracts';
 
+import { PresentationChart } from '@ui/features/chat/presentation/presentation-chart';
 import { reportSpec } from '@ui/features/chat/presentation/presentation-spec';
 import { ReportView } from '@ui/features/chat/presentation/presentation-view';
 
@@ -193,6 +195,31 @@ export const Bars = meta.story(report([chart('bar')]));
 export const Line = meta.story(report([chart('line')]));
 
 export const Area = meta.story(report([chart('area')]));
+
+function ChosenColumn() {
+  const [selected, setSelected] = useState(3);
+  return (
+    <PresentationChart
+      chart={{
+        kind: 'chart',
+        title: 'Latency',
+        variant: 'line',
+        unit: 'ms',
+        series: ['p50', 'p95'],
+        points,
+      }}
+      columns={{
+        selected,
+        onSelect: setSelected,
+        breaks: [3],
+        breakLabel: 'new server',
+      }}
+    />
+  );
+}
+
+/** A chart of a screen whose columns are pressed to choose one; the lines stop where the points stop being comparable. */
+export const Columns = meta.story({ render: () => <ChosenColumn /> });
 
 export const Pie = meta.story(report([PIE]));
 

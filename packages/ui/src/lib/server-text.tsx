@@ -18,7 +18,6 @@ type FailedAction =
   | 'copy'
   | 'delete'
   | 'train'
-  | 'activate'
   | 'test_run'
   | 'send'
   | 'restore'

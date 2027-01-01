@@ -17,7 +17,7 @@ import {
 } from '../elements';
 import { cn, useResource, type Resource } from '../lib';
 import {
-  usePlanTodos,
+  planTodos,
   useReloadOnThreadChange,
   useShellServices,
 } from '../lib/shell';
@@ -86,7 +86,6 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;
   const t = useTranslations('agents.tasks');
-  const planTodos = usePlanTodos();
 
   if (tasks.status === 'loading') return <TaskListSkeleton />;
   if (tasks.status === 'error' || tasks.data === undefined) {

@@ -97,12 +97,9 @@ export function ScriptHead({
  * each changed schema in blocks "Before" and "After", one under the other; an unchanged part is not shown.
  */
 export function AgentScriptChange({
-  heading: Heading,
   before,
   after,
 }: {
-  /** The level of the part headings, one below the heading the caller places the change under. */
-  heading: 'h3' | 'h5';
   before: Script | null;
   after: Script | null;
 }) {
@@ -139,9 +136,9 @@ export function AgentScriptChange({
             aria-label={t(`fields.${part}`)}
             className="flex flex-col gap-2"
           >
-            <Heading className="text-foreground text-ui font-medium">
+            <h3 className="text-foreground text-ui font-medium">
               {t(`fields.${part}`)}
-            </Heading>
+            </h3>
             {block(t('change.before'), was)}
             {block(t('change.after'), now)}
           </section>

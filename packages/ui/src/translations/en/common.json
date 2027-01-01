@@ -39,11 +39,6 @@
     "codex": "Works on your computer under your own Codex sign-in: reads and changes the files of the chosen folder and runs commands there.",
     "claude_code": "Works on your computer under your own Claude Code sign-in: reads and changes the files of the chosen folder and runs commands there."
   },
-  "trainerRuns": {
-    "pairJudge": "Judge of pair {pair} of attempt {attempt}",
-    "test": "Test {test}",
-    "testJudge": "Judge of test {test}"
-  },
   "versionHistory": {
     "current": "Current"
   },
@@ -75,5 +70,10 @@
     "loadFailed": "Couldn't load models",
     "retry": "Retry",
     "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
+  },
+  "trainerRuns": {
+    "check": "Check {check}",
+    "run": "Version {version} on task {task}",
+    "judge": "Assessment of task {task}"
   }
 }

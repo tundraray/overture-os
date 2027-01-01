@@ -7,12 +7,9 @@ import {
   PluginEnabledSchema,
   RecordDetailSchema,
   RecordSummarySchema,
-  TestRunViewSchema,
-  TrainingActivatedSchema,
   TrainingStartedSchema,
   TrainingStateSchema,
   TrainingViewSchema,
-  type ActivateVersionBody,
   type AgentMemoryView,
   type CopyRecordBody,
   type CopyResult,
@@ -29,8 +26,6 @@ import {
   type RevertMemoryBody,
   type RollbackRecordBody,
   type StartTrainingBody,
-  type TestRunView,
-  type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
   type TrainingView,
@@ -51,8 +46,8 @@ const recordRoute = (id: string): string =>
 
 const RecordSummaryListSchema = RecordSummarySchema.array();
 
-const testRunRoute = (id: string): string =>
-  `/api/test-runs/${encodeURIComponent(id)}`;
+const trainingRoute = (trainingId: string): string =>
+  `/api/trainings/${encodeURIComponent(trainingId)}`;
 
 export const libraryApi = {
   list: (): Promise<RecordSummary[]> =>
@@ -177,33 +172,11 @@ export const libraryApi = {
       body,
       schema: TrainingStartedSchema,
     }),
-  training: (id: string, trainingId: string): Promise<TrainingView> =>
+  /** The training of an existing agent or of a new one. */
+  training: (trainingId: string): Promise<TrainingView> =>
     apiRequest({
-      path: `${recordRoute(id)}/training/${encodeURIComponent(trainingId)}`,
+      path: trainingRoute(trainingId),
       schema: TrainingViewSchema,
-    }),
-  activateTraining: (
-    id: string,
-    trainingId: string,
-    version: number,
-  ): Promise<TrainingActivated> =>
-    apiRequest({
-      path: `${recordRoute(id)}/training/${encodeURIComponent(trainingId)}/activate`,
-      method: 'POST',
-      body: { version } satisfies ActivateVersionBody,
-      schema: TrainingActivatedSchema,
-    }),
-  testRun: (testRunId: string): Promise<TestRunView> =>
-    apiRequest({ path: testRunRoute(testRunId), schema: TestRunViewSchema }),
-  activateTestRun: (
-    testRunId: string,
-    version: number,
-  ): Promise<TrainingActivated> =>
-    apiRequest({
-      path: `${testRunRoute(testRunId)}/activate`,
-      method: 'POST',
-      body: { version } satisfies ActivateVersionBody,
-      schema: TrainingActivatedSchema,
     }),
   /** The servers usable to the user and the model of a new record. */
   choices: (): Promise<LibraryChoices> =>

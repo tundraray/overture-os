@@ -71,6 +71,7 @@ import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
 import { NotificationBell } from './notification-bell';
 import { useShortcutLabel } from './use-global-shortcuts';
 import { NewsDot, useHasNews } from './whats-new';
+import { selectRun } from './workspace/schema-panel';
 import { RunButton } from './workspace/workspace-panel';
 
 /**
@@ -359,28 +360,16 @@ export function ChatHeader({
 
   const title = headerTitle();
 
-  const training = useFeedStoreSelector(
-    useConversationFeed(),
-    (state) => state.view?.training ?? null,
-    null,
-  );
+  const run = useFeedStoreSelector(useConversationFeed(), selectRun, null);
+  const shownRun = route.kind === 'chat' ? run : null;
+  // "Progress and outcome" takes the place of the panel button from the first check on.
+  const hasOutcome = shownRun !== null && shownRun.checks.length > 0;
 
   const cli = useFeedStoreSelector(
     useConversationFeed(),
     (state) => cliOf(state.view)?.executor ?? state.startingCli,
     null,
   );
-
-  // "Progress and outcome" in place of the panel button: in a training's own conversation, whose view needs its
-  // agent, and in a chat whose test run has its first round.
-  const run =
-    route.kind === 'chat' &&
-    training !== null &&
-    (training.testRun
-      ? (training.run?.rounds.length ?? 0) > 0
-      : training.isRoot && training.agentId !== null)
-      ? training
-      : null;
 
   const heading = (): ReactNode => {
     if (isPageRoute(route)) return <PageHeaderSlot />;
@@ -415,9 +404,12 @@ export function ChatHeader({
             <ProjectButton />
             <TrackerTaskCaption />
             <ForksButton />
-            {run?.testRun === true && run.agentId !== null && (
+            {shownRun?.testRun === true && shownRun.agentId !== null && (
               <WithTooltip label={tChat('testRun.openAgent')} narrowOnly>
-                <ShellLink href={recordPath(run.agentId)} className={ACTION}>
+                <ShellLink
+                  href={recordPath(shownRun.agentId)}
+                  className={ACTION}
+                >
                   <WorkflowIcon aria-hidden className={ACTION_ICON} />
                   <span className={ACTION_TEXT}>
                     {tChat('testRun.openAgent')}
@@ -425,7 +417,7 @@ export function ChatHeader({
                 </ShellLink>
               </WithTooltip>
             )}
-            {run !== null && (
+            {hasOutcome && (
               <WithTooltip label={tSchema('runTitle')} narrowOnly>
                 <RunButton className={ACTION}>
                   <PanelRightIcon aria-hidden className={ACTION_ICON} />
@@ -446,7 +438,7 @@ export function ChatHeader({
           : undefined
       }
       showWorkspaceToggle={
-        isChatRoute(route) && placeView !== 'closed' && run === null
+        isChatRoute(route) && placeView !== 'closed' && !hasOutcome
       }
       workspaceOpen={workspaceOpen}
       onToggleWorkspace={onToggleWorkspace}

@@ -5,11 +5,9 @@ import {
   AppToolRefusedErrorSchema,
   FileSummarySchema,
   IdentityErrorCode,
-  TrainingSkillUnavailableErrorSchema,
   type FileSummary,
   type FormViolation,
   type HistoryQuery,
-  type SkillUnavailableReason,
 } from '@overture-os/contracts';
 
 import { apiErrorFields } from './api-error';
@@ -87,8 +85,6 @@ export class ApiRequestError extends Error {
   readonly text?: string | null;
   /** The run's time limit in seconds of a 422 `APP_FUNCTION_FAILED`. */
   readonly timeoutSeconds?: number;
-  /** The skill that stopped an activation, of a 409 `TRAINING_SKILL_UNAVAILABLE`, and why. */
-  readonly unavailableSkill?: { name: string; reason: SkillUnavailableReason };
 
   constructor({
     kind,
@@ -278,8 +274,8 @@ async function bodyOf(response: Response): Promise<unknown> {
 
 /**
  * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, the
- * violations of refused answers, an app call's refused tool or its function's message and time limit, and the skill
- * that stopped an activation when the body has them; a body that is not an ApiError has none.
+ * violations of refused answers, and an app call's refused tool or its function's message and time limit when the body
+ * has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
@@ -289,7 +285,6 @@ function errorDetailsOf(
 
   const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
   const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
-  const skillUnavailable = TrainingSkillUnavailableErrorSchema.safeParse(data);
   return {
     ...fields,
     ...(toolRefused.success ? { tool: toolRefused.data.tool } : {}),
@@ -297,14 +292,6 @@ function errorDetailsOf(
       ? {
           text: functionFailed.data.text,
           timeoutSeconds: functionFailed.data.timeoutSeconds,
-        }
-      : {}),
-    ...(skillUnavailable.success
-      ? {
-          unavailableSkill: {
-            name: skillUnavailable.data.skill,
-            reason: skillUnavailable.data.reason,
-          },
         }
       : {}),
   };

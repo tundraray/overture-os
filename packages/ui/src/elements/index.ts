@@ -37,7 +37,6 @@ export {
   agentStatusView,
   type AgentStatusView,
   DelegationStatusGlyph,
-  TaskStatusGlyph,
   trainingStatusKey,
   TrainingStatusLabel,
 } from './agent-status';
