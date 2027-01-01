@@ -6,8 +6,8 @@ import {
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 
+import { reportOf } from '../../../session';
 import { jsonObjectOf } from '../../../shared';
-import { reportOf } from '../../base';
 
 const DIMENSIONS = QualityDimensionSchema.options;
 

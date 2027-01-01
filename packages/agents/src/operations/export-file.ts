@@ -95,7 +95,7 @@ export const ExportFileSchema = z
 
     // A call has at most one record of each kind and one full result (`messages_call_once_idx`).
     const callRecords = entries.flatMap((entry) => {
-      const callId = callIdOf(entry.content);
+      const callId = callIdOf(entry);
       return callId === null ? [] : [`${entry.kind} ${callId}`];
     });
 

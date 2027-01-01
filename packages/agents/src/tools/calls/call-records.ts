@@ -23,7 +23,6 @@ import {
 
 import {
   History,
-  isDelegated,
   openCalls,
   type AgentToolDefinition,
   type AnswerCall,
@@ -280,25 +279,18 @@ export const endingAtEnd = (
 
 /**
  * The open calls as an interrupt or a stop closes them at `finishedAt`, without the changes of their scripts: a copied
- * history and the derived view of a stopped agent's one. A sent `task` call is
- * not among them: the agent's next step closes it from its subagents' `child_finished`.
+ * history and the derived view of a stopped agent's one.
  */
 export function interruptedResults(
   open: readonly Pick<
     CallState,
-    | 'callId'
-    | 'tool'
-    | 'server'
-    | 'args'
-    | 'sentAt'
-    | 'delegation'
-    | 'installationId'
+    'callId' | 'tool' | 'server' | 'args' | 'sentAt' | 'installationId'
   >[],
   finishedAt: Date,
 ): ResultEntry[] {
-  return open
-    .filter((call) => !isDelegated(call))
-    .map((call) => resultEntry(call, interruptedEnding(call), finishedAt));
+  return open.map((call) =>
+    resultEntry(call, interruptedEnding(call), finishedAt),
+  );
 }
 
 /**
@@ -430,15 +422,13 @@ export class CallRecords {
   ): Promise<ResultEntry[]> {
     const finishedAt = new Date();
     return Promise.all(
-      calls
-        .filter((call) => !isDelegated(call))
-        .map(async (call) =>
-          resultEntry(
-            call,
-            await this.withChanges(taskId, call, interruptedEnding(call)),
-            finishedAt,
-          ),
+      calls.map(async (call) =>
+        resultEntry(
+          call,
+          await this.withChanges(taskId, call, interruptedEnding(call)),
+          finishedAt,
         ),
+      ),
     );
   }
 

@@ -1424,18 +1424,17 @@ export class ConversationsService {
   }
 
   /**
-   * The view's `compactable`: whether its tree works, the root's status, whether it is a training, whether the root
-   * answered since its last compaction, and whether a sent `task` call of the root is still open.
+   * The view's `compactable`: whether its tree works, the root's status, whether it is a training and whether the root
+   * answered since its last compaction.
    */
   private async compactable(
     threadId: string,
     root: Task,
     training: boolean,
   ): Promise<boolean> {
-    const [[facts], answered, delegating] = await Promise.all([
+    const [[facts], answered] = await Promise.all([
       this.conversations.stateFacts([threadId], QUESTION_TASK_TYPE),
       this.messageRows.answeredSinceCompaction(threadId),
-      this.conversationOps.openDelegation(threadId),
     ]);
 
     if (facts === undefined) {
@@ -1447,7 +1446,6 @@ export class ConversationsService {
       rootStatus: root.status,
       training,
       answered,
-      delegating,
     });
   }
 

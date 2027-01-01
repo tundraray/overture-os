@@ -27,8 +27,7 @@ describe('the turn counter after delivery', () => {
 });
 
 // a child's end becomes a `child_report` with the
-// failure's text cut to 1 000 characters, except when this step closes the child's `task` call — the call's
-// result already carries it, and a second report would tell the model twice — and except a question's end: the tool
+// failure's text cut to 1 000 characters, except a question's end: the tool
 // step reads the answer, the model gets no report of it.
 describe('the child reports of a step', () => {
   const FAILED = '00000000-0000-4000-8000-000000000001';
@@ -69,7 +68,10 @@ describe('the child reports of a step', () => {
         new Map(
           ids
             .filter((id) => id !== QUESTION)
-            .map((id) => [id, { description: `about ${id}` }]),
+            .map((id) => [
+              id,
+              { description: `about ${id}`, startCallId: `start of ${id}` },
+            ]),
         ),
     },
     messageRows: { toolCallCount: async () => 2 },
@@ -89,48 +91,39 @@ describe('the child reports of a step', () => {
     messages,
   };
 
-  it.each<[string, ReadonlySet<string>, unknown[]]>([
-    [
-      'every end is a report, a failure with its text cut',
-      new Set(),
-      [
-        {
-          kind: 'child_report',
-          content: {
-            agentId: FAILED,
-            description: `about ${FAILED}`,
-            status: 'failed',
-            reason: 'model_error',
-            message: 'y'.repeat(1000),
-            text: null,
-            document: null,
-            toolCalls: 2,
-            durationMs: 7,
-          },
+  it('every end is a report, a failure with its text cut', async () => {
+    expect(await entriesOf(deps, ctx)).toEqual([
+      {
+        kind: 'child_report',
+        content: {
+          agentId: FAILED,
+          callId: `start of ${FAILED}`,
+          description: `about ${FAILED}`,
+          status: 'failed',
+          reason: 'model_error',
+          message: 'y'.repeat(1000),
+          text: null,
+          document: null,
+          toolCalls: 2,
+          durationMs: 7,
         },
-        {
-          kind: 'child_report',
-          content: {
-            agentId: DONE,
-            description: `about ${DONE}`,
-            status: 'completed',
-            reason: null,
-            message: null,
-            text: 'summary',
-            document: null,
-            toolCalls: 2,
-            durationMs: 9,
-          },
+      },
+      {
+        kind: 'child_report',
+        content: {
+          agentId: DONE,
+          callId: `start of ${DONE}`,
+          description: `about ${DONE}`,
+          status: 'completed',
+          reason: null,
+          message: null,
+          text: 'summary',
+          document: null,
+          toolCalls: 2,
+          durationMs: 9,
         },
-      ],
-    ],
-    [
-      'a child whose call the step closes gives no report',
-      new Set([FAILED, DONE]),
-      [],
-    ],
-  ])('%s', async (_name, closedChildren, expected) => {
-    expect(await entriesOf(deps, ctx, closedChildren)).toEqual(expected);
+      },
+    ]);
   });
 });
 
@@ -177,17 +170,13 @@ describe('the end of a background script is one notice', () => {
       } as StepMessage,
     ];
 
-    const entries = await entriesOf(
-      deps,
-      {
-        taskId: 'parent',
-        ownerId: 'owner',
-        type: 'agent',
-        input: {},
-        messages,
-      },
-      new Set(),
-    );
+    const entries = await entriesOf(deps, {
+      taskId: 'parent',
+      ownerId: 'owner',
+      type: 'agent',
+      input: {},
+      messages,
+    });
 
     expect(entries).toEqual([
       {
@@ -288,7 +277,9 @@ describe('the reports of the runs under a trainer', () => {
   const deps = {
     sessions: {
       getMany: async (ids: readonly string[]) =>
-        new Map(ids.map((id) => [id, { description: 'run' }])),
+        new Map(
+          ids.map((id) => [id, { description: 'run', startCallId: 'start' }]),
+        ),
     },
     messageRows: { toolCallCount: async () => 0 },
   } as unknown as Parameters<typeof entriesOf>[0];
@@ -356,7 +347,9 @@ describe('what the end of an agent writes into its history', () => {
     const agent = {
       sessions: {
         getMany: async (ids: readonly string[]) =>
-          new Map(ids.map((id) => [id, { description: 'run' }])),
+          new Map(
+            ids.map((id) => [id, { description: 'run', startCallId: 'start' }]),
+          ),
       },
       messageRows: { toolCallCount: async () => 0 },
       tasks: { get: async () => ({ type: 'chat', input: {} }) },

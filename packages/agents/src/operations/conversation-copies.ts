@@ -452,7 +452,7 @@ export class ConversationCopies {
               seq: entry.seq,
               kind: entry.kind,
               content: entry.content,
-              callId: callIdOf(entry.content),
+              callId: callIdOf(entry),
               createdAt: new Date(entry.createdAt),
             })),
           );

@@ -20,7 +20,6 @@ import {
 } from '../../model';
 import {
   ConversationNews,
-  isDelegated,
   type CallState,
   type ProcedureValue,
   type Session,
@@ -64,7 +63,6 @@ import {
   runCompactionStep,
 } from './step/compaction-step';
 import type {
-  CallClosing,
   Delegation,
   DelegationInput,
   FinalAnswer,
@@ -80,8 +78,8 @@ import {
   closesOpen,
   interruptWait,
   parkedWait,
+  preludeOf,
   withPrelude,
-  type StepPlan,
 } from './step/prelude';
 import type { ToldActivities } from './step/state-message';
 import { type StepPrelude } from './step/step-common';
@@ -108,14 +106,6 @@ export interface CompactionInput {
   readonly facts: HistoryFacts;
   /** The user asked for the compaction (`compact`): it neither fails the agent nor counts. */
   readonly manual: boolean;
-}
-
-/**
- * The open calls the step runs. A stop or an interrupt closes them, but a sent `task` call the tool step closes, from
- * the `child_finished` of its subagents this step delivers.
- */
-function callsToRun(plan: StepPlan): readonly CallState[] {
-  return closesOpen(plan) ? plan.open.filter(isDelegated) : plan.open;
 }
 
 /**
@@ -279,7 +269,8 @@ export abstract class ModelAgent extends BaseAgent {
       return interruptWait(this, ctx, prelude, startedAt);
     }
 
-    const toRun = decided === undefined ? callsToRun(plan) : [decided.call];
+    const open = closesOpen(plan) ? [] : this.callsToRun(ctx, state, plan.open);
+    const toRun = decided === undefined ? open : [decided.call];
 
     if (toRun.length > 0) {
       const turn = await assembleTurnTools(this, ctx);
@@ -382,7 +373,8 @@ export abstract class ModelAgent extends BaseAgent {
     });
 
     // A compaction is written only here, with no call left open but the parked ones, which are read by their
-    // cards: the state from the last compaction on relies on it.
+    // cards: the state from the last compaction on relies on it. A procedure still at work is closed as by the
+    // user's `compact`.
     switch (work) {
       case 'overflow':
         return overflowAfterCompaction(
@@ -394,7 +386,15 @@ export abstract class ModelAgent extends BaseAgent {
         );
       case 'manual':
       case 'compaction':
-        return this.compactionStep(ctx, session, state, request, prelude);
+        return this.compactionStep(
+          ctx,
+          session,
+          state,
+          request,
+          plan.open.length === 0
+            ? prelude
+            : await preludeOf(this, ctx, session, { ...plan, compact: true }),
+        );
       case 'model':
         return this.modelStep(ctx, session, state, request, prelude);
     }
@@ -506,15 +506,13 @@ export abstract class ModelAgent extends BaseAgent {
     return undefined;
   }
 
-  /**
-   * The closings of the sent delegated calls this step delivers the outcomes of, asked by the tool step first.
-   */
-  async closeDelegated(
+  /** The open calls this step runs: all of them. With none the model goes on. */
+  callsToRun(
     _ctx: StepContext,
-    _calls: readonly CallState[],
     _state: AgentState,
-  ): Promise<CallClosing[]> {
-    return [];
+    open: readonly CallState[],
+  ): readonly CallState[] {
+    return open;
   }
 
   /**

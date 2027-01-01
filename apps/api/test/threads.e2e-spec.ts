@@ -109,7 +109,7 @@ async function openSubagentCard(
   const subagentId = randomUUID();
 
   await harness.pool.query(
-    `UPDATE app.runtime_tasks SET status = 'waiting', wait_reason = 'children' WHERE task_id = $1`,
+    `UPDATE app.runtime_tasks SET status = 'waiting', wait_reason = 'messages' WHERE task_id = $1`,
     [rootId],
   );
 

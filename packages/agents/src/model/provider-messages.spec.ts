@@ -30,7 +30,7 @@ const PLATFORM_MESSAGE_HEADING =
 
 const LATE_RESULT_HEADING =
   'From the platform, not from the user: your earlier tool call named below is over. ' +
-  'Nothing waits for the user on it any more, whatever you read about it before.';
+  'Nothing waits for it any more, whatever you read about it before.';
 
 const PARKED_CALL_TEXT =
   '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
@@ -245,6 +245,7 @@ describe("history becomes provider messages with every message after its answer'
             createdAt: AT,
             content: {
               agentId: 'child-2',
+              callId: 'start-2',
               description: 'supplier B',
               status: 'completed',
               reason: null,

@@ -1,4 +1,3 @@
-import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,7 +8,6 @@ import {
   type ReplyFromInput,
   type ScriptedModel,
 } from '@overture-os/agents/testing';
-import { toolResults } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
 
 import {
@@ -118,46 +116,34 @@ async function startDeepAgent(
   return { rootId, deepAgentId };
 }
 
-/** The `task` results of the deep agent: subagent, outcome and text, in call order. */
-async function taskResultsOf(
-  harness: AgentsHarness,
-  deepAgentId: string,
-  ownerId: string,
-) {
-  return (await historyOf(harness, deepAgentId, ownerId)).flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === 'task'
-      ? [
-          {
-            subagent: (entry.content.args as { subagentType: string })
-              .subagentType,
-            outcome: entry.content.outcome,
-            text: entry.content.text,
-          },
-        ]
-      : [],
-  );
+/** The rows of the table of reports in a recorded input, as cells: item, agentId, status, answer or reason. */
+function tableRowsOf(
+  messages: Parameters<ReplyFromInput>[0],
+): [item: string, agentId: string, status: string, answer: string][] {
+  const table = messages
+    .flatMap((message) =>
+      message.role === 'user' && typeof message.content === 'string'
+        ? [message.content]
+        : [],
+    )
+    .find((content) => content.includes('| Item | agentId |'));
+
+  return (table ?? '')
+    .split('\n')
+    .filter((line) => line.startsWith('| '))
+    .slice(2)
+    .map((line) => {
+      const [item = '', agentId = '', status = '', answer = ''] = line
+        .slice(2, -2)
+        .split(' | ');
+
+      return [item, agentId, status, answer];
+    });
 }
 
-/** The callId of the deep agent's own `task` call in a recorded input. */
-const taskCallId: (messages: Parameters<ReplyFromInput>[0]) => string = (
-  messages,
-) => {
-  for (const message of messages) {
-    if (message.role !== 'assistant') continue;
-
-    const call = message.toolCalls.find(
-      (candidate) => candidate.toolName === 'task',
-    );
-
-    if (call !== undefined) return call.toolCallId;
-  }
-
-  throw new Error('the deep agent made no task call');
-};
-
-describe('deep-agents / task - a deep agent gives work to its subagents with task and is woken once with every result', () => {
+describe('deep-agents / task - a deep agent gives work to its subagents with task and is woken once with every report', () => {
   it(
-    'a list of five items starts five subagents and returns a cut table of five rows, the failed one with its reason, the full one read with read_tool_result',
+    'a list of five items starts five subagents and brings one table of five rows with cut answers, the failed one with its reason, a whole answer read with read_tool_result by the id of its agent',
     async () => {
       // Given: five items whose answers are longer than their share of the table; the third item's subagent fails
       const ownerId = await newUser();
@@ -183,20 +169,23 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
         }
       }
 
-      const readStored: ReplyFromInput = (messages) => ({
-        calls: [
-          { tool: 'read_tool_result', args: { callId: taskCallId(messages) } },
-        ],
-      });
+      // The table names the agent of each row.
+      const readWhole: ReplyFromInput = (messages) => {
+        const row = tableRowsOf(messages).find(([item]) => item === 'Moscow');
+
+        return {
+          calls: [{ tool: 'read_tool_result', args: { agentId: row?.[1] } }],
+        };
+      };
 
       const deepAgent = model.script({ task: 'Collect five cities' }, [
         { calls: [taskCall({ subagentType: SCOUT_A, instruction, items })] },
-        readStored,
+        readWhole,
         { text: 'The cities are collected.' },
       ]);
 
       try {
-        // When: the deep agent gives the list, then reads the stored table
+        // When: the deep agent gives the list, then reads the whole answer of one item
         const { rootId, deepAgentId } = await startDeepAgent(harness, model, {
           ownerId,
           recordId,
@@ -230,41 +219,29 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
           })),
         );
 
-        // Then: the table has five rows in item order, the failed one with its reason, and is cut with the line naming the call
-        const [result] = await taskResultsOf(harness, deepAgentId, ownerId);
-        const lines = (result?.text ?? '').split('\n');
+        // Then: the next model call has one table of the five rows, the failed one with its reason and the others cut
+        const rows = tableRowsOf(deepAgent.calls[1]?.messages ?? []);
 
         expect(
-          lines
-            .slice(2, 7)
-            .map((line) => line.split(' | ').slice(0, 3).join(' | ')),
-        ).toEqual([
-          '| 1 | Moscow | completed',
-          '| 2 | Kazan | completed',
-          '| 3 | Tver | failed',
-          '| 4 | Perm | completed',
-          '| 5 | Omsk | completed',
-        ]);
+          Object.fromEntries(rows.map(([item, , status]) => [item, status])),
+        ).toEqual({
+          Moscow: 'completed',
+          Kazan: 'completed',
+          Tver: 'failed',
+          Perm: 'completed',
+          Omsk: 'completed',
+        });
 
-        expect(lines[4]).toContain('provider_unavailable');
-        const callId = taskCallId(deepAgent.calls[1]?.messages ?? []);
-        expect(lines.at(-1)).toContain(`read_tool_result (callId "${callId}")`);
-
-        // Then: the full table is stored under the call with every whole answer, and read_tool_result reads it
-        const [stored] = await harness.db
-          .select({ text: toolResults.text })
-          .from(toolResults)
-          .where(
-            and(
-              eq(toolResults.conversationId, deepAgentId),
-              eq(toolResults.callId, callId),
-            ),
-          );
-
-        for (const [index, item] of items.entries()) {
-          if (index !== 2) expect(stored?.text).toContain(answerOf(item));
+        for (const [item, , , answer] of rows) {
+          if (item === 'Tver') {
+            expect(answer).toContain('provider_unavailable');
+          } else {
+            expect(answer.startsWith(`Answer for ${item}:`)).toBe(true);
+            expect(answer.endsWith('…')).toBe(true);
+          }
         }
 
+        // Then: read_tool_result gives the answer of one agent to its end
         const read = (await historyOf(harness, deepAgentId, ownerId)).find(
           (entry) =>
             entry.kind === 'tool_result' &&
@@ -276,7 +253,7 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
         );
 
         expect(read?.kind === 'tool_result' ? read.content.text : '').toContain(
-          '| 1 | Moscow | completed | Answer for Moscow:',
+          'end of Moscow',
         );
       } finally {
         await harness.close();

@@ -117,21 +117,18 @@ export function conversationStateAt(
 /**
  * Whether the «Compact context» command is offered: nothing in the conversation works ({@link isWorking}), its
  * root is not `failed`, it is not a training, and the
- * root has a model answer after its last compaction, or any answer without one (`answered`), and no sent `task` call
- * of the root is still open (`delegating`).
+ * root has a model answer after its last compaction, or any answer without one (`answered`).
  */
 export function isCompactable(input: {
   readonly working: boolean;
   readonly rootStatus: TaskStatus;
   readonly training: boolean;
   readonly answered: boolean;
-  readonly delegating: boolean;
 }): boolean {
   return (
     !input.working &&
     input.rootStatus !== 'failed' &&
     !input.training &&
-    input.answered &&
-    !input.delegating
+    input.answered
   );
 }

@@ -34,8 +34,9 @@ type InterruptAction = 'nothing' | 'stop' | 'interrupt';
 
 /**
  * Picks what an interrupt does to an agent by its state: a stop of it and its tree while a request to the user holds it,
- * nothing while it waits for messages with no request open, and the interrupt message otherwise. With a request open an
- * agent that waits for messages gets the message too: the runtime drops the request with it.
+ * nothing while it waits for messages with no request open, its subagents working or not, and the interrupt message
+ * otherwise. With a request open an agent that waits for messages gets the message too: the runtime drops the request
+ * with it.
  */
 export function interruptActionOf(
   agent: Pick<Task, 'taskId' | 'status' | 'waitReason'>,
@@ -43,12 +44,7 @@ export function interruptActionOf(
 ): InterruptAction {
   if (agent.status !== TaskStatusSchema.enum.waiting) return 'interrupt';
 
-  const asks = hasOpenQuestion(tree, agent.taskId);
-  if (agent.waitReason === WaitReasonSchema.enum.messages) {
-    return asks ? 'interrupt' : 'nothing';
-  }
+  if (agent.waitReason === WaitReasonSchema.enum.children) return 'stop';
 
-  return agent.waitReason === WaitReasonSchema.enum.children && asks
-    ? 'stop'
-    : 'interrupt';
+  return hasOpenQuestion(tree, agent.taskId) ? 'interrupt' : 'nothing';
 }

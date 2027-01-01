@@ -67,7 +67,6 @@ async function callIn(attendance: Attendance) {
     sessions: { getMany: async () => new Map() },
     cardHolds: true,
     cardDescription: async () => '',
-    closeDelegated: async () => [],
     delegates: () => false,
     operationValue: () => undefined,
   } as unknown as ModelAgent;

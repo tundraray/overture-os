@@ -5,9 +5,14 @@ export { withCoreAgentPolicy } from './core-policy';
 export { FILES_AND_CODE, OwnTools } from './own-tools';
 export { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 export { compactionThreshold } from './rules/compaction-rules';
-export { GO_ON, isBlank, lastWord, noticeContent } from './rules/turn-rules';
+export {
+  GO_ON,
+  hasUnread,
+  isBlank,
+  lastWord,
+  noticeContent,
+} from './rules/turn-rules';
 export type {
-  CallClosing,
   Delegation,
   DelegationInput,
   FinalAnswer,
@@ -16,8 +21,8 @@ export type {
 export {
   chatTurns,
   entriesOf,
+  hasOtherMessages,
   onlyStoppedWork,
-  reportOf,
   startsTurn,
   userMessageOf,
   writeDelivered,

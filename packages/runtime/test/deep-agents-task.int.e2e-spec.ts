@@ -7,12 +7,7 @@ import type { StepResult } from '@overture-os/runtime';
 
 import type { TaskHandler } from '../src/steps/step-contract';
 
-import {
-  childRowsOf,
-  closeRuntimeDb,
-  inboxOf,
-  statusesOf,
-} from './support/runtimeDb';
+import { childRowsOf, closeRuntimeDb, statusesOf } from './support/runtimeDb';
 import {
   createRuntimeHarness,
   type RuntimeHarness,
@@ -26,9 +21,6 @@ import {
 } from './support/testHandlers';
 
 const TEST_TIMEOUT_MS = 60_000;
-
-/** A user's note to the waiting parent. */
-const NOTE = { text: 'and add the prices' };
 
 /** The failure of the child that fails. */
 const FAILURE = { reason: 'model_error', message: 'provider answered 500' };
@@ -119,7 +111,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
 
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
-          waitReason: 'children',
+          waitReason: 'messages',
         });
 
         // Children spawned in one commit are listed in the order they were spawned.
@@ -145,7 +137,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
         // A `completed` end while two awaited children run: nothing wakes the parent.
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
-          waitReason: 'children',
+          waitReason: 'messages',
         });
 
         expect(wokenSteps(seen)).toEqual([]);
@@ -156,8 +148,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
 
         await waitFor(
           () => parentState(harness, parentId, ownerId),
-          (state) =>
-            state.status === 'waiting' && state.waitReason === 'messages',
+          (state) => state.status === 'waiting' && wokenSteps(seen).length > 0,
           'the woken parent to commit its step',
         );
 
@@ -200,7 +191,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
   );
 
   it(
-    'a child fails at once with the end of another: one wake-up right after the failure with the note, no child row written by it, no repeated transaction; the old group no longer wakes the parent that waits for a new one',
+    'a child fails at once with the end of another: one wake-up right after the failure, no child row written by it, no repeated transaction; the last end of the old group wakes the parent while its new group works',
     async () => {
       const parentType = uniqueType('uc1b-parent');
       const childType = uniqueType('uc1b-child');
@@ -247,17 +238,9 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           [first, failing, third].map((id) => gates.of(id).reached),
         );
 
-        // the user's message to a parent waiting for its children waits in the queue.
-        await harness.inbox.enqueue({
-          recipientId: parentId,
-          ownerId,
-          kind: 'note',
-          payload: NOTE,
-        });
-
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
-          waitReason: 'children',
+          waitReason: 'messages',
         });
 
         const thirdBefore = (await childRowsOf(parentId)).find(
@@ -284,12 +267,10 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
 
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
-          waitReason: 'children',
+          waitReason: 'messages',
         });
 
-        // The step got the note and the failure with its reason and text.
-        expect(woken.messages.map((message) => message.kind)).toContain('note');
-
+        // The step got the failure with its reason and text.
         expect(
           woken.messages.find(
             (message) =>
@@ -308,26 +289,20 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
         expect(rows.find((row) => row.taskId === third)).toEqual(thirdBefore);
         expect(rows.map((row) => row.awaitedStep)).toEqual([1, 1, 1, 2]);
 
-        // the end of the old group's third child does not wake the parent waiting for the new one.
+        // The old group has nobody left at work, so its last end wakes the parent, whose new child works on.
         gates.of(third).open();
 
-        await waitFor(
-          async () =>
-            (await inboxOf(parentId)).filter(
-              (message) =>
-                message.kind === CHILD_FINISHED_KIND &&
-                (message.payload as { taskId: string }).taskId === third,
-            ),
-          (notices) => notices.length === 1,
-          "the third child's child_finished",
+        const [, last] = await waitFor(
+          async () => wokenSteps(seen),
+          (views) => views.length === 2,
+          'the parent to be woken by the last end of the old group',
         );
 
-        expect(await parentState(harness, parentId, ownerId)).toEqual({
-          status: 'waiting',
-          waitReason: 'children',
-        });
-
-        expect(wokenSteps(seen)).toHaveLength(1);
+        expect(
+          last.messages.map(
+            (message) => (message.payload as { taskId: string }).taskId,
+          ),
+        ).toEqual([third]);
 
         expect(
           harness.logs.filter((record) => RETRY_MESSAGES.has(record.message)),

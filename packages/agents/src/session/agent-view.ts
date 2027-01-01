@@ -32,14 +32,12 @@ export interface AgentStatusInput {
   readonly pendingInterrupt: boolean;
   /** The session's mark "interrupted". */
   readonly sessionInterrupted: boolean;
-  /** A question of the agent waits for the user. */
-  readonly openQuestion: boolean;
 }
 
 /**
  * The status of an agent for the user: "Interrupted" is seen at once from a
- * pending `interrupt`, and after the step took it, from the session's mark. `awaiting_confirmation` — the agent
- * waits for its children and one of them is an open question.
+ * pending `interrupt`, and after the step took it, from the session's mark. `awaiting_confirmation` — the
+ * agent's question to the user holds it.
  */
 export function agentStatus(input: AgentStatusInput): AgentStatus {
   switch (input.taskStatus) {
@@ -52,9 +50,7 @@ export function agentStatus(input: AgentStatusInput): AgentStatus {
       return input.pendingInterrupt ? 'interrupted' : 'working';
     case 'waiting':
       // Agents always interrupt with an `interrupt` message, so the runtime's own `interrupted` reason never occurs.
-      if (input.waitReason === 'children' && input.openQuestion) {
-        return 'awaiting_confirmation';
-      }
+      if (input.waitReason === 'children') return 'awaiting_confirmation';
 
       return input.sessionInterrupted ? 'interrupted' : 'working';
   }
@@ -96,7 +92,7 @@ export function toAgentView(
   {
     waitsForSlot,
     ...marks
-  }: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'> & {
+  }: Pick<AgentStatusInput, 'pendingInterrupt'> & {
     /** Whether the task is among `TaskControl.waitingForSlot`. */
     readonly waitsForSlot: boolean;
   },

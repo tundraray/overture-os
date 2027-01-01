@@ -1,4 +1,5 @@
 export { agentOwner } from './agent-owner';
+export { AgentResultSchema, reportOf } from './agent-result';
 export {
   agentStatus,
   type AgentView,
@@ -8,8 +9,6 @@ export {
 export {
   type CallState,
   foldCalls,
-  hasOpenDelegation,
-  isDelegated,
   launchedAgentIds,
   openCalls,
   requestedName,

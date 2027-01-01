@@ -147,8 +147,9 @@ const isBuiltinResult = (tool: string, ...outcomes: ToolOutcome[]) =>
   );
 
 /**
- * The result of a single call of the tool that ran: a built-in tool with `description` (not a list) that
- * ended with the subagent's answer or its failure — a refusal and an interrupt before it was sent ran nothing.
+ * The result of a single call of the tool that started its subagent: a built-in tool with `description` (not a list).
+ * A call of the model closes with the start, an operation's of a procedure with the subagent's answer or its failure; a
+ * refusal and an interrupt before it was sent started nothing.
  */
 const isSingleTaskResult = (tool: string) =>
   and(
@@ -949,7 +950,7 @@ export class MessagesRepository {
   }
 
   /**
-   * The subagent task of the last single call of the tool to the named subagent that finished;
+   * The subagent task of the last single call of the tool to the named subagent, still at work or not;
    * `undefined` — none yet.
    */
   async lastSingleTask(

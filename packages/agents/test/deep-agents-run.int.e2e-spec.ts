@@ -300,7 +300,7 @@ interface DeepResearchRun {
   readonly coordinatorId: string;
   readonly coordinatorScript: Script;
   /**
-   * The second gather agent's failing model calls wait on it: a failed awaited child wakes the deep agent at
+   * The second gather agent's failing model calls wait on it: a failed subagent wakes the deep agent at
    * once, so the test opens it only after the first gather agent completed ({@link completeGatherThenFail}).
    */
   readonly gatherFailure: Latch;
@@ -318,7 +318,7 @@ async function startDeepResearch(
 ): Promise<DeepResearchRun> {
   const deepAgentId = harness.library.add(deepResearchRecord());
 
-  // Each answer of the deep agent wakes it once, with every result of its task calls:
+  // The subagents of each answer of the deep agent wake it once, with the reports of them all:
   // two plans (the second over the limit), both gather subagents at once, the answer, then the closing text.
   const coordinatorScript = model.script({ task: RUN_TASK }, [
     {
@@ -399,7 +399,7 @@ async function startDeepResearch(
   };
 }
 
-/** Waits until the first gather agent completed, then lets the second one fail: one wake with both results. */
+/** Waits until the first gather agent completed, then lets the second one fail: one wake with both reports. */
 async function completeGatherThenFail(
   harness: AgentsHarness,
   run: DeepResearchRun,
@@ -803,7 +803,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           ['deep-research-plan', 'refused', 'run_limit'],
           ['deep-research-plan', 'success', null],
           ['deep-research-gather', 'success', null],
-          ['deep-research-gather', 'tool_error', null],
+          ['deep-research-gather', 'success', null],
           ['deep-research-answer', 'success', null],
         ]);
 
@@ -867,14 +867,18 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           },
         });
 
-        // Both gather subagents woke the coordinator once: its third call holds both results, the failure with its reason.
+        // Both gather subagents woke the coordinator once: its third call ends with both reports, the failure with its reason.
         expect(run.coordinatorScript.calls).toHaveLength(4);
-        const gatherResults = lastToolOutput(run.coordinatorScript, 3);
-        expect(gatherResults).toHaveLength(2);
-        expect(String(gatherResults[0]?.output)).toContain(GATHER_A_REPORT);
 
-        expect(String(gatherResults[1]?.output)).toMatch(
-          /The subagent failed: provider_unavailable: .+\./,
+        const gatherReports = conversationMessages(
+          run.coordinatorScript.calls[2].messages,
+        ).slice(-2);
+
+        expect(gatherReports.map(({ role }) => role)).toEqual(['user', 'user']);
+        expect(JSON.stringify(gatherReports[0])).toContain(GATHER_A_REPORT);
+
+        expect(JSON.stringify(gatherReports[1])).toContain(
+          'ended: failed (provider_unavailable)',
         );
 
         // The root received one notification "completed" whose text is the answer agent's text, literally.

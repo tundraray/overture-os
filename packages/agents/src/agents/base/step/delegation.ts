@@ -2,6 +2,7 @@ import type { StepContext, StepEffects } from '@overture-os/runtime';
 
 import type { CallState, HistoryEntry } from '../../../session';
 import type { CallEnding, ToolCaller } from '../../../tools';
+import type { AgentState } from '../agent-state';
 
 /**
  * Closes one call inside the step's commit transaction and returns its appended `tool_result`; `undefined`
@@ -22,6 +23,7 @@ export interface DelegatedCall {
 export interface DelegationInput {
   readonly ctx: StepContext;
   readonly caller: ToolCaller;
+  readonly state: AgentState;
   /** The delegated calls of one answer, in answer order. */
   readonly calls: readonly DelegatedCall[];
   /** The arguments of a call as the log may hold them. */
@@ -37,15 +39,14 @@ export interface Delegation {
   }[];
   /** How many calls were accepted. */
   readonly accepted: number;
-  /** A procedure opens a local operation and continues instead of waiting for children. */
-  readonly outcome?: 'continue';
+  /** How the step ends after the accepted calls start: whether the agent has something to do beside their work. */
+  readonly outcome: 'wait' | 'continue';
   /** Starts accepted work in the step's commit; null — none accepted. */
   readonly open: ((effects: StepEffects) => Promise<void>) | null;
 }
 
 /**
- * The last finished single `task` given to the final subagent: how it ended
- * and its last message.
+ * How the last single `task` given to the final subagent ended, and its last message.
  */
 export interface FinalSubagentReport {
   readonly status: 'completed' | 'failed' | 'stopped';
@@ -53,7 +54,8 @@ export interface FinalSubagentReport {
   readonly text: string | null;
 }
 
-/** The subagent whose answer ends the run, with the report of its last finished single `task`, if any. */
+/** The subagent whose answer ends the run, with the report of its last single `task`; `null` — none was given, or it still
+ * works. */
 export interface FinalAnswer {
   readonly subagent: string;
   readonly report: FinalSubagentReport | null;

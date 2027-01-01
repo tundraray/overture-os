@@ -310,7 +310,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const readPastTask = readTool({
     name: READ_PAST_TASK_TOOL,
     description:
-      "Read one past task of the trained agent, or one replay of this training, by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, call IDs and procedure operation origins, the short answer, the user's messages after the report, the documents of its notepad and the profile of the run — its numbers, the spend by model, by the run's agent and each subagent, and every model call with its cost.",
+      "Read one past task of the trained agent, or one replay of this training, by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, call IDs and procedure operation origins, the reports of the subagents, the short answer, the user's messages after the report, the documents of its notepad and the profile of the run — its numbers, the spend by model, by the run's agent and each subagent, and every model call with its cost.",
     argsSchema: ConversationArgsSchema,
     async run({ conversation }, { training }, { caller, callId }) {
       const run = await readableRun(caller, training, conversation);
@@ -551,7 +551,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const testResults = readTool({
     name: TEST_RESULTS_TOOL,
     description:
-      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls, call IDs, procedure operation origins and outcomes (recorded — a changing call that was not sent) and its report: the report document, else the last answer of the run, or the error of a failed one.',
+      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls, call IDs, procedure operation origins and outcomes (recorded — a changing call that was not sent), the reports of its subagents and its own report: the report document, else the last answer of the run, or the error of a failed one.',
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { caller, callId }) {
       let round = Math.max(

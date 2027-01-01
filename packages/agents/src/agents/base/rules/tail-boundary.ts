@@ -1,3 +1,5 @@
+import { procedureNameOf } from '@overture-os/contracts';
+
 import { tokensOfBytes } from '../../../model';
 import { withoutInnerCalls, type HistoryEntry } from '../../../session';
 
@@ -35,9 +37,21 @@ function ownEntries(entries: readonly HistoryEntry[]): HistoryEntry[] {
 
 /**
  * The entries in whole steps: a step ends when every call of its model answer has its result, an answer without
- * calls at once, one with a parked call with the next answer; what comes before an answer goes with its step, what follows the last closed step goes with it.
+ * calls at once, one with a parked call with the next answer. A procedure goes on through the answers the model gives
+ * meanwhile, so its step ends with its result and keeps its operations together. What comes before an answer goes with
+ * its step, what follows the last closed step goes with it.
  */
 function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
+  const answerCalls = entries.flatMap((entry) =>
+    entry.kind === 'model_answer' ? entry.content.toolCalls : [],
+  );
+
+  const procedures = new Set(
+    answerCalls
+      .filter(({ tool, server }) => procedureNameOf(tool, server) !== null)
+      .map(({ callId }) => callId),
+  );
+
   const steps: HistoryEntry[][] = [];
   let current: HistoryEntry[] = [];
   let open = new Set<string>();
@@ -48,7 +62,11 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
 
     if (entry.kind === 'model_answer') {
       answered = true;
-      open = new Set(entry.content.toolCalls.map((call) => call.callId));
+
+      open = new Set([
+        ...[...open].filter((callId) => procedures.has(callId)),
+        ...entry.content.toolCalls.map(({ callId }) => callId),
+      ]);
     }
     if (entry.kind === 'tool_result') open.delete(entry.content.callId);
     if (answered && open.size === 0) {

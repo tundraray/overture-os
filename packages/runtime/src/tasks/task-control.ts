@@ -51,8 +51,8 @@ import { inSavepoint, withTxRetry } from './transaction-retry';
 const { queued, running, waiting } = TaskStatusSchema.enum;
 
 /**
- * What `tasks.interrupt` answers; `not_active` for a finished task or one waiting for its children
- * or for a human's answer.
+ * What `tasks.interrupt` answers; `not_active` for a finished task, one held by its question
+ * or a question itself.
  */
 export type InterruptOutcome = 'interrupted' | 'not_active';
 
@@ -112,8 +112,8 @@ export interface CreateTask {
 }
 
 /**
- * A task an interrupt can reach: `queued`, `running`, or `waiting` for messages. One waiting for its
- * children or a question waiting for its answer is woken only by them.
+ * A task an interrupt can reach: `queued`, `running`, or `waiting` for messages. One held by
+ * its question or a question waiting for its answer is woken only by them.
  */
 const isInterruptible = (task: RuntimeTaskRow): boolean =>
   task.status === queued ||
@@ -284,10 +284,10 @@ export class TaskControl {
    * Interrupts a `queued`, `running` or `waiting(messages)` task: it becomes `queued` with
    * `attempt + 1` and `recoveries = 0`, the message goes into its queue, and then the interrupt hook
    * runs in the same transaction. A task that waited for messages also has its own open
-   * questions stopped there, before the message; a task at work keeps them, and other children go on either way. The
+   * questions stopped there, before the message; a task at work keeps them, and its other children go on either way. The
    * step in flight is cut off after the commit,
-   * without waiting for it. A finished task or one
-   * waiting for its children or a human gives `not_active` and changes nothing. `TASK_NOT_FOUND` for a missing or
+   * without waiting for it. A finished task, one
+   * held by its question and a question itself give `not_active` and changes nothing. `TASK_NOT_FOUND` for a missing or
    * another owner's task, `PAYLOAD_TOO_LARGE` for a message over `INBOX_PAYLOAD_MAX_BYTES`.
    */
   async interrupt(

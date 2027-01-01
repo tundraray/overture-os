@@ -201,12 +201,14 @@ export const HistoryContentSchemas = {
   /** A child's report: written when the runtime delivers `child_finished`. */
   child_report: z.object({
     agentId: z.string(),
+    /** The call that started the child: the reports of one `task` with items have the same. */
+    callId: z.string(),
     description: z.string(),
     status: ChildEndSchema,
     reason: z.string().nullable(),
     /** The failure's text, cut to 1 000 characters; `null` unless the child failed. */
     message: z.string().nullable(),
-    /** The report text; none when the child ended without one. */
+    /** The report text, one of a list cut to its part of the table; none when the child ended without one. */
     text: z.string().nullable(),
     /** The report document of a completed deep agent; `null` for any other child. */
     document: DocumentRefSchema.nullable(),
@@ -272,7 +274,7 @@ export const HistoryContentSchemas = {
     callId: z.string(),
     startedAt: z.iso.datetime(),
     args: z.unknown().optional(),
-    /** The subagent tasks of an accepted `task` call, in its order: awaited children of its step. */
+    /** The subagent tasks of an accepted `task` call, in its order: one group of children of its step. */
     taskIds: z.array(z.string()).optional(),
   }),
   /** The result of one tool call: the record that closes it. */
@@ -359,10 +361,18 @@ export type HistoryEntry = {
   };
 }[HistoryEntryKind];
 
-/** The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. */
-export function callIdOf(
-  content: HistoryContent<HistoryEntryKind>,
-): string | null {
+/**
+ * The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. A report names
+ * the call that started its agent, but it is not a record of that call.
+ */
+export function callIdOf({
+  kind,
+  content,
+}: {
+  readonly kind: HistoryEntryKind;
+  readonly content: HistoryContent<HistoryEntryKind>;
+}): string | null {
+  if (kind === 'child_report') return null;
   if ('call' in content) return content.call.callId;
 
   return 'callId' in content ? content.callId : null;
@@ -376,15 +386,15 @@ export function withoutInnerCalls<
   T extends Pick<HistoryEntry, 'kind' | 'content'>,
 >(entries: readonly T[]): T[] {
   const inner = new Set(
-    entries.flatMap(({ kind, content }) =>
-      kind === 'procedure_operation' || kind === 'action_call'
-        ? [callIdOf(content)]
+    entries.flatMap((entry) =>
+      entry.kind === 'procedure_operation' || entry.kind === 'action_call'
+        ? [callIdOf(entry)]
         : [],
     ),
   );
 
   return entries.filter((entry) => {
-    const id = callIdOf(entry.content);
+    const id = callIdOf(entry);
     return id === null || !inner.has(id);
   });
 }

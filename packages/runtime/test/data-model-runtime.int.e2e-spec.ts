@@ -618,7 +618,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    'a savepoint of a commit that rolls back leaves no child and no wait for children',
+    'a savepoint of a commit that rolls back leaves no child',
     async () => {
       const parentType = uniqueType('i1-parent');
       const childType = uniqueType('i1-child');
@@ -671,7 +671,6 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
           input: {},
         });
 
-        // The commit counts no awaited child: the parent waits for messages, not for a child that is gone.
         const task = await waitFor(
           () => harness.tasks.get(parentId, ownerId),
           (current) => current.status === 'waiting',

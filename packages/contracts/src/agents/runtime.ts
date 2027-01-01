@@ -27,9 +27,8 @@ export const TaskEndStatusSchema = TaskStatusSchema.extract([
 ]);
 
 /**
- * Why a `waiting` task waits; null in every other status. `children`: the step ended with
- * `wait` and its commit created awaited children or asked a question, and the wake-up rule decides
- * which `child_finished` wakes the task;
+ * Why a `waiting` task waits; null in every other status. `messages`: for the next message that wakes it;
+ * `children`: the step ended with `wait` and its commit asked a question, whose end alone wakes the task;
  * `human`: a question task waits for its answer.
  */
 export const WaitReasonSchema = z.enum(['messages', 'children', 'human']);

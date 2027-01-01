@@ -83,10 +83,10 @@ describe('interruptActionOf', () => {
       'stop',
     ],
     [
-      'an agent waiting only for its sub-agents gets the interrupt message',
-      root('waiting', 'children'),
+      'an agent waiting only for its sub-agents is left as it is',
+      root('waiting', 'messages'),
       [question('completed'), subagent],
-      'interrupt',
+      'nothing',
     ],
   ] as const)('%s', (_, agent, below, expected) => {
     expect(interruptActionOf(agent, [agent, ...below])).toBe(expected);

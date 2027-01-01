@@ -15,7 +15,6 @@ import { TaskControl, withTxRetry } from '@overture-os/runtime';
 
 import { exceedsFileLimit } from '../files';
 import {
-  hasOpenDelegation,
   History,
   ShownMessages,
   signalChange,
@@ -93,14 +92,6 @@ export class ConversationOperations {
   ): Promise<RootSession | undefined> {
     const row = await this.sessionRows.root(rootId, ownerId);
     return row === undefined ? undefined : toRootSession(row);
-  }
-
-  /**
-   * Whether a root the caller has already checked as the owner's has a sent `task` call still open: its history
-   * cannot be compacted then.
-   */
-  async openDelegation(rootId: string): Promise<boolean> {
-    return hasOpenDelegation(await this.history.visible(rootId));
   }
 
   /**

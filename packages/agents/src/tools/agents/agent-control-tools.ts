@@ -18,7 +18,6 @@ import {
   agentStatus,
   descendantOf,
   descendantsOf,
-  hasOpenQuestion,
   resumeOf,
   revivedInputOf,
   runningScriptsOf,
@@ -92,7 +91,6 @@ export async function startedWork(
           waitReason: task.waitReason,
           pendingInterrupt: false,
           sessionInterrupted: session.interrupted,
-          openQuestion: hasOpenQuestion(tree, task.taskId),
         }),
       },
     ];

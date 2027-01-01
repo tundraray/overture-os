@@ -51,6 +51,7 @@ const report = (documentId: number, text: string) => ({
   createdAt: '2026-12-01T10:00:00.000Z',
   content: {
     agentId: 'child',
+    callId: 'start',
     description: 'research',
     status: 'completed' as const,
     reason: null,

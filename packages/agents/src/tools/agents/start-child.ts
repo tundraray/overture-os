@@ -62,7 +62,7 @@ export interface StartChildRequest {
   readonly forkedFrom?: {
     readonly throughSeq: number;
   };
-  /** Set only for a subagent of `task`: the runtime wakes the parent by the rule of awaited children. */
+  /** Set only for a subagent of `task`: the children of one step wake the parent together. */
   readonly awaited?: boolean;
   /** Set by the procedure executor for a semantic operation only. */
   readonly procedureReadOnly?: true;

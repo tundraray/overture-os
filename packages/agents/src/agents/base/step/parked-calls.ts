@@ -141,7 +141,7 @@ export async function readParkedCalls(
   return Promise.all(
     [...cards].map(async ([callId, questionId]) =>
       parkedCall(
-        records.filter(({ content }) => callIdOf(content) === callId),
+        records.filter((record) => callIdOf(record) === callId),
         await agent.tasks.get(questionId, agentOwner(ctx)),
       ),
     ),
