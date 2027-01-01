@@ -55,8 +55,14 @@ import {
   endedWithout,
   judgeFields,
 } from '../assessment/assessment';
+import { callSequences } from '../assessment/behaviour-profile';
 import { judgeBrief, shownOrder, type JudgedTask } from '../assessment/judge';
-import { pastRunTree, runAnswer, runsIn } from '../assessment/past-run';
+import {
+  pastRunTree,
+  profiledCalls,
+  runAnswer,
+  runsIn,
+} from '../assessment/past-run';
 import { readRunProfile } from '../assessment/run-profile';
 import { pastTaskIds, reAsksOf } from '../training-reads';
 
@@ -542,17 +548,29 @@ export class VersionCheck extends BaseAgent {
   }
 
   private async reportOf(
-    { check, training, versions }: CheckInput,
+    { check, training, versions, tree }: CheckInput,
     tasks: readonly CheckTask[],
   ): Promise<string> {
     const checks = await this.checkRows.ofTrainings([training.id]);
     const numbers = versions.map((version) => version.number);
+
+    const calls = await Promise.all(
+      tasks
+        .flatMap(({ answers }) => answers)
+        .flatMap(({ runId }) =>
+          runId === null
+            ? []
+            : [profiledCalls(this.history, { conversation: runId, tree })],
+        ),
+    );
+
     return checkReport({
       number: checks.findIndex((each) => each.check.id === check.id) + 1,
       versions: numbers.slice(0, check.versions.length),
       compareWith: numbers[check.versions.length] ?? null,
       tasks,
       tests: training.description !== null,
+      sequences: callSequences(calls.flat()),
     });
   }
 }

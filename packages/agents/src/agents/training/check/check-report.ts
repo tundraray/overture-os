@@ -6,6 +6,10 @@ import {
 } from '@overture-os/contracts';
 
 import { testVerdict } from '../assessment/assessment';
+import type {
+  CallSequence,
+  SequenceStep,
+} from '../assessment/behaviour-profile';
 
 import { compareVersions } from './comparison';
 
@@ -19,6 +23,8 @@ export interface CheckFacts {
   readonly tasks: readonly CheckTask[];
   /** The tasks are the tests of a new agent: each gets a verdict. */
   readonly tests: boolean;
+  /** The calls of the runs and of the subagents under them. */
+  readonly sequences: readonly CallSequence[];
 }
 
 /** The versions of a check's answers in their order. */
@@ -103,9 +109,23 @@ function findings(facts: CheckFacts, task: CheckTask, index: number): string[] {
   });
 }
 
+const stepText = ({ tool, server, calls, differentArgs }: SequenceStep) =>
+  `${server === null ? '' : `${server}.`}${tool}${calls === 1 ? '' : ` x${calls} (${differentArgs} different arguments)`}`;
+
+/** What each run and each subagent under it called, in order. */
+function workLines({ sequences }: CheckFacts): string {
+  return sequences
+    .map(
+      ({ conversation, taskId, steps }) =>
+        `- run ${conversation}${taskId === conversation ? '' : `, subagent ${taskId}`}: ${steps.map(stepText).join(', ')}`,
+    )
+    .join('\n');
+}
+
 /**
  * The report of a completed check for the trainer: its versions and tasks, the comparison of each version, then the
- * criteria not met or not verified and the critical errors. It names no winner.
+ * criteria not met or not verified and the critical errors, and last the calls of the runs with the question what of them
+ * a script could do. It names no winner.
  */
 export function checkReport(facts: CheckFacts): string {
   const { number, versions, compareWith, tasks } = facts;
@@ -121,5 +141,11 @@ export function checkReport(facts: CheckFacts): string {
           comparisonTable(comparison, compareWith),
         )),
     ...(found.length === 0 ? [] : [`Findings:\n${found.join('\n')}`]),
+    ...(facts.sequences.length === 0
+      ? []
+      : [
+          `Calls of the runs in order:\n${workLines(facts)}`,
+          'What of this did the agent do again and again without need of judgement? A run_code call is code the agent wrote itself during the run: when several runs did it, open each of these runs with read_past_task by its run id, which shows its subagents too, and compare the code. These runs are a sample of the daily use, so what two of them repeat is worth a script: try it with try_script, propose the version and check it before you finish.',
+        ]),
   ].join('\n\n');
 }
