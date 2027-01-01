@@ -99,7 +99,7 @@ export class History {
         seq: lastSeq + index + 1,
         kind: entry.kind,
         content: entry.content,
-        callId: callIdOf(entry.content),
+        callId: callIdOf(entry),
       })),
     );
 

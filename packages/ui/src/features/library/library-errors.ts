@@ -43,8 +43,6 @@ type LibraryErrorWhere =
   | 'script'
   /** Under "Train". */
   | 'train'
-  /** In the activation dialog. */
-  | 'activate'
   /** The "New plugin" dialog. */
   | 'new_plugin'
   /** The plugin page's base form and release block, and the rollback dialog of a plugin or an app. */
@@ -223,27 +221,6 @@ function conflict(
   return at({ at: 'conflict' }, text);
 }
 
-function trainingText(
-  t: ErrorsTranslator,
-  where: 'train' | 'activate',
-  error: unknown,
-): ReactNode {
-  if (!isApiRequestError(error)) return failedText(t, where, error);
-
-  const skill = error.unavailableSkill;
-  if (skill !== undefined) {
-    return t(`library.skillUnavailable.${skill.reason}`, { name: skill.name });
-  }
-
-  if (error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS) {
-    return t('library.noPastTasks');
-  }
-
-  return error.code === TrainingErrorCode.TRAINING_BASE_CHANGED
-    ? t('library.activeVersionChanged')
-    : failedText(t, where, error);
-}
-
 /**
  * A refused library request as its place and text. An unknown code reads "Couldn't save: {reason}" with the server's
  * message marked English.
@@ -253,10 +230,9 @@ export function describeLibraryError(
   error: unknown,
   context: LibraryErrorContext,
 ): LibraryErrorText {
-  // A training's refusals are read by code and message only: their `START_REFUSED` carries no model; an activation
-  // stopped by a skill names it.
-  if (context.where === 'train' || context.where === 'activate') {
-    return at(FORM_PLACE, trainingText(t, context.where, error));
+  // A training's refusals are read by their message only: their `START_REFUSED` carries no model.
+  if (context.where === 'train') {
+    return at(FORM_PLACE, failedText(t, 'train', error));
   }
 
   const fallback = at(FORM_PLACE, failedText(t, 'save', error));

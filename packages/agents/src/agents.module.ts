@@ -19,7 +19,6 @@ import {
   TrainerTools,
   TrainingOperations,
 } from './agents/training';
-import { TrainingBudget } from './agents/training/mark';
 import { AppFunctions, AppStore } from './apps';
 import { ConversationFiles } from './files';
 import {
@@ -212,7 +211,6 @@ export class AgentsModule {
         // The vector store in Qdrant, the only code that calls it.
         MemorySearch,
         QdrantVectors,
-        TrainingBudget,
         RunCodeTool,
         // Scripts that outlived their call: the live runs and the task that adopts them.
         BackgroundRuns,

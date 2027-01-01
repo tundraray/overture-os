@@ -87,12 +87,12 @@ function compacted(seq: number): HistoryEntry {
   };
 }
 
-function trainerNotice(seq: number): HistoryEntry {
+function platformNotice(seq: number): HistoryEntry {
   return {
     seq,
     kind: 'notice',
     createdAt,
-    content: { text: 'The training round ended.', trainingRound: null },
+    content: { text: 'The agent must answer.' },
   };
 }
 
@@ -246,7 +246,7 @@ describe('the step chooses a model call, a compaction or a failure', () => {
       'a trainer notice after the compaction, the request at the threshold: compacts again',
       900,
       false,
-      [...COMPACTED, trainerNotice(4)],
+      [...COMPACTED, platformNotice(4)],
       'compaction',
     ],
     [

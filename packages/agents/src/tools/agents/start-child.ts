@@ -3,7 +3,6 @@ import {
   AGENT_TASK_TYPE,
   CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
-  TRAINER_TASK_TYPE,
   type FileSummary,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
@@ -62,12 +61,12 @@ export interface StartChildRequest {
   readonly forkedFrom?: {
     readonly throughSeq: number;
   };
-  /** Set only for a subagent of `task`: the runtime wakes the parent by the rule of awaited children. */
+  /** Set only for a subagent of `task`: the children of one step wake the parent together. */
   readonly awaited?: boolean;
   /** Set by the procedure executor for a semantic operation only. */
   readonly procedureReadOnly?: true;
-  /** Set only by `start_trainer`: the child runs as the trainer of a test run. */
-  readonly testRun?: true;
+  /** Set when the version does not tell the child's task type (`childTypeOf`): a trainer, a check of versions. */
+  readonly type?: string;
   /** Set only for a child in a CLI: where it works. */
   readonly cli?: CliPlace;
   /** The fields the child answers with, named at the end of its task; none when absent or empty. */
@@ -90,8 +89,8 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 }
 
 /**
- * The one start of a child agent inside its parent's step commit — by a start tool, by the
- * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than
+ * The one start of a child agent inside its parent's step commit — by a start tool, as the trainer of a test run, by a
+ * check of versions and for each subagent of `task`: the child is not deeper than
  * `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
  * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the tracker tasks of the
  * caller's turn as input, then its session
@@ -104,7 +103,7 @@ export async function startChild(
   { effects, caller, callId }: StartChildScope,
   request: StartChildRequest,
 ): Promise<string> {
-  const { run, prompt, description, files, forkedFrom, awaited, testRun, cli } =
+  const { run, prompt, description, files, forkedFrom, awaited, type, cli } =
     request;
 
   if (childTooDeep(caller.depth, deps.maxDepth)) {
@@ -119,12 +118,11 @@ export async function startChild(
   const input: AgentTaskInput = {
     ...inheritedWork(caller),
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
-    ...(testRun === undefined ? {} : { testRun }),
     ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),
   };
 
   const agentId = await effects.spawn({
-    type: testRun === true ? TRAINER_TASK_TYPE : childTypeOf(run),
+    type: type ?? childTypeOf(run),
     input,
     ...(awaited === true ? { awaited } : {}),
   });

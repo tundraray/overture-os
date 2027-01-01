@@ -38,8 +38,6 @@ import { OwnTools } from '../agents/base';
 import { trainingMember } from '../agents/training/mark';
 import { McpAccounts } from '../mcp';
 import {
-  hasOpenDelegation,
-  History,
   isQuestion,
   isScript,
   resumeOf,
@@ -172,7 +170,6 @@ export class ControlOperations {
     private readonly registry: Pick<ToolRegistry, 'toolOf'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
     @Inject(Db) private readonly db: Db,
-    @Inject(History) private readonly history: Pick<History, 'visible'>,
     @Inject(MessagesRepository)
     private readonly messageRows: Pick<
       MessagesRepository,
@@ -304,7 +301,7 @@ export class ControlOperations {
    * `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE` unless the message woke the root and the row its
    * insert held was not `failed`: a working root, one waiting on a card, or one a message woke first stays as it is,
    * and the whole transaction rolls back with the message. Nor when the root has no model answer since its last
-   * compaction or a sent `task` call still open. In a training tree only its root takes it, as on `send`.
+   * compaction. In a training tree only its root takes it, as on `send`.
    */
   async compact({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -345,12 +342,8 @@ export class ControlOperations {
           if (!woken || held.status === failed || !markHolds) {
             throw notAvailable();
           }
-          // Read after the hold: a step cannot add an answer or a `task` call in between. A root waiting for its
-          // subagents' `task` call would close the call and resume the turn instead of compacting.
-          if (
-            !(await this.messageRows.answeredSinceCompaction(agentId)) ||
-            hasOpenDelegation(await this.history.visible(agentId))
-          ) {
+          // Read after the hold: a step cannot add an answer in between.
+          if (!(await this.messageRows.answeredSinceCompaction(agentId))) {
             throw notAvailable();
           }
         },
@@ -399,7 +392,7 @@ export class ControlOperations {
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
 
-    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
+    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script or a check reads who stopped it.
     return asAgent(
       this.tasks.stop(
         agentId,

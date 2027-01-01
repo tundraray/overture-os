@@ -29,17 +29,15 @@ import {
   waitingDecisions,
   type AnswerRefusedPartData,
   type AppBuildData,
+  type CheckCardPartData,
   type DocumentPartData,
   type EventPartData,
   type FeedMessage,
   type FeedMessageMeta,
   type FeedPart,
   type OptimisticEntry,
-  type TestRunCardPartData,
   type ToolCallArtifact,
   type ToolCallOf,
-  type TrainingCardPartData,
-  type TrainingRoundPartData,
 } from './to-feed';
 
 /** What the message carries, whichever kind it is. */
@@ -75,10 +73,8 @@ function mark(part: FeedPart): string {
     }
     case 'data-answer-refused':
       return `${part.type}:${(part.data as AnswerRefusedPartData).missingReport}`;
-    case 'data-test-run-card': {
-      const { rounds } = part.data as TestRunCardPartData;
-      return `${part.type}:rounds-${rounds.map((round) => round.number).join()}`;
-    }
+    case 'data-check-card':
+      return `${part.type}:${(part.data as CheckCardPartData).check.number}`;
     default:
       return part.type;
   }
@@ -360,25 +356,28 @@ const workingChat = (waitReason: 'agent_limit' | null = null) => ({
   costUsd: 0,
 });
 
-/** The first test run of a trainer's conversation: round 1 started by call `c1`. */
+/** A check its trainer started by the call `callId`. */
+const checkSummary = (number: number, callId: string) => ({
+  id: fixtureId(10 + number),
+  number,
+  status: 'completed' as const,
+  versions: [number],
+  compareWith: null,
+  progress: { runsEnded: 1, runs: 1, tasksAssessed: 1, tasks: 1 },
+  callId,
+  results: [],
+});
+
+/** The training of a new agent seen from its trainer, with two checks: started by `c1` and by `c2`. */
 const testRunTraining = {
   agentId: fixtureId(1),
   trainingId: fixtureId(2),
   isRoot: true,
   testRun: true,
-  run: {
-    phase: 'working' as const,
-    status: 'running' as const,
-    capped: false,
-    step: null,
-    agent: null,
-    rounds: [
-      { startCallId: 'c1', passed: null, total: null, requested: false },
-    ],
-  },
+  status: 'running' as const,
+  checks: [checkSummary(1, 'c1'), checkSummary(2, 'c2')],
   closedReason: null,
   agentName: 'Payments',
-  round: 1,
 };
 
 describe('the feed build', () => {
@@ -518,40 +517,34 @@ describe('the feed build', () => {
       feed: ['turn-5 text'],
     },
     {
-      // the test run card stands right after the call that started its round.
-      name: 'a test run card stands after the call that started its round',
+      name: "a check's card stands after the call that started it",
       view: conversationView({
         training: testRunTraining,
         entries: [
           task,
           answer(2, [
-            ['c1', 'create_agent'],
-            ['c2', 'create_ticket'],
+            ['c1', 'check_versions'],
+            ['c3', 'create_ticket'],
           ]),
-          result(3, 'c1', 'create_agent', 'success'),
-          result(4, 'c2', 'create_ticket', 'success'),
-          answer(5),
+          result(3, 'c1', 'check_versions', 'success'),
+          result(4, 'c3', 'create_ticket', 'success'),
+          answer(5, [['c2', 'check_versions']]),
+          result(6, 'c2', 'check_versions', 'success'),
+          answer(7),
         ],
       }),
       feed: [
         'seq-1',
-        'turn-1 text~ tool:create_agent#c1 data-test-run-card:rounds-1 tool:create_ticket#c2 text',
+        'turn-1 text~ tool:check_versions#c1 data-check-card:1 tool:create_ticket#c3 text~ tool:check_versions#c2 data-check-card:2 text',
       ],
     },
-    {
-      name: "the chat that started a test run holds one card with all its rounds, after the trainer's launch",
+    ...[
+      { checks: testRunTraining.checks, card: ' data-test-run-card' },
+      { checks: [], card: '' },
+    ].map(({ checks, card }) => ({
+      name: `the chat that started a test run with ${checks.length} checks holds ${card === '' ? 'no card' : "one card after the trainer's launch"}`,
       view: conversationView({
-        training: {
-          ...testRunTraining,
-          isRoot: false,
-          run: {
-            ...testRunTraining.run,
-            rounds: [
-              { startCallId: 't1', passed: 1, total: 2, requested: false },
-              { startCallId: 't2', passed: null, total: null, requested: true },
-            ],
-          },
-        },
+        training: { ...testRunTraining, isRoot: false, checks },
         entries: [
           task,
           answer(2, [['c1', 'start_trainer', [testRunTraining.trainingId]]]),
@@ -565,11 +558,11 @@ describe('the feed build', () => {
       }),
       feed: [
         'seq-1',
-        'turn-1 text~ tool:start_trainer#c1 data-test-run-card:rounds-1,2 text',
+        `turn-1 text~ tool:start_trainer#c1${card} text`,
         'seq-5',
         'turn-5 text~ tool:message_agent#c2 text',
       ],
-    },
+    })),
     {
       // the waiting call stands under the chain, after the steps that came after it.
       name: 'a call waiting for its decision stands under the chain; no decision is drawn',
@@ -1547,175 +1540,6 @@ describe('the feed build', () => {
 
     const part = parts.find((p) => p.type === 'tool-call');
     expect(part?.type === 'tool-call' ? part.mcp?.app : null).toEqual(app);
-  });
-
-  describe('training cards', () => {
-    const roundNotice = (seq: number, version: number): HistoryEntry => ({
-      seq,
-      kind: 'notice',
-      createdAt: fixtureTime(seq),
-      content: {
-        text: `Version ${version} result`,
-        trainingRound: {
-          attempts: 1,
-          recommended: [{ version, attempt: 1, as: ['quality'] }],
-          baseVersion: 1,
-          roundEnd: 'attempt_limit',
-        },
-      },
-    });
-
-    const ask = (seq: number): HistoryEntry =>
-      historyEntry({ kind: 'user_message', seq });
-
-    const retrain = (
-      seq: number,
-      outcome: 'success' | 'refused',
-    ): HistoryEntry[] => [
-      answer(seq, [[`r${seq}`, 'retrain']]),
-      result(seq + 1, `r${seq}`, 'retrain', outcome),
-    ];
-
-    const trainingView = (
-      entries: HistoryEntry[],
-      {
-        hasOlder = false,
-        round = 1,
-        agentId = fixtureId(1),
-      }: { hasOlder?: boolean; round?: number; agentId?: string | null } = {},
-    ) =>
-      feedViewOf(
-        conversationView({
-          entries,
-          hasOlder,
-          training: {
-            agentId,
-            trainingId: fixtureId(2),
-            isRoot: true,
-            testRun: false,
-            run: null,
-            closedReason: null,
-            agentName: 'Payments',
-            round,
-          },
-        }),
-      );
-
-    /** Each message's id with its training cards as `card:<number>:<name>:<last>:<result version>` and result lines. */
-    const cards = (view: ReturnType<typeof trainingView>) =>
-      feedMessages(view).map((feedMessage) =>
-        [
-          feedMessage.id,
-          ...partsOf(feedMessage).flatMap((part) => {
-            if (part.type === 'data-training-card') {
-              const data = part.data as TrainingCardPartData;
-              return [
-                `card:${data.number}:${data.name}:${data.last}:${data.result?.recommended[0]?.version ?? '-'}`,
-              ];
-            }
-            if (part.type === 'data-training-round') {
-              return [
-                `result:${(part.data as TrainingRoundPartData).result?.recommended[0]?.version ?? 'none'}`,
-              ];
-            }
-
-            return [];
-          }),
-        ].join(' '),
-      );
-
-    it.each<{
-      name: string;
-      view: ReturnType<typeof trainingView>;
-      feed: string[];
-    }>([
-      {
-        name: 'the window holds the start: the first card stands first',
-        view: trainingView([task, answer(2)]),
-        feed: ['training-card-start card:1:Payments:true:-', 'seq-1', 'turn-1'],
-      },
-      {
-        name: 'the window misses the start: no first card',
-        view: trainingView([answer(2)], { hasOlder: true }),
-        feed: ['turn-2'],
-      },
-      {
-        name: 'a successful retrain puts a card after its call, a refused one none; the result notice is a step and its card result',
-        view: trainingView(
-          [
-            task,
-            roundNotice(2, 2),
-            ask(3),
-            ...retrain(4, 'refused'),
-            ask(6),
-            ...retrain(7, 'success'),
-            answer(9),
-          ],
-          { round: 2 },
-        ),
-        feed: [
-          'training-card-start card:1:Payments:false:2',
-          'seq-1',
-          'turn-1 result:2',
-          'seq-3',
-          'turn-3',
-          'seq-6',
-          'turn-6 card:2:Payments:true:-',
-        ],
-      },
-      {
-        name: 'three cards number 1, 2, 3 back from training.round; the name survives the agent',
-        view: trainingView(
-          [
-            task,
-            ask(2),
-            ...retrain(3, 'success'),
-            ask(5),
-            ...retrain(6, 'success'),
-          ],
-          { round: 3, agentId: null },
-        ),
-        feed: [
-          'training-card-start card:1:Payments:false:-',
-          'seq-1',
-          'seq-2',
-          'turn-2 card:2:Payments:false:-',
-          'seq-5',
-          'turn-5 card:3:Payments:true:-',
-        ],
-      },
-      {
-        name: 'a window from the middle numbers its cards from the latest, not from the window',
-        view: trainingView([ask(10), ...retrain(11, 'success')], {
-          hasOlder: true,
-          round: 4,
-        }),
-        feed: ['seq-10', 'turn-10 card:4:Payments:true:-'],
-      },
-    ])('$name', ({ view, feed }) => {
-      expect(cards(view)).toEqual(feed);
-    });
-
-    // the line of a training that ended without a version after the trainer's answer stands under that answer,
-    // outside the turn's chain.
-    it('a training that ended without a version after its answer leaves a line under the answer', () => {
-      const view = trainingView([
-        task,
-        answer(2, [['c1', 'search']]),
-        result(3, 'c1', 'search', 'success'),
-        answer(4),
-        {
-          seq: 5,
-          kind: 'notice',
-          createdAt: fixtureTime(5),
-          content: { text: 'No version', trainingRound: null },
-        },
-      ]);
-
-      expect(summary(feedMessages(view)).at(-1)).toBe(
-        'turn-1 text~ tool:search#c1 text data-training-round',
-      );
-    });
   });
 });
 

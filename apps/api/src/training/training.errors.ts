@@ -14,3 +14,6 @@ export function testRunRunning(
     threadTitle,
   } satisfies Pick<TestRunRunningError, 'threadId' | 'threadTitle'>);
 }
+
+/** A version that cannot be made active; its message tells the trainer why. */
+export class ActivationRefused extends Error {}

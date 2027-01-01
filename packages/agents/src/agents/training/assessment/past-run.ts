@@ -6,7 +6,7 @@ import type {
 } from '@overture-os/db';
 import type { Task, TaskControl } from '@overture-os/runtime';
 
-import { foldCalls, type History } from '../../../session';
+import { foldCalls, reportOf, type History } from '../../../session';
 import { maskValue } from '../../../shared';
 import { taskQuestion } from '../../../start';
 import {
@@ -15,7 +15,6 @@ import {
   resultForModel,
   type ToolRunResult,
 } from '../../../tools';
-import { reportOf } from '../../base';
 import { runTasks } from '../mark';
 import { reAsksOf } from '../training-reads';
 
@@ -114,24 +113,56 @@ export function answerOf(task: {
     : (task.failure?.message ?? null);
 }
 
+/**
+ * What a finished run answered: its report document — the newest marked report since its start — or else its short
+ * answer or its error; `null` when it has none.
+ */
+export async function runAnswer(
+  deps: {
+    readonly documentRows: Pick<
+      DocumentsRepository,
+      'latestReport' | 'findInNotepad'
+    >;
+  },
+  run: Task,
+): Promise<string | null> {
+  const report = await deps.documentRows.latestReport(run.taskId);
+
+  const document =
+    report === undefined
+      ? undefined
+      : await deps.documentRows.findInNotepad({ runId: run.taskId }, report.id);
+
+  return document?.text ?? answerOf(run);
+}
+
 /** The arguments of a call that is not hidden: a rejected one keeps only its scope. */
 function uncheckedArgs<T>(args: T, rejected: boolean) {
   return rejected ? { scope: 'agent' } : args;
 }
 
 /**
- * The tool calls of one run with their outcomes; a memory search and a memory call of the user's scope without
+ * The tool calls of one run with their outcomes and the reports of its subagents; a memory search and a memory call of the user's scope without
  * what they read, and one
  * refused by the check without the rejected description and text (its refusal text is fixed and echoes neither).
  */
-async function callsOf(history: PastRunDeps['history'], runId: string) {
+async function workOf(history: PastRunDeps['history'], runId: string) {
   const entries = await history.all(runId);
 
   const origins = new Map(
     foldCalls(entries).map(({ callId, origin }) => [callId, origin]),
   );
 
-  return entries.flatMap((entry) => {
+  const reports = entries.flatMap((entry) => {
+    if (entry.kind !== 'child_report') return [];
+
+    const { agentId, callId, description, status, reason, text } =
+      entry.content;
+
+    return [{ agentId, callId, description, status, reason, text }];
+  });
+
+  const calls = entries.flatMap((entry) => {
     if (entry.kind !== 'tool_result') return [];
 
     const { callId, tool, server, args, outcome, refusalReason, text } =
@@ -161,6 +192,8 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
       },
     ];
   });
+
+  return { calls, reports };
 }
 
 /** A past run with the task tree it is in, read by the run's own owner. */
@@ -181,18 +214,8 @@ export async function pastRunTree(
   return { conversation, row, task, tree };
 }
 
-/** A run and the runs under it, each with its name and its tool calls. */
-export async function runsOf(
-  deps: Pick<PastRunDeps, 'conversationRows' | 'history' | 'tasks'>,
-  runId: string,
-  rootId: string,
-  ownerId: string,
-) {
-  return runsIn(deps, await deps.tasks.listTree(rootId, ownerId), runId);
-}
-
-/** A run and the runs under it in a tree already read, each with its name and its tool calls. */
-async function runsIn(
+/** A run and the runs under it in their task tree, each with its name, its tool calls and its subagents' reports. */
+export async function runsIn(
   deps: Pick<PastRunDeps, 'conversationRows' | 'history'>,
   tree: readonly Task[],
   runId: string,
@@ -203,7 +226,7 @@ async function runsIn(
     runIds.map(async (id) => ({
       conversation: id,
       name: runRows.find((run) => run.id === id)?.name ?? null,
-      calls: await callsOf(deps.history, id),
+      ...(await workOf(deps.history, id)),
     })),
   );
 }
@@ -211,7 +234,7 @@ async function runsIn(
 /**
  * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it: the task, how it ended,
  * the short answer or the error, the tool calls of the run and
- * its subagents with their outcomes, the user's messages after its report and the documents of its notepad.
+ * its subagents with their outcomes, the subagents' reports, the user's messages after its report and the documents of its notepad.
  * The caller checked that the run is one it may read.
  */
 export async function readPastRun(deps: PastRunDeps, past: PastRunTree) {

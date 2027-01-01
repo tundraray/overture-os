@@ -7,48 +7,39 @@ import type { OutsideAgentTool, ToolCaller } from '../../../tools/tool';
 
 import { createTrainerTools } from './trainer-tools';
 
-const BASE_REPLAY = fixtureId(1);
-const ATTEMPT_REPLAY = fixtureId(2);
+const RUN = fixtureId(1);
+const EARLIER_RUN = fixtureId(2);
 const PAST_TASK = fixtureId(3);
-const FOREIGN_REPLAY = fixtureId(4);
+const FOREIGN_RUN = fixtureId(4);
 const FOREIGN_CHAT = fixtureId(5);
-const TEST_WITH_DOCUMENT = fixtureId(6);
-const TEST_WITHOUT_DOCUMENT = fixtureId(7);
 
 const DOCUMENT = 7;
 
-/** Two trainings of one agent, each with its own replays. */
-const TRAININGS = [
-  {
-    id: 'training',
-    baseReplays: [{ replayId: BASE_REPLAY }],
-    attempts: [{ pairs: [{ replayId: null }, { replayId: ATTEMPT_REPLAY }] }],
-  },
-  {
-    id: 'other-training',
-    baseReplays: [{ replayId: FOREIGN_REPLAY }],
-    attempts: [],
-  },
-].map((training) => ({
-  ...training,
-  agentId: 'agent',
-  baseVersionId: 'base',
-  description: null,
-  tests: [TEST_WITH_DOCUMENT, TEST_WITHOUT_DOCUMENT].map((runId) => ({
-    task: 'Count the errors',
-    expected: '42',
-    rounds: [{ runId, judgeRunId: null, verdict: 'passed', reason: 'Right' }],
-  })),
-}));
+/** The checks of each training; the third is another user's. */
+const CHECKS = new Map([
+  ['training', RUN],
+  ['earlier-training', EARLIER_RUN],
+  ['foreign-training', FOREIGN_RUN],
+]);
 
 const tools = createTrainerTools({
   trainingRows: {
-    find: async (id: string) => TRAININGS.find((row) => row.id === id),
+    find: async (id: string) => ({ id, agentId: 'agent' }),
+    ofAgent: async (_agentId: string, ownerId: string) =>
+      ownerId === 'owner'
+        ? [{ id: 'training' }, { id: 'earlier-training' }]
+        : [{ id: 'foreign-training' }],
+  },
+  checkRows: {
+    ofTrainings: async (ids: readonly string[]) =>
+      ids.map((id) => ({
+        check: { tasks: [{ answers: [{ runId: CHECKS.get(id) }] }] },
+      })),
   },
   agentRows: {
-    findVersion: async () => ({
-      kind: 'deep_agent',
-      number: 1,
+    findAny: async () => ({
+      version: 1,
+      deletedAt: null,
       content: {
         prompt: 'Investigate failures',
         servers: [],
@@ -78,23 +69,10 @@ const tools = createTrainerTools({
     findMany: async () => [],
   },
   history: { all: async () => [] },
-  tasks: {
-    listTree: async () => [],
-    get: async (taskId: string) => ({
-      taskId,
-      status: 'completed',
-      result: { report: 'There are 42 errors', document: null },
-      failure: null,
-    }),
-  },
   access: { tools: async () => ({ kind: 'allowed', allows: () => true }) },
   registry: { declaredMcpTools: async () => [] },
-  // Every run has the document, those of other trainings and users too: only the trainer's check keeps them closed.
+  // Every run has the document, those of other users too: only the trainer's check keeps them closed.
   documentRows: {
-    latestReport: async (runId: string) =>
-      runId === TEST_WITHOUT_DOCUMENT
-        ? undefined
-        : { id: DOCUMENT, title: 'Report' },
     findInNotepad: async ({ runId }: { runId: string }, id: number) =>
       id === DOCUMENT
         ? { id, title: 'Report', text: `of ${runId}` }
@@ -128,12 +106,12 @@ function callTool(toolName: string, args: Record<string, unknown>) {
 const readDocument = (conversation: string, document: number) =>
   callTool('read_past_document', { conversation, document });
 
-// Catches: a trainer that cannot open the documents of its own replays, one that reads a run of another training or
-// user, and a refusal that tells such a run exists.
-describe('read_past_document opens the documents of past tasks and of the replays of its own training', () => {
+// Catches: a trainer that cannot open the documents of the runs of its checks, one that reads a run of another user,
+// and a refusal that tells such a run exists.
+describe('read_past_document opens the documents of past tasks and of the runs of checks', () => {
   it.each([
-    ['a replay of the base', BASE_REPLAY],
-    ['a replay of an attempt', ATTEMPT_REPLAY],
+    ['a run of its check', RUN],
+    ["a run of the starter's earlier training", EARLIER_RUN],
     ['a past task', PAST_TASK],
   ])('reads a document of %s', async (_, conversation) => {
     expect(await readDocument(conversation, DOCUMENT)).toEqual({
@@ -144,26 +122,13 @@ describe('read_past_document opens the documents of past tasks and of the replay
   });
 
   it.each([
-    ['a replay of another training', FOREIGN_REPLAY, DOCUMENT],
+    ["a run of another user's training", FOREIGN_RUN, DOCUMENT],
     ['a conversation that is not a past task', FOREIGN_CHAT, DOCUMENT],
   ])('refuses %s with one text', async (_, conversation, document) => {
     expect(await readDocument(conversation, document)).toEqual({
       kind: 'refused',
       reason: 'invalid_arguments',
-      text: 'There is no such document of a past task or of a replay of this training.',
+      text: 'There is no such document of a past task or of a run of a check.',
     });
-  });
-});
-
-// Catches: a test whose run ended with its text and no report document reaching the trainer without its result.
-it('test_results gives the report document of a run, or else its last answer', async () => {
-  expect(await callTool('test_results', {})).toMatchObject({
-    kind: 'done',
-    stored: {
-      value: [
-        { report: `of ${TEST_WITH_DOCUMENT}` },
-        { report: 'There are 42 errors' },
-      ],
-    },
   });
 });

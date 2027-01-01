@@ -4,7 +4,6 @@
     "copy": "Не удалось скопировать: <server>{text}</server>",
     "delete": "Не удалось удалить: <server>{text}</server>",
     "train": "Не удалось начать обучение: <server>{text}</server>",
-    "activate": "Не удалось включить: <server>{text}</server>",
     "test_run": "Не удалось запустить: <server>{text}</server>",
     "send": "Не удалось отправить: <server>{text}</server>",
     "restore": "Не удалось вернуть: <server>{text}</server>",
@@ -16,7 +15,6 @@
     "copy": "Не удалось скопировать: нет связи с сервером",
     "delete": "Не удалось удалить: нет связи с сервером",
     "train": "Не удалось начать обучение: нет связи с сервером",
-    "activate": "Не удалось включить: нет связи с сервером",
     "test_run": "Не удалось запустить: нет связи с сервером",
     "send": "Не удалось отправить: нет связи с сервером",
     "restore": "Не удалось вернуть: нет связи с сервером",
@@ -24,8 +22,6 @@
     "add_models": "Не удалось добавить модели: нет связи с сервером"
   },
   "library": {
-    "activeVersionChanged": "Не удалось включить: активную версию агента сменили вне этой проверки или обучения",
-    "noPastTasks": "Для обучения нужны хотя бы три законченные задачи агента.",
     "notFound": "Такого агента или глубокого агента нет: его удалили, закрыли для вас или ссылка неверна.",
     "unavailable": "{kind, select, agent {Агент} skill {Скилл} other {Глубокий агент}} недоступен: его удалили или закрыли для вас",
     "skillGone": "Скилл «{name}» вам больше недоступен. Уберите его и отправьте снова.",
@@ -82,10 +78,6 @@
       "trainingRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: сейчас идёт обучение «{name}» — продолжить можно после него.",
       "testRunRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: уже идёт проверка «<link>{title}</link>» — дождитесь итога или остановите её.",
       "agentDeleted": "Не удалось отправить: агент удалён."
-    },
-    "skillUnavailable": {
-      "unavailable": "Не удалось включить: скилл «{name}» недоступен для этого агента",
-      "name_taken": "Не удалось включить: имя скилла «{name}» уже занято"
     }
   },
   "materialClosed": "Не отправлено: документ или файл из сообщения вам больше недоступен. Уберите его и отправьте ещё раз.",
@@ -305,11 +297,6 @@
       "memoryIndexTokens": "Нужно целое число от {memoryIndexMin} до {memoryIndexMax}",
       "runningAgentsPerUser": "Введите целое число: 0 или больше",
       "maxFileMb": "Нужно целое число от 1 до {maxFileMbMax}",
-      "trainingCapUsd": "Нужна сумма от 0,1 до 100 $",
-      "trainingAttempts": "Нужно целое число от {attemptsMin} до {attemptsMax}",
-      "trainingPastTasks": "Нужно целое число от {pastTasksMin} до {pastTasksMax}",
-      "trainingPastTasksTooFew": "Не меньше {pastTasksMin}: на меньшем числе задач оценке нельзя верить",
-      "qualityScore": "Нужно число от {qualityMin} до {qualityMax}",
       "toolResultStoreFromChars": "Нужно целое число от {storeFromMin} до {storeFromMax}",
       "toolResultPreviewChars": "Нужно целое число от {previewMin} до {previewMax}",
       "toolResultReadMaxTokens": "Нужно целое число от {readMaxMin} до {readMaxMax}",

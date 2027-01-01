@@ -120,6 +120,20 @@
       "when": 1798729403935,
       "tag": "0016_drop_unread_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798779089791,
+      "tag": "0017_training_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798779126742,
+      "tag": "0018_trainer_criteria_prompts",
+      "breakpoints": true
     }
   ]
 }

@@ -5,24 +5,18 @@ import { agentStatus, type AgentStatusInput } from './agent-view';
 const PLAIN = {
   pendingInterrupt: false,
   sessionInterrupted: false,
-  openQuestion: false,
 };
 
 describe('agent status is derived from the task status and the session mark', () => {
   it.each<[string, AgentStatusInput, AgentStatus]>([
     [
-      'waiting for children with an open question awaits confirmation',
-      {
-        ...PLAIN,
-        taskStatus: 'waiting',
-        waitReason: 'children',
-        openQuestion: true,
-      },
+      'held by its question awaits confirmation',
+      { ...PLAIN, taskStatus: 'waiting', waitReason: 'children' },
       'awaiting_confirmation',
     ],
     [
-      'waiting for children without an open question is working',
-      { ...PLAIN, taskStatus: 'waiting', waitReason: 'children' },
+      'waiting for messages is working',
+      { ...PLAIN, taskStatus: 'waiting', waitReason: 'messages' },
       'working',
     ],
     [

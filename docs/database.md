@@ -399,6 +399,7 @@ erDiagram
     agents ||--o{ agent_versions : "agent_id"
     identity_users |o--o{ agent_versions : "author_id"
     trainings |o--o{ agent_versions : "training_id"
+    agent_versions |o--o{ agent_versions : "base_version_id"
     agents |o--o{ agent_shares : "agent_id"
     documents |o--o{ agent_shares : "document_id"
     files |o--o{ agent_shares : "file_id"
@@ -462,8 +463,9 @@ Check:
 | `number` | `integer` |  | Next after the greatest number of the agent's versions. |
 | `content` | `jsonb` |  |  |
 | `author_id` | `uuid null` | `identity_users.id`, set null | The user who saved it; null — not a person (the built-in rows migration). |
-| `training_id` | `uuid null` | `trainings.id`, set null | The training or test run that proposed it; a test run proposes one version per fix round. |
-| `hypothesis` | `jsonb null` |  | Why its training or test run proposed it; null for other versions. |
+| `training_id` | `uuid null` | `trainings.id`, set null | The training that proposed it. |
+| `base_version_id` | `uuid null` | `agent_versions.id`, set null | The version a training built it on; null for other versions. |
+| `hypothesis` | `jsonb null` |  | Why its training proposed it; null for other versions. |
 | `created_at` | `timestamp with time zone = now()` |  |  |
 
 Unique:
@@ -563,7 +565,7 @@ erDiagram
 | `updated_at` | `timestamp with time zone = now()` |  |  |
 | `finished_at` | `timestamp with time zone null` |  |  |
 | `deleted_at` | `timestamp with time zone null` |  | Set on every task of a deleted tree, which answers as a missing one; null otherwise. |
-| `awaited_step` | `integer null` |  | The parent's `step_no` after the commit that created this child, set once when the parent waits for it; null for a background child. |
+| `awaited_step` | `integer null` |  | The parent's `step_no` after the commit that created this child, set once: the children of one commit are a group, whose completed ends wake the parent together; null for a background child. |
 | `exclusive_key` | `text null` |  | An opaque string of the creator: one unfinished task of a type holds it at a time; null — none. |
 
 Unique:
@@ -1055,9 +1057,9 @@ erDiagram
     memory_versions ||--o{ memory_vectors : "memory_id, version"
     conversations ||--o| trainings : "id"
     agents |o--o{ trainings : "agent_id"
-    agent_versions |o--o{ trainings : "base_version_id"
-    identity_users |o--o{ trainings : "activated_by"
-    agents |o--o{ trainings : "taken_agent_id"
+    conversations ||--o| training_checks : "id"
+    trainings ||--o{ training_checks : "training_id"
+    agent_versions |o--o{ training_checks : "compared_version_id"
 ```
 
 <!-- /diagram -->
@@ -1127,33 +1129,35 @@ Check:
 
 ### `trainings`
 
-Одна строка — одно обучение агента или пробный запуск из чата: бюджет, раунды, попытки и тесты. Её id — это id беседы тренера. Код строку не удаляет, она уходит только каскадом вместе с беседой, агентом или базовой версией.
+Одна строка — одно обучение агента или создание нового агента из чата: цель, подтверждённый план с тестами и включённые версии. Её id — это id беседы тренера. Код строку не удаляет, она уходит только каскадом вместе с беседой или агентом.
 
 <!-- table: trainings -->
 
 | Column | Type | Reference, on delete | Note |
 |---|---|---|---|
 | `id` PK | `uuid` | `conversations.id`, cascade |  |
-| `agent_id` | `uuid null` | `agents.id`, cascade | Empty only in a test run before its agent is created. |
-| `base_version_id` | `uuid null` | `agent_versions.id`, cascade |  |
-| `cap_usd` | `numeric(18, 9)` |  |  |
-| `capped_at` | `timestamp with time zone null` |  | When the budget stopped the training at its cap; null — it did not. |
-| `round` | `integer = 1` |  | The number of a training's latest round, from 1; `retrain` adds one, a test run never changes it. |
-| `round_started_at` | `timestamp with time zone = now()` |  | The start of the latest round: the row's insert, then the commit of each `retrain`. |
-| `goal` | `text null` |  | The user's goal of the latest round; null — none was given. |
-| `base_replays` | `jsonb = '[]'::jsonb` |  | The tasks of the latest round in order with the base's replays; each round writes it anew. |
-| `attempts` | `jsonb = '[]'::jsonb` |  | The attempts of every round in order; only the trainer's steps and the proposal write them. |
-| `round_ends` | `jsonb = '[]'::jsonb` |  | How each round ended, round k at position k − 1; null while the round has no end. |
-| `activated_at` | `timestamp with time zone null` |  | The latest activation of a test run's version; a training writes it into the attempt instead. |
-| `activated_by` | `uuid null` | `identity_users.id`, set null |  |
-| `description` | `text null` |  | What the chat asked the trainer for; set — the row is a test run. |
-| `tests` | `jsonb = '[]'::jsonb` |  | A test run's tests, up to 5 in order; a training's list is empty. |
-| `plan` | `jsonb null` |  | The plan of a test run the user confirmed; null before it. |
-| `taken_agent_id` | `uuid null` | `agents.id`, set null | The existing agent the user took instead of a new one; set — the test run is over. |
+| `agent_id` | `uuid null` | `agents.id`, cascade | Empty only before the trainer creates its new agent. |
+| `goal` | `text null` |  | The user's goal; null — none was given. |
+| `description` | `text null` |  | What the chat asked the trainer to create; set — the row is a test run. |
+| `plan` | `jsonb null` |  | The plan of a test run the user confirmed, with its tests; null before it. |
+| `activations` | `jsonb = '[]'::jsonb` |  | The versions the training switched on, oldest first. |
 
-Check:
+<!-- /table -->
 
-- `(agent_id is null) = (base_version_id is null)`
+### `training_checks`
+
+Одна строка — одна проверка версий в обучении: какие версии и с какой сравниваются, задачи с критериями, а по каждой версии — id запуска, его цифры и оценка судьи. Её id — это id беседы проверки, фонового сабагента тренера. Идёт ли проверка, говорит статус её задачи. Строка уходит только каскадом вместе с беседой, обучением или версией для сравнения.
+
+<!-- table: training_checks -->
+
+| Column | Type | Reference, on delete | Note |
+|---|---|---|---|
+| `id` PK | `uuid` | `conversations.id`, cascade |  |
+| `training_id` | `uuid` | `trainings.id`, cascade |  |
+| `versions` | `jsonb` |  | The ids of the checked versions in order. |
+| `compared_version_id` | `uuid null` | `agent_versions.id`, cascade | The version they are compared with; null — none. |
+| `tasks` | `jsonb` |  | The tasks with their criteria, runs, numbers and assessments; only the steps of the check write them. |
+| `created_at` | `timestamp with time zone = now()` |  |  |
 
 <!-- /table -->
 

@@ -31,8 +31,6 @@ export async function askTellingParent(
     recipientId: parentId,
     kind: AgentMessageKindSchema.enum.child_waiting,
     payload,
-    // A parent waiting for its children wakes to tell the user, unless it waits for him itself.
-    wakesAwaiting: true,
   });
 
   ctx.logger.info('parent told the subagent waits for the user', {

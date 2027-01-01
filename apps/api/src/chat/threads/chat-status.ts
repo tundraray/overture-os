@@ -15,8 +15,6 @@ export interface ChatStatusInput {
     readonly status: TaskStatus;
     readonly waitReason: WaitReason | null;
   };
-  /** The conversation is a training: its trainer waits on messages while replays run. */
-  readonly training: boolean;
 }
 
 export interface ChatState {
@@ -30,11 +28,7 @@ export interface ChatState {
  * except that the view shows both waiting for messages and working as `working`, which the composer
  * tells apart by the root's task. A root stopped other than by delete is `idle`: a message revives it.
  */
-export function chatStatus({
-  root,
-  task,
-  training,
-}: ChatStatusInput): ChatState {
+export function chatStatus({ root, task }: ChatStatusInput): ChatState {
   switch (root.status) {
     case 'interrupted':
     case 'awaiting_confirmation':
@@ -47,9 +41,7 @@ export function chatStatus({
     case 'working':
       return {
         status:
-          !training &&
-          task.status === 'waiting' &&
-          task.waitReason === 'messages'
+          task.status === 'waiting' && task.waitReason === 'messages'
             ? 'idle'
             : 'working',
         failureReason: null,
@@ -117,21 +109,18 @@ export function conversationStateAt(
 /**
  * Whether the «Compact context» command is offered: nothing in the conversation works ({@link isWorking}), its
  * root is not `failed`, it is not a training, and the
- * root has a model answer after its last compaction, or any answer without one (`answered`), and no sent `task` call
- * of the root is still open (`delegating`).
+ * root has a model answer after its last compaction, or any answer without one (`answered`).
  */
 export function isCompactable(input: {
   readonly working: boolean;
   readonly rootStatus: TaskStatus;
   readonly training: boolean;
   readonly answered: boolean;
-  readonly delegating: boolean;
 }): boolean {
   return (
     !input.working &&
     input.rootStatus !== 'failed' &&
     !input.training &&
-    input.answered &&
-    !input.delegating
+    input.answered
   );
 }

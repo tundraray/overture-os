@@ -249,15 +249,12 @@
   "taskStatus": {
     "pending": "Pending",
     "in_progress": "In progress",
-    "completed": "Completed",
-    "unfinished": "Not finished",
-    "skipped": "Not needed"
+    "completed": "Completed"
   },
   "trainingStatus": {
     "running": "Running",
-    "done": "Done",
+    "completed": "Done",
     "stopped": "Stopped manually",
-    "capped": "Stopped at the cap",
     "failed": "Failed: {reason}",
     "failedNoReason": "Failed"
   },

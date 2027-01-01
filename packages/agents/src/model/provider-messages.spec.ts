@@ -1,3 +1,5 @@
+import fc from 'fast-check';
+
 import type { ReasoningLevel } from '@overture-os/contracts';
 
 import type {
@@ -30,7 +32,7 @@ const PLATFORM_MESSAGE_HEADING =
 
 const LATE_RESULT_HEADING =
   'From the platform, not from the user: your earlier tool call named below is over. ' +
-  'Nothing waits for the user on it any more, whatever you read about it before.';
+  'Nothing waits for it any more, whatever you read about it before.';
 
 const PARKED_CALL_TEXT =
   '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
@@ -245,6 +247,7 @@ describe("history becomes provider messages with every message after its answer'
             createdAt: AT,
             content: {
               agentId: 'child-2',
+              callId: 'start-2',
               description: 'supplier B',
               status: 'completed',
               reason: null,
@@ -644,6 +647,96 @@ describe('a call sends back the reasoning parts that are valid for its provider'
         { kind: 'tool_call' },
       ],
     });
+  });
+});
+
+/** The report of `agentId`, a subagent the call `callId` started; its text names the agent. */
+const report = (
+  seq: number,
+  callId: string,
+  agentId: string,
+): HistoryEntry => ({
+  seq,
+  kind: 'child_report',
+  createdAt: AT,
+  content: {
+    agentId,
+    callId,
+    description: 'Item',
+    status: 'completed',
+    reason: null,
+    message: null,
+    text: `<${agentId}>`,
+    document: null,
+    toolCalls: 0,
+    durationMs: 1,
+  },
+});
+
+/** What the model reads after the entries, without its own answers: the agents each message reports of. */
+const reportedIn = (entries: readonly HistoryEntry[]): string[][] =>
+  buildProviderMessages({
+    entries,
+    startSeq: 0,
+    startTools: [],
+    reportPathOf: () => null,
+  }).flatMap((message) =>
+    message.role === 'user' && typeof message.content === 'string'
+      ? [
+          [...message.content.matchAll(/&lt;(.+?)&gt;/g)].map(
+            ([, agentId = '']) => agentId,
+          ),
+        ]
+      : [],
+  );
+
+// Catches: reports of one list call told one by one, or a row told again or lost when the rest of the list comes later.
+describe('the reports of a list call', () => {
+  it.each<[string, HistoryEntry[], string[][]]>([
+    [
+      'delivered together are one table, apart from the report of another call',
+      [report(1, 'list', 'a'), report(2, 'one', 'x'), report(3, 'list', 'b')],
+      [['a', 'b'], ['x']],
+    ],
+    [
+      'delivered twice are two tables',
+      [
+        report(1, 'list', 'a'),
+        report(2, 'list', 'b'),
+        answer(3, 'two of four'),
+        report(4, 'list', 'c'),
+        report(5, 'list', 'd'),
+      ],
+      [
+        ['a', 'b'],
+        ['c', 'd'],
+      ],
+    ],
+  ])('%s', (_, entries, expected) => {
+    expect(reportedIn(entries)).toEqual(expected);
+  });
+
+  it('each report is read once, however the deliveries fall', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('list-1', 'list-2', 'answer', 'message')),
+        (kinds) => {
+          const entries = kinds.map((kind, index) => {
+            const seq = index + 1;
+            if (kind === 'answer') return answer(seq, 'noted');
+            if (kind === 'message') return userMessageEntry(seq, 'go on', AT);
+
+            return report(seq, kind, `agent-${seq}`);
+          });
+
+          const reported = entries.flatMap((entry) =>
+            entry.kind === 'child_report' ? [entry.content.agentId] : [],
+          );
+
+          expect(reportedIn(entries).flat().sort()).toEqual(reported.sort());
+        },
+      ),
+    );
   });
 });
 

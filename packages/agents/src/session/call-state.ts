@@ -31,9 +31,8 @@ export interface CallState {
   /** When the call went out (`tool_sent`); `null` for a call without the intent. */
   readonly sentAt: string | null;
   /**
-   * The subagent tasks a sent `task` call waits for and the task of the list it names; `null` for every other call.
-   * The next step of the agent closes such a call from the `child_finished`
-   * of its subagents.
+   * The subagents a sent `task` call started; `null` for every other call. The model's call is closed in the commit
+   * that starts them, an operation's of a procedure by the `child_finished` of its subagent.
    */
   readonly delegation: CallDelegation | null;
   /** The closing record; `null` while the call is open. */
@@ -65,11 +64,6 @@ export function launchedAgentIds(
 
   const taskIds = call.delegation?.taskIds ?? [];
   return taskIds.length === 0 ? undefined : [...taskIds];
-}
-
-/** A sent `task` call: never closed as unknown or interrupted, only with how its subagents stand. */
-export function isDelegated(call: Pick<CallState, 'delegation'>): boolean {
-  return call.delegation !== null;
 }
 
 /** The name the model called: the history keeps an MCP tool as its server and raw name. */
@@ -201,9 +195,4 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
 /** The calls that have no result yet, by answer and position. */
 export function openCalls(entries: readonly HistoryEntry[]): CallState[] {
   return foldCalls(entries).filter((call) => call.state !== done);
-}
-
-/** Whether a sent `task` call is still open: the agent waits for its subagents and its next step closes the call. */
-export function hasOpenDelegation(entries: readonly HistoryEntry[]): boolean {
-  return openCalls(entries).some(isDelegated);
 }

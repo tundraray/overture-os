@@ -69,7 +69,7 @@ const UNASKED_IN_TASK_RUN: readonly string[] = [
 
 /**
  * Cards only the user himself answers: an agent nobody attends never has their tools (`candidateTools`), and they are the
- * only ones a training shows, by the trainer of a test run.
+ * only ones a training shows, by the trainer itself.
  */
 const ANSWERED_BY_THE_USER: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,

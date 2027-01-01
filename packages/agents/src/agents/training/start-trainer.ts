@@ -6,14 +6,10 @@ import {
   START_TRAINER_TOOL,
   TEST_RUN_DESCRIPTION_MAX,
   TRAINER_BUILTIN_KEY,
+  TRAINER_TASK_TYPE,
   type FileSummary,
 } from '@overture-os/contracts';
-import {
-  ConversationTasksRepository,
-  MessagesRepository,
-  SettingsRepository,
-  TrainingsRepository,
-} from '@overture-os/db';
+import { MessagesRepository, TrainingsRepository } from '@overture-os/db';
 
 import { ConversationFiles } from '../../files';
 import { AgentsProviders } from '../../model';
@@ -45,12 +41,7 @@ import {
   type InCommitAgentTool,
 } from '../../tools';
 
-import {
-  awaitsTrainer,
-  selfLearningSettings,
-  testRunRunningText,
-} from './mark';
-import { TEST_RUN_POOL_TASKS } from './pool';
+import { awaitsTrainer, testRunRunningText } from './mark';
 
 const StartTrainerArgsSchema = z.object({
   description: z
@@ -69,7 +60,7 @@ type StartTrainerArgs = z.infer<typeof StartTrainerArgsSchema>;
 const DESCRIPTION = [
   'Start the trainer: it creates a new agent with the user, tests it and fixes it. Only when the platform tells you the user chose it for their message; any other call is refused.',
   'The trainer asks the user its questions itself, on cards in this conversation; its report arrives as a message when it finishes.',
-  'If the report says the user took an existing agent, start that agent at once, by the name and with the tool the report gives, on the original request of the user in this conversation.',
+  'If the report says the user took an existing agent, start that agent at once on the original request of the user in this conversation.',
 ].join('\n');
 
 /** What `prepare` hands `execute`. */
@@ -77,13 +68,12 @@ interface PreparedTrainerStart {
   readonly resolution: StartResolution;
   /** The summaries of the call's `files`; `undefined` when the caller does not see one of them. */
   readonly files: FileSummary[] | undefined;
-  readonly capUsd: number;
   readonly startedAt: number;
 }
 
 /**
  * `start_trainer`, the chat's own tool (`ChatAgent.kindOwnTools`): starts the trainer of a test run as a sub-agent of
- * the chat, with its pool and its `trainings` row in the same commit. It runs only for a message that asks for the
+ * the chat, with its `trainings` row in the same commit. It runs only for a message that asks for the
  * trainer, once, and only while the user has no unfinished test run.
  */
 @Injectable()
@@ -95,11 +85,8 @@ export class StartTrainer {
     @Inject(MessagesRepository)
     messageRows: Pick<MessagesRepository, 'succeededSinceLastMessage'>,
     @Inject(Sessions) sessions: Sessions,
-    @Inject(ConversationTasksRepository)
-    sessionTaskRows: Pick<ConversationTasksRepository, 'write'>,
     @Inject(TrainingsRepository)
     trainingRows: Pick<TrainingsRepository, 'insert' | 'runningTestRun'>,
-    @Inject(SettingsRepository) settingsRows: Pick<SettingsRepository, 'read'>,
     @Inject(ConversationFiles) files: Pick<ConversationFiles, 'givenBy'>,
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
@@ -131,16 +118,14 @@ export class StartTrainer {
           { library, access, providers },
         );
 
-        const { trainingCapUsd } = await selfLearningSettings(settingsRows);
         return {
           resolution,
           files: await files.givenBy(caller.agentId, args.files ?? []),
-          capUsd: trainingCapUsd,
           startedAt,
         };
       },
       async execute({ callId, args, caller, effects, prepared }) {
-        const { resolution, capUsd } = prepared;
+        const { resolution } = prepared;
 
         const entry = {
           ownerId: caller.ownerId,
@@ -186,20 +171,13 @@ export class StartTrainer {
             // The built-in agent's own name, which the web shows in the user's language.
             description: resolution.run.name,
             files: prepared.files,
-            testRun: true,
+            type: TRAINER_TASK_TYPE,
           },
         );
-
-        await sessionTaskRows.write(testRunId, {
-          written: TEST_RUN_POOL_TASKS,
-          deleted: [],
-          lastNumber: TEST_RUN_POOL_TASKS.length,
-        });
 
         await trainingRows.insert({
           id: testRunId,
           description: args.description,
-          capUsd,
         });
 
         await audit({
@@ -211,15 +189,15 @@ export class StartTrainer {
           outcome: 'ok',
         });
 
-        logger.info('agents start done', {
-          ...startLogFields({ ...entry, agentId: testRunId, refusal: null }),
-          capUsd,
-        });
+        logger.info(
+          'agents start done',
+          startLogFields({ ...entry, agentId: testRunId, refusal: null }),
+        );
 
         return {
           kind: 'done',
           outcome: 'success',
-          text: `The trainer started in the background, run id ${testRunId}. It talks with the user on its own cards. ${WAITING_RULE}`,
+          text: `The trainer started in the background, run id ${testRunId}. It talks with the user on its own cards. While it works and after its report, pass every request of the user about the new agent to it word for word with message_agent and do not do that work yourself: its answer arrives as a new report. ${WAITING_RULE}`,
           childAgentId: testRunId,
         };
       },

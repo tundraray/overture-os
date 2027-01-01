@@ -29,11 +29,11 @@ import {
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
 import {
-  TestRunSummarySchema,
+  CheckSummarySchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TrainerClosedReasonSchema,
-  TrainingRoundSchema,
+  TrainingStatusSchema,
 } from '../agents/training';
 
 import { AppRefSchema } from './apps';
@@ -888,11 +888,6 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       /** The final subagent whose completed report a deep agent's refused answer lacked; absent for other notices. */
       missingReport: z.string().min(1).optional(),
-      /**
-       * The outcome of a training round: its version's counts, or `null` when the trainer found nothing to improve;
-       * absent for other notices.
-       */
-      trainingRound: TrainingRoundSchema.nullable().optional(),
       /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
       goesOn: z.literal(true).optional(),
       /** What a conversation the assistant follows told it; absent for other notices. */
@@ -1214,8 +1209,8 @@ export type RecordFocus = z.infer<typeof RecordFocusSchema>;
 
 /**
  * The training an agent belongs to: the trained agent, the training — its trainer's id — and whether this is the
- * trainer itself rather than a replay below it. `null` outside a training, the chat that started a test run included.
- * In a test run (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
+ * trainer itself rather than an agent below it. `null` outside a training; the chat that started a test run carries
+ * its trainer's. In a test run (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
  */
 export const ConversationTrainingSchema = z
   .object({
@@ -1223,8 +1218,9 @@ export const ConversationTrainingSchema = z
     trainingId: IdSchema,
     isRoot: z.boolean(),
     testRun: z.boolean(),
-    /** The test run's summary in its trainer's history view; otherwise `null`. */
-    run: TestRunSummarySchema.nullable(),
+    status: TrainingStatusSchema,
+    /** The checks of the training, oldest first. */
+    checks: z.array(CheckSummarySchema),
     /** Why the tree's trainer takes no message now; `null` — it takes one. */
     closedReason: TrainerClosedReasonSchema.nullable(),
     /**
@@ -1232,8 +1228,6 @@ export const ConversationTrainingSchema = z
      * run before its agent exists.
      */
     agentName: z.string().nullable(),
-    /** The number of the training's latest round, from 1; `null` in a test run, whose rounds are `run.rounds`. */
-    round: z.number().int().positive().nullable(),
   })
   .nullable();
 export type ConversationTraining = z.infer<typeof ConversationTrainingSchema>;

@@ -43,7 +43,7 @@ describe('chat status', () => {
   ])(
     "chat status follows the root's task and view: $name",
     ({ root, task, expected }) => {
-      expect(chatStatus({ root, task, training: false })).toEqual(expected);
+      expect(chatStatus({ root, task })).toEqual(expected);
     },
   );
 });
@@ -111,14 +111,13 @@ describe('conversation state and its time', () => {
 });
 
 // The command shows only in a conversation where nothing works and whose root did not fail,
-// outside a training, with a model answer after the last compaction (or any answer without one) and no open `task` call.
+// outside a training, with a model answer after the last compaction (or any answer without one).
 describe('the compact command is offered', () => {
   const idle = {
     working: false,
     rootStatus: 'waiting',
     training: false,
     answered: true,
-    delegating: false,
   } as const;
 
   it.each<[string, Partial<Parameters<typeof isCompactable>[0]>, boolean]>([

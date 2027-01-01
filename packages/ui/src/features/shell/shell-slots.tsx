@@ -72,13 +72,12 @@ import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
 import { TaskCard } from '../tracker/task-card';
+import { CheckCompact, TestRunCompact } from '../training/check-cards';
 import { OfferCard } from '../training/offer-card';
 import { TrainerPlanCard } from '../training/plan-card';
 import { SelfLearningField } from '../training/self-learning-field';
-import { TestRunCompact } from '../training/test-run-card';
 import { TrainerFooter } from '../training/trainer-footer';
 import { TrainingBlock } from '../training/training-block';
-import { TrainingCompact, TrainingRoundLine } from '../training/training-card';
 import { TrainingLine } from '../training/training-line';
 
 import { DOCUMENT_PARTS } from './shell-document';
@@ -147,17 +146,15 @@ const FEED_WIDGETS = {
     Compact: DocumentCompact,
     tab: documentTab,
   },
-  [FEED_PART.trainingRound]: { class: 'row', Row: TrainingRoundLine },
-  // The conversation's one tab «Test»: every test run card selects it.
+  // The conversation has one tab of its training: every card selects it.
   [FEED_PART.testRunCard]: {
     class: 'card',
     Compact: TestRunCompact,
     tab: () => ({ kind: 'run' }),
   },
-  // The conversation's one tab «Training»: every training card selects it, and it shows the latest training.
-  [FEED_PART.trainingCard]: {
+  [FEED_PART.checkCard]: {
     class: 'card',
-    Compact: TrainingCompact,
+    Compact: CheckCompact,
     tab: () => ({ kind: 'run' }),
   },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: ActionCard },

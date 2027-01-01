@@ -1,11 +1,8 @@
 import {
   decideDelegations,
-  resultTable,
-  subagentEnd,
   type DelegationCall,
   type DelegationDecision,
   type DelegationInput,
-  type SubagentEnd,
 } from './delegation-rules';
 
 const TEAM = [
@@ -198,134 +195,5 @@ describe('the task calls of one answer are refused with field and rule, or accep
     expect(lines(decideDelegations({ ...INPUT, ...overrides }))).toEqual(
       expected,
     );
-  });
-});
-
-describe('a subagent of a closing task call', () => {
-  const CHILD = '00000000-0000-4000-8000-000000000001';
-
-  it.each<[string, Parameters<typeof subagentEnd>[0], SubagentEnd]>([
-    [
-      'completed gives its report',
-      {
-        taskId: CHILD,
-        status: 'completed',
-        result: { report: 'summary', document: null },
-        durationMs: 5,
-      },
-      { status: 'completed', answer: 'summary', line: null },
-    ],
-    [
-      'failed gives its reason and its failure text',
-      {
-        taskId: CHILD,
-        status: 'failed',
-        failure: { reason: 'model_error', message: 'provider answered 529' },
-        durationMs: 5,
-      },
-      {
-        status: 'failed',
-        answer: null,
-        line: 'The subagent failed: model_error: provider answered 529.',
-      },
-    ],
-    [
-      'stopped says so',
-      { taskId: CHILD, status: 'stopped', durationMs: 5 },
-      { status: 'stopped', answer: null, line: 'The subagent was stopped.' },
-    ],
-    [
-      'without a child_finished in the step is still running',
-      undefined,
-      {
-        status: 'running',
-        answer: null,
-        line: 'The subagent is still running; its report will arrive as a message.',
-      },
-    ],
-  ])('%s', (_name, finished, expected) => {
-    expect(subagentEnd(finished)).toEqual(expected);
-  });
-});
-
-// a long table keeps every row and cuts the answers to an equal
-// share within the limit, and its last line names the call whose full table read_tool_result reads.
-describe('the table of a list delegation', () => {
-  const rows = [
-    {
-      item: 'Moscow',
-      status: 'completed' as const,
-      answer: 'a'.repeat(300),
-      line: null,
-    },
-    {
-      item: 'Kazan',
-      status: 'failed' as const,
-      answer: null,
-      line: 'turn_limit',
-    },
-    {
-      item: 'Tver',
-      status: 'running' as const,
-      answer: null,
-      line: 'still running',
-    },
-  ];
-
-  it('is cut within the limit, every row kept, the full one named by the call', () => {
-    const table = resultTable({
-      rows,
-      answerFields: [],
-      callId: 'call-1',
-      maxChars: 300,
-    });
-
-    const text = table.text.split('\n');
-
-    expect(table.cut).toBe(true);
-    expect(table.text.length).toBeLessThanOrEqual(300);
-
-    expect(
-      text.slice(2, 5).map((row) => row.split(' | ').slice(0, 3).join(' | ')),
-    ).toEqual([
-      '| 1 | Moscow | completed',
-      '| 2 | Kazan | failed',
-      '| 3 | Tver | running',
-    ]);
-
-    expect(text.at(-1)).toBe(
-      'The table is cut to 300 characters: each answer is shortened. Read the full table with read_tool_result (callId "call-1").',
-    );
-
-    expect(table.full).toContain('a'.repeat(300));
-  });
-
-  it('puts each answer field in its column and the reason of a failed row in its own', () => {
-    const table = resultTable({
-      rows: [
-        {
-          item: 'Moscow',
-          status: 'completed',
-          answer: '{"finding":"growth","sources":"logs"}',
-          line: null,
-        },
-        {
-          item: 'Kazan',
-          status: 'failed',
-          answer: null,
-          line: 'turn_limit',
-        },
-      ],
-      answerFields: ['finding', 'sources'],
-      callId: 'call-1',
-      maxChars: 20_000,
-    });
-
-    expect(table.text.split('\n')).toEqual([
-      '| # | Item | Status | finding | sources | Reason |',
-      '| --- | --- | --- | --- | --- | --- |',
-      '| 1 | Moscow | completed | growth | logs |  |',
-      '| 2 | Kazan | failed |  |  | turn_limit |',
-    ]);
   });
 });

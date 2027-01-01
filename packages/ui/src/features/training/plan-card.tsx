@@ -1,11 +1,10 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
+import { useTranslations } from 'use-intl';
 
 import {
-  TrainerPlanCardSchema,
+  TestRunPlanSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
 
@@ -19,7 +18,6 @@ import {
   type WaitingCardProps,
 } from '../../elements';
 import { useLogger } from '../../lib';
-import { useShellServices } from '../../lib/shell';
 
 type Pressed = 'confirm' | 'change';
 
@@ -31,18 +29,10 @@ const HINT_CLASS = 'text-muted-foreground text-caption font-medium';
  */
 export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   const logger = useLogger();
-  const { currentUser } = useShellServices();
-
-  const capUsd = useStore(
-    currentUser,
-    (state) => state.user?.trainingCapUsd ?? null,
-  );
-
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');
-  const format = useFormatter();
   const commentId = useId();
-  const content = TrainerPlanCardSchema.safeParse(confirmation.content);
+  const content = TestRunPlanSchema.safeParse(confirmation.content);
 
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
     Pressed,
@@ -103,9 +93,14 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
         {plan.tests.map((test, index) => (
           <li key={index}>
             <p className="whitespace-pre-wrap">{test.task}</p>
-            <p className="text-muted-foreground whitespace-pre-wrap">
-              {t('expected', { result: test.expected })}
-            </p>
+            <p className="text-muted-foreground">{t('criteria')}</p>
+            <ul className="text-muted-foreground flex list-disc flex-col ps-5">
+              {test.criteria.map((criterion, criterionIndex) => (
+                <li key={criterionIndex} className="whitespace-pre-wrap">
+                  {criterion}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ol>,
@@ -133,11 +128,7 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
               </div>
             ))}
           </dl>
-          {capUsd !== null && (
-            <p className={HINT_CLASS}>
-              {t('note', { cap: format.number(capUsd, 'usd') })}
-            </p>
-          )}
+          <p className={HINT_CLASS}>{t('note')}</p>
           {editing && (
             <div className="flex flex-col gap-1">
               <label htmlFor={commentId} className={HINT_CLASS}>

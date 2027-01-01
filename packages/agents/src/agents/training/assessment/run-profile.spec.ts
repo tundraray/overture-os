@@ -63,6 +63,7 @@ const result = (
   refusalReason,
   mcp,
   count: 1,
+  chars: 0,
 });
 
 /** The run's profile over stub reads that return a row once per id asked, so an id asked twice counts twice. */

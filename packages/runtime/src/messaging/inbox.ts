@@ -4,9 +4,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Logger } from '@overture-os/common';
 import {
   CHILD_FINISHED_KIND,
+  ChildFinishedPayloadSchema,
   TaskStatusSchema,
   WaitReasonSchema,
-  type ChildFinishedPayload,
 } from '@overture-os/contracts';
 import {
   Db,
@@ -75,7 +75,7 @@ export const toStepMessage = (row: RuntimeInboxRow): StepMessage => ({
 });
 
 const { queued, waiting, completed } = TaskStatusSchema.enum;
-const { messages, children } = WaitReasonSchema.enum;
+const { messages } = WaitReasonSchema.enum;
 
 /** A message to write; the caller has checked its kind and payload size. */
 export interface NewMessage {
@@ -88,17 +88,8 @@ export interface NewMessage {
   revive?: boolean;
   /** The new input of a finished recipient queued again ({@link EnqueueMessage}). */
   revivedInput?: unknown;
-  /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
-  wakesAwaiting?: boolean;
-  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads. */
-  finishedChild?: FinishedChild;
-}
-
-/** The ended child of a `child_finished`. */
-export interface FinishedChild {
-  /** The parent's `step_no` that awaits the child; null for a background child. */
-  awaitedStep: number | null;
-  status: ChildFinishedPayload['status'];
+  /** The ended child, set by its end on its `child_finished` only: what the wake-up of a held asker reads. */
+  finishedChild?: Pick<RuntimeTaskRow, 'type' | 'awaitedStep'>;
 }
 
 export interface InsertedMessage {
@@ -110,68 +101,6 @@ export interface InsertedMessage {
   recipient: RuntimeTaskRow;
   /** The message moved the recipient to `queued`. */
   woken: boolean;
-}
-
-/**
- * The wake-up a message brings to its recipient: waiting for messages → `queued`; waiting for its children →
- * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
- * that did not complete, or that completed while no awaited child is unfinished any more — counted
- * after the recipient's row was written, so two children that end at once count one after the
- * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
- * a question (the recipient waits for a human); finished with `revive` → `queued` with its
- * outcome cleared and `revivedInput`, if any, as its input; otherwise (queued, running, finished without `revive`, any other message to a task waiting
- * for its children) nothing changes and the message waits. A question task gets no message at all ({@link
- * Inbox.insertMessage}).
- */
-async function wakeChange(
-  taskRows: RuntimeTasksRepository,
-  recipient: RuntimeTaskRow,
-  message: {
-    revive: boolean;
-    revivedInput?: unknown;
-    wakesAwaiting: boolean;
-    finishedChild?: FinishedChild;
-  },
-): Promise<TaskChange | undefined> {
-  const wake: TaskChange = { kind: 'set', status: queued };
-  if (recipient.status === waiting) {
-    if (recipient.waitReason === messages) return wake;
-    if (recipient.waitReason !== children) return undefined;
-    if (message.wakesAwaiting) {
-      const asksHuman = await taskRows.hasUnfinishedAwaitedOfType(
-        recipient.taskId,
-        recipient.stepNo,
-        QUESTION_TASK_TYPE,
-      );
-
-      return asksHuman ? undefined : wake;
-    }
-
-    const child = message.finishedChild;
-    if (child === undefined || child.awaitedStep !== recipient.stepNo) {
-      return undefined;
-    }
-    if (child.status !== completed) return wake;
-
-    // Relies on READ COMMITTED: this statement takes a fresh snapshot after the parent's row was
-    // written here (waiting for any other writer of it), so a sibling that ended in a transaction
-    // that held the parent's row first is already counted finished.
-    const unfinished = await taskRows.countUnfinishedAwaited(
-      recipient.taskId,
-      recipient.stepNo,
-    );
-
-    return unfinished === 0 ? wake : undefined;
-  }
-  if (isFinished(recipient.status) && message.revive) {
-    return {
-      kind: 'set',
-      status: queued,
-      fields: { result: null, failure: null, input: message.revivedInput },
-    };
-  }
-
-  return undefined;
 }
 
 /**
@@ -311,12 +240,7 @@ export class Inbox {
 
     await this.tasks.signal(recipient);
 
-    const wake = await wakeChange(this.taskRows, recipient, {
-      revive,
-      revivedInput: message.revivedInput,
-      wakesAwaiting: message.wakesAwaiting ?? false,
-      finishedChild: message.finishedChild,
-    });
+    const wake = await this.wakeChange(recipient, message);
 
     if (wake === undefined) {
       return { messageId, seq, held: recipient, recipient, woken: false };
@@ -346,6 +270,70 @@ export class Inbox {
     await this.tasks.signal(task);
     const marked = new Set(rows.map((row) => row.messageId));
     return messages.filter((message) => marked.has(message.messageId));
+  }
+
+  /**
+   * Whether a pending message would wake the task if it waited for messages: a step that ends with `wait` then leaves it
+   * `queued`. Call it in the transaction that holds the task's row.
+   */
+  async hasWaking(taskId: string): Promise<boolean> {
+    for (const message of await this.repository.listPending(taskId)) {
+      if (await this.wakesWaiting(message)) return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * The wake-up a message brings to its recipient: waiting for messages → `queued` by every message
+   * {@link wakesWaiting} lets through; waiting for its children → `queued` only by the `child_finished` of the question
+   * that holds it (`awaited_step` = the recipient's `step_no`); finished with `revive` → `queued` with its outcome
+   * cleared and `revivedInput`, if any, as its input; otherwise nothing changes and the message waits.
+   */
+  private async wakeChange(
+    recipient: RuntimeTaskRow,
+    message: NewMessage,
+  ): Promise<TaskChange | undefined> {
+    const wake: TaskChange = { kind: 'set', status: queued };
+    if (recipient.status === waiting) {
+      if (recipient.waitReason === messages) {
+        return (await this.wakesWaiting(message)) ? wake : undefined;
+      }
+
+      const child = message.finishedChild;
+      return child?.type === QUESTION_TASK_TYPE &&
+        child.awaitedStep === recipient.stepNo
+        ? wake
+        : undefined;
+    }
+    if (isFinished(recipient.status) && message.revive === true) {
+      return {
+        kind: 'set',
+        status: queued,
+        fields: { result: null, failure: null, input: message.revivedInput },
+      };
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Whether the message wakes a task that waits for messages: every one does but the `child_finished` of a child that
+   * completed while others of its group still work.
+   */
+  private async wakesWaiting({
+    kind,
+    payload,
+  }: Pick<NewMessage, 'kind' | 'payload'>): Promise<boolean> {
+    if (kind !== CHILD_FINISHED_KIND) return true;
+
+    const child = ChildFinishedPayloadSchema.parse(payload);
+    if (child.status !== completed) return true;
+
+    // Relies on READ COMMITTED: this statement takes a fresh snapshot after the parent's row was
+    // written in this transaction (waiting for any other writer of it), so a sibling that ended in a
+    // transaction that held the parent's row first is already counted finished.
+    return (await this.taskRows.countUnfinishedInGroup(child.taskId)) === 0;
   }
 
   /** The task's pending messages by `seq`. */

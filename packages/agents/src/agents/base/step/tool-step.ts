@@ -26,7 +26,6 @@ import {
 } from '../../../plugin-actions';
 import {
   agentOwner,
-  isDelegated,
   isQuestion,
   requestedName,
   type CallState,
@@ -108,29 +107,23 @@ function writtenDecision({ approve, args }: CardDecision) {
 
 /**
  * The user's decision the step delivers: the `child_finished` of an answered question among the
- * step's messages — the answer from its `result`, what was shown from the question's input. Ends of the
- * children in `closedChildren` are a `task` call's, never a question's. A stopped question carries no answer.
+ * step's messages — the answer from its `result`, what was shown from the question's input. A stopped question carries
+ * no answer.
  */
 async function answerOf(
   agent: Pick<BaseAgent, 'tasks'>,
   ctx: StepContext,
-  closedChildren: ReadonlySet<string>,
-): Promise<{ decision: CardDecision; questionId: string } | undefined> {
+): Promise<CardDecision | undefined> {
   for (const message of ctx.messages) {
     if (message.kind !== CHILD_FINISHED_KIND) continue;
 
     const notice = ChildFinishedPayloadSchema.parse(message.payload);
-    if (notice.status !== 'completed' || closedChildren.has(notice.taskId)) {
-      continue;
-    }
+    if (notice.status !== 'completed') continue;
 
     const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
     if (!isQuestion(task)) continue;
 
-    return {
-      questionId: notice.taskId,
-      decision: decisionOf({ input: task.input, result: notice.result }),
-    };
+    return decisionOf({ input: task.input, result: notice.result });
   }
 
   return undefined;
@@ -274,8 +267,7 @@ async function closeAll(
  * call the step asks about (`asked`: `effects.ask` and the call's `tool_confirmation` with the question's id) or
  * the start of the accepted delegated calls (`opening`), with a subagent's first open question its `child_waiting` to
  * the parent, then the entries of the messages the step delivers
- * (a message stands after the results of its answer), without the ends of the children whose `task` calls
- * this step closes and of the question it answers.
+ * (a message stands after the results of its answer), without the end of the question it answers.
  */
 function commitOf(
   agent: Pick<
@@ -291,7 +283,6 @@ function commitOf(
   >,
   ctx: StepContext,
   closings: readonly CallClosing[],
-  closedChildren: ReadonlySet<string>,
   asked?: AskedCall,
   opening?: (effects: StepEffects) => Promise<void>,
 ): NonNullable<StepResult['commit']> {
@@ -321,7 +312,7 @@ function commitOf(
               },
             },
           ]),
-      ...(await entriesOf(agent, ctx, closedChildren)),
+      ...(await entriesOf(agent, ctx)),
     ]);
 
     // A question in any agent of the tree opens a decision of the root conversation.
@@ -341,9 +332,8 @@ function commitOf(
  * order. `openCalls` are the agent's calls without a result; `turn` — the tools of the agent's turn, the only ones a call
  * runs from, with the scripts of the step's loaded skills; `parked` — the agent's parked calls.
  *
- * - What differs between the kinds of agents are the agent's methods: `delegates`, `delegate` and `closeDelegated` for
- *   the calls that start subagents, `cardHolds` for what a card stops.
- * - A sent delegated call is closed first, from the `child_finished` of its subagents this step delivers.
+ * - What differs between the kinds of agents are the agent's methods: `delegates` and `delegate` for the calls
+ *   that start subagents, `cardHolds` for what a card stops.
  * - A call in `sending` — its intent is written and it has no result — is never sent again: it closes `unknown`, a code
  *   run `interrupted`.
  * - A call of a plugin's action is decided whole by `checkAction`: refused or run, never asked about.
@@ -447,23 +437,13 @@ export async function runToolStep(
 
   const closings: CallClosing[] = [];
 
-  // Every sent delegated call closes in this step: its subagents' ends reach the model through its result.
-  const closedChildren = new Set(
-    openCalls.flatMap((call) => call.delegation?.taskIds ?? []),
-  );
-
   // A decision on a parked call is read from its card, whichever step the end of its question comes to.
-  const answered = agent.cardHolds
-    ? await answerOf(agent, ctx, closedChildren)
-    : undefined;
+  const answered = agent.cardHolds ? await answerOf(agent, ctx) : undefined;
 
-  const decision = decided?.decision ?? answered?.decision;
+  const decision = decided?.decision ?? answered;
 
   const decisionOn = (call: CallState): CardDecision | undefined =>
     decision?.callId === call.callId ? decision : undefined;
-
-  // The answered question's end is read here, not reported to the model.
-  if (answered !== undefined) closedChildren.add(answered.questionId);
 
   // The numbered sources of the turn so far: those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
@@ -639,7 +619,7 @@ export async function runToolStep(
 
     return {
       outcome: 'continue',
-      commit: commitOf(agent, ctx, closings, closedChildren),
+      commit: commitOf(agent, ctx, closings),
     };
   };
 
@@ -655,20 +635,15 @@ export async function runToolStep(
       audit,
       writeEntries: async (effects) => {
         await closeAll(closings, effects);
-        return entriesOf(agent, ctx, closedChildren);
+        return entriesOf(agent, ctx);
       },
       patch: {},
     });
 
-  // Sent delegated calls close in this step from the ends of their subagents it delivers, before any other call
-  // runs, like the calls in `sending` below.
-  const delegatedOpen = openCalls.filter(isDelegated);
-  closings.push(...(await agent.closeDelegated(ctx, delegatedOpen, state)));
-
   // Before any other call runs, so a disabled owner's exit (`ownerDisabled`) closes them too: a call left in
   // `sending` precedes every other open call of its answer.
   for (const call of openCalls) {
-    if (call.state !== sending || isDelegated(call)) continue;
+    if (call.state !== sending) continue;
 
     // The intent is written and no result came back: the call may have reached its server, the script may have run.
     const ending = lostEnding(call, 'restarted');
@@ -692,12 +667,13 @@ export async function runToolStep(
 
   /**
    * The delegated calls of the answer, checked together by the agent once every other call is closed:
-   * a refusal is closed with its text; the accepted ones start in the commit, and the step waits for them.
+   * a refusal is closed with its text; the accepted ones start in the commit, and the agent says whether the step waits.
    */
   const delegate = async (): Promise<StepResult> => {
     const delegation = await agent.delegate({
       ctx,
       caller,
+      state,
       calls: delegatedCalls,
       loggedArgs: argsOf,
     });
@@ -708,7 +684,7 @@ export async function runToolStep(
 
     if (delegation.open === null) return done();
 
-    const outcome = delegation.outcome ?? 'wait';
+    const { outcome } = delegation;
 
     ctx.logger.info(
       'agent step finished',
@@ -720,14 +696,7 @@ export async function runToolStep(
 
     return {
       outcome,
-      commit: commitOf(
-        agent,
-        ctx,
-        closings,
-        closedChildren,
-        undefined,
-        delegation.open,
-      ),
+      commit: commitOf(agent, ctx, closings, undefined, delegation.open),
     };
   };
 
@@ -796,7 +765,7 @@ export async function runToolStep(
 
     return {
       outcome,
-      commit: commitOf(agent, ctx, closings, closedChildren, {
+      commit: commitOf(agent, ctx, closings, {
         call,
         question: { kind, payload },
       }),
@@ -1036,7 +1005,7 @@ export async function runToolStep(
     const { request } = card;
     let grant: ToolGrant | undefined;
     if (trainingUnasked) {
-      // In a training the card's content is the decision, written by no one; the intent goes alone (* place 1).
+      // In a training the card's content is the decision, written by no one; the intent goes alone.
       ctx.logger.info('confirmation skipped: a training', {
         callId: call.callId,
         tool: call.tool,
@@ -1155,7 +1124,7 @@ export async function runToolStep(
         continue;
       }
 
-      // A training asks the user nothing (place 1) but what the trainer of a test run asks him itself: its MCP
+      // A training asks the user nothing but what the trainer itself asks him: its MCP
       // call goes the usual way, and `callMcp` ends a changing one `recorded`. Only there is a card skipped; where
       // nobody attends outside a training the card is refused.
       const trainingUnasked =

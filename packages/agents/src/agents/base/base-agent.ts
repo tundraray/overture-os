@@ -297,7 +297,6 @@ export abstract class BaseAgent {
         ...(this.input.procedureReadOnly === true
           ? { procedureReadOnly: true as const }
           : {}),
-        fixedTasks: this.fixedTasks,
         memory: this.memoryOf(run, trainingId !== null),
         payerId: this.payerId,
         attendance: this.attendanceOf(trainingId !== null),
@@ -381,11 +380,6 @@ export abstract class BaseAgent {
   get usesPluginActions(): boolean {
     const { attendance, procedureReadOnly } = this.caller;
     return attendance.kind !== 'nobody' && procedureReadOnly !== true;
-  }
-
-  /** `ToolCaller.fixedTasks`: `null`, an ordinary list. */
-  protected get fixedTasks(): readonly number[] | null {
-    return null;
   }
 
   /**

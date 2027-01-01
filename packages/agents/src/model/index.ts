@@ -12,8 +12,6 @@ export {
 } from './mastra-turn';
 export {
   type ModelAnswer,
-  type ModelCallRequest,
-  type ModelCallResult,
   ModelClient,
   modelDeniedEntry,
   type ModelError,

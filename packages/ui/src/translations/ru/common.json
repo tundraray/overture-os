@@ -39,11 +39,6 @@
     "codex": "Работает на вашем компьютере под вашим входом в Codex: читает и меняет файлы выбранной папки и выполняет в ней команды.",
     "claude_code": "Работает на вашем компьютере под вашим входом в Claude Code: читает и меняет файлы выбранной папки и выполняет в ней команды."
   },
-  "trainerRuns": {
-    "pairJudge": "Судья пары {pair}, попытка {attempt}",
-    "test": "Тест {test}",
-    "testJudge": "Судья теста {test}"
-  },
   "versionHistory": {
     "current": "Текущая"
   },
@@ -75,5 +70,10 @@
     "loadFailed": "Не удалось загрузить модели",
     "retry": "Повторить",
     "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
+  },
+  "trainerRuns": {
+    "check": "Проверка {check}",
+    "run": "Версия {version} на задаче {task}",
+    "judge": "Оценка задачи {task}"
   }
 }

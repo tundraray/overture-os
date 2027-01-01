@@ -1,7 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 
-import { SelfLearningSettingsSchema } from '@overture-os/contracts';
+import {
+  userText,
+  type ScriptedReply,
+  type ScriptedToolCall,
+} from '@overture-os/agents/testing';
+import {
+  QualityDimensionSchema,
+  TrainingViewSchema,
+  type TrainingView,
+} from '@overture-os/contracts';
+import { waitFor } from '@overture-os/db/testing';
 
 import { expectBody } from './api';
 import { apiRequest, type Session } from './session';
@@ -16,47 +26,77 @@ export function hypothesisOf(change: string) {
   };
 }
 
-const SETTINGS_PATH = '/admin/self-learning/settings';
+const SHOWN_ANSWER =
+  /<data source="answer (\d+)" author="[^"]*">\n([\s\S]*?)\n<\/data>/g;
 
-/** The self-learning settings as the admin reads them. */
-export function trainingSettings(app: INestApplication<App>, admin: Session) {
+/**
+ * The judge's final answer on a task of one criterion, by the answers its task carries: one that is `good` meets the
+ * criterion with every dimension at 4, any other misses it with a critical error.
+ */
+export function judgeReplyOf(
+  good: (answer: string) => boolean,
+): Extract<ScriptedReply, (...args: never[]) => unknown> {
+  return (messages) => {
+    const text = messages
+      .flatMap((message) =>
+        message.role === 'user' ? [userText(message.content)] : [],
+      )
+      .join('\n');
+
+    return {
+      text: JSON.stringify(
+        Object.fromEntries(
+          [...text.matchAll(SHOWN_ANSWER)].flatMap(
+            ([, number = '', answer = '']) => {
+              const met = good(answer);
+              return [
+                [
+                  'criterion_1',
+                  met ? 'met: It is there.' : 'not_met: It lacks.',
+                ],
+                ...QualityDimensionSchema.options.map((dimension) => [
+                  dimension,
+                  met ? '4' : '1',
+                ]),
+                ['critical', met ? 'none' : 'The answer misses the result.'],
+              ].map(([field, value]) => [`answer_${number}_${field}`, value]);
+            },
+          ),
+        ),
+      ),
+    };
+  };
+}
+
+/** The view of a training, of an existing agent or a new one, as its starter reads it. */
+export function trainingView(
+  app: INestApplication<App>,
+  session: Session,
+  trainingId: string,
+): Promise<TrainingView> {
   return expectBody(
-    apiRequest(app, admin, 'get', SETTINGS_PATH),
+    apiRequest(app, session, 'get', `/trainings/${trainingId}`),
     200,
-    SelfLearningSettingsSchema,
+    TrainingViewSchema,
   );
 }
 
-/** What `run` returns with the training cap of the settings at `capUsd` while it runs. */
-export async function withTrainingCap<T>(
+export function untilTraining(
   app: INestApplication<App>,
-  admin: Session,
-  capUsd: number,
-  run: () => Promise<T>,
-): Promise<T> {
-  const settings = await trainingSettings(app, admin);
+  session: Session,
+  trainingId: string,
+  until: (view: TrainingView) => boolean,
+  what: string,
+): Promise<TrainingView> {
+  return waitFor(
+    () => trainingView(app, session, trainingId),
+    until,
+    `training ${trainingId}: ${what}`,
+    90_000,
+  );
+}
 
-  const putCap = (trainingCapUsd: number) =>
-    expectBody(
-      apiRequest(app, admin, 'put', SETTINGS_PATH, {
-        memoryIndexTokens: settings.memoryIndexTokens,
-        trainingCapUsd,
-        nightlyReview: settings.nightlyReview,
-        trainingAttempts: settings.trainingAttempts,
-        trainingPastTasks: settings.trainingPastTasks,
-        qualityThreshold: settings.qualityThreshold,
-        qualityDrop: settings.qualityDrop,
-        vectorStore: { store: 'postgres' },
-      }),
-      200,
-      SelfLearningSettingsSchema,
-    );
-
-  await putCap(capUsd);
-
-  try {
-    return await run();
-  } finally {
-    await putCap(settings.trainingCapUsd);
-  }
+/** The trainer's call that switches version `version` on. */
+export function activateCall(version: number): ScriptedToolCall {
+  return { tool: 'activate_version', args: { version } };
 }

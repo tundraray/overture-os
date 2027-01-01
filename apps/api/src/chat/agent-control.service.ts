@@ -66,7 +66,6 @@ import { toDelayedMessage } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
   shownPending,
-  testRunSummaryOf,
   toAgentTree,
   toAgentView,
   toConfirmation,
@@ -200,15 +199,6 @@ export class AgentControlService {
       scripts,
       training: await this.training.conversationTraining(training, {
         agentId,
-        run:
-          training?.id === agentId && training.description !== null
-            ? await testRunSummaryOf(
-                this.views,
-                this.training,
-                training,
-                ownerId,
-              )
-            : null,
         closedReason:
           training === undefined
             ? null
@@ -338,8 +328,8 @@ export class AgentControlService {
   }
 
   /**
-   * An agent, a background script by its id, or a training's root (the trainer): "Stop" of a training conversation
-   * stops it. A script that has already ended answers with an empty list.
+   * An agent, a version check included, a background script by its id, or a training's root (the trainer): "Stop" of
+   * a training conversation stops it. A script that has already ended answers with an empty list.
    */
   async stop(agentId: string, ownerId: string): Promise<StopResponse> {
     if (!isUuid(agentId)) throw agentNotFound();

@@ -8,6 +8,8 @@ interface Run {
   readonly finalSubagent?: string;
   /** The last answer of the final subagent; without it the subagent has no report. */
   readonly subagentAnswer?: string;
+  /** A subagent of the run has not finished. */
+  readonly subagentAtWork?: boolean;
 }
 
 /** The end of the turn of a deep agent built anew for this step, as every step builds it. */
@@ -23,7 +25,17 @@ async function endOf(text: string, run: Run) {
       },
     },
     tasks: {
-      listTree: async () => [],
+      listTree: async () =>
+        run.subagentAtWork
+          ? [
+              {
+                taskId: 'child',
+                type: 'agent',
+                parentId: 'a1',
+                status: 'queued',
+              },
+            ]
+          : [],
       get: async () => ({
         status: 'completed',
         result: { report: run.subagentAnswer, document: null },
@@ -76,6 +88,16 @@ describe('an empty answer of a deep agent', () => {
     },
   ])('$row', async ({ run, kind }) => {
     expect((await endOf('', run)).kind).toBe(kind);
+  });
+});
+
+// Catches: a run that hands in its result over a subagent still at work, whose report then reaches nobody.
+it.each<[string, string, Run]>([
+  ['an answer', 'Done', {}],
+  ['a written report document', '', { documentWritten: true }],
+])('%s does not end the run while a subagent works', async (_, text, run) => {
+  expect(await endOf(text, { ...run, subagentAtWork: true })).toEqual({
+    kind: 'wait',
   });
 });
 

@@ -184,9 +184,8 @@ export const CurrentUserSchema = z.object({
   isAdmin: z.boolean(),
   hasPassword: z.boolean(),
   language: LanguageSchema.nullable(),
-  /** The role's right to train own agents; with `trainingCapUsd`, the cap of one training now. */
+  /** The role's right to train own agents. */
   trainOwn: z.boolean(),
-  trainingCapUsd: z.number(),
   /** The role's right to lead plugins. */
   managePlugins: z.boolean(),
   notificationLevel: NotificationLevelSchema,

@@ -23,11 +23,17 @@ const PLAN = confirmation({
     tests: [
       {
         task: 'Why did the payments fail yesterday evening?',
-        expected: 'The gateway timeout and the number of affected orders.',
+        criteria: [
+          'Names the gateway timeout',
+          'Gives the number of affected orders',
+        ],
       },
       {
         task: 'Which service failed most often this week?',
-        expected: 'The checkout service with the count of its errors.',
+        criteria: [
+          'Names the checkout service',
+          'Gives the count of its errors',
+        ],
       },
     ],
   },
@@ -53,7 +59,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'The trainer shows which agent it will create and on which tests it will check it, with the most the whole check may cost. It is accepted only by its buttons: a message in the conversation is not an answer. "Change the plan" opens a comment field and focuses it; "Send to the trainer" is `aria-disabled` while the field is empty, and pressing it returns focus to the field. "Cancel" and Esc remove the field with what was typed and return focus to "Change the plan".',
+          'The trainer shows which agent it will create and on which tests it will check it, each with the criteria of its answer. It is accepted only by its buttons: a message in the conversation is not an answer. "Change the plan" opens a comment field and focuses it; "Send to the trainer" is `aria-disabled` while the field is empty, and pressing it returns focus to the field. "Cancel" and Esc remove the field with what was typed and return focus to "Change the plan".',
       },
     },
   },

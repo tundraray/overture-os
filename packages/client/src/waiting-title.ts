@@ -12,9 +12,9 @@ import {
   LIBRARY_RECORD_CONFIRMATION,
   LibraryRecordCardSchema,
   PROPOSE_STEPS_TOOL,
+  TestRunPlanSchema,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
-  TrainerPlanCardSchema,
   type Confirmation,
   type LibraryRecordCard,
 } from '@overture-os/contracts';
@@ -135,7 +135,7 @@ export function waitingTitleOf(
           };
     // "Plan · {name}" of the trainer's plan.
     case TRAINER_PLAN_CONFIRMATION: {
-      const plan = TrainerPlanCardSchema.safeParse(decision.content);
+      const plan = TestRunPlanSchema.safeParse(decision.content);
       return plan.success
         ? {
             message: 'chat.testRun.plan.title',

@@ -87,7 +87,7 @@ export {
   McpRegistry,
   type McpServerAuditState,
 } from './mcp';
-export { openSpendWindow, trainingIdOf } from './agents/training/mark';
+export { trainingIdOf } from './agents/training/mark';
 export {
   actionArguments,
   type Attendance,
@@ -124,22 +124,15 @@ export {
   type LocalActionRun,
   type LocalActions,
 } from './plugin-actions';
-export { compactionThreshold, reportOf } from './agents/base';
+export { compactionThreshold } from './agents/base';
 export type { CliAttachment, CliAttachmentEnd, CliTurns } from './agents/cli';
 export {
-  FIX_TASK,
-  pairSolved,
+  checkVersionIds,
+  compareVersions,
   pinnedVersionIds,
-  readRunProfile,
-  roundFailed,
-  roundJudged,
-  roundName,
-  roundStandings,
-  testRunPhase,
-  testRunPoolWrite,
+  testVerdict,
   TrainingOperations,
   type TrainingReader,
-  trainingStatus,
   versionSkills,
 } from './agents/training';
 export {

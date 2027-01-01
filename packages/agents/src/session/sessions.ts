@@ -57,8 +57,6 @@ export const AgentTaskInputSchema = z.object({
   answerFields: z.array(AnswerFieldSchema).optional(),
   /** Trusted execution mode of a procedure's semantic operation. */
   procedureReadOnly: z.literal(true).optional(),
-  /** A trainer task that runs a test run, not a training. */
-  testRun: z.literal(true).optional(),
   ...TrackerWorkSchema.shape,
   /**
    * A nightly review root: the runs of its list — the only runs its `read_run` reads —,

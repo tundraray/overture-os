@@ -306,14 +306,9 @@ export class StepCommitter {
         };
       }
 
-      if (
-        result.outcome === 'wait' &&
-        (question !== undefined ||
-          children.some((child) => child.awaitedStep !== null))
-      ) {
-        // The wake-up rule decides which `child_finished` wakes the task — of an
-        // awaited child or of the question; messages pending now or arriving meanwhile come with
-        // the wake-up to the next step.
+      if (result.outcome === 'wait' && question !== undefined) {
+        // Only the end of the question wakes the task; messages pending now or arriving meanwhile come
+        // with it to the next step.
         const row = await writeHeld(this.tasks, task, {
           kind: 'wait',
           reason: childrenReason,
@@ -323,8 +318,8 @@ export class StepCommitter {
         return { ...written, row };
       }
 
-      const pending = await this.inbox.loadPending(task.taskId);
-      const waits = result.outcome === 'wait' && pending.length === 0;
+      const waits =
+        result.outcome === 'wait' && !(await this.inbox.hasWaking(task.taskId));
 
       const row = await writeHeld(
         this.tasks,
@@ -411,12 +406,12 @@ export class StepCommitter {
       return { type, input: parsed.data };
     };
 
-    /** An awaited child only with `wait`. */
+    /** A child of the commit's group only with `wait` or `continue`. */
     const checkAwaited = (child: ChildTask): boolean => {
       if (child.awaited !== true) return false;
-      if (outcome !== 'wait') {
+      if (outcome !== 'wait' && outcome !== 'continue') {
         return invalid(
-          `an awaited child needs the outcome wait, not ${outcome}`,
+          `an awaited child needs the outcome wait or continue, not ${outcome}`,
         );
       }
 
@@ -496,7 +491,6 @@ export class StepCommitter {
           payload: message.payload,
           revive: message.revive ?? false,
           revivedInput: message.revivedInput,
-          wakesAwaiting: message.wakesAwaiting ?? false,
         });
 
         state.sent.push({

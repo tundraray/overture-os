@@ -16,7 +16,6 @@ import {
   scriptNameOf,
   TaskStatusSchema,
   ToolCallStateSchema,
-  WaitReasonSchema,
   type AgentTasksView,
   type BackgroundScript,
   type ConfirmationStatus,
@@ -31,19 +30,18 @@ import {
 } from '@overture-os/db';
 import { TaskControl, type Task } from '@overture-os/runtime';
 
-import { reportOf } from '../agents/base';
 import { procedureView } from '../agents/deep';
 import type { ToolDisplay } from '../mcp';
 import {
   agentTasksOf,
   ConfirmationResolutionSchema,
   foldCalls,
-  hasOpenQuestion,
   History,
   isQuestion,
   launchedAgentIds,
   openCalls,
   reasoningText,
+  reportOf,
   Sessions,
   ShownMessages,
   stopEvent,
@@ -83,10 +81,8 @@ import {
   QuestionInputSchema,
 } from './operation-support';
 
-const { queued, running, waiting, stopped, completed, failed } =
-  TaskStatusSchema.enum;
+const { queued, running, stopped, completed, failed } = TaskStatusSchema.enum;
 
-const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
 /**
@@ -203,13 +199,7 @@ export class ViewOperations {
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
 
-    // An open question, which the tree holds, changes the status only of an agent waiting for its children.
-    const tree =
-      task.status === waiting && task.waitReason === children
-        ? await this.tasks.listTree(task.rootId, ownerId)
-        : [];
-
-    const [view] = await this.views([{ task, session, tree }], ownerId);
+    const [view] = await this.views([{ task, session }], ownerId);
     return view;
   }
 
@@ -255,7 +245,7 @@ export class ViewOperations {
     return this.views(
       agents.flatMap((task) => {
         const session = found.get(task.taskId);
-        return session === undefined ? [] : [{ task, session, tree }];
+        return session === undefined ? [] : [{ task, session }];
       }),
       ownerId,
     );
@@ -301,7 +291,7 @@ export class ViewOperations {
 
   /**
    * The successful results of the named tools of the agent and the user's first message after each, in order: the
-   * selection the record in focus and a test run's summary read instead of the whole history.
+   * selection the record in focus reads instead of the whole history.
    */
   async successfulResults(
     agentId: string,
@@ -599,12 +589,11 @@ export class ViewOperations {
     });
   }
 
-  /** The views of the owner's agents, each with its tree; what all of them need is read at once. */
+  /** The views of the owner's agents; what all of them need is read at once. */
   private async views(
     agents: readonly {
       readonly task: Task;
       readonly session: Session;
-      readonly tree: readonly Task[];
     }[],
     ownerId: string,
   ): Promise<AgentView[]> {
@@ -624,12 +613,11 @@ export class ViewOperations {
           );
 
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
-    return agents.map(({ task, session, tree }) =>
+    return agents.map(({ task, session }) =>
       toAgentView(task, session, {
         // A CLI works until its computer has stopped it, and the step then closes the turn.
         pendingInterrupt:
           interrupted.has(task.taskId) && (session.cli?.turn ?? null) === null,
-        openQuestion: hasOpenQuestion(tree, task.taskId),
         waitsForSlot: waitingForSlot.has(task.taskId),
       }),
     );

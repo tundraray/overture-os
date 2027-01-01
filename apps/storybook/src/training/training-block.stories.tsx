@@ -14,8 +14,6 @@ import { AGENT, TRAINING } from './data';
 const STATE: TrainingState = {
   canTrain: true,
   selfLearning: true,
-  capUsd: 2,
-  attemptLimit: 3,
   running: null,
   lastFinished: null,
 };
@@ -42,9 +40,9 @@ const meta = preview.meta({
     docs: {
       description: {
         component: [
-          'Training on the card of a deep agent: “Train” with what it may spend, the running training, and the last finished one. Shown only to someone who may train the agent, and only while self-learning is on; where the card has no switch of its own, a line says whether it is on.',
+          'Training on the card of a deep agent: “Train”, the running training with its spend, and the last finished one. Shown only to someone who may train the agent, and only while self-learning is on; where the card has no switch of its own, a line says whether it is on.',
           '',
-          '- “Train” opens a window with an optional goal and the spending limit. A blank goal is not sent. A refusal stays in the window as a form error and keeps the goal.',
+          '- “Train” opens a window with an optional goal. A blank goal is not sent. A refusal stays in the window as a form error and keeps the goal.',
           '- While one training runs there is no second “Train”. Only the person who started it gets the link to its conversation.',
           '- The links open the training’s conversation with its “Training” tab.',
         ].join('\n'),
@@ -74,21 +72,19 @@ export const Running = meta.story({
           id: TRAINING,
           startedAt: FIXTURE_TIME,
           spentUsd: 0.4,
-          capUsd: 2,
           startedByMe: true,
         },
         lastFinished: {
           id: TRAINING,
           finishedAt: FIXTURE_TIME,
-          status: 'done',
-          recommended: false,
+          status: 'completed',
         },
       }),
     );
   },
 });
 
-export const LastRecommended = meta.story({
+export const LastFinished = meta.story({
   tags: ['!autodocs'],
   beforeEach: ({ msw }) => {
     msw.use(
@@ -96,8 +92,7 @@ export const LastRecommended = meta.story({
         lastFinished: {
           id: TRAINING,
           finishedAt: FIXTURE_TIME,
-          status: 'done',
-          recommended: true,
+          status: 'completed',
         },
       }),
     );

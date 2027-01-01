@@ -2,7 +2,6 @@ import { STATUS_CODES } from 'node:http';
 import { HttpException } from '@nestjs/common';
 
 import {
-  ASSESSED_TASKS_MIN,
   type AccessErrorCode,
   type ActionUnavailableError,
   type ActivityErrorCode,
@@ -204,23 +203,7 @@ const API_ERRORS: Record<
   },
   SELF_LEARNING_OFF: { status: 409, message: 'Self-learning is off' },
   TRAINING_RUNNING: { status: 409, message: 'A training is running' },
-  TRAINING_NO_PAST_TASKS: {
-    status: 409,
-    message: `At least ${ASSESSED_TASKS_MIN} finished past tasks are needed to compare`,
-  },
   TRAINING_NOT_FOUND: { status: 404, message: 'Training not found' },
-  TRAINING_NOT_ACTIVATABLE: {
-    status: 409,
-    message: 'The training has no version to activate',
-  },
-  TRAINING_BASE_CHANGED: {
-    status: 409,
-    message: 'The active version changed after the training started',
-  },
-  TRAINING_SKILL_UNAVAILABLE: {
-    status: 409,
-    message: 'A skill of the version cannot be activated',
-  },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
   TRAINER_NOT_ACCEPTING: {
     status: 409,

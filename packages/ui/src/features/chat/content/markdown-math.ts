@@ -17,6 +17,35 @@ const KATEX_OPTIONS: KatexOptions = {
 };
 
 /**
+ * `$` is also a currency sign: a `$…$` with a space inside either edge or a digit right after it (`0.5 $ or 0.3 $`,
+ * `$0.5 or $0.3`) is text, not a formula.
+ */
+const MONEY = /^\$(?!\$)(?:\s[^]*|[^]*\s)\$$/;
+
+const markMoney = (node: MdNode, source: string) => {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (
+    node.type === 'inlineMath' &&
+    start !== undefined &&
+    end !== undefined &&
+    (MONEY.test(source.slice(start, end)) ||
+      (source[start + 1] !== '$' && /\d/.test(source[end] ?? '')))
+  ) {
+    node.type = 'text';
+    node.value = source.slice(start, end);
+    delete node.data;
+    return;
+  }
+
+  for (const child of node.children ?? []) markMoney(child, source);
+};
+
+const remarkMoneyAsText = () => (tree: MdNode, file: { value: unknown }) => {
+  markMoney(tree, String(file.value));
+};
+
+/**
  * A paragraph that is one formula and nothing else is display math: remark-math parses a one-line `$$…$$` as inline
  * math, which models write for a formula on its own line.
  */
@@ -36,7 +65,11 @@ const markLoneFormula = (node: MdNode) => {
 
 const remarkLoneFormulaAsDisplay = () => markLoneFormula;
 
-export const MATH_REMARK_PLUGINS = [remarkMath, remarkLoneFormulaAsDisplay];
+export const MATH_REMARK_PLUGINS = [
+  remarkMath,
+  remarkMoneyAsText,
+  remarkLoneFormulaAsDisplay,
+];
 export const MATH_REHYPE_PLUGINS: NonNullable<
   MarkdownTextPrimitiveProps['rehypePlugins']
 > = [[rehypeKatex, KATEX_OPTIONS]];

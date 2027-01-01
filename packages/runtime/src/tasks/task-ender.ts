@@ -246,7 +246,7 @@ export class TaskEnder {
   /**
    * The child's one end notice in the parent's inbox (message `child_finished`): never with
    * `revive`, so it does not wake a finished parent; the parent's wake-up rule reads the child's
-   * `awaited_step` and status. A mid-step question writes none: its end neither wakes the asker nor
+   * type, `awaited_step` and status. A mid-step question writes none: its end neither wakes the asker nor
    * enters its history.
    */
   private async notifyParent(
@@ -274,7 +274,7 @@ export class TaskEnder {
       kind: CHILD_FINISHED_KIND,
       payload,
       revive: false,
-      finishedChild: { awaitedStep: child.awaitedStep, status },
+      finishedChild: child,
     });
   }
 }

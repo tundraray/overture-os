@@ -42,10 +42,6 @@ export const Tasks = meta.story({
         <TaskStatusGlyph status="completed" />
         Completed
       </li>
-      <li className="flex items-center gap-2">
-        <TaskStatusGlyph status="in_progress" ended />
-        Left in progress by a session that no longer runs
-      </li>
     </ul>
   ),
 });
@@ -80,15 +76,10 @@ export const Delegations = meta.story({
 export const Trainings = meta.story({
   render: () => (
     <div className="flex flex-col items-start gap-2">
-      <TrainingStatusLabel status="running" capped={false} reason={null} />
-      <TrainingStatusLabel status="done" capped={false} reason={null} />
-      <TrainingStatusLabel status="stopped" capped={false} reason={null} />
-      <TrainingStatusLabel status="stopped" capped reason={null} />
-      <TrainingStatusLabel
-        status="failed"
-        capped={false}
-        reason="the model did not answer"
-      />
+      <TrainingStatusLabel status="running" reason={null} />
+      <TrainingStatusLabel status="completed" reason={null} />
+      <TrainingStatusLabel status="stopped" reason={null} />
+      <TrainingStatusLabel status="failed" reason="the model did not answer" />
     </div>
   ),
 });

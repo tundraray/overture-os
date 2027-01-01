@@ -55,7 +55,9 @@ const selectThread = (state: FeedState): string | null =>
  */
 export const selectRun = (state: FeedState): ConversationTraining => {
   const training = state.view?.training ?? null;
-  return training?.isRoot === true || training?.run != null ? training : null;
+  return training?.isRoot === true || state.view?.kind === 'thread'
+    ? training
+    : null;
 };
 
 /**

@@ -6,7 +6,6 @@ import {
   isNotNull,
   isNull,
   notInArray,
-  sql,
   type SQL,
 } from 'drizzle-orm';
 
@@ -19,12 +18,6 @@ import { seesRootProject, seesTree } from './project-visibility';
 
 /** A row of `trainings`. */
 export type TrainingRow = typeof trainings.$inferSelect;
-
-/** A row whose agent is set: every training, and a test run once its agent is created. */
-export type AgentTrainingRow = TrainingRow & {
-  readonly agentId: string;
-  readonly baseVersionId: string;
-};
 
 /** Where an unfinished test run is. */
 export interface RunningTestRun {
@@ -85,7 +78,7 @@ export class TrainingsRepository {
     return this.unfinishedTestRun(eq(trainings.agentId, agentId), viewerId);
   }
 
-  /** The conversations among a round's past tasks that are not deleted and whose project `viewerId` sees. */
+  /** The conversations among past tasks that are not deleted and whose project `viewerId` sees. */
   async availablePastTasks(
     conversationIds: readonly string[],
     viewerId: string,
@@ -147,96 +140,27 @@ export class TrainingsRepository {
     return row?.training;
   }
 
-  /** The agent's trainings `ownerId` started, oldest first, each with the status of its `trainer` task; test runs left out. */
-  ofAgent(
-    agentId: string,
-    ownerId: string,
-  ): Promise<{ training: TrainingRow; status: string }[]> {
-    return this.db.client
-      .select({ training: trainings, status: runtimeTasks.status })
+  /** The trainings of the agent `ownerId` started, oldest first, the test run that created it included. */
+  async ofAgent(agentId: string, ownerId: string): Promise<TrainingRow[]> {
+    const rows = await this.db.client
+      .select({ training: trainings })
       .from(trainings)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, trainings.id))
       .where(
-        and(
-          eq(trainings.agentId, agentId),
-          isNull(trainings.description),
-          eq(runtimeTasks.ownerId, ownerId),
-        ),
+        and(eq(trainings.agentId, agentId), eq(runtimeTasks.ownerId, ownerId)),
       )
       .orderBy(runtimeTasks.createdSeq);
+
+    return rows.map((row) => row.training);
   }
 
-  /**
-   * Writes the columns given: the round's lists, a test run's activation mark, tests, plan and taken agent, or the cap
-   * and an empty cap mark of a new spend window.
-   */
   async update(
     id: string,
-    patch: Partial<
-      Pick<
-        TrainingRow,
-        | 'baseReplays'
-        | 'attempts'
-        | 'roundEnds'
-        | 'activatedAt'
-        | 'activatedBy'
-        | 'tests'
-        | 'plan'
-        | 'takenAgentId'
-        | 'capUsd'
-        | 'cappedAt'
-      >
-    >,
+    patch: Partial<Pick<TrainingRow, 'agentId' | 'plan' | 'activations'>>,
   ): Promise<void> {
     await this.db.client
       .update(trainings)
       .set(patch)
       .where(eq(trainings.id, id));
-  }
-
-  /**
-   * Starts a training's next round: the new base, goal, tasks and list of
-   * round ends, the round's number one up and its start now. The attempts of earlier rounds stay.
-   */
-  async startRound(
-    id: string,
-    round: Pick<
-      TrainingRow,
-      'baseVersionId' | 'goal' | 'baseReplays' | 'roundEnds'
-    >,
-  ): Promise<void> {
-    await this.db.client
-      .update(trainings)
-      .set({
-        ...round,
-        round: sql`${trainings.round} + 1`,
-        roundStartedAt: sql`now()`,
-      })
-      .where(eq(trainings.id, id));
-  }
-
-  /** Sets a test run's agent once; false when it already had one. */
-  async setAgent(
-    id: string,
-    agent: { readonly agentId: string; readonly baseVersionId: string },
-  ): Promise<boolean> {
-    const changed = await this.db.client
-      .update(trainings)
-      .set(agent)
-      .where(and(eq(trainings.id, id), isNull(trainings.agentId)))
-      .returning({ id: trainings.id });
-
-    return changed.length > 0;
-  }
-
-  /** Marks the stop at the cap once; false when it was already marked. */
-  async markCapped(id: string): Promise<boolean> {
-    const changed = await this.db.client
-      .update(trainings)
-      .set({ cappedAt: new Date() })
-      .where(and(eq(trainings.id, id), isNull(trainings.cappedAt)))
-      .returning({ id: trainings.id });
-
-    return changed.length > 0;
   }
 }

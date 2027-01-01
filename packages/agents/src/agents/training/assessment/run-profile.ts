@@ -13,7 +13,7 @@ import { runTasks } from '../mark';
 
 /**
  * A run's numbers but its re-asks, which the caller adds — the user's messages after a past task's report, none for a
- * replay — and its spend by model, by the run's agent and each subagent, and by each model call.
+ * run of a check — and its spend by model, by the run's agent and each subagent, and by each model call.
  */
 export type RunProfile = Omit<RunNumbers, 'reAsks'> & {
   readonly models: readonly {
@@ -121,6 +121,7 @@ function runProfile(
     steps: sumOf(members, (task) => task.stepNo),
     modelCalls: calls.length,
     toolCalls: sumOf(entries, (entry) => entry.count),
+    toolResultChars: sumOf(entries, (entry) => entry.chars),
     subagents: below.length,
     depth: Math.max(...members.map((task) => task.depth)) - run.depth,
     inputTokens: sumOf(calls, (call) => call.inputTokens),

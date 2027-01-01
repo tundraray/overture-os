@@ -17,9 +17,7 @@ export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
   entry?.kind === 'notice' && entry.content.goesOn === true;
 
 /** The last entry that says something in the conversation: not an event, a platform message or a compaction. */
-export function lastWord(
-  entries: readonly HistoryEntry[],
-): HistoryEntry | undefined {
+function lastWord(entries: readonly HistoryEntry[]): HistoryEntry | undefined {
   return entries.findLast(
     ({ kind }) =>
       kind !== 'event' && kind !== 'platform_message' && kind !== 'compaction',
@@ -60,6 +58,20 @@ export function owesAnswer(entries: readonly NewHistoryEntry[]): boolean {
   return entries.slice(last + 1).some(({ kind }) => ANSWERED_KINDS.has(kind));
 }
 
+/** What others tell the agent while it works. */
+const TOLD_KINDS: ReadonlySet<HistoryEntryKind> = new Set([
+  'user_message',
+  'agent_message',
+  'child_report',
+  'notice',
+]);
+
+/** Whether a message, a report or a notice came after the model's last answer, so the model has not read it. */
+export function hasUnread(entries: readonly HistoryEntry[]): boolean {
+  const last = entries.findLastIndex(({ kind }) => kind === 'model_answer');
+  return entries.slice(last + 1).some(({ kind }) => TOLD_KINDS.has(kind));
+}
+
 /** `seq` of the last entry that ended a turn; 0 without one. */
 export function lastTurnEnd(entries: readonly HistoryEntry[]): number {
   return (
@@ -91,7 +103,7 @@ export interface EndOfTurnInput {
   readonly pendingChildNotices: number;
   /** The subagent whose answer ends the run (`finalAnswer` of the agent); `null` — the agent's own answer does. */
   readonly finalSubagent: string | null;
-  /** The last finished single `task` of `finalSubagent`, if any. */
+  /** How the last single `task` of `finalSubagent` ended; `null` — none was given, or it still works. */
   readonly finalSubagentReport: FinalSubagentReport | null;
   /**
    * The fields the answer must have, named by the `task` call that started this subagent: the answer is

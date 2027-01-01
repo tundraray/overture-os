@@ -1,13 +1,13 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  type Comparison,
   type ConversationView,
+  type InterruptResponse,
   type LibraryChoices,
-  type StopResponse,
-  type TrainingActivated,
   type TrainingState,
   type TrainingView,
 } from '@overture-os/contracts';
@@ -22,6 +22,7 @@ import {
 
 import { recordDetail } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
+import { savePanelTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 import { threadListHandler } from '@/test/web-handlers';
 
@@ -55,8 +56,6 @@ function recordPageHandlers() {
       HttpResponse.json({
         canTrain: true,
         selfLearning: true,
-        capUsd: 2,
-        attemptLimit: 3,
         running: null,
         lastFinished: null,
       } satisfies TrainingState),
@@ -64,9 +63,109 @@ function recordPageHandlers() {
   ];
 }
 
+const thread = threadSummary({
+  id: TRAINING_ID,
+  title: `Training "${AGENT_NAME}"`,
+  forkable: false,
+});
+
+/** The trainer's conversation of the training, left with its tab «Training» open. */
+function trainerConversation(status: 'working' | 'idle') {
+  savePanelTab(TRAINING_ID, { kind: 'run' });
+
+  const view: ConversationView = conversationView({
+    thread,
+    chat: { ...conversationView().chat, status, rootAgentId: TRAINING_ID },
+    training: {
+      agentId: AGENT_ID,
+      trainingId: TRAINING_ID,
+      isRoot: true,
+      testRun: false,
+      status: 'running',
+      checks: [],
+      closedReason: null,
+      agentName: AGENT_NAME,
+    },
+  });
+
+  return [
+    threadListHandler(() => HttpResponse.json(threadList([thread]))),
+    http.get(`${API}/api/threads/${TRAINING_ID}`, () =>
+      HttpResponse.json(thread),
+    ),
+    http.get(`${API}/api/threads/${TRAINING_ID}/history`, () =>
+      HttpResponse.json(view),
+    ),
+  ];
+}
+
+const trainingHandler = (view: TrainingView) =>
+  http.get(`${API}/api/trainings/${TRAINING_ID}`, () =>
+    HttpResponse.json(view),
+  );
+
+/** Two completed checks, one version each, both against version 1. */
+function twoChecks(): TrainingView {
+  const texts = {
+    model: null,
+    servers: [],
+    prompt: 'Review the orders.',
+    subagents: [],
+    scripts: [],
+    procedures: [],
+    skills: [],
+  };
+
+  const comparison = (version: number): Comparison => ({
+    version,
+    tasks: 1,
+    criteriaTotal: 2,
+    unverified: { base: 0, version: 0 },
+    rows: [
+      {
+        key: 'criteria',
+        base: 1,
+        version: 2,
+        difference: 1,
+        change: 'gain',
+      },
+    ],
+  });
+
+  const check = (number: number, version: number) => ({
+    id: fixtureId(90 + number),
+    number,
+    status: 'completed' as const,
+    versions: [version],
+    compareWith: 1,
+    progress: { runsEnded: 2, runs: 2, tasksAssessed: 1, tasks: 1 },
+    tasksChanged: false,
+    tasks: [],
+    comparisons: [comparison(version)],
+  });
+
+  return {
+    id: TRAINING_ID,
+    startedAt: fixtureTime(0),
+    status: 'running',
+    failureReason: null,
+    spentUsd: 0.42,
+    goal: null,
+    description: null,
+    agent: null,
+    activeVersion: 1,
+    versions: [1, 2, 3].map((number) => ({
+      number,
+      hypothesis: null,
+      texts,
+    })),
+    checks: [check(1, 2), check(2, 3)],
+  };
+}
+
 describe('self-learning / training-web - integration (jsdom + MSW)', () => {
   // Catches: a started training that does not open its conversation.
-  it('WEB-T1: a started training opens its conversation', async () => {
+  it('a started training opens its conversation', async () => {
     server.use(
       ...recordPageHandlers(),
       http.post(`${API}/api/library/${AGENT_ID}/training`, () =>
@@ -86,272 +185,77 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     );
   });
 
-  it('WEB-T3: while the training works its conversation has no composer, and «Stop» stops its root', async () => {
-    const thread = threadSummary({
-      id: TRAINING_ID,
-      title: `Training "${AGENT_NAME}"`,
-    });
-
-    const stops: string[] = [];
+  // Catches: a working trainer the user cannot write to, or «Interrupt» stopping the check instead of the reply.
+  it('a trainer at work keeps the message field, and «Interrupt» only interrupts it', async () => {
+    const posts: string[] = [];
 
     server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/${TRAINING_ID}`, () =>
-        HttpResponse.json(thread),
-      ),
-      http.get(`${API}/api/threads/${TRAINING_ID}/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread,
-            chat: {
-              status: 'working',
-              failureReason: null,
-              rootAgentId: TRAINING_ID,
-              model: 'anthropic/claude-haiku-4-5',
-              reasoning: 'off',
-              retryable: false,
-              compactable: false,
-              waitReason: null,
-              contextTokens: null,
-              compactionThreshold: 180_000,
-              cli: null,
-              costUsd: 0,
-            },
-            training: {
-              agentId: AGENT_ID,
-              trainingId: TRAINING_ID,
-              isRoot: true,
-              testRun: false,
-              run: null,
-              closedReason: 'working',
-              agentName: AGENT_NAME,
-              round: 1,
-            },
-          }),
-        ),
-      ),
-      // The footer reads the training for its end announcement.
-      http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
-        HttpResponse.json({ error: 'Not Found' }, { status: 404 }),
-      ),
-      http.post(`${API}/api/agents/:agentId/stop`, ({ params }) => {
-        stops.push(String(params.agentId));
+      ...trainerConversation('working'),
+      trainingHandler({ ...twoChecks(), checks: [] }),
+      http.post(`${API}/api/*`, ({ request }) => {
+        posts.push(new URL(request.url).pathname);
         return HttpResponse.json({
-          stopped: [TRAINING_ID],
-        } satisfies StopResponse);
+          outcome: 'interrupted',
+        } satisfies InterruptResponse);
       }),
     );
 
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
 
-    expect(
-      await screen.findByText(
-        'The trainer is working — you can write after the result.',
-      ),
-    ).toBeInTheDocument();
+    const interrupt = await screen.findByRole('button', { name: 'Interrupt' });
+    expect(screen.getByRole('textbox')).toBeEnabled();
+    await user.click(interrupt);
 
-    expect(screen.queryByRole('textbox')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Stop' }));
-    await vi.waitFor(() => expect(stops).toEqual([TRAINING_ID]));
+    await vi.waitFor(() =>
+      expect(posts).toContain(`/api/threads/${TRAINING_ID}/interrupt`),
+    );
+
+    expect(posts.filter((path) => /interrupt|stop/.test(path))).toEqual([
+      `/api/threads/${TRAINING_ID}/interrupt`,
+    ]);
   });
 
-  /** The list, the summary and the history of one conversation; `view` is read at every request. */
-  const serveConversation = (view: () => ConversationView) => [
-    threadListHandler(() => HttpResponse.json(threadList([view().thread]))),
-    http.get(`${API}/api/threads/${view().thread.id}`, () =>
-      HttpResponse.json(view().thread),
-    ),
-    http.get(`${API}/api/threads/${view().thread.id}/history`, () =>
-      HttpResponse.json(view()),
-    ),
-  ];
-
-  // Catches: a tab other than «Training» opened by «Progress and outcome»; an activation past the training's route.
-  it('«Progress and outcome» opens the tab «Training»; activation calls the route', async () => {
-    const thread = threadSummary({
-      id: TRAINING_ID,
-      title: `Training "${AGENT_NAME}"`,
-      forkable: false,
-    });
-
-    const texts = (prompt: string) => ({
-      model: null,
-      servers: [],
-      prompt,
-      subagents: [],
-      scripts: [],
-      procedures: [],
-      skills: [],
-    });
-
-    const side = (solved: number, costPerSolved: number | null) => ({
-      durationMs: 1000,
-      steps: 1,
-      modelCalls: 1,
-      toolCalls: 2,
-      subagents: 0,
-      depth: 0,
-      inputTokens: 100,
-      outputTokens: 10,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-      costUsd: 0.2,
-      errors: {
-        invalidArguments: 0,
-        refusals: 0,
-        connection: 0,
-        limits: 0,
-        procedures: 0,
-      },
-      reAsks: 0,
-      solved,
-      costPerSolved,
-    });
-
-    const activations: number[] = [];
-
-    server.use(
-      ...serveConversation(() =>
-        conversationView({
-          thread,
-          chat: {
-            status: 'idle',
-            failureReason: null,
-            rootAgentId: TRAINING_ID,
-            model: 'anthropic/claude-haiku-4-5',
-            reasoning: 'off',
-            retryable: false,
-            compactable: false,
-            waitReason: null,
-            contextTokens: null,
-            compactionThreshold: 180_000,
-            cli: null,
-            costUsd: 0,
-          },
-          training: {
-            agentId: AGENT_ID,
-            trainingId: TRAINING_ID,
-            isRoot: true,
-            testRun: false,
-            run: null,
-            closedReason: null,
-            agentName: AGENT_NAME,
-            round: 1,
-          },
-        }),
-      ),
-      http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
-        HttpResponse.json({
-          startedAt: fixtureTime(0),
-          round: 1,
-          baseVersion: 1,
-          status: 'done',
-          failureReason: null,
-          cappedAt: null,
-          spentUsd: 0.42,
-          capUsd: 2,
-          pool: [],
-          activeVersion: 1,
-          goal: null,
-          attemptLimit: 3,
-          openAttempt: null,
-          base: texts('Old instructions'),
-          tasks: [{ task: "Yesterday's errors", replay: null }],
-          attempts: [
-            {
-              number: 1,
-              version: 2,
-              hypothesis: {
-                observation: 'Dates were not checked',
-                change: 'Added a date check',
-                expectedEffect: 'Fewer wrong dates',
-                risk: 'Slower answers',
-              },
-              texts: texts('New instructions'),
-              pairs: [
-                {
-                  base: {
-                    kind: 'assessed',
-                    scores: { correctness: 2 },
-                    critical: [],
-                    quality: 2,
-                    reason: 'Wrong date',
-                  },
-                  attempt: {
-                    kind: 'assessed',
-                    scores: { correctness: 4 },
-                    critical: [],
-                    quality: 4,
-                    reason: 'Right date',
-                  },
-                  replay: null,
-                  solved: { base: false, attempt: true },
-                },
-              ],
-              outcome: {
-                assessed: 5,
-                tasks: 5,
-                passed: true,
-                failure: null,
-                quality: 3.6,
-                baseQuality: 3.4,
-                attempt: side(5, 0.18),
-                base: side(4, 0.24),
-                costUsd: 0.3,
-                threshold: 2.5,
-                drop: 0.25,
-              },
-              standing: { kind: 'recommended', as: ['balanced'] },
-              canActivate: true,
-              activatedAt: null,
-            },
-          ],
-          payback: null,
-          roundEnd: 'attempt_limit',
-        } satisfies TrainingView),
-      ),
-      http.post(
-        `${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}/activate`,
-        async ({ request }) => {
-          activations.push(
-            ((await request.json()) as { version: number }).version,
-          );
-
-          return HttpResponse.json({ version: 2 } satisfies TrainingActivated);
-        },
-      ),
-    );
+  // Catches: a choice of an earlier version that leaves the latest comparison on the screen.
+  it('choosing an earlier version shows its comparison', async () => {
+    server.use(...trainerConversation('idle'), trainingHandler(twoChecks()));
 
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Progress and outcome' }),
-    );
-
-    const panel = await screen.findByRole('complementary', {
-      name: 'Panel',
-    });
-
     expect(
-      within(panel).getByRole('tab', { name: 'Training' }),
+      await screen.findByRole('heading', {
+        name: 'Version 3 against version 1',
+      }),
     ).toBeInTheDocument();
 
-    await within(panel).findByRole('heading', { name: 'Attempts' });
+    // The keyboard: without layout the panel's resize handle takes every pointer press.
+    screen.getByRole('combobox', { name: 'Version' }).focus();
+    await user.keyboard('{Enter}');
 
     await user.click(
-      within(panel).getByRole('button', { name: 'Make attempt 1 active' }),
+      await screen.findByRole('option', { name: 'Version 2 · check 1' }),
     );
 
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Make attempt 1 active?',
-    });
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Version 2 against version 1',
+      }),
+    ).toBeInTheDocument();
+  });
 
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Make active' }),
+  // Catches: a training shown, or a load failure offered for retry, to someone who did not start it.
+  it('someone other than the starter sees «Not found»', async () => {
+    server.use(
+      ...trainerConversation('idle'),
+      http.get(`${API}/api/trainings/${TRAINING_ID}`, () =>
+        HttpResponse.json({ error: 'Not Found' }, { status: 404 }),
+      ),
     );
 
-    await vi.waitFor(() => expect(activations).toEqual([2]));
+    renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
+
+    expect(await screen.findByText('Not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });

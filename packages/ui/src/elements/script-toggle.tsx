@@ -40,12 +40,12 @@ export function DisclosureButton({
       aria-expanded={open}
       aria-controls={open ? controls : undefined}
       onClick={onToggle}
-      className="text-muted-foreground hover:text-foreground flex h-6 items-center gap-1 rounded-sm text-caption font-medium touch:h-9"
+      className="text-muted-foreground hover:text-foreground flex min-h-6 items-center gap-1 rounded-sm text-start text-caption font-medium touch:min-h-9"
     >
       <ChevronRightIcon
         aria-hidden
         className={cn(
-          'size-3.5 transition-transform duration-(--duration-fast)',
+          'size-3.5 shrink-0 transition-transform duration-(--duration-fast)',
           open && 'rotate-90',
         )}
       />

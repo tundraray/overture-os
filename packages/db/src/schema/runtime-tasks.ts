@@ -70,8 +70,8 @@ export const runtimeTasks = app.table(
     /** Set on every task of a deleted tree, which answers as a missing one; null otherwise. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /**
-     * The parent's `step_no` after the commit that created this child, set once when the parent
-     * waits for it; null for a background child.
+     * The parent's `step_no` after the commit that created this child, set once: the children of one commit are a
+     * group, whose completed ends wake the parent together; null for a background child.
      */
     awaitedStep: integer('awaited_step'),
     /** An opaque string of the creator: one unfinished task of a type holds it at a time; null — none. */

@@ -1,6 +1,6 @@
 # Тренер-оптимизатор агентов — Design Document — training-web
 
-**Status:** На утверждении · **Date:** 2026-12-14 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [design-training.md#contract-definitions](./design-training.md#contract-definitions), [design-components.md#contract-definitions](./design-components.md#contract-definitions)
+**Status:** На утверждении · **Date:** 2026-12-14 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** [design-server.md#contract-definitions](./design-server.md#contract-definitions), [design-components.md#contract-definitions](./design-components.md#contract-definitions)
 
 ## Snapshot
 
@@ -400,7 +400,7 @@ sequenceDiagram
 
 ### Contract Definitions
 
-Часть не предлагает контрактов другим частям. Она потребляет как есть [design-training.md](./design-training.md#contract-definitions) — старт с `goal`, `TrainingState.attemptLimit`, `TrainingView` с `attemptLimit`, `openAttempt`, `model` и `servers` в текстах версии и сабагента, `threshold` и `drop` в `AttemptOutcome` и `solved` в паре, `TrainingRound` в `notice` с `attempt`, `baseVersion` и `roundEnd`, включение по `{ version }` с его 409, `TestRunView.tests[].rounds[].assessment`, `hypothesis` раундов прогона, четыре поля настроек — и [design-components.md](./design-components.md#contract-definitions) — скиллы версии с `draft` и `baseContent` у `version`, `content.skills` парами в `RecordDetail` и id записей в телах сохранения, `inputFields` и `outputFields` скрипта, 409 `TRAINING_SKILL_UNAVAILABLE`.
+Часть не предлагает контрактов другим частям. Она потребляет как есть [design-server.md](./design-server.md#contract-definitions) — старт с `goal`, `TrainingState.attemptLimit`, `TrainingView` с `attemptLimit`, `openAttempt`, `model` и `servers` в текстах версии и сабагента, `threshold` и `drop` в `AttemptOutcome` и `solved` в паре, `TrainingRound` в `notice` с `attempt`, `baseVersion` и `roundEnd`, включение по `{ version }` с его 409, `TestRunView.tests[].rounds[].assessment`, `hypothesis` раундов прогона, четыре поля настроек — и [design-components.md](./design-components.md#contract-definitions) — скиллы версии с `draft` и `baseContent` у `version`, `content.skills` парами в `RecordDetail` и id записей в телах сохранения, `inputFields` и `outputFields` скрипта, 409 `TRAINING_SKILL_UNAVAILABLE`.
 
 **Компоненты, которые ставят другие экраны**
 

@@ -2,6 +2,7 @@ import {
   HistoryEventSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
+  procedureNameOf,
   READ_RUN_TOOL,
   TRAINING_TOOLS,
   type HistoryEvent,
@@ -11,6 +12,7 @@ import {
 import {
   foldCalls,
   requestedName,
+  startOfText,
   withoutInnerCalls,
   type AgentToolDefinition,
   type HistoryContent,
@@ -168,6 +170,88 @@ function childReportText(report: HistoryContent<'child_report'>): string {
   return `${facts}\n${body}${document}`;
 }
 
+/** The longest item a table of reports shows, in characters. */
+const TABLE_ITEM_MAX_CHARS = 100;
+
+/** A table row; a cell stays on one line and holds no column bar. */
+function tableRow(cells: readonly string[]): string {
+  const texts = cells.map((text) =>
+    text
+      .trim()
+      .replaceAll(/\s*\n\s*/g, ' ')
+      .replaceAll('|', '¦'),
+  );
+
+  return `| ${texts.join(' | ')} |`;
+}
+
+/** The reports of one list call as one table, a row per subagent. */
+function reportTable(
+  callId: string,
+  reports: readonly HistoryContent<'child_report'>[],
+): string {
+  const rows = reports.map(
+    ({ description, agentId, status, text, reason, message }) => [
+      startOfText(description, TABLE_ITEM_MAX_CHARS),
+      agentId,
+      status,
+      text ?? [reason, message].filter((part) => part !== null).join(': '),
+    ],
+  );
+
+  const table = [
+    ['Item', 'agentId', 'Status', 'Answer or reason'],
+    ['---', '---', '---', '---'],
+    ...rows,
+  ].map(tableRow);
+
+  return [
+    `Reports of the subagents of your call ${callId}. A subagent that is not in the table still works or has reported before. ` +
+      'An answer that ends with «…» is cut: read_tool_result with the agentId of its row reads it whole.',
+    envelope('child agent reports', callId, table.join('\n')),
+  ].join('\n');
+}
+
+/**
+ * The messages of the reports `entries` begin with, up to the first other entry: the reports of one call are one table,
+ * in the place of the first of them, and a report alone of its call is a text of its own.
+ */
+function reportMessages(
+  entries: readonly HistoryEntry[],
+  reportPathOf: ProviderMessagesInput['reportPathOf'],
+): AgentTurnMessage[] {
+  const byCall = new Map<string, HistoryContent<'child_report'>[]>();
+
+  for (const entry of entries) {
+    if (entry.kind !== 'child_report') break;
+
+    const { callId } = entry.content;
+    byCall.set(callId, [...(byCall.get(callId) ?? []), entry.content]);
+  }
+
+  return [...byCall].map(([callId, reports]) => {
+    const [report] = reports;
+    return {
+      role: 'user',
+      content:
+        report !== undefined && reports.length === 1
+          ? singleReport(report, reportPathOf)
+          : reportTable(callId, reports),
+    };
+  });
+}
+
+/** A report alone, in the envelope, with the address of its agent where there is one. */
+function singleReport(
+  report: HistoryContent<'child_report'>,
+  reportPathOf: ProviderMessagesInput['reportPathOf'],
+): string {
+  const { agentId } = report;
+  const text = envelope('child agent report', agentId, childReportText(report));
+  const path = reportPathOf(agentId);
+  return path === null ? text : `${text}\nLink of this agent: ${path}`;
+}
+
 /** A result's text as the model sees it: its start when a preview length is set and the text is a plain, longer result. */
 export function resultText(
   text: string,
@@ -216,7 +300,7 @@ const OPENED_RESULT_HEADING =
 /** The platform's line before a result that came after the conversation had gone on without it. */
 const LATE_RESULT_HEADING =
   'From the platform, not from the user: your earlier tool call named below is over. ' +
-  'Nothing waits for the user on it any more, whatever you read about it before.';
+  'Nothing waits for it any more, whatever you read about it before.';
 
 /** The most characters of the arguments that name a late call. */
 const LATE_ARGS_MAX_CHARS = 1000;
@@ -224,6 +308,11 @@ const LATE_ARGS_MAX_CHARS = 1000;
 /** What stands for good in the place of a result that waited for the user while the conversation went on. */
 const PARKED_CALL_TEXT =
   '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
+  'Go on with what does not depend on it, and do not repeat the call.';
+
+/** What stands for good in the place of a procedure's result when the conversation went on before its end. */
+const PROCEDURE_CALL_TEXT =
+  '[in the background]\nThis procedure runs in the background. Its result will come later as a separate message. ' +
   'Go on with what does not depend on it, and do not repeat the call.';
 
 /** The author of a call's result. */
@@ -269,7 +358,7 @@ export function endingText(
 }
 
 /**
- * The result of a parked call the conversation did not wait for, as a message of its own: the call by its arguments, and
+ * The result of a call the conversation did not wait for, as a message of its own: the call by its arguments, and
  * its result.
  */
 function lateResultOf(
@@ -340,7 +429,7 @@ function eventText(event: HistoryContent<'event'>): string {
     : `[event] ${event.event}: ${event.reason}`;
 }
 
-/** What the model reads as a message of its own: every kind but an answer and the records of its calls. */
+/** What the model reads as a message of its own: every kind but an answer, the records of its calls and a report. */
 type MessageEntry = Extract<
   HistoryEntry,
   {
@@ -348,7 +437,6 @@ type MessageEntry = Extract<
       | 'task'
       | 'user_message'
       | 'agent_message'
-      | 'child_report'
       | 'notice'
       | 'event'
       | 'compaction'
@@ -401,10 +489,7 @@ function platformMessageText(
  * A message entry as the model sees it: user text, notices and events go as they are with the platform tag escaped,
  * data in the envelope, which escapes every tag, and a platform message in its own wrapper.
  */
-function messageOf(
-  entry: MessageEntry,
-  reportPathOf: ProviderMessagesInput['reportPathOf'],
-): AgentTurnMessage {
+function messageOf(entry: MessageEntry): AgentTurnMessage {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
@@ -418,22 +503,6 @@ function messageOf(
           entry.content.text,
         ),
       };
-    case 'child_report': {
-      const { agentId } = entry.content;
-
-      const report = envelope(
-        'child agent report',
-        agentId,
-        childReportText(entry.content),
-      );
-
-      const path = reportPathOf(agentId);
-      return {
-        role: 'user',
-        content:
-          path === null ? report : `${report}\nLink of this agent: ${path}`,
-      };
-    }
     case 'notice':
       return {
         role: 'user',
@@ -524,9 +593,9 @@ function answerCalls(
 /**
  * The provider messages of a history: a model answer is followed by the results of all its calls in one `tool` message,
  * and a message written while some calls of the answer were still open goes after the answer's last result, so no
- * message stands between a call and its result. A parked call holds no message: `PARKED_CALL_TEXT` stands in its place
- * for good, and its result is a message of its own, so an answer to a card changes nothing already sent. Records of
- * state are not messages: the model sees a call and its result, not the call's state records, and not the `failed` and
+ * message stands between a call and its result. A parked call and a procedure's hold no message: a placeholder stands in
+ * their place for good, and the result is a message of its own, so it changes nothing already sent. The reports of one
+ * list call that stand together are one table. Records of state are not messages: the model sees a call and its result, not the call's state records, and not the `failed` and
  * `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
  * message.
  */
@@ -536,7 +605,8 @@ export function buildProviderMessages(
   const messages: AgentTurnMessage[] = [];
   /** The calls of the last answer without a result, with the names they were called by. */
   let openCalls = new Map<string, string>();
-  const parkedCalls = new Set<string>();
+  /** The calls the conversation goes on without, with what stands in their place. */
+  const placeholders = new Map<string, string>();
   let results: AgentToolResult[] = [];
   let deferred: AgentTurnMessage[] = [];
   const previewChars = previewCharsOf(input);
@@ -545,23 +615,24 @@ export function buildProviderMessages(
     input.startTools.map(({ name, loaded }) => [name, loaded]),
   );
 
-  /** Puts the placeholder in the place of every parked call still without a result. */
-  const passParked = (): void => {
+  /** Puts the placeholder in the place of every such call still without a result. */
+  const passOpen = (): void => {
     for (const [toolCallId, toolName] of openCalls) {
-      if (!parkedCalls.has(toolCallId)) continue;
+      const text = placeholders.get(toolCallId);
+      if (text === undefined) continue;
 
       openCalls.delete(toolCallId);
 
       results.push({
         toolCallId,
         toolName,
-        output: envelope(`tool ${toolName}`, PACKAGE_AUTHOR, PARKED_CALL_TEXT),
+        output: envelope(`tool ${toolName}`, PACKAGE_AUTHOR, text),
       });
     }
   };
 
   const closeAnswer = (): void => {
-    passParked();
+    passOpen();
     if (results.length > 0) messages.push({ role: 'tool', results });
 
     messages.push(...deferred);
@@ -572,7 +643,7 @@ export function buildProviderMessages(
 
   /** Adds a message after the results of the last answer, deferred while a call of it is still open. */
   const say = (message: AgentTurnMessage): void => {
-    passParked();
+    passOpen();
 
     if (openCalls.size > 0) {
       deferred.push(message);
@@ -583,9 +654,21 @@ export function buildProviderMessages(
     messages.push(message);
   };
 
+  /** Adds the row of reports that begins at `index`: its first report brings the rest. */
+  const sayReports = (
+    segment: readonly HistoryEntry[],
+    index: number,
+  ): void => {
+    if (segment[index - 1]?.kind === 'child_report') return;
+
+    const row = segment.slice(index);
+
+    for (const message of reportMessages(row, input.reportPathOf)) say(message);
+  };
+
   /** Puts one entry of a segment into the messages. */
   const addEntry = (
-    entry: HistoryEntry,
+    entry: Exclude<HistoryEntry, { kind: 'child_report' }>,
     startSeq: number,
     calls: ReadonlyMap<number, AgentToolCall[]>,
   ): void => {
@@ -612,11 +695,17 @@ export function buildProviderMessages(
           toolCalls.map(({ toolCallId, toolName }) => [toolCallId, toolName]),
         );
 
+        for (const { callId, tool, server } of entry.content.toolCalls) {
+          if (procedureNameOf(tool, server) !== null) {
+            placeholders.set(callId, PROCEDURE_CALL_TEXT);
+          }
+        }
+
         break;
       }
       case 'tool_confirmation':
         if (entry.content.parked === true) {
-          parkedCalls.add(entry.content.callId);
+          placeholders.set(entry.content.callId, PARKED_CALL_TEXT);
         }
 
         break;
@@ -646,7 +735,7 @@ export function buildProviderMessages(
       case 'tool_sent':
         break;
       default:
-        say(messageOf(entry, input.reportPathOf));
+        say(messageOf(entry));
     }
   };
 
@@ -655,8 +744,12 @@ export function buildProviderMessages(
     const segment = withoutInnerCalls(entries);
     const calls = answerCalls(segment);
 
-    for (const entry of segment) {
+    for (const [index, entry] of segment.entries()) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event)) {
+        continue;
+      }
+      if (entry.kind === 'child_report') {
+        sayReports(segment, index);
         continue;
       }
 

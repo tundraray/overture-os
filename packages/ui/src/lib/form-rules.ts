@@ -1,7 +1,6 @@
 import {
   ABSOLUTE_MINUTES_MAX,
   ABSOLUTE_MINUTES_MIN,
-  ASSESSED_TASKS_MIN,
   EMBEDDING_DIMENSIONS_MAX,
   EMBEDDING_DIMENSIONS_MIN,
   IDLE_MINUTES_MAX,
@@ -19,8 +18,6 @@ import {
   ModelProviderNameSchema,
   PRICE_FIELDS,
   PROVIDER_NAME_MAX_LENGTH,
-  QUALITY_SCORE_MAX,
-  QUALITY_SCORE_MIN,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   TOOL_RESULT_PREVIEW_CHARS_MAX,
@@ -29,11 +26,6 @@ import {
   TOOL_RESULT_READ_MAX_TOKENS_MIN,
   TOOL_RESULT_STORE_FROM_CHARS_MAX,
   TOOL_RESULT_STORE_FROM_CHARS_MIN,
-  TRAINING_ATTEMPTS_MAX,
-  TRAINING_ATTEMPTS_MIN,
-  TRAINING_CAP_USD_MAX,
-  TRAINING_CAP_USD_MIN,
-  TRAINING_PAST_TASKS_MAX,
   UpdateToolResultSettingsBodySchema,
   type McpServerMode,
   type ModelPurpose,
@@ -80,12 +72,6 @@ const FIELD_RULE_VALUES = {
   apiKeyMin: String(MODEL_PROVIDER_API_KEY_MIN_LENGTH),
   apiKeyMax: String(MODEL_PROVIDER_API_KEY_MAX_LENGTH),
   maxFileMbMax: String(MAX_FILE_MB_MAX),
-  attemptsMin: String(TRAINING_ATTEMPTS_MIN),
-  attemptsMax: String(TRAINING_ATTEMPTS_MAX),
-  pastTasksMin: String(ASSESSED_TASKS_MIN),
-  pastTasksMax: String(TRAINING_PAST_TASKS_MAX),
-  qualityMin: String(QUALITY_SCORE_MIN),
-  qualityMax: String(QUALITY_SCORE_MAX),
   serverNoteMax: String(MCP_SERVER_NOTE_MAX_LENGTH),
 } as const;
 
@@ -342,12 +328,7 @@ export function fileSettingsRules({
 
 export type SelfLearningSettingsValues = {
   memoryIndexTokens: string;
-  trainingCapUsd: string;
   nightlyReview: boolean;
-  trainingAttempts: string;
-  trainingPastTasks: string;
-  qualityThreshold: string;
-  qualityDrop: string;
   vectorStore: VectorStoreKind;
   /** Read only while Qdrant is chosen. */
   qdrantUrl: string;
@@ -355,24 +336,12 @@ export type SelfLearningSettingsValues = {
   qdrantApiKey: string | undefined;
 };
 
-const isQualityScore = (text: string): boolean => {
-  const score = parseDecimal(text);
-  return score >= QUALITY_SCORE_MIN && score <= QUALITY_SCORE_MAX;
-};
-
 /**
- * The memory index size and the training's attempts and past tasks — whole numbers, the spend cap — a sum, the
- * quality threshold and drop — numbers on the judge's scale; all within the contract's bounds. Fewer past tasks
- * than an attempt's check needs get their own message. Qdrant needs a full address, and a typed key has the length
- * of a provider's key; Postgres checks neither.
+ * The memory index size is a whole number within the contract's bounds. Qdrant needs a full address, and a typed key
+ * has the length of a provider's key; Postgres checks neither.
  */
 export function selfLearningSettingsRules({
   memoryIndexTokens,
-  trainingCapUsd,
-  trainingAttempts,
-  trainingPastTasks,
-  qualityThreshold,
-  qualityDrop,
   vectorStore,
   qdrantUrl,
   qdrantApiKey = '',
@@ -388,32 +357,6 @@ export function selfLearningSettingsRules({
     errors.memoryIndexTokens = 'memoryIndexTokens';
   }
 
-  const cap = parseDecimal(trainingCapUsd);
-  if (!(cap >= TRAINING_CAP_USD_MIN && cap <= TRAINING_CAP_USD_MAX)) {
-    errors.trainingCapUsd = 'trainingCapUsd';
-  }
-  if (
-    !isWholeIn(
-      parseDecimal(trainingAttempts),
-      TRAINING_ATTEMPTS_MIN,
-      TRAINING_ATTEMPTS_MAX,
-    )
-  ) {
-    errors.trainingAttempts = 'trainingAttempts';
-  }
-
-  const pastTasks = parseDecimal(trainingPastTasks);
-  if (pastTasks < ASSESSED_TASKS_MIN) {
-    errors.trainingPastTasks = 'trainingPastTasksTooFew';
-  } else if (
-    !isWholeIn(pastTasks, ASSESSED_TASKS_MIN, TRAINING_PAST_TASKS_MAX)
-  ) {
-    errors.trainingPastTasks = 'trainingPastTasks';
-  }
-  if (!isQualityScore(qualityThreshold)) {
-    errors.qualityThreshold = 'qualityScore';
-  }
-  if (!isQualityScore(qualityDrop)) errors.qualityDrop = 'qualityScore';
   if (vectorStore === 'qdrant') {
     if (isBlank(qdrantUrl)) errors.qdrantUrl = 'qdrantUrlRequired';
     else if (!isHttpUrl(qdrantUrl)) errors.qdrantUrl = 'qdrantUrl';

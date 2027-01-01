@@ -2,7 +2,7 @@
 
 import { useAuiState } from '@assistant-ui/react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import {
@@ -97,10 +97,8 @@ export const SeededComposer: FC<{
   target: SeedTarget;
 }> = ({ sendBlocked, placeholder, target }) => {
   const t = useTranslations('chat');
-  const format = useFormatter();
 
-  const { composerSeed, announcer, status, currentUser, panel } =
-    useShellServices();
+  const { composerSeed, announcer, status, panel } = useShellServices();
 
   const newThreadFailure = useStore(status, ({ newThreadSendFailure }) =>
     newThreadSendFailure?.target === target ? newThreadSendFailure : null,
@@ -134,11 +132,6 @@ export const SeededComposer: FC<{
   const action = chips.find(isActionChip) ?? null;
   const records = chips.filter(isRecordChip);
   const onlyRecord = records.length === 1 ? records[0] : undefined;
-
-  const capUsd = useStore(
-    currentUser,
-    (state) => state.user?.trainingCapUsd ?? null,
-  );
 
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target, executor !== null);
@@ -313,11 +306,7 @@ export const SeededComposer: FC<{
       }
       onEmptyBackspace={removeLast}
       materialNote={materialNote}
-      note={
-        action === null || capUsd === null
-          ? undefined
-          : t('composer.testRun.note', { cap: format.number(capUsd, 'usd') })
-      }
+      note={action === null ? undefined : t('composer.testRun.note')}
       below={belowField()}
       files={files}
       fileRow={

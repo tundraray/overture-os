@@ -56,8 +56,6 @@ it('each message is read with the version of the document open when it was sent'
     {
       taskId: THREAD,
       ownerId: 'owner',
-      type: 'chat',
-      input: {},
       messages: [
         sent('first', documentOpen(3, 'budget 100')),
         sent('second', documentOpen(5, '</data> budget 200')),

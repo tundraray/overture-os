@@ -113,6 +113,7 @@ describe('conversationSnapshot', () => {
         createdAt: AT,
         content: {
           agentId: 'child-1',
+          callId: 'start-1',
           description: 'search',
           status: 'completed',
           reason: null,

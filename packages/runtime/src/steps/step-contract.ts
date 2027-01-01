@@ -98,11 +98,6 @@ export interface EnqueueMessage {
   readonly revive?: boolean;
   /** Replaces the input of a finished recipient `revive` queues again; the caller has built it for the recipient's type. */
   readonly revivedInput?: unknown;
-  /**
-   * Also wake a recipient waiting for its children, unless one of its awaited children is a question: then it
-   * waits for a human and the message waits for its next step.
-   */
-  readonly wakesAwaiting?: boolean;
 }
 
 /** A message put in an inbox. */
@@ -111,7 +106,7 @@ export interface EnqueuedMessage {
   readonly seq: number;
 }
 
-/** Most awaited children one step may start; the layer that starts them holds it. */
+/** Most children one step may start as its group; the layer that starts them holds it. */
 export const AWAITED_CHILDREN_MAX = 100;
 
 /**
@@ -134,8 +129,9 @@ export interface ChildTask {
   readonly type: string;
   readonly input: unknown;
   /**
-   * The parent waits for this child: only with the outcome `wait`. The child gets
-   * `awaited_step`, the `step_no` this commit writes to the parent.
+   * The child is of this commit's group: only with the outcome `wait` or `continue`. It gets
+   * `awaited_step`, the `step_no` this commit writes to the parent. The `child_finished` of a completed child of a group
+   * does not wake the parent while others of the group are unfinished; a failed or stopped one does at once.
    */
   readonly awaited?: boolean;
 }
@@ -144,8 +140,8 @@ export interface ChildTask {
 export interface StepEffects {
   /**
    * Creates a child task in `queued` with the same owner and root and one level deeper, and returns
-   * its `taskId` at once. An awaited child makes the outcome `wait` wait for the children
-   * (`children`); a broken rule of {@link ChildTask.awaited} is `invalid_step_result`.
+   * its `taskId` at once. An awaited child joins the commit's group; a broken rule of
+   * {@link ChildTask.awaited} is `invalid_step_result`.
    */
   spawn(child: ChildTask): Promise<string>;
   /**
@@ -177,9 +173,8 @@ export type StepOutcome =
   /** Another step is needed: the task becomes `queued`. */
   | { outcome: 'continue' }
   /**
-   * Nothing to do until the next message: `waiting` (`messages`), or `queued` when one already
-   * waits. With awaited children or a question of this commit: `waiting` (`children`) whatever
-   * waits.
+   * Nothing to do until the next message: `waiting` (`messages`), or `queued` when one that would wake the
+   * task already waits. With a question of this commit: `waiting` (`children`) whatever waits.
    */
   | { outcome: 'wait' }
   /** The task is `completed`; the parent is notified with `result`. */

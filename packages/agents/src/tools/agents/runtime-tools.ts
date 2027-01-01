@@ -9,7 +9,6 @@ import {
 import {
   ConversationTasksRepository,
   MessagesRepository,
-  RuntimeModelCallsRepository,
   SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
@@ -86,8 +85,6 @@ export class RuntimeTools {
     @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(SettingsRepository) settingsRows: SettingsRepository,
     @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
-    @Inject(RuntimeModelCallsRepository)
-    modelCalls: RuntimeModelCallsRepository,
     @Inject(CLI_ACCESS) cliAccess: CliAccess,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
@@ -118,14 +115,8 @@ export class RuntimeTools {
       createMessageAgentTool({
         tasks,
         cliAccess,
-        revival: {
-          access,
-          history,
-          trainingRows,
-          modelCalls,
-          settingsRows,
-          logger,
-        },
+        access,
+        revival: { trainingRows, logger },
       }),
       createListAgentsTool({ tasks, sessions }),
       createReadAgentHistoryTool({ tasks, history, settingsRows }),

@@ -95,7 +95,6 @@ const CALLER: ToolCaller = {
   trackerTaskIds: [],
   servers: [],
   trainingId: null,
-  fixedTasks: null,
   memory: null,
   payerId: OWNER,
   attendance: { kind: 'user' },
@@ -913,8 +912,6 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(stopped).toEqual(expected);
   });
 
-  const REVIVAL_TERMS = { mayTrain: false, trainingCapUsd: 1 };
-
   // Catches: a CLI set to work while it would not take the user's own message, or a message of the agent held back.
   it.each([
     ['open to it', null, { kind: 'done' }, 1],
@@ -936,6 +933,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
           inTree('cli-1', CLI_AGENT_TASK_TYPE, CALLER.agentId),
         ],
       },
+      access: { mayTrainOwnAgents: async () => false },
       revival: {} as Parameters<typeof createMessageAgentTool>[0]['revival'],
       cliAccess: {
         refusal: async (...of) => {
@@ -949,7 +947,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'cli-1', message: 'go on' }),
-        prepared: REVIVAL_TERMS,
+        prepared: { mayTrain: false },
         installationId: 'computer-1',
         effects: {
           enqueue: async (message: unknown) => {

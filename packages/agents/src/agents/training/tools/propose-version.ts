@@ -13,23 +13,13 @@ import {
   RECORD_MAX_TURNS_MIN,
   RECORD_SKILLS_MAX,
   ScriptSchema,
-  SessionTaskStatusSchema,
   SkillDraftSchema,
   TRAINER_TOOLS,
-  type AssessedAttempt,
-  type Attempt,
-  type DeepAgentContent,
   type RecordPin,
   type SkillDraft,
   type SkillVersion,
 } from '@overture-os/contracts';
-import type {
-  AgentsRepository,
-  AgentTrainingRow,
-  AgentVersionRow,
-  ConversationTasksRepository,
-  TrainingsRepository,
-} from '@overture-os/db';
+import type { AgentsRepository, TrainingsRepository } from '@overture-os/db';
 
 import type { AccessGate } from '../../../shared';
 import type {
@@ -43,10 +33,7 @@ import {
   type InCommitAgentTool,
   type ToolRegistry,
 } from '../../../tools';
-import { FIX_TASK, SUMMARY_TASK } from '../pool';
-import { openAttemptOf } from '../rounds/round-move';
-import { roundFailed, roundJudged } from '../test-run/test-run-phase';
-import { trainingBase } from '../training-reads';
+import { trainedAgent } from '../training-reads';
 
 const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
 
@@ -139,7 +126,7 @@ const ProposeArgsSchema = z.object({
     .array(SkillDraftSchema)
     .default([])
     .describe(
-      "Training only: skills you write for this version, preloaded by it: a name of a preloaded skill the user may edit, or of the user's own skill when the agent is the user's own, gets a new version of that skill in its place; any other name is a new skill after the list, only for the user's own agent. Nobody else sees them until the user switches the version on",
+      "Skills you write for this version, preloaded by it: a name of a preloaded skill the user may edit, or of the user's own skill when the agent is the user's own, gets a new version of that skill in its place; any other name is a new skill after the list, only for the user's own agent. Nobody else sees them until the user switches the version on",
     ),
   hypothesis: HypothesisSchema.describe(
     'Why the version should be better, for the user who decides on it: observation — what you saw, naming the tasks or numbers of their profiles; change — what you changed; expectedEffect — what should get better and by how much; risk — what could get worse',
@@ -150,13 +137,11 @@ const ProposeArgsSchema = z.object({
     .positive()
     .optional()
     .describe(
-      'Training only: the number of an assessed attempt of this round to build the version on; omit to build on the base',
+      'The number of the version to build on, any the user may see; omit to build on the active one',
     ),
 });
 
 type ProposeArgs = z.infer<typeof ProposeArgsSchema>;
-
-const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
 
 type ProposeDeps = Parameters<typeof createProposeVersionTool>[0];
 
@@ -194,91 +179,6 @@ async function unusableServer(
         ({ mcp }) => mcp.server === server && mcp.enabled && access.allows(mcp),
       ),
   );
-}
-
-/**
- * Why a test run may not propose a version now, or `null`:
- * the last round judged whole, and either the automatic fix — a failure in round 1, one version, task 3 in
- * progress — or a request after the summary task is closed; never while a training of the agent runs or after
- * the agent is deleted.
- */
-async function testRunRefusal(
-  deps: ProposeDeps,
-  training: AgentTrainingRow,
-  proposed: readonly AgentVersionRow[],
-): Promise<string | null> {
-  const { tests } = training;
-  if (!roundJudged(tests, 1 + proposed.length)) {
-    return 'Propose a version only after every test of the last round is judged.';
-  }
-
-  const pool = await deps.sessionTaskRows.list(training.id);
-
-  const status = (number: number) =>
-    pool.find((task) => task.number === number)?.status;
-
-  const fix =
-    proposed.length === 0 &&
-    roundFailed(tests, 1) &&
-    status(FIX_TASK) === inProgress;
-
-  if (!fix && status(SUMMARY_TASK) !== completed) {
-    return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
-  }
-
-  const running = await deps.trainingRows.runningTraining(training.agentId);
-  if (running !== undefined) {
-    return `Tell the user that a training of this agent is running, started at ${running.roundStartedAt.toISOString()}, and no version can be proposed until it ends. This request is not kept: the user must ask again after the training ends.`;
-  }
-  if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null) {
-    return 'The agent was deleted: no version can be proposed.';
-  }
-
-  return null;
-}
-
-/** The open attempt of a training's latest round a version is proposed for, and the attempt it builds on, if any. */
-type ProposalAttempt =
-  | {
-      readonly kind: 'open';
-      readonly attempt: Attempt;
-      readonly from: AssessedAttempt | null;
-    }
-  | { readonly kind: 'refused'; readonly text: string };
-
-/**
- * The round's open attempt, when it has no version yet, and the attempt `from` names: an assessed attempt of the same
- * round. Otherwise the refusal for the model.
- */
-function proposalAttempt(
-  training: Pick<AgentTrainingRow, 'round' | 'attempts'>,
-  from: number | undefined,
-): ProposalAttempt {
-  const open = openAttemptOf(training);
-  if (open === undefined) {
-    return {
-      kind: 'refused',
-      text: 'There is no open attempt: a version is proposed only for an attempt the platform opened.',
-    };
-  }
-  if (open.versionId !== null) {
-    return {
-      kind: 'refused',
-      text: `Attempt ${open.number} has its version already.`,
-    };
-  }
-  if (from === undefined) return { kind: 'open', attempt: open, from: null };
-
-  const built = training.attempts.find(
-    (attempt) => attempt.round === training.round && attempt.number === from,
-  );
-
-  return built?.outcome == null
-    ? {
-        kind: 'refused',
-        text: `from: ${from} is not an assessed attempt of this round.`,
-      }
-    : { kind: 'open', attempt: open, from: built };
 }
 
 /** The preloaded skills of a proposed version, or the first name no skill answers. */
@@ -445,39 +345,17 @@ function numberTaken(): Error {
   );
 }
 
-/** The deep agent content of an assessed attempt's version. */
-async function versionContent(
-  deps: Pick<ProposeDeps, 'agentRows'>,
-  attempt: AssessedAttempt,
-): Promise<DeepAgentContent> {
-  const version = await deps.agentRows.findVersion(attempt.versionId);
-  if (version === undefined) {
-    throw new Error(`Version ${attempt.versionId} is not found`);
-  }
-
-  return DeepAgentContentSchema.parse(version.content);
-}
-
 /**
  * `propose_version`, the trainer's proposal: a new version of the trained agent — the one
  * it builds on with new prompts, models, servers, subagents, scripts, procedures, preloaded skills and turn limit —
- * created inactive with its hypothesis, together with the drafts of skills it preloads, in one commit. In a training
- * it is the version of the round's open attempt, written into that attempt.
+ * created inactive with its hypothesis, together with the drafts of skills it preloads, in one commit.
  */
 export function createProposeVersionTool(deps: {
-  readonly trainingRows: Pick<
-    TrainingsRepository,
-    'find' | 'runningTraining' | 'update'
-  >;
+  readonly trainingRows: Pick<TrainingsRepository, 'find'>;
   readonly agentRows: Pick<
     AgentsRepository,
-    | 'findVersion'
-    | 'trainingVersions'
-    | 'findAny'
-    | 'createVersion'
-    | 'insertDraft'
+    'findAny' | 'visibleVersions' | 'createVersion' | 'insertDraft'
   >;
-  readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>;
   readonly access: Pick<AccessGate, 'chatModels' | 'tools'>;
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   readonly library: Pick<RecordLibrary, 'skills' | 'attachableSkills'>;
@@ -487,7 +365,7 @@ export function createProposeVersionTool(deps: {
   return {
     name: PROPOSE_VERSION_TOOL,
     description:
-      "Propose a new version of the trained agent with your hypothesis: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new lists of scripts, procedures and preloaded skills, in a training drafts of skills, and the deep agent's turn limit; everything else stays as in the version it builds on. The version is created inactive; a person decides whether to switch it on. In a training it is the version of the open attempt, one per attempt, built on the base or on an assessed attempt of this round named by from; in a test run each round builds its version from the latest one.",
+      "Propose a new version of the trained agent with your hypothesis: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new lists of scripts, procedures and preloaded skills, drafts of skills, and the deep agent's turn limit; everything else stays as in the version it builds on. The version is created inactive: nobody runs it until it is switched on.",
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
@@ -507,39 +385,20 @@ export function createProposeVersionTool(deps: {
       from: args.from ?? null,
     }),
     async execute({ args, caller, callId }) {
-      const base = await trainingBase(deps, caller);
-      if ('kind' in base) return base;
+      const trained = await trainedAgent(deps, caller);
+      if ('kind' in trained) return trained;
 
-      const { training } = base;
-      let content: DeepAgentContent;
-      let attempt: Attempt | undefined;
-      if (training.description === null) {
-        const open = proposalAttempt(training, args.from);
-        if (open.kind === 'refused') return refused(open.text);
+      const { training, agent } = trained;
 
-        attempt = open.attempt;
+      const base = (
+        await deps.agentRows.visibleVersions(training.agentId, caller.ownerId)
+      ).find((version) => version.number === (args.from ?? agent.version));
 
-        content =
-          open.from === null
-            ? base.content
-            : await versionContent(deps, open.from);
-      } else {
-        if (args.from !== undefined) {
-          return refused('from: only a training builds on an attempt.');
-        }
-        if (args.draftSkills.length > 0) {
-          return refused(
-            'draftSkills: a test run cannot write skills; name skills the user may attach in skills.',
-          );
-        }
-
-        const proposed = await deps.agentRows.trainingVersions(training.id);
-        const refusal = await testRunRefusal(deps, training, proposed);
-        if (refusal !== null) return refused(refusal);
-
-        // A test run builds each version from its latest one, which `trainingBase` reads.
-        content = base.content;
+      if (base === undefined) {
+        return refused(`from: there is no version ${args.from}.`);
       }
+
+      const content = DeepAgentContentSchema.parse(base.content);
 
       const removed = args.removeSubagents.find(
         (name) => !content.subagents.some((subagent) => subagent.name === name),
@@ -736,6 +595,7 @@ export function createProposeVersionTool(deps: {
             agentId: recordId,
             content: skillContent,
             trainingId: training.id,
+            baseVersionId: null,
             hypothesis: null,
           });
 
@@ -754,24 +614,16 @@ export function createProposeVersionTool(deps: {
         agentId: training.agentId,
         content: { ...parsed.data, skills: pins },
         trainingId: training.id,
+        baseVersionId: base.id,
         hypothesis: args.hypothesis,
       });
 
       if (created.outcome === 'number_taken') throw numberTaken();
-      if (attempt !== undefined) {
-        await deps.trainingRows.update(training.id, {
-          attempts: training.attempts.map((each) =>
-            each === attempt ? { ...each, versionId: created.id } : each,
-          ),
-        });
-      }
 
       logger.info('trainer proposed a version', {
         trainingId: training.id,
         agentId: training.agentId,
-        round: training.round,
-        attempt: attempt?.number ?? null,
-        from: args.from ?? null,
+        from: base.number,
         versionNumber: created.number,
         prompts:
           (args.prompt === undefined ? 0 : 1) + args.subagentPrompts.length,

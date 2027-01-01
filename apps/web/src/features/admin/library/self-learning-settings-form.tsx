@@ -2,7 +2,7 @@
 
 import { LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import {
   VectorStoreKindSchema,
@@ -33,29 +33,11 @@ import { SettingsSection } from '@/features/admin/settings-section';
 import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 
-/** The number fields of the form, in the order they stand; each also names its label and hint. */
-const NUMBER_FIELDS = [
-  { name: 'memoryIndexTokens', inputMode: 'numeric' },
-  { name: 'trainingCapUsd', inputMode: 'decimal' },
-  { name: 'trainingAttempts', inputMode: 'numeric' },
-  { name: 'trainingPastTasks', inputMode: 'numeric' },
-  { name: 'qualityThreshold', inputMode: 'decimal' },
-  { name: 'qualityDrop', inputMode: 'decimal' },
-] as const satisfies readonly {
-  name: keyof SelfLearningSettingsValues;
-  inputMode: 'numeric' | 'decimal';
-}[];
-
 const valuesOf = (
   settings: SelfLearningSettings,
 ): SelfLearningSettingsValues => ({
   memoryIndexTokens: String(settings.memoryIndexTokens),
-  trainingCapUsd: String(settings.trainingCapUsd),
   nightlyReview: settings.nightlyReview,
-  trainingAttempts: String(settings.trainingAttempts),
-  trainingPastTasks: String(settings.trainingPastTasks),
-  qualityThreshold: String(settings.qualityThreshold),
-  qualityDrop: String(settings.qualityDrop),
   vectorStore: settings.vectorStore.store,
   qdrantUrl: settings.vectorStore.qdrant?.url ?? '',
   qdrantApiKey: undefined,
@@ -89,12 +71,7 @@ function vectorStoreMoved(
 async function save(values: SelfLearningSettingsValues): Promise<void> {
   await adminApi.selfLearning.save({
     memoryIndexTokens: parseDecimal(values.memoryIndexTokens),
-    trainingCapUsd: parseDecimal(values.trainingCapUsd),
     nightlyReview: values.nightlyReview,
-    trainingAttempts: parseDecimal(values.trainingAttempts),
-    trainingPastTasks: parseDecimal(values.trainingPastTasks),
-    qualityThreshold: parseDecimal(values.qualityThreshold),
-    qualityDrop: parseDecimal(values.qualityDrop),
     vectorStore: vectorStoreBodyOf(values),
   });
 }
@@ -215,8 +192,7 @@ function VectorStoreFields({
 
 /**
  * The self-learning group under the system settings: the size of the memory index in every step of a run, the
- * vector store, the spend cap, attempts, past tasks and quality bounds of a training, and the nightly run review,
- * saved by one send.
+ * vector store and the nightly run review, saved by one send.
  */
 export function SelfLearningSettingsForm() {
   const t = useTranslations('admin.library.selfLearning');
@@ -242,7 +218,7 @@ export function SelfLearningSettingsForm() {
           hasChange={(values) => {
             const read = valuesOf(data);
             return (
-              NUMBER_FIELDS.some(({ name }) => values[name] !== read[name]) ||
+              values.memoryIndexTokens !== read.memoryIndexTokens ||
               values.nightlyReview !== read.nightlyReview ||
               vectorStoreMoved(values, data.vectorStore) ||
               (values.vectorStore === 'qdrant' &&
@@ -258,22 +234,16 @@ export function SelfLearningSettingsForm() {
         >
           {(form) => (
             <>
-              {NUMBER_FIELDS.map(({ name, inputMode }) => (
-                <Fragment key={name}>
-                  <AdminTextField
-                    {...form.field(name)}
-                    label={t(name)}
-                    hint={t(`${name}Hint`)}
-                    inputMode={inputMode}
-                    inputClassName="w-24"
-                    value={form.values[name]}
-                    onChange={(value) => form.set(name, value)}
-                  />
-                  {name === 'memoryIndexTokens' && (
-                    <VectorStoreFields form={form} saved={data.vectorStore} />
-                  )}
-                </Fragment>
-              ))}
+              <AdminTextField
+                {...form.field('memoryIndexTokens')}
+                label={t('memoryIndexTokens')}
+                hint={t('memoryIndexTokensHint')}
+                inputMode="numeric"
+                inputClassName="w-24"
+                value={form.values.memoryIndexTokens}
+                onChange={(value) => form.set('memoryIndexTokens', value)}
+              />
+              <VectorStoreFields form={form} saved={data.vectorStore} />
               <div className="flex flex-col gap-0.5">
                 <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">
                   <Switch

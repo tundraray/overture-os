@@ -51,7 +51,7 @@ const plan = confirmation({
     name: 'Weekly writer',
     description: 'Summarize the week.',
     servers: [],
-    tests: [{ task: 'Read the notes.', expected: 'A short summary.' }],
+    tests: [{ task: 'Read the notes.', criteria: ['A short summary.'] }],
   },
 });
 
@@ -81,9 +81,7 @@ describe('the trainer cards of the waiting stack', () => {
     const user = userEvent.setup();
     show(TrainerPlanCard, plan, send);
 
-    expect(
-      screen.getByText('A short summary.', { exact: false }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('A short summary.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Change the plan' }));
     const input = screen.getByRole('textbox', { name: 'What to change' });

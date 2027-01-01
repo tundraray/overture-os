@@ -1,53 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Logger } from '@overture-os/common';
-import {
-  ASSESSED_TASKS_MIN,
-  TRAINER_BUILTIN_KEY,
-  TRAINER_TASK_TYPE,
-} from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  ConversationTasksRepository,
-  RuntimeModelCallsRepository,
-  TrainingsRepository,
-} from '@overture-os/db';
+import { TRAINER_BUILTIN_KEY, TRAINER_TASK_TYPE } from '@overture-os/contracts';
+import { ConversationsRepository, TrainingsRepository } from '@overture-os/db';
 
-import { History } from '../../session';
-import {
-  ACCESS_AUDIT,
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  type AccessAudit,
-  type AccessGate,
-} from '../../shared';
+import { ACCESS_AUDIT, AGENTS_LOGGER, type AccessAudit } from '../../shared';
 import { AgentStarts, type StartRefusal } from '../../start';
-import { ToolRegistry } from '../../tools';
-
-import { POOL_TASKS } from './pool';
-import { roundTasks } from './training-reads';
 
 /**
- * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
- * its conversation in the user's language, his goal and, from the settings, the cap and the number of past tasks of a
- * round.
+ * What the start of a training takes: who starts it, the agent, the title and the first message of its conversation in
+ * the user's language and his goal.
  */
 export interface TrainingStartRequest {
   readonly ownerId: string;
   readonly agentId: string;
   readonly title: string;
   readonly firstMessage: string;
-  readonly baseVersionId: string;
   readonly goal: string | null;
-  readonly capUsd: number;
-  readonly pastTasks: number;
 }
 
 /** How the start of a training ends. */
 export type TrainingStart =
   | { readonly kind: 'started'; readonly trainingId: string }
   | { readonly kind: 'running'; readonly trainingId: string }
-  | { readonly kind: 'no_past_tasks' }
   | { readonly kind: 'refused'; readonly reason: StartRefusal['reason'] };
 
 /** The start of a training: a `trainer` root. A test run starts with `start_trainer`. */
@@ -58,23 +33,15 @@ export class TrainingOperations {
   constructor(
     @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(ConversationsRepository)
-    private readonly conversationRows: ConversationsRepository,
-    @Inject(ConversationTasksRepository)
-    private readonly sessionTaskRows: ConversationTasksRepository,
-    @Inject(RuntimeModelCallsRepository)
-    private readonly modelCallRows: Pick<
-      RuntimeModelCallsRepository,
-      'sumRuns'
+    private readonly conversationRows: Pick<
+      ConversationsRepository,
+      'titleRootIfEmpty'
     >,
-    @Inject(History) private readonly history: Pick<History, 'all'>,
     @Inject(TrainingsRepository)
     private readonly trainingRows: Pick<
       TrainingsRepository,
       'insert' | 'runningTraining'
     >,
-    @Inject(ACCESS_GATE) private readonly access: AccessGate,
-    @Inject(ToolRegistry)
-    private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
@@ -82,20 +49,19 @@ export class TrainingOperations {
   }
 
   /**
-   * Before the transaction: the round's past tasks, then the trainer's start on behalf of the starter. Then
-   * one transaction in the engine's write order: the `trainer` task keyed by the agent first, its object and
-   * conversation, the title, the pool, the `trainings` row and the audit record. A taken key writes nothing.
+   * The trainer's start on behalf of the starter, then one transaction in the engine's write order: the `trainer` task
+   * keyed by the agent first, its object and conversation, the title, the `trainings` row and the audit record. A taken
+   * key writes nothing.
    */
   async start(request: TrainingStartRequest): Promise<TrainingStart> {
-    const { ownerId, agentId, baseVersionId, capUsd } = request;
+    const { ownerId, agentId } = request;
     const startedAt = Date.now();
     const result = await this.trainingStart(request);
 
     this.logger.info('agents.training.start answered', {
       ownerId,
       agentId,
-      baseVersionId,
-      capUsd,
+      goalChars: request.goal?.length ?? 0,
       outcome: 'ok',
       ...result,
       durationMs: Date.now() - startedAt,
@@ -109,28 +75,8 @@ export class TrainingOperations {
     agentId,
     title,
     firstMessage,
-    baseVersionId,
     goal,
-    capUsd,
-    pastTasks,
   }: TrainingStartRequest): Promise<TrainingStart> {
-    const tasks = await roundTasks(
-      {
-        conversationRows: this.conversationRows,
-        access: this.access,
-        registry: this.registry,
-        history: this.history,
-        modelCallRows: this.modelCallRows,
-      },
-      ownerId,
-      agentId,
-      pastTasks,
-    );
-
-    if (tasks.baseReplays.length < ASSESSED_TASKS_MIN) {
-      return { kind: 'no_past_tasks' };
-    }
-
     const resolution = await this.starts.resolve(
       ownerId,
       { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
@@ -157,21 +103,7 @@ export class TrainingOperations {
           title,
         );
 
-        await this.sessionTaskRows.write(trainingId, {
-          written: POOL_TASKS,
-          deleted: [],
-          lastNumber: POOL_TASKS.length,
-        });
-
-        await this.trainingRows.insert({
-          id: trainingId,
-          agentId,
-          baseVersionId,
-          capUsd,
-          goal,
-          baseReplays: tasks.baseReplays,
-          roundEnds: [null],
-        });
+        await this.trainingRows.insert({ id: trainingId, agentId, goal });
 
         await this.audit({
           kind: 'training_start',
@@ -185,18 +117,6 @@ export class TrainingOperations {
     });
 
     if (created !== null) {
-      this.logger.info('training started', {
-        ownerId,
-        agentId,
-        trainingId: created.agentId,
-        baseVersionId,
-        capUsd,
-        goalChars: goal?.length ?? 0,
-        tasks: tasks.baseReplays.length,
-        failedTasks: tasks.failed,
-        reAskedTasks: tasks.reAsked,
-      });
-
       return { kind: 'started', trainingId: created.agentId };
     }
 

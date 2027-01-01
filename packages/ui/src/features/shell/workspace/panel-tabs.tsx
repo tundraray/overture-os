@@ -234,7 +234,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: function RunBody() {
       const { run, threadId } = usePanelData();
       return run === null || threadId === null ? null : (
-        <RunTab run={run} threadId={threadId} />
+        <RunTab key={run.trainingId} training={run} threadId={threadId} />
       );
     },
   },

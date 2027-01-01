@@ -1,11 +1,17 @@
 import { http, HttpResponse } from 'msw';
 
 import {
-  TestRunViewSchema,
+  ConversationTrainingSchema,
   TrainingViewSchema,
   type Assessment,
-  type AttemptOutcome,
-  type TestRunView,
+  type CheckSummary,
+  type CheckView,
+  type Comparison,
+  type ComparisonRow,
+  type ConversationTraining,
+  type CriterionAnswer,
+  type RunNumbers,
+  type TestVerdict,
   type TrainingView,
 } from '@overture-os/contracts';
 import {
@@ -22,79 +28,14 @@ export const TEST_RUN = fixtureId(32);
 const HAIKU = 'anthropic/claude-haiku-4-5';
 const SONNET = 'anthropic/claude-sonnet-4-5';
 
-export const assessed = (
-  quality: number,
-  extra: { critical?: string[]; reason?: string } = {},
-): Assessment => ({
-  kind: 'assessed',
-  scores: {
-    correctness: Math.round(quality),
-    completeness: Math.floor(quality),
-    goal_fit: Math.ceil(quality),
-    grounding: 3,
-  },
-  critical: [],
-  quality,
-  reason: 'The answer names the gateway failure and the time it began.',
-  ...extra,
-});
-
-export const WRONG_GATEWAY = assessed(1.7, {
-  critical: ['it named the wrong payment gateway'],
-  reason: 'The cause is wrong, so the advice does not help.',
-});
-
-export const UNASSESSED: Assessment = {
-  kind: 'not_assessed',
-  cause: 'insufficient_data',
-  reason: 'the logs of that night are gone',
-};
-
-const numbers = (costUsd: number, solved: number, toolCalls: number) => ({
-  durationMs: toolCalls * 9000,
-  steps: toolCalls + 4,
-  modelCalls: toolCalls + 6,
-  toolCalls,
-  subagents: 1,
-  depth: 1,
-  inputTokens: toolCalls * 4200,
-  outputTokens: toolCalls * 510,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-  costUsd,
-  errors: {
-    invalidArguments: 0,
-    refusals: 0,
-    connection: 0,
-    limits: 0,
-    procedures: 0,
-  },
-  reAsks: 0,
-  solved,
-  costPerSolved: solved === 0 ? null : costUsd / solved,
-});
-
-export const outcome = (
-  overrides: Partial<AttemptOutcome> = {},
-): AttemptOutcome => ({
-  assessed: 3,
-  tasks: 3,
-  passed: true,
-  failure: null,
-  quality: 3.7,
-  baseQuality: 3.3,
-  attempt: numbers(0.54, 3, 9),
-  base: numbers(0.63, 2, 14),
-  costUsd: 0.7,
-  threshold: 3,
-  drop: 0.3,
-  ...overrides,
-});
+type Version = TrainingView['versions'][number];
+type Task = CheckView['tasks'][number];
+type Answer = Task['answers'][number];
 
 const PROMPT =
   'Find the causes of the errors. Read the logs service by service.';
 
-export const BASE_TEXTS: TrainingView['base'] = {
+const BASE_TEXTS: Version['texts'] = {
   model: SONNET,
   servers: ['logs'],
   prompt: PROMPT,
@@ -111,7 +52,7 @@ export const BASE_TEXTS: TrainingView['base'] = {
   skills: [],
 };
 
-const PROPOSED_TEXTS: TrainingView['base'] = {
+const PROPOSED_TEXTS: Version['texts'] = {
   ...BASE_TEXTS,
   model: HAIKU,
   servers: ['logs', 'metrics'],
@@ -143,195 +84,382 @@ const PROPOSED_TEXTS: TrainingView['base'] = {
   ],
 };
 
-const TASKS = [
-  'Why have payments been failing since 14:00?',
-  'What slowed the checkout down on Friday night?',
-  'Which service returned the most errors this week?',
-];
+const CHEAPER: Version['texts'] = {
+  ...PROPOSED_TEXTS,
+  prompt: `${PROPOSED_TEXTS.prompt} Stop at the first confirmed cause.`,
+};
 
-const replay = (index: number, costUsd: number, toolCalls: number) => ({
-  ...numbers(costUsd, 0, toolCalls),
-  ending: 'completed' as const,
-  conversationId: fixtureId(100 + index),
+const HYPOTHESIS: NonNullable<Version['hypothesis']> = {
+  observation: 'In 2 tasks of 3 the agent asked for the same logs three times.',
+  change: 'The logs are collected by one script.',
+  expectedEffect: 'The same answers for 20% less.',
+  risk: 'The script does not know new services.',
+};
+
+const version = (
+  number: number,
+  texts: Version['texts'],
+  hypothesis: Version['hypothesis'] = HYPOTHESIS,
+): Version => ({ number, texts, hypothesis });
+
+const numbers = (costUsd: number, toolCalls: number): RunNumbers => ({
+  ending: 'completed',
+  durationMs: toolCalls * 9000,
+  steps: toolCalls + 4,
+  modelCalls: toolCalls + 6,
+  toolCalls,
+  toolResultChars: toolCalls * 2600,
+  subagents: 1,
+  depth: 1,
+  inputTokens: toolCalls * 4200,
+  outputTokens: toolCalls * 510,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd,
+  errors: {
+    invalidArguments: 0,
+    refusals: 0,
+    connection: 0,
+    limits: 0,
+    procedures: 0,
+  },
+  reAsks: 0,
 });
 
-type Attempt = TrainingView['attempts'][number];
+const REASONS: Record<CriterionAnswer, string> = {
+  met: 'The answer says it directly.',
+  not_met: 'The answer names the day, not the time.',
+  unverifiable: 'The logs of that night are gone.',
+};
 
-export const attempt = (
-  number: number,
-  overrides: Partial<Attempt> = {},
-): Attempt => ({
-  number,
-  version: 3 + number,
-  hypothesis: {
-    observation:
-      'In 2 tasks of 3 the agent asked for the same logs three times.',
-    change: 'The logs are collected by one script.',
-    expectedEffect: 'A solved task costs 20% less.',
-    risk: 'The script does not know new services.',
+/** An assessed answer with one verdict per criterion. */
+const assessed = (
+  answers: CriterionAnswer[],
+  critical: string[] = [],
+): Assessment => ({
+  kind: 'assessed',
+  criteria: answers.map((answer) => ({ answer, reason: REASONS[answer] })),
+  critical,
+  scores: {
+    correctness: answers.includes('not_met') ? 2 : 4,
+    completeness: 3,
+    goal_fit: 4,
+    grounding: critical.length > 0 ? 1 : 3,
   },
-  texts: PROPOSED_TEXTS,
-  pairs: TASKS.map((_, index) => ({
-    base: index === 0 ? assessed(2.3) : assessed(3.3),
-    attempt: assessed(3.7),
-    replay: replay(number * 10 + index, 0.18, 9),
-    solved: { base: index !== 0, attempt: true },
-  })),
-  outcome: outcome(),
-  standing: { kind: 'recommended', as: ['cost', 'balanced'] },
-  canActivate: true,
-  activatedAt: null,
+});
+
+const answer = (
+  versionNumber: number,
+  assessment: Assessment | null,
+  overrides: Partial<Answer> = {},
+): Answer => ({
+  version: versionNumber,
+  conversationId: fixtureId(100 + versionNumber),
+  numbers: numbers(0.3 - versionNumber * 0.02, 20 - versionNumber),
+  assessment,
+  verdict: null,
   ...overrides,
 });
 
-/** The second attempt of the finished round: passed, but no recommendation chose it. */
-export const NOT_BETTER = attempt(2, {
-  outcome: outcome({ quality: 3.4, attempt: numbers(0.72, 2, 16) }),
-  standing: { kind: 'not_better' },
+const TASKS = [
+  {
+    text: 'Why have payments been failing since 14:00?',
+    criteria: [
+      'Names the failed gateway',
+      'Gives the time the failure began',
+      'Says how many orders were affected',
+    ],
+  },
+  {
+    text: 'What slowed the checkout down on Friday night?',
+    criteria: ['Points to the slow database query', 'Gives its duration'],
+  },
+  {
+    text: 'Which service returned the most errors this week?',
+    criteria: ['Names the service', 'Gives the number of its errors'],
+  },
+];
+
+const task = (
+  index: number,
+  answers: Answer[],
+  overrides: Partial<Task> = {},
+): Task => ({ ...TASKS[index]!, excluded: null, answers, ...overrides });
+
+const row = (
+  key: ComparisonRow['key'],
+  base: number | null,
+  value: number,
+  change: ComparisonRow['change'] = null,
+): ComparisonRow => ({
+  key,
+  base,
+  version: value,
+  difference: base === null ? null : value - base,
+  change,
 });
 
-/** The third: a critical error on the first task. */
-export const FAILED_CHECK = attempt(3, {
-  outcome: outcome({
-    passed: false,
-    failure: 'critical_error',
-    quality: 2.9,
-  }),
-  standing: { kind: 'failed_check' },
-  pairs: [
-    {
-      base: assessed(2.3),
-      attempt: WRONG_GATEWAY,
-      replay: replay(30, 0.2, 11),
-      solved: { base: false, attempt: false },
-    },
-    {
-      base: assessed(3.3),
-      attempt: assessed(3.3),
-      replay: replay(31, 0.2, 10),
-      solved: { base: true, attempt: true },
-    },
-    {
-      base: assessed(3.3),
-      attempt: UNASSESSED,
-      replay: null,
-      solved: null,
-    },
+const LATER: ComparisonRow[] = [
+  row('criteria', 5, 7, 'gain'),
+  row('critical', 1, 0, 'gain'),
+  row('costUsd', 0.72, 0.42, 'gain'),
+  row('durationMs', 171_000, 126_000, 'gain'),
+  row('modelCalls', 24, 20, 'gain'),
+  row('toolCalls', 19, 14, 'gain'),
+  row('inputTokens', 79_800, 58_800, 'gain'),
+  row('outputTokens', 9690, 9690),
+  row('toolResultChars', 49_400, 36_400, 'gain'),
+  row('errors', 0, 2, 'loss'),
+  row('correctness', 2.7, 4, 'gain'),
+  row('completeness', 3, 3),
+  row('goal_fit', 3.7, 3.3, 'loss'),
+  row('grounding', 2.3, 3, 'gain'),
+];
+
+const comparison = (
+  versionNumber: number,
+  overrides: Partial<Comparison> = {},
+): Comparison => ({
+  version: versionNumber,
+  tasks: 3,
+  criteriaTotal: 7,
+  unverified: { base: 0, version: 0 },
+  rows: LATER,
+  ...overrides,
+});
+
+/** The first check: version 4 against version 3. */
+const firstCheck: CheckView = {
+  id: fixtureId(71),
+  number: 1,
+  status: 'completed',
+  versions: [4],
+  compareWith: 3,
+  progress: { runsEnded: 6, runs: 6, tasksAssessed: 3, tasks: 3 },
+  tasksChanged: false,
+  tasks: [
+    task(0, [
+      answer(4, assessed(['met', 'not_met', 'met'])),
+      answer(
+        3,
+        assessed(['met', 'not_met', 'not_met'], ['it named a wrong order']),
+      ),
+    ]),
+    task(1, [
+      answer(4, assessed(['met', 'unverifiable'])),
+      answer(3, { kind: 'no_answer', reason: 'The run failed.' }),
+    ]),
+    task(2, [
+      answer(4, assessed(['met', 'met'])),
+      answer(3, assessed(['met', 'met'])),
+    ]),
   ],
-});
+  comparisons: [
+    comparison(4, {
+      unverified: { base: 0, version: 1 },
+      rows: [
+        row('criteria', 3, 5, 'gain'),
+        row('critical', 1, 0, 'gain'),
+        row('costUsd', 0.72, 0.66, 'gain'),
+        row('durationMs', 153_000, 171_000, 'loss'),
+        row('toolCalls', 17, 19, 'loss'),
+        row('correctness', 2, 2.7, 'gain'),
+      ],
+    }),
+  ],
+};
 
+/** The second: versions 5 and 6 on other tasks, one of them out. */
+const secondCheck: CheckView = {
+  ...firstCheck,
+  id: fixtureId(72),
+  number: 2,
+  versions: [5, 6],
+  progress: { runsEnded: 6, runs: 6, tasksAssessed: 2, tasks: 2 },
+  tasksChanged: true,
+  tasks: [
+    task(0, [
+      answer(5, assessed(['met', 'not_met', 'met'])),
+      answer(6, assessed(['met', 'met', 'met'])),
+      answer(3, assessed(['met', 'not_met', 'met'])),
+    ]),
+    task(1, [], {
+      excluded: 'Version 3 could not start: the page no longer exists.',
+    }),
+    task(
+      2,
+      [
+        answer(5, {
+          kind: 'failed',
+          reason: 'The judge gave no valid answer.',
+        }),
+        answer(6, assessed(['met', 'met'])),
+        answer(3, assessed(['not_met', 'met'], ['it made up a service'])),
+      ],
+      { text: null },
+    ),
+  ],
+  comparisons: [
+    comparison(5, {
+      tasks: 2,
+      criteriaTotal: 5,
+      unverified: { base: 0, version: 2 },
+      rows: [
+        row('criteria', 3, 2, 'loss'),
+        row('costUsd', 0.48, 0.4, 'gain'),
+        row('durationMs', 153_000, 135_000, 'gain'),
+        row('toolCalls', 17, 15, 'gain'),
+        row('correctness', 2, 2),
+      ],
+    }),
+    comparison(6, {
+      tasks: 2,
+      criteriaTotal: 5,
+      rows: [row('criteria', 3, 5, 'gain'), ...LATER.slice(1)],
+    }),
+  ],
+};
+
+/** The third, half done: version 7 on the same tasks. */
+const runningCheck: CheckView = {
+  ...secondCheck,
+  id: fixtureId(73),
+  number: 3,
+  status: 'running',
+  versions: [7],
+  progress: { runsEnded: 3, runs: 4, tasksAssessed: 1, tasks: 2 },
+  tasksChanged: false,
+  tasks: [
+    task(0, [
+      answer(7, assessed(['met', 'met', 'met'])),
+      answer(3, assessed(['met', 'not_met', 'met'])),
+    ]),
+    task(1, [], {
+      excluded: 'Version 3 could not start: the page no longer exists.',
+    }),
+    task(2, [answer(7, null, { numbers: null }), answer(3, null)]),
+  ],
+  comparisons: [],
+};
+
+/** A training with its versions and checks; the last version is the best. */
 export const trainingView = (
   overrides: Partial<TrainingView> = {},
 ): TrainingView =>
   TrainingViewSchema.parse({
+    id: TRAINING,
     startedAt: FIXTURE_TIME,
-    round: 1,
-    baseVersion: 3,
-    status: 'done',
+    status: 'completed',
     failureReason: null,
-    cappedAt: null,
     spentUsd: 1.62,
-    capUsd: 2,
-    pool: [
-      { number: 1, subject: 'Replay the past tasks', status: 'completed' },
-      { number: 2, subject: 'Propose the first change', status: 'completed' },
-      { number: 3, subject: 'Judge the answers', status: 'completed' },
-    ],
-    activeVersion: 3,
     goal: 'Make the review of an incident cheaper',
-    attemptLimit: 3,
-    openAttempt: null,
-    base: BASE_TEXTS,
-    tasks: TASKS.map((task, index) => ({
-      task,
-      replay: replay(index, 0.21, 14),
-    })),
-    attempts: [attempt(1), NOT_BETTER, FAILED_CHECK],
-    payback: 24,
-    roundEnd: 'attempt_limit',
+    description: null,
+    agent: {
+      id: AGENT,
+      name: 'Log review',
+      description: 'Looks for the causes of errors in the logs',
+      deleted: false,
+      content: deepAgentContent(),
+    },
+    activeVersion: 3,
+    versions: [
+      version(3, BASE_TEXTS, null),
+      version(4, { ...BASE_TEXTS, prompt: PROPOSED_TEXTS.prompt }),
+      version(5, PROPOSED_TEXTS),
+      version(6, CHEAPER),
+      version(7, { ...CHEAPER, servers: ['logs'] }),
+    ],
+    checks: [firstCheck, secondCheck],
     ...overrides,
   });
 
-/** A running round: the first attempt is judged, the second is being judged, the third waits for its version. */
+/** A check goes on while the results of the earlier ones stand. */
 export const runningTraining = () =>
   trainingView({
     status: 'running',
-    roundEnd: null,
-    payback: null,
-    spentUsd: 0.9,
-    openAttempt: 3,
-    pool: [
-      { number: 1, subject: 'Replay the past tasks', status: 'completed' },
-      { number: 2, subject: 'Propose the second change', status: 'completed' },
-      { number: 3, subject: 'Judge the answers', status: 'in_progress' },
-    ],
-    attempts: [
-      attempt(1),
-      attempt(2, {
-        outcome: null,
-        standing: null,
-        canActivate: false,
-        pairs: [
-          {
-            base: assessed(2.3),
-            attempt: assessed(3.3),
-            replay: replay(20, 0.19, 10),
-            solved: null,
-          },
-          {
-            base: assessed(3.3),
-            attempt: null,
-            replay: replay(21, 0.2, 12),
-            solved: null,
-          },
-          { base: null, attempt: null, replay: null, solved: null },
-        ],
-      }),
-    ],
+    checks: [firstCheck, secondCheck, runningCheck],
   });
 
+/** The first check goes on, so there is nothing to compare yet. */
+export const firstRunningTraining = () =>
+  trainingView({
+    status: 'running',
+    checks: [{ ...runningCheck, number: 1 }],
+  });
+
+/** The last check was stopped with the training. */
+export const stoppedTraining = () =>
+  trainingView({
+    status: 'stopped',
+    checks: [firstCheck, { ...runningCheck, number: 2, status: 'stopped' }],
+  });
+
+const verdict = (
+  versionNumber: number,
+  given: TestVerdict,
+  assessment: Assessment,
+): Answer => answer(versionNumber, assessment, { verdict: given });
+
+const testCheck: CheckView = {
+  ...firstCheck,
+  versions: [1],
+  compareWith: null,
+  progress: { runsEnded: 3, runs: 3, tasksAssessed: 3, tasks: 3 },
+  tasks: [
+    task(0, [verdict(1, 'failed', assessed(['met', 'not_met', 'met']))]),
+    task(1, [verdict(1, 'passed', assessed(['met', 'met']))]),
+    task(2, [verdict(1, 'unchecked', assessed(['met', 'unverifiable']))]),
+  ],
+  comparisons: [
+    comparison(1, {
+      unverified: { base: null, version: 1 },
+      rows: [
+        row('criteria', null, 5),
+        row('costUsd', null, 0.84),
+        row('durationMs', null, 171_000),
+        row('toolCalls', null, 19),
+        row('correctness', null, 3.3),
+      ],
+    }),
+  ],
+};
+
+/** The second check of a test run: version 2 against version 1. */
+const fixedCheck: CheckView = {
+  ...testCheck,
+  id: fixtureId(75),
+  number: 2,
+  versions: [2],
+  compareWith: 1,
+  progress: { runsEnded: 6, runs: 6, tasksAssessed: 3, tasks: 3 },
+  tasks: testCheck.tasks.map((tested, index) => ({
+    ...tested,
+    answers: [
+      verdict(2, 'passed', assessed(tested.criteria.map(() => 'met'))),
+      ...testCheck.tasks[index]!.answers,
+    ],
+  })),
+  comparisons: [comparison(2)],
+};
+
+export const testRunView = (
+  overrides: Partial<TrainingView> = {},
+): TrainingView =>
+  trainingView({
+    id: TEST_RUN,
+    goal: null,
+    description: 'An agent that finds the causes of errors in the logs',
+    spentUsd: 0.86,
+    activeVersion: 1,
+    versions: [version(1, BASE_TEXTS, null), version(2, PROPOSED_TEXTS)],
+    checks: [testCheck, fixedCheck],
+    ...overrides,
+  });
+
+export const firstTestCheck = () => testRunView({ checks: [testCheck] });
+
 export const trainingHandler = (view: TrainingView) =>
-  http.get('/api/library/:id/training/:trainingId', () =>
-    HttpResponse.json(view),
-  );
-
-type TestResult = TestRunView['tests'][number]['rounds'][number];
-
-const result = (
-  index: number,
-  verdict: TestResult['verdict'],
-  assessment: TestResult['assessment'],
-  reason: string | null = null,
-): TestResult => ({
-  errors: 0,
-  toolCalls: 8,
-  costUsd: 0.12,
-  conversationId: fixtureId(200 + index),
-  verdict,
-  reason,
-  assessment,
-});
-
-type Round = TestRunView['rounds'][number];
-
-const testRound = (
-  fix: number,
-  passed: number,
-  overrides: Partial<Round> = {},
-): Round => ({
-  versionId: fixtureId(50 + fix),
-  version: fix + 1,
-  fix,
-  errors: fix === 0 ? 2 : 0,
-  toolCalls: 24 - fix * 5,
-  costUsd: 0.36 - fix * 0.08,
-  passed,
-  total: 3,
-  hypothesis: null,
-  texts: fix === 0 ? BASE_TEXTS : PROPOSED_TEXTS,
-  canActivate: false,
-  ...overrides,
-});
+  http.get('/api/trainings/:trainingId', () => HttpResponse.json(view));
 
 /** The record of the agent a test run created, as GET /api/library lists it. */
 export const agentRecord = http.get('/api/library', () =>
@@ -340,96 +468,34 @@ export const agentRecord = http.get('/api/library', () =>
   ]),
 );
 
-export const testRunView = (
-  overrides: Partial<TestRunView> = {},
-): TestRunView =>
-  TestRunViewSchema.parse({
-    id: TEST_RUN,
-    startedAt: FIXTURE_TIME,
-    status: 'done',
-    failureReason: null,
-    cappedAt: null,
-    spentUsd: 0.86,
-    capUsd: 2,
-    pool: [
-      { number: 1, subject: 'Create the agent', status: 'completed' },
-      { number: 2, subject: 'Run the three tests', status: 'completed' },
-      { number: 3, subject: 'Fix what failed', status: 'completed' },
-    ],
-    phase: 'result',
-    agent: {
-      id: AGENT,
-      name: 'Log review',
-      description: 'Looks for the causes of errors in the logs',
-      deleted: false,
-      content: deepAgentContent(),
-    },
-    tests: [
-      {
-        task: TASKS[0],
-        expected: 'Names the failed gateway and the time it began.',
-        rounds: [
-          result(
-            0,
-            'failed',
-            assessed(2.7, {
-              critical: ['it made up the incident number'],
-              reason: 'The failure is named, the time it began is not.',
-            }),
-          ),
-          result(1, 'passed', assessed(3.7)),
-        ],
-      },
-      {
-        task: TASKS[1],
-        expected: 'Points to the slow database query.',
-        rounds: [
-          result(2, 'passed', assessed(3.3)),
-          result(3, 'passed', assessed(3.7)),
-        ],
-      },
-      {
-        task: TASKS[2],
-        expected: 'Gives the service and the number of errors.',
-        rounds: [
-          result(4, 'failed', { kind: 'no_result' }),
-          result(5, 'unchecked', UNASSESSED),
-        ],
-      },
-    ],
-    rounds: [testRound(0, 1), testRound(1, 2, { canActivate: true })],
-    fixSkipped: null,
-    fixExplanation: null,
-    activatedAt: null,
-    activeVersion: 1,
-    canDelete: true,
+/** A check as the cards of the feed read it, started by the call `callId`. */
+export const checkSummary = (
+  callId: string,
+  overrides: Partial<CheckSummary> = {},
+): CheckSummary => ({
+  callId,
+  id: fixtureId(71),
+  number: 1,
+  status: 'completed',
+  versions: [4, 5],
+  compareWith: 3,
+  progress: { runsEnded: 15, runs: 15, tasksAssessed: 5, tasks: 5 },
+  results: [],
+  ...overrides,
+});
+
+/** The training of a conversation: its own one, unless told otherwise. */
+export const conversationTraining = (
+  overrides: Partial<NonNullable<ConversationTraining>> = {},
+): NonNullable<ConversationTraining> =>
+  ConversationTrainingSchema.unwrap().parse({
+    agentId: AGENT,
+    trainingId: TRAINING,
+    isRoot: true,
+    testRun: false,
+    status: 'completed',
+    checks: [checkSummary('c1')],
+    closedReason: null,
+    agentName: 'Log review',
     ...overrides,
   });
-
-/** The first round while its tests are still running: one judged, one waiting, one not started. */
-export const workingTestRun = () => {
-  const view = testRunView();
-  const [first, second, third] = view.tests;
-  return testRunView({
-    status: 'running',
-    phase: 'working',
-    canDelete: false,
-    spentUsd: 0.2,
-    pool: [
-      { number: 1, subject: 'Create the agent', status: 'completed' },
-      { number: 2, subject: 'Run the three tests', status: 'in_progress' },
-    ],
-    tests: [
-      { ...first!, rounds: first!.rounds.slice(0, 1) },
-      {
-        ...second!,
-        rounds: [{ ...second!.rounds[0]!, verdict: null, assessment: null }],
-      },
-      { ...third!, rounds: [] },
-    ],
-    rounds: [testRound(0, 0, { canActivate: false })],
-  });
-};
-
-export const testRunHandler = (view: TestRunView) =>
-  http.get('/api/test-runs/:testRunId', () => HttpResponse.json(view));

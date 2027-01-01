@@ -94,8 +94,7 @@ export class OwnTools {
     this.files = createFileTools({ files, settingsRows, logger });
 
     this.named = [
-      // `read_skill` of a version with skills and of the chat, `ask_user` of every kind but the
-      // trainer.
+      // `read_skill` of a version with skills and of the chat, `ask_user` of every kind.
       createReadSkillTool({ library, history, codeRun: runCode, logger }),
       createAskUserTool({ logger }),
       // The chat's order of steps in plan mode.

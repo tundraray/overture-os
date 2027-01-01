@@ -145,47 +145,30 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * How many children of the parent with `awaited_step` = `stepNo` are unfinished: the
-   * children the parent waits for when its `step_no` is `stepNo`.
+   * How many children the parent of `childId` started in the same commit as it (`awaited_step`) are unfinished; 0 for a
+   * background child, which has no group.
    */
-  async countUnfinishedAwaited(
-    parentId: string,
-    stepNo: number,
-  ): Promise<number> {
+  async countUnfinishedInGroup(childId: string): Promise<number> {
+    const child = alias(runtimeTasks, 'child');
+
     const [row] = await this.db.client
       .select({ count: sql<number>`count(*)::int` })
       .from(runtimeTasks)
+      .innerJoin(
+        child,
+        and(
+          eq(child.parentId, runtimeTasks.parentId),
+          eq(child.awaitedStep, runtimeTasks.awaitedStep),
+        ),
+      )
       .where(
         and(
-          eq(runtimeTasks.parentId, parentId),
-          eq(runtimeTasks.awaitedStep, stepNo),
+          eq(child.taskId, childId),
           inArray(runtimeTasks.status, [queued, running, waiting]),
         ),
       );
 
     return row?.count ?? 0;
-  }
-
-  /** Whether an unfinished awaited child of `type` waits for the parent's step `stepNo`. */
-  async hasUnfinishedAwaitedOfType(
-    parentId: string,
-    stepNo: number,
-    type: string,
-  ): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ taskId: runtimeTasks.taskId })
-      .from(runtimeTasks)
-      .where(
-        and(
-          eq(runtimeTasks.parentId, parentId),
-          eq(runtimeTasks.awaitedStep, stepNo),
-          eq(runtimeTasks.type, type),
-          inArray(runtimeTasks.status, [queued, running, waiting]),
-        ),
-      )
-      .limit(1);
-
-    return row !== undefined;
   }
 
   /**

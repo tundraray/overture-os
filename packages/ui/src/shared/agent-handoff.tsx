@@ -107,12 +107,11 @@ export function AgentHandoff({
             aria-hidden
             className="text-subtle-foreground size-3.5 shrink-0"
           />
-          <span
-            aria-hidden
-            className={cn(PILL, 'text-muted-foreground shrink-0')}
-          >
+          <span aria-hidden className={cn(PILL, 'text-muted-foreground')}>
             <BotIcon className="size-3.5 shrink-0" />
-            {to}
+            <span title={to} className="min-w-0 truncate">
+              {to}
+            </span>
           </span>
         </span>
         <span className="ms-auto flex shrink-0 items-center gap-1.5">

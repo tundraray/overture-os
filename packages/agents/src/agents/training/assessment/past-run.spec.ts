@@ -5,7 +5,7 @@ import type {
   HistoryEntry,
 } from '../../../session/history-entries';
 
-import { profiledCalls, runsOf } from './past-run';
+import { profiledCalls, runsIn } from './past-run';
 
 // Catches: the trainer or the nightly review reading the question or the found lines of a past memory search —
 // also of a call whose arguments the model extended with `scope: 'agent'`, which the rule of the other memory tools
@@ -66,23 +66,16 @@ const history = {
 const tree = [{ taskId: RUN, parentId: null }] as Task[];
 
 it('a past memory search is read without its question and its found lines', async () => {
-  const [run] = await runsOf(
+  const [run] = await runsIn(
     {
       history,
-      tasks: {
-        listTree: async () => tree,
-        get: async () => {
-          throw new Error('the read of the calls gets no task');
-        },
-      },
       conversationRows: {
         findMany: async () => [],
         find: async () => undefined,
       },
     },
+    tree,
     RUN,
-    RUN,
-    'owner-1',
   );
 
   expect(

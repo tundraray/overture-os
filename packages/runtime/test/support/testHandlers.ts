@@ -265,8 +265,8 @@ const AWAITED_SPAWNED_NOTE = 'spawned:awaited';
 export interface AwaitingParentOptions {
   type: string;
   /**
-   * Step `n` creates `groups[n]` as awaited children and waits for them; a step past the end
-   * creates none and waits for messages.
+   * Step `n` creates `groups[n]` as awaited children and waits; a step past the end creates none and
+   * waits.
    */
   groups: readonly (readonly ChildTask[])[];
   /** Receives the view of every step's context, in call order. */

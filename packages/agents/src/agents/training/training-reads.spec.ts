@@ -13,6 +13,7 @@ function report(agentId: string): HistoryEntry {
     createdAt,
     content: {
       agentId,
+      callId: 'start',
       description: 'Deep agent',
       status: 'completed',
       reason: null,

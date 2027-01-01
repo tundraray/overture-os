@@ -42,10 +42,10 @@ const TEST_RUN: AgentPageView['training'] = {
   trainingId: AGENT_ID,
   isRoot: true,
   testRun: true,
-  run: null,
+  status: 'stopped',
+  checks: [],
   closedReason: null,
   agentName: null,
-  round: null,
 };
 
 function Page({ components }: { components: ThreadComponents | undefined }) {

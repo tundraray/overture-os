@@ -93,12 +93,7 @@ const selfLearningWith = (
 ): unknown =>
   selfLearningSettingsRules({
     memoryIndexTokens: '2000',
-    trainingCapUsd: '2',
     nightlyReview: false,
-    trainingAttempts: '3',
-    trainingPastTasks: '5',
-    qualityThreshold: '3',
-    qualityDrop: '0.25',
     vectorStore: 'postgres',
     qdrantUrl: '',
     qdrantApiKey: undefined,

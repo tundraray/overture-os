@@ -1,12 +1,6 @@
 import { Inject } from '@nestjs/common';
 
-import {
-  CHILD_FINISHED_KIND,
-  ChildFinishedPayloadSchema,
-  TASK_TOOL,
-  ToolOutcomeSchema,
-  type ChildFinishedPayload,
-} from '@overture-os/contracts';
+import { TASK_TOOL, ToolOutcomeSchema } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
 import {
   isFinished,
@@ -14,21 +8,22 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentOwner, type CallState, type ProcedureValue } from '../../session';
+import {
+  agentOwner,
+  reportOf,
+  type CallState,
+  type ProcedureValue,
+} from '../../session';
 import { MASK_SECRETS } from '../../shared';
 import type { DeepAgentVersion } from '../../start';
+import type { AgentTool, SessionTool } from '../../tools';
 import {
-  procedureStoredResult,
-  type AgentTool,
-  type SessionTool,
-} from '../../tools';
-import {
+  hasOtherMessages,
+  hasUnread,
   isBlank,
   ModelAgent,
-  reportOf,
   withCoreAgentPolicy,
   type AgentState,
-  type CallClosing,
   type Delegation,
   type DelegationInput,
   type FinalAnswer,
@@ -42,9 +37,7 @@ import type { TaskArgs } from './delegation-rules';
 import { Procedures } from './procedures/procedures';
 import {
   checkDelegations,
-  closeWithResult,
   createTaskTool,
-  delegationClosings,
   openDelegations,
 } from './task-delegation';
 
@@ -53,23 +46,9 @@ const { refused } = ToolOutcomeSchema.enum;
 /** `task`, the deep agent's own tool: its calls run through the tool step, never alone. */
 const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
-/** The `child_finished` of the step's messages, by child task id. */
-function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
-  const finished = new Map<string, ChildFinishedPayload>();
-
-  for (const message of ctx.messages) {
-    if (message.kind !== CHILD_FINISHED_KIND) continue;
-
-    const payload = ChildFinishedPayloadSchema.parse(message.payload);
-    finished.set(payload.taskId, payload);
-  }
-
-  return finished;
-}
-
 /**
  * The deep agent, the `deep_agent` task type, over the shared step of `ModelAgent`: it gives
- * work to its subagents with `task`, whose calls of one answer are checked together and wait for their subagents;
+ * work to its subagents with `task`, whose calls of one answer are checked together, and gets their reports as messages;
  * with a final subagent only that subagent's completed answer ends the run.
  */
 export class DeepAgent extends ModelAgent {
@@ -114,6 +93,14 @@ export class DeepAgent extends ModelAgent {
     return this.procedures.operationValue(state, call, raw);
   }
 
+  override callsToRun(
+    ctx: StepContext,
+    state: AgentState,
+    open: readonly CallState[],
+  ): readonly CallState[] {
+    return this.procedures.callsToRun(ctx, state, open);
+  }
+
   override toolStep(
     ctx: StepContext,
     state: AgentState,
@@ -121,20 +108,16 @@ export class DeepAgent extends ModelAgent {
     turn: TurnTools,
   ): Promise<StepResult> {
     const procedures = this.procedures;
-    // An active parent runs one committed operation at a time; ordinary calls of the answer finish before a new procedure starts.
+    const [first] = openCalls;
+    const end = first && procedures.endOf(ctx, first);
+    if (first !== undefined && end !== undefined) {
+      return procedures.closeOperation(ctx, state, first, end);
+    }
+
+    // A procedure that has begun runs alone, one committed operation at a time.
     const active = procedures.active(openCalls, state.calls);
-
     if (active === undefined) {
-      const ordinary = openCalls.filter(
-        (call) => procedures.of(call) === undefined,
-      );
-
-      return super.toolStep(
-        ctx,
-        state,
-        ordinary.length === 0 ? openCalls.slice(0, 1) : ordinary,
-        turn,
-      );
+      return super.toolStep(ctx, state, openCalls, turn);
     }
 
     const next = procedures.next(ctx, state, active);
@@ -142,45 +125,6 @@ export class DeepAgent extends ModelAgent {
     return next.kind === 'run'
       ? super.toolStep(ctx, state, [next.call], turn)
       : procedures.step(ctx, state, active, next);
-  }
-
-  /**
-   * The step after their start closes the sent `task` calls, never as `unknown`: each subagent by its
-   * `child_finished` this step delivers, one without it as still running.
-   */
-  override async closeDelegated(
-    ctx: StepContext,
-    calls: readonly CallState[],
-    state: AgentState,
-  ): Promise<CallClosing[]> {
-    if (calls.length === 0) return [];
-
-    const results = await delegationClosings(
-      this,
-      ctx.logger,
-      calls,
-      finishedChildren(ctx),
-    );
-
-    return results.map((result): CallClosing => () => {
-      const procedureValue =
-        result.ending.outcome === 'success'
-          ? this.operationValue(
-              state,
-              result.call,
-              result.stored?.value ?? result.ending.resultText,
-            )
-          : undefined;
-
-      return closeWithResult(this, {
-        call: result.call,
-        stored: procedureStoredResult(procedureValue, result.stored),
-        ending: {
-          ...result.ending,
-          ...(procedureValue === undefined ? {} : { procedureValue }),
-        },
-      });
-    });
   }
 
   override delegates(tool: Pick<SessionTool, 'kind' | 'name'>): boolean {
@@ -193,11 +137,13 @@ export class DeepAgent extends ModelAgent {
 
   /**
    * The `task` calls of the answer, checked together once every other call is closed: a refusal is
-   * closed with its text; the accepted ones start their subagents in the commit, and the step waits for them.
+   * closed with its text; the accepted ones start their subagents in the commit. The step then waits, unless the model has
+   * not read something that came since its last answer or an open procedure can go on.
    */
   override async delegate({
     ctx,
     caller,
+    state,
     calls,
     loggedArgs,
   }: DelegationInput): Promise<Delegation> {
@@ -243,6 +189,13 @@ export class DeepAgent extends ModelAgent {
         },
       })),
       accepted: decision.accepted.length,
+      outcome:
+        hasUnread(state.entries) ||
+        (await hasOtherMessages(this, ctx)) ||
+        (first?.call.origin.kind === 'model' &&
+          this.procedures.canGoOn(state.calls))
+          ? 'continue'
+          : 'wait',
       open:
         decision.accepted.length === 0
           ? null
@@ -303,7 +256,7 @@ export class DeepAgent extends ModelAgent {
   }
 
   /**
-   * How the last finished single `task` of the final subagent ended, and its last message: its call's result names the
+   * How the last single `task` of the final subagent ended, and its last message: its call's result names the
    * subagent's task, whose outcome its task keeps (`TaskControl.get`). Read by kind, not from the step's entries: the result may stand before the last
    * compaction. `null` — the version names no final subagent, and the deep agent's own answer ends the run.
    */
@@ -329,7 +282,7 @@ export class DeepAgent extends ModelAgent {
     if (childTaskId === undefined) return null;
 
     const task = await this.tasks.get(childTaskId, agentOwner(ctx));
-    // A call closed while its subagent still ran: that subagent has not answered yet.
+    // The call closes at the start of its subagent, which has not answered yet.
     if (!isFinished(task.status)) return null;
     if (task.status === 'completed') {
       return { status: 'completed', text: reportOf(task.result) };

@@ -1,13 +1,12 @@
-export type { AgentState, SessionHistory } from './agent-state';
-export { type AgentTask, BaseAgent, type TurnWork } from './base-agent';
+export type { AgentState } from './agent-state';
+export { BaseAgent, type TurnWork } from './base-agent';
 export { ModelAgent } from './model-agent';
 export { withCoreAgentPolicy } from './core-policy';
 export { FILES_AND_CODE, OwnTools } from './own-tools';
 export { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 export { compactionThreshold } from './rules/compaction-rules';
-export { GO_ON, isBlank, lastWord, noticeContent } from './rules/turn-rules';
+export { GO_ON, hasUnread, isBlank } from './rules/turn-rules';
 export type {
-  CallClosing,
   Delegation,
   DelegationInput,
   FinalAnswer,
@@ -16,9 +15,8 @@ export type {
 export {
   chatTurns,
   entriesOf,
+  hasOtherMessages,
   onlyStoppedWork,
-  reportOf,
-  startsTurn,
   userMessageOf,
   writeDelivered,
 } from './step/deliver';
@@ -29,7 +27,6 @@ export {
 } from './step/model-step';
 export { turnWorkOf } from './step/offered-tools';
 export { writePartialAnswer } from './step/partial-answer';
-export { continuationOf, withPrelude } from './step/prelude';
 export { closeSentCalls } from './step/sent-calls';
 export type { ToldActivities } from './step/state-message';
 export {
@@ -37,9 +34,7 @@ export {
   FAILURE_REASONS,
   interruptedEvent,
   stepLogFields,
-  type StepPrelude,
 } from './step/step-common';
-export type { StepRequest } from './step/step-request';
 export { endingOf, isReadOnlyRun } from './step/tool-step';
 export { writtenTurn } from './step/turn-tasks';
 export {

@@ -126,50 +126,20 @@
   },
   "sendFailed": "Couldn't send the message. Try again.",
   "training": {
-    "tasks": {
-      "choose": "Choose past tasks",
-      "replayBase": "Replay the base",
-      "review": "Review past runs",
-      "summary": "Sum up the round",
-      "propose": "Attempt {attempt}: propose a version",
-      "replay": "Attempt {attempt}: replay and assess"
-    },
     "readOnly": "Past-task replay — read-only.",
     "testRunReadOnly": "A test run — read-only.",
     "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",
     "agentDeleted": "Agent “{name}” was deleted — this conversation can't be continued.",
     "endedAnnouncement": "Training finished: {status}",
-    "working": "The trainer is working — you can write after the result.",
-    "stop": "Stop",
-    "stopFailed": "Couldn't stop the training. Try again.",
-    "card": {
-      "title": "{number, plural, =1 {Training “{name}”} other {Training # · “{name}”}}",
-      "now": "Now: {task}",
-      "nothingToImprove": "The trainer found nothing to improve",
-      "recommendedOne": "Attempt {k} recommended",
-      "recommendedTwo": "Attempts {k} and {m} recommended",
-      "recommendedThree": "Attempts {k}, {m} and {l} recommended",
-      "noneBetter": "Nothing beat version {b}",
-      "budget": "The budget did not cover an attempt",
-      "lowCoverage": "Fewer than three past tasks could be replayed"
+    "check": {
+      "title": "Check {number} · “{name}”",
+      "running": "Running: runs {done} of {total}",
+      "versions": "{count, plural, =1 {Version} other {Versions}} {list}{compared, select, no {} other { against version {compared}}} · tasks: {tasks}",
+      "stopped": "Stopped: tasks assessed {assessed} of {total}"
     }
   },
   "testRun": {
-    "tasks": {
-      "create": "Create the agent",
-      "firstTest": "Test the first version",
-      "fix": "Fix and test again",
-      "summary": "Sum up",
-      "requestedFix": "Fix {fix}: fix and test"
-    },
     "openAgent": "Open agent",
-    "card": {
-      "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
-      "fixTitle": "Fix {fix} · “{name}”",
-      "now": "Now: {task}",
-      "firstRound": "First version — {passed} of {total}",
-      "fixRound": "Fix {fix} — {passed} of {total}"
-    },
     "offer": {
       "title": "There is a similar agent",
       "take": "Take this agent",
@@ -181,12 +151,18 @@
       "servers": "Systems",
       "noServers": "none",
       "tests": "Tests",
-      "expected": "Expected: {result}",
-      "note": "Only you will see the agent. Tests only read your systems — nothing is written. The whole test costs no more than {cap}.",
+      "criteria": "Criteria:",
+      "note": "Only you will see the agent. Tests only read your systems — nothing is written.",
       "confirm": "Create and test",
       "change": "Change the plan",
       "comment": "What to change",
       "sendChange": "Send to the trainer"
+    },
+    "card": {
+      "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
+      "checking": "Check {number} is running: runs {done} of {total}",
+      "working": "The trainer is working",
+      "passed": "Version {version} — {passed} of {total} passed"
     }
   },
   "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
@@ -210,10 +186,10 @@
     "connectionsHint": "Service accounts your agents work with",
     "testRun": {
       "name": "Create and test an agent",
-      "hint": "The trainer will build the agent and tests · up to {cap}",
+      "hint": "The trainer will build the agent and tests",
       "placeholderNew": "Describe what the agent should do. Example tasks will become tests…",
       "placeholderThread": "Say what agent you need — your description goes to the trainer…",
-      "note": "No more than {cap} · tests only read your systems"
+      "note": "Tests only read your systems"
     },
     "commands": {
       "label": "Commands",

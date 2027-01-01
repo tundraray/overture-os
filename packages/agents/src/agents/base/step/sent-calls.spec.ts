@@ -38,12 +38,9 @@ const card = (callId: string): NewHistoryEntry => ({
   content: { callId, questionId: `q-${callId}`, parked: true },
 });
 
-const sent = (
-  callId: string,
-  more: { taskIds?: string[] } = {},
-): NewHistoryEntry => ({
+const sent = (callId: string): NewHistoryEntry => ({
   kind: 'tool_sent',
-  content: { callId, startedAt: AT, ...more },
+  content: { callId, startedAt: AT },
 });
 
 /** Ends an agent with this history, of which it sees the entries after `compactedThrough`. */
@@ -163,12 +160,6 @@ describe('the end of an agent records the outcome of what it had sent', () => {
       ],
       'stopped',
       [['sent', 'unknown', null]],
-    ],
-    [
-      'a task call waits for its subagents',
-      [answer(['task', 'task', null]), sent('task', { taskIds: ['child'] })],
-      'stopped',
-      [],
     ],
     [
       'a script the user stopped',
