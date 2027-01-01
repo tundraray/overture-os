@@ -36,7 +36,7 @@
 
 #### KD-6: Размер оглавления — ключ `self_learning_settings` таблицы `settings`
 
-Размер задаёт администратор формой в панели, и он действует на всех агентов (FR-11). По образцу [keyed-settings.md](../../code-system/patterns/keyed-settings.md) это ключ `self_learning_settings` с полем `memoryIndexTokens`; пишет его `SettingsService`, а блок памяти читает строку на каждом шаге через `SettingsRepository`. Ключ назван по фиче, потому что часть `training` держит в нём потолок расхода, и администратор правит оба значения одной формой.
+Размер задаёт администратор формой в панели, и он действует на всех агентов (FR-11). По образцу [keyed-settings.md](../../code-system/patterns/keyed-settings.md) это ключ `self_learning_settings` с полем `memoryIndexTokens`; пишет его `SettingsService`, а блок памяти читает строку на каждом шаге через `SettingsRepository`. Ключ назван по фиче: в нём же лежит переключатель ночного разбора `nightlyReview`, и администратор правит оба значения одной формой.
 
 #### KD-7: Поиск — четвёртый инструмент памяти `search_memory`; он работает вне коммита шага и только читает
 
@@ -707,8 +707,7 @@ sequenceDiagram
 ```diff
  PUT /api/admin/self-learning/settings — body
  {
-   memoryIndexTokens, trainingCapUsd, nightlyReview,
-   trainingAttempts, trainingPastTasks, qualityThreshold, qualityDrop,
+   memoryIndexTokens, nightlyReview,
 +  vectorStore:
 +    | { store: "postgres" }
 +    | { store: "qdrant", qdrant: { url: string, apiKey?: string | null } }
@@ -716,8 +715,7 @@ sequenceDiagram
 
  GET, PUT /api/admin/self-learning/settings — response
  {
-   memoryIndexTokens, trainingCapUsd, nightlyReview,
-   trainingAttempts, trainingPastTasks, qualityThreshold, qualityDrop,
+   memoryIndexTokens, nightlyReview,
    lastReviewStartedAt, updatedAt,
 +  vectorStore: {
 +    store: "postgres" | "qdrant",
@@ -766,7 +764,7 @@ sequenceDiagram
 **Расход.** Каждый вызов службы эмбеддингов из поиска несёт плательщика запуска (`caller.payerId`) владельцем строк журнала токенов и id задачи запуска (`caller.agentId`) её задачей.
 
 - В обычном запуске плательщик — сотрудник, для которого идёт задача: расход виден в его месячном расходе, а отключённому сотруднику служба отвечает `owner_disabled`, и поиск недоступен (AC-41.4).
-- В дереве обучения строки журнала несут задачу повтора, а расход обучения — сумма строк журнала задач его дерева, поэтому эмбеддинги поиска входят в расход обучения (AC-41.5). Потолок проверяется перед следующим вызовом модели, а не перед поиском: поиск, начатый под потолком, досчитывает свои векторы.
+- В дереве обучения строки журнала несут задачу повтора, а расход обучения — сумма строк журнала задач его дерева, поэтому эмбеддинги поиска входят в расход обучения (AC-41.5).
 - В ночном разборе плательщика нет (`null`): строки журнала принадлежат платформе и в месячный расход сотрудника не входят (AC-41.6).
 
 Векторы, посчитанные одним запуском, служат всем: вектор записи области агента оплачивает тот запуск, чей поиск первым его не нашёл. Без поиска расхода на эмбеддинги нет (AC-41.1).
@@ -929,3 +927,4 @@ sequenceDiagram
 | 1.7 | 2026-12-24 | Сверка с кодом: вызов инструмента памяти пишет одна запись исполнителя инструментов |
 | 1.8 | 2026-12-25 | Поиск по памяти по смыслу: инструмент `search_memory` и его сервис, одно правило видимости для оглавления и поиска, векторы как производные данные, хранилище векторов Postgres или Qdrant за одним швом, ключ `vector_store_settings` и его форма в панели, скрытие вызова поиска в чтении прошлой беседы (KD-7 – KD-14, FR-38 – FR-43); статусы и цвета схем показывают это изменение |
 | 1.9 | 2026-12-25 | Сверка с кодом: `remember` без номера версии на живую запись получает отказ `memory_changed`, правка и `forget` идут по номеру версии, `read_memory` отдаёт номер и текст; инструменты памяти строит `OwnTools`; адрес Qdrant есть в аудите и в записи лога `settings updated`. Первый шаг UC-5 исполняет хранилище по умолчанию на Postgres (AC-42.5); риск коллекции прежней длины вектора в Qdrant |
+| 1.10 | 2027-01-01 | По [trainer-optimizer design-training.md](../trainer-optimizer/design-training.md) 2.0: в ключе `self_learning_settings` нет настроек обучения (KD-6, Contract Definitions) |
