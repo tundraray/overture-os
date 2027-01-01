@@ -229,11 +229,6 @@ function delegate(subagentType: string, description: string): ScriptedToolCall {
   return { tool: 'task', args: { subagentType, description } };
 }
 
-/** A subagent's one `task` entry: the question of the deep agent's brief as its labelled line, then the assignment. */
-function subagentTask(question: string, description: string): string {
-  return `Question: ${question}\n\n${description}`;
-}
-
 /** A `start_agent` call of a scripted answer: a record's name or {@link FORK}. */
 function startAgent(
   description: string,
@@ -1767,7 +1762,7 @@ describe('agent chat: integration (real AppModule + real Postgres + real MCP fix
         { thereafter: { text: 'Run done.' } },
       );
 
-      harness.model.script({ task: subagentTask(aQuestion, answerTask) }, [], {
+      harness.model.script({ task: answerTask }, [], {
         thereafter: { text: 'A answer.' },
       });
 

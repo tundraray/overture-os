@@ -178,20 +178,17 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         { thereafter: { text: 'Order read.' } },
       );
 
-      const reader = harness.model.script(
-        { task: `Question: ${question}\n\n${assignment}` },
-        [
-          {
-            calls: [
-              {
-                tool: 'script__lookup',
-                args: { input: { orderId: 'ord-0000a001' } },
-              },
-            ],
-          },
-          { text: 'Read it.' },
-        ],
-      );
+      const reader = harness.model.script({ task: assignment }, [
+        {
+          calls: [
+            {
+              tool: 'script__lookup',
+              args: { input: { orderId: 'ord-0000a001' } },
+            },
+          ],
+        },
+        { text: 'Read it.' },
+      ]);
 
       const sentBefore = readFixtureLog(harness.fixtureLog.callLog).length;
       const api = chatApi(harness.app, anya);

@@ -74,11 +74,6 @@ function delegate(subagentType: string, description: string): ScriptedToolCall {
   };
 }
 
-/** A subagent's one `task` entry: the brief of the deep agent's start as labelled lines, then the description. */
-function assignment(description: string): string {
-  return `Question: ${QUESTION}\n\n${description}`;
-}
-
 /** The deep agent "Log review": subagents "gather" and "answer", the second final. */
 function journeyBody(name: string): CreateRecordBody {
   const body = deepAgentBody(name, MODEL, [
@@ -178,13 +173,11 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
         { thereafter: { text: 'Done.' } },
       );
 
-      harness.model.script({ task: assignment(GATHER_TASK) }, [
+      harness.model.script({ task: GATHER_TASK }, [
         { latch: gatherHeld, text: GATHER_REPORT },
       ]);
 
-      harness.model.script({ task: assignment(ANSWER_TASK) }, [
-        { text: ANSWER_REPORT },
-      ]);
+      harness.model.script({ task: ANSWER_TASK }, [{ text: ANSWER_REPORT }]);
 
       try {
         const { id: threadId } = await api.createThread();

@@ -651,28 +651,24 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         { thereafter: { text: 'the subagent reported' } },
       );
 
-      // The subagent's one `task` entry: the question of the brief as its labelled line, then the assignment.
-      const subagent = harness.model.script(
-        { task: `Question: ${question}\n\n${subagentTask}` },
-        [
-          {
-            calls: [
-              {
-                tool: CREATE_NOTE,
-                args: {
-                  orderId: 'ord-0000a002',
-                  text: 'INT-1: from the deep agent',
-                },
+      const subagent = harness.model.script({ task: subagentTask }, [
+        {
+          calls: [
+            {
+              tool: CREATE_NOTE,
+              args: {
+                orderId: 'ord-0000a002',
+                text: 'INT-1: from the deep agent',
               },
-              refusedFromCode('A note from the script', CREATE_NOTE, {
-                orderId: 'ord-0000a003',
-                text: 'INT-1: from code',
-              }),
-            ],
-          },
-          { text: 'the note was refused' },
-        ],
-      );
+            },
+            refusedFromCode('A note from the script', CREATE_NOTE, {
+              orderId: 'ord-0000a003',
+              text: 'INT-1: from code',
+            }),
+          ],
+        },
+        { text: 'the note was refused' },
+      ]);
 
       const glebChat = harness.model.script({ task: glebTask }, [
         {

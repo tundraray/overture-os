@@ -277,13 +277,6 @@ const GATHER_A_DESCRIPTION = 'Gather · auth errors';
 const GATHER_B_DESCRIPTION = 'Gather · gateway timeouts';
 const ANSWER_DESCRIPTION = 'Research answer';
 
-function assignment(description: string): string {
-  return [
-    `Question: ${RUN_BRIEF.question}\nBoundaries: ${RUN_BRIEF.boundaries}\nResult: ${RUN_BRIEF.result}`,
-    description,
-  ].join('\n\n');
-}
-
 const PLAN_REPORT =
   '1. authorization errors - logs\n2. gateway timeouts - logs';
 
@@ -350,22 +343,20 @@ async function startDeepResearch(
     { text: 'The answer is ready.' },
   ]);
 
-  model.script({ task: assignment(PLAN_DESCRIPTION) }, [{ text: PLAN_REPORT }]);
+  model.script({ task: PLAN_DESCRIPTION }, [{ text: PLAN_REPORT }]);
 
-  model.script({ task: assignment(GATHER_A_DESCRIPTION) }, [
+  model.script({ task: GATHER_A_DESCRIPTION }, [
     { calls: [{ tool: GET_TRACE, args: TRACE }] },
     { text: GATHER_A_REPORT },
   ]);
 
   const gatherFailure = createLatch();
 
-  model.script({ task: assignment(GATHER_B_DESCRIPTION) }, [], {
+  model.script({ task: GATHER_B_DESCRIPTION }, [], {
     thereafter: modelError(undefined, gatherFailure),
   });
 
-  model.script({ task: assignment(ANSWER_DESCRIPTION) }, [
-    { text: ANSWER_TEXT },
-  ]);
+  model.script({ task: ANSWER_DESCRIPTION }, [{ text: ANSWER_TEXT }]);
 
   const root = await rootWithWaitingBrief(harness, model, ownerId, {
     task: 'Why did card payments fail yesterday?',

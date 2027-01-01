@@ -10,14 +10,8 @@ import {
 } from '@overture-os/contracts';
 import type { StepEffects } from '@overture-os/runtime';
 
-import { AnswerFieldSchema, type History } from '../../session';
-import {
-  briefOfTask,
-  delegationTeam,
-  descriptionLine,
-  subagentStart,
-  type DeepAgentBrief,
-} from '../../start';
+import { AnswerFieldSchema } from '../../session';
+import { delegationTeam, descriptionLine, subagentStart } from '../../start';
 import {
   childTooDeep,
   startChild,
@@ -62,7 +56,9 @@ const TaskArgsSchema = z.strictObject({
     .min(1)
     .max(ASSIGNMENT_MAX_LENGTH)
     .optional()
-    .describe('One assignment: everything the subagent needs to do the work'),
+    .describe(
+      'One assignment: everything the subagent needs to do the work, with the limits of your own assignment that apply to it',
+    ),
   instruction: z
     .string()
     .trim()
@@ -70,7 +66,7 @@ const TaskArgsSchema = z.strictObject({
     .max(ASSIGNMENT_MAX_LENGTH)
     .optional()
     .describe(
-      'What to do for each item of items; give it with items instead of description',
+      'What to do for each item of items, with the limits of your own assignment that apply; give it with items instead of description',
     ),
   items: z
     .array(TaskItemSchema)
@@ -173,36 +169,6 @@ export function createTaskTool(): InCommitAgentTool<TaskArgs> {
   };
 }
 
-/** The brief of a deep agent `start_deep_agent` started: its first entry; `null` for any other task. */
-async function briefOf(
-  history: History,
-  agentId: string,
-): Promise<DeepAgentBrief | null> {
-  const [first] = await history.through(agentId, 1);
-  return first?.kind === 'task' ? briefOfTask(first.content.text) : null;
-}
-
-/**
- * The one `task` entry of a subagent: the brief of the deep agent's start, then the description or the instruction with
- * the item. `startChild` adds the rule of the answer when fields are named.
- */
-function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
-  const briefLines =
-    brief === null
-      ? []
-      : [
-          [
-            `Question: ${brief.question}`,
-            ...(brief.boundaries === ''
-              ? []
-              : [`Boundaries: ${brief.boundaries}`]),
-            ...(brief.result === '' ? [] : [`Result: ${brief.result}`]),
-          ].join('\n'),
-        ];
-
-  return [...briefLines, body].join('\n\n');
-}
-
 /** The subagents of an accepted call: the session description, the assignment body and the files of each. */
 function partsOf(accepted: AcceptedDelegation): {
   description: string;
@@ -284,7 +250,6 @@ export async function openDelegations(
     readonly logger: Logger;
   },
 ): Promise<void> {
-  const brief = await briefOf(agent.history, caller.agentId);
   const startedAt = new Date().toISOString();
 
   for (const delegation of accepted) {
@@ -304,7 +269,7 @@ export async function openDelegations(
         { effects, caller, callId },
         {
           run,
-          prompt: assignmentOf(brief, body),
+          prompt: body,
           description,
           files,
           awaited: true,

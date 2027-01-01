@@ -134,6 +134,13 @@
       "when": 1798779126742,
       "tag": "0018_trainer_criteria_prompts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798798423542,
+      "tag": "0019_deep_research_brief",
+      "breakpoints": true
     }
   ]
 }

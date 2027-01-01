@@ -6,7 +6,6 @@ export {
 } from './agent-starts';
 export {
   briefJson,
-  briefOfTask,
   type DeepAgentBrief,
   DeepAgentBriefSchema,
   taskQuestion,
