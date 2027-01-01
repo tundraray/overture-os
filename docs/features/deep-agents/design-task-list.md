@@ -46,7 +46,7 @@
 - **Depends on**: [`agent-types`](./design-agent-types.md#contract-definitions), построена
 - **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md), [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)
 
-**Out of scope**: правка списка в интерфейсе; мягкое удаление; правила, которые тренер держит над своим списком, — его собственная логика ([Список тренера](#список-тренера)).
+**Out of scope**: правка списка в интерфейсе; мягкое удаление.
 
 **Constraints**: без совместимости — зависимости задач, метка `owner`, предел числа задач, правило конца хода об открытых задачах, блок задач в промпте и флажок `taskList` удаляются из кода, схем записей, каталогов и тестов в той же замене; настроек нет — пределы длины в коде; журнал через логгер `common` ([logging.md](../../code-system/patterns/logging.md)); тестов мало ([Test Strategy](#test-strategy)).
 
