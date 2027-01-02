@@ -126,6 +126,8 @@ export interface SessionStart {
   readonly tools?: readonly MessageTool[];
   /** At a conversation's root a tracker task started at its time, the task. */
   readonly trackerTaskId?: string;
+  /** At a conversation's root the user's personal assistant began: the first message is the assistant's. */
+  readonly fromAssistant?: true;
   /** The parent's tool call that started this child; absent on a root. */
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
@@ -367,6 +369,9 @@ export class Sessions {
         ...(start.trackerTaskId === undefined
           ? {}
           : { trackerTaskId: start.trackerTaskId }),
+        ...(start.fromAssistant === undefined
+          ? {}
+          : { fromAssistant: start.fromAssistant }),
         sentAt: root ? (start.sentAt ?? new Date().toISOString()) : null,
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],

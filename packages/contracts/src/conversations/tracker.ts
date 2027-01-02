@@ -172,7 +172,10 @@ export const ConversationTrackerTaskSchema = z
   .object({ id: IdSchema, title: z.string().min(1) })
   .nullable();
 
-/** The tasks and activities that wrote or write into a conversation, with their titles now. */
+/**
+ * The tasks and activities that wrote or write into a conversation, with their titles now; the conversation with the
+ * assistant has every activity of its user.
+ */
 export const ConversationTrackerTasksSchema = z.array(
   z.object({
     id: IdSchema,

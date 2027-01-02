@@ -3,6 +3,7 @@ import {
   isCodeRunCall,
   MESSAGE_CONVERSATION_TOOL,
   RecordToolSchema,
+  START_CONVERSATION_TOOL,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import {
@@ -54,6 +55,7 @@ const REACHES_AGENT: ReadonlySet<string> = new Set([
   RecordToolSchema.enum.start_agent,
   RecordToolSchema.enum.message_agent,
   MESSAGE_CONVERSATION_TOOL,
+  START_CONVERSATION_TOOL,
 ]);
 
 /**

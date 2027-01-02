@@ -16,7 +16,8 @@ import { WorkDetailsService } from './work-details.service';
 
 const DESCRIPTION = [
   "One item of the user's work, read now: its state, the question it answers, what is found out, what is being checked, what is blocked and why, which agents have a message they have not read yet, its sources, where the answer comes and what it cost.",
-  'Of one of your activities it gives the goal, the status, the entries and all the work they link to.',
+  'Of a conversation it gives the last answer whole.',
+  'Of one of your activities it gives the goal, the status, all the work its entries link to and, at the end, its feed, the oldest first: what the user wrote about it and what you answered, word for word, your entries and its runs. Quote earlier words from there, not from memory.',
   'Call it for a question about one item, such as how a research goes or how much it cost. It also reads an item that is finished and no longer in the list.',
   'Name an unknown price as unknown, never as zero: "at least" means that some calls have no price. The spend of your own conversation is told apart and is not a part of the item.',
   'To know what your own conversation with the user cost, pass its link: the answer has only that.',
@@ -70,6 +71,9 @@ export class ReadWorkTool implements OnModuleInit {
 
         const text = workReadingText(reading);
 
+        const activity =
+          reading.kind === 'item' ? reading.details.activity : null;
+
         this.logger.info('work item read', {
           ...call,
           ...(reading.kind === 'item'
@@ -83,11 +87,16 @@ export class ReadWorkTool implements OnModuleInit {
                 sources: reading.details.sources.length,
               }
             : { item: 'assistant' }),
+          ...(activity === null
+            ? {}
+            : { activityId: activity.id, feed: activity.feed.length }),
           durationMs: Date.now() - startedAt,
           textChars: text.length,
         });
 
-        return done(text);
+        return activity === null
+          ? done(text)
+          : { ...done(text), activityId: activity.id };
       },
     };
 

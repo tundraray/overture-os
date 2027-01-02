@@ -61,7 +61,10 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** "From task “{title}”" with the clock, above a message the task sent at its time; `href` — the task's address. */
+/**
+ * "From task “{title}”" with the clock, above a message the task sent at its time; `href` — the task's address, null for
+ * an activity of the assistant, which is named as such.
+ */
 export const TaskCaption: FC<{ title: string; href: string | null }> = ({
   title,
   href,
@@ -74,17 +77,16 @@ export const TaskCaption: FC<{ title: string; href: string | null }> = ({
     >
       <ClockIcon aria-hidden className="size-3.5 shrink-0" />
       <span className="min-w-0 wrap-break-word">
-        {t.rich('caption.task', {
-          title,
-          link: (chunks) =>
-            href === null ? (
-              chunks
-            ) : (
-              <ShellLink href={href} className={CAPTION_LINK}>
-                {chunks}
-              </ShellLink>
-            ),
-        })}
+        {href === null
+          ? t('caption.activity', { title })
+          : t.rich('caption.task', {
+              title,
+              link: (chunks) => (
+                <ShellLink href={href} className={CAPTION_LINK}>
+                  {chunks}
+                </ShellLink>
+              ),
+            })}
       </span>
     </p>
   );

@@ -213,6 +213,8 @@ export type ToolRunResult =
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved, kept in its result. */
       readonly app?: AppRef;
+      /** The activity the call started, wrote to or read, kept in its result. */
+      readonly activityId?: string;
     }
   | {
       readonly kind: 'refused';

@@ -135,7 +135,7 @@ function activityItem(
     ...place,
     kind: 'activity',
     term: term ?? null,
-    lastEntry: { text: row.lastEntry, at: row.updatedAt },
+    lastEntry: { text: row.lastEntry, at: row.lastEntryAt },
     state: stateWith(
       inside.map(({ state }) => state),
       activityWorkState(activity, place),
@@ -162,6 +162,28 @@ function withActivities(
   ];
 }
 
+/** A conversation whose last answer counts as read: of its news only a failure after that answer is left. */
+const withAnswerRead = (conversation: WorkConversation): WorkConversation => {
+  const { facts } = conversation;
+  return {
+    ...conversation,
+    facts: {
+      ...facts,
+      seenThroughSeq: Math.max(facts.seenThroughSeq, facts.lastAnswerSeq ?? 0),
+    },
+  };
+};
+
+/** The conversations the last runs of the tasks went to and have no answer in yet. */
+const awaitedIn = (
+  tasks: WorkRecords['tasks'],
+): { conversationId: string; taskId: string }[] =>
+  tasks.flatMap(({ row, lastRun }) =>
+    lastRun?.run.conversationId && lastRun.run.answerSeq === null
+      ? [{ conversationId: lastRun.run.conversationId, taskId: row.task.id }]
+      : [],
+  );
+
 /** Every item of the user's work once, in no order; `namedBefore` — the time of the past overview. */
 function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
   const linked = new Set(
@@ -170,13 +192,20 @@ function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
 
   const openTasks = new Set(records.tasks.map(({ row }) => row.task.id));
 
-  // A conversation a run opened is inside its task, unless the task is done or an activity links to the conversation.
-  const taskOf = new Map(
+  const openedByDone = new Set(
     records.taskLinks
-      .filter(
-        ({ conversationId, taskId }) =>
-          openTasks.has(taskId) && !linked.has(threadPath(conversationId)),
-      )
+      .filter(({ taskId }) => !openTasks.has(taskId))
+      .map(({ conversationId }) => conversationId),
+  );
+
+  // Inside a task that is not done: the conversations its runs opened and the one its last run waits for an answer in,
+  // unless an activity links to the conversation.
+  const taskOf = new Map(
+    [
+      ...records.taskLinks.filter(({ taskId }) => openTasks.has(taskId)),
+      ...awaitedIn(records.tasks),
+    ]
+      .filter(({ conversationId }) => !linked.has(threadPath(conversationId)))
       .map(({ conversationId, taskId }) => [conversationId, taskId]),
   );
 
@@ -184,10 +213,16 @@ function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
   const chats: WorkItem[] = [];
 
   for (const conversation of records.conversations) {
-    const state = conversationWorkState(conversation, records);
+    const { rootId } = conversation.root;
+
+    const state = conversationWorkState(
+      openedByDone.has(rootId) ? withAnswerRead(conversation) : conversation,
+      records,
+    );
+
     if (state === null) continue;
 
-    const taskId = taskOf.get(conversation.root.rootId);
+    const taskId = taskOf.get(rootId);
     if (taskId === undefined) chats.push(chatItem(conversation, state));
     else inside.push({ taskId, state });
   }
@@ -248,7 +283,7 @@ function apart(all: WorkRecords, link: PathTarget): WorkRecords {
     activities: all.activities.filter(
       ({ row }) => link.kind === 'activity' && row.id === link.id,
     ),
-    taskLinks: link.kind === 'chat' ? [] : all.taskLinks,
+    ...(link.kind === 'chat' ? { tasks: [], taskLinks: [] } : {}),
   };
 }
 

@@ -57,6 +57,8 @@ export interface StartRequest {
   readonly tools?: readonly MessageTool[];
   /** The tracker task that starts the conversation at its time: the root's `task` entry keeps it. */
   readonly trackerTaskId?: string;
+  /** The user's personal assistant wrote the first message at the user's request: the root's `task` entry says so. */
+  readonly fromAssistant?: true;
   /** The files of the first message, the sender's own, checked by the caller; none when absent. */
   readonly files?: readonly FileSummary[];
   /** The mentions of the first message with their snapshots, made by the caller. */

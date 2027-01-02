@@ -20,7 +20,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'The pill of the document or file open in the side panel, which goes with the next message; “✕” leaves it out. A document seen only in its current text is not sent and has no pill.',
+          'The pill of the document, file or activity of the assistant open in the side panel, which goes with the next message; “✕” leaves it out. A document seen only in its current text is not sent and has no pill.',
       },
     },
   },
@@ -34,6 +34,16 @@ const meta = preview.meta({
 });
 
 export const Document = meta.story();
+
+export const Activity = meta.story({
+  args: {
+    material: {
+      kind: 'activity',
+      activityId: 'a2',
+      title: 'Watch the payment errors',
+    },
+  },
+});
 
 export const LongFileName = meta.story({
   args: {

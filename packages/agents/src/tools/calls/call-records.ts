@@ -71,6 +71,8 @@ export interface CallEnding {
   readonly resourceUri?: string;
   /** The app a `create_app` or `edit_app` call saved. */
   readonly app?: AppRef;
+  /** The activity the call started, wrote to or read. */
+  readonly activityId?: string;
   /** The call's sources, numbered by the tools step before the commit; none by default. */
   readonly sources?: readonly ToolSource[];
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
@@ -180,6 +182,9 @@ function resultEntry(
         ? {}
         : { resourceUri: ending.resourceUri }),
       ...(ending.app === undefined ? {} : { app: ending.app }),
+      ...(ending.activityId === undefined
+        ? {}
+        : { activityId: ending.activityId }),
       sources: [...(ending.sources ?? [])],
     },
   };

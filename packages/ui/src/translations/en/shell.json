@@ -387,6 +387,7 @@
       "hideScheduled": "Hide scheduled",
       "hint": "To reply or correct something, write in the conversation",
       "empty": "No activities yet. They appear when you give the assistant something to do",
+      "run": "Run",
       "gone": "This activity no longer exists",
       "deletedLink": "{kind, select, document {document deleted} task {task deleted} other {chat deleted}}",
       "closedLink": "{kind, select, document {document unavailable} other {chat unavailable}}"

@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
 import {
+  activityPath,
   AGENTS_QUESTION_CONFIRMATION,
   ASK_USER_TOOL,
   documentLine,
@@ -10,6 +11,7 @@ import {
   MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
+  READ_WORK_TOOL,
   RUN_CODE_TOOL,
   SAVE_FILE_TOOL,
   TASK_DONE_LINE,
@@ -758,12 +760,17 @@ const CHART_WATCHED = activityCall('watch', 'New size chart in the shop');
 
 const CHATS_READ = toolCall('chats', LIST_WORK_TOOL, {});
 
+const MEETING_READ = toolCall('meeting', READ_WORK_TOOL, {
+  link: activityPath(ASSISTANT.threadId, fixtureId(1601)),
+});
+
 const ACTIVITIES: ActivitySummary[] = [
   {
     id: fixtureId(1601),
     title: 'Day for the meeting with Ostrand Wheels',
     status: 'needs_decision',
     time: null,
+    updatedAt: hoursAgo(0.8),
     lastEntry: {
       text: 'They offer Tuesday at 10 or Thursday at 15. Which one do you take?',
       at: hoursAgo(0.8),
@@ -776,6 +783,7 @@ const ACTIVITIES: ActivitySummary[] = [
     time: {
       nextRunAt: onDay(1, 9),
       paused: false,
+      access: 'read',
       lastRefusal: null,
       when: {
         rule: { kind: 'daily', time: '09:00' },
@@ -783,6 +791,7 @@ const ACTIVITIES: ActivitySummary[] = [
         endDate: null,
       },
     },
+    updatedAt: hoursAgo(1.2),
     lastEntry: {
       text: 'Elena has the drawing. The shop still shows the old chart.',
       at: hoursAgo(1.2),
@@ -793,6 +802,7 @@ const ACTIVITIES: ActivitySummary[] = [
     title: 'Weekly operations report',
     status: 'done',
     time: null,
+    updatedAt: hoursAgo(3),
     lastEntry: { text: 'The report is ready, 2 pages.', at: hoursAgo(3) },
   },
   {
@@ -800,6 +810,7 @@ const ACTIVITIES: ActivitySummary[] = [
     title: 'Answers about the warehouse move',
     status: 'in_progress',
     time: null,
+    updatedAt: hoursAgo(25),
     lastEntry: {
       text: 'Four of six people answered. Clara and Felix have until tomorrow.',
       at: hoursAgo(25),
@@ -810,6 +821,7 @@ const ACTIVITIES: ActivitySummary[] = [
     title: 'Room for the Monday meeting',
     status: 'done',
     time: null,
+    updatedAt: hoursAgo(30),
     lastEntry: { text: 'Booked the large room from 9:30.', at: hoursAgo(30) },
   },
 ];
@@ -818,22 +830,33 @@ const ACTIVITIES: ActivitySummary[] = [
 export const CHART_ACTIVITY: ActivityView = {
   ...ACTIVITIES[1]!,
   goal: 'Look at the shop every morning until the size chart of the Trail 3 shows the new frame, then tell Anna and Boris.',
-  entries: [
+  feed: [
     {
-      id: 'e3',
-      at: hoursAgo(1.2),
-      text: 'Elena has the drawing. The shop still shows the old chart.',
-      status: null,
-      links: [
-        {
-          state: 'open',
-          kind: 'document',
-          title: REVIEW.title,
-          href: `/space/documents/${REVIEW.id}`,
-        },
-      ],
+      kind: 'message',
+      seq: 5,
+      at: hoursAgo(1.8),
+      author: 'user',
+      text: 'Try the import again. And watch the shop until Elena changes the size chart.',
+      fileNames: [],
     },
     {
+      kind: 'entry',
+      id: 'e1',
+      at: hoursAgo(1.7),
+      text: 'Started to watch the page of the Trail 3 in the shop.',
+      status: 'in_progress',
+      links: [],
+    },
+    {
+      kind: 'message',
+      seq: 8,
+      at: hoursAgo(1.7),
+      author: 'assistant',
+      text: 'The import is running. I look at the page of the Trail 3 every morning at 9:00 and write to you and Boris once the new chart is there.',
+      fileNames: [],
+    },
+    {
+      kind: 'entry',
       id: 'e2',
       at: hoursAgo(1.6),
       text: 'Sent Elena the drawing and the table of lengths.',
@@ -848,11 +871,19 @@ export const CHART_ACTIVITY: ActivityView = {
       ],
     },
     {
-      id: 'e1',
-      at: hoursAgo(1.7),
-      text: 'Started to watch the page of the Trail 3 in the shop.',
-      status: 'in_progress',
-      links: [],
+      kind: 'entry',
+      id: 'e3',
+      at: hoursAgo(1.2),
+      text: 'Elena has the drawing. The shop still shows the old chart.',
+      status: null,
+      links: [
+        {
+          state: 'open',
+          kind: 'document',
+          title: REVIEW.title,
+          href: `/space/documents/${REVIEW.id}`,
+        },
+      ],
     },
   ],
 };
@@ -884,7 +915,7 @@ The carrier price list did not come in: the import failed at 7:00. I can try onc
         'Try the import again. And watch the shop until Elena changes the size chart.',
       ),
       answer('', [CHART_WATCHED]),
-      result(CHART_WATCHED, 'Started'),
+      result(CHART_WATCHED, 'Started', 1, { activityId: CHART_ACTIVITY.id }),
       answer(
         'The import is running. I look at the page of the Trail 3 every morning at 9:00 and write to you and Boris once the new chart is there.',
       ),
@@ -896,6 +927,8 @@ The carrier price list did not come in: the import failed at 7:00. I can try onc
     0.8,
     [
       question('What did Ostrand say about the meeting?'),
+      answer('', [MEETING_READ]),
+      result(MEETING_READ, 'Two times', 1, { activityId: ACTIVITIES[0]!.id }),
       answer(`They offer two times next week:
 
 - **Tuesday, 10:00** — you are free until noon.
@@ -919,6 +952,11 @@ export const assistantDay: Handlers = [
       trackerTasks: [
         { id: MORNING_TASK.id, title: MORNING_TASK.title, ledBy: 'user' },
         { id: MONDAY_TASK.id, title: MONDAY_TASK.title, ledBy: 'user' },
+        ...ACTIVITIES.map(({ id, title }) => ({
+          id,
+          title,
+          ledBy: 'assistant' as const,
+        })),
       ],
     }),
   ),

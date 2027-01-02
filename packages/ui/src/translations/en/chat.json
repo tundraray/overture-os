@@ -9,7 +9,8 @@
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "task": "From task “<link>{title}</link>”"
+    "task": "From task “<link>{title}</link>”",
+    "activity": "From activity “{title}”"
   },
   "copy": "Copy",
   "aside": {
@@ -48,8 +49,10 @@
   "material": {
     "document": "Open: document “{name}”, version {version}",
     "file": "Open: file “{name}”",
+    "activity": "Open: activity “{title}”",
     "documentHint": "The agent will get this document with your message",
     "fileHint": "The agent will know which file is open",
+    "activityHint": "The assistant will know which activity is open",
     "remove": "Don't send “{name}”",
     "unsaved": "Unsaved edits aren't included: the agent will see version {version}.",
     "notSeen": "The agent won't see the open document “{name}”. Copy the text you need into the message."

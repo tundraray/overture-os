@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 
 import {
   ControlOperations,
+  ConversationFiles,
   ConversationOperations,
   done,
   isQuestion,
@@ -24,27 +26,43 @@ import {
   MESSAGE_CONVERSATION_TOOL,
   parsePath,
   READ_WORK_TOOL,
+  START_CONVERSATION_TOOL,
   STOP_CONVERSATION_TOOL,
+  threadPath,
+  ThreadTitleSchema,
 } from '@overture-os/contracts';
 import {
+  AssistantActivitiesRepository,
   ConversationsRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
 
 import { ConversationsService, refusalOf } from '../chat';
 
-import { counted, linkTo } from './work-overview-text';
+import { activityIdOf, NO_ACTIVITY } from './activity-address';
+import { activityFeedText } from './activity-feed-text';
+import { ActivityFeedService } from './activity-feed.service';
+import { trackerTaskIdOf } from './list-work-tool';
+import { counted, linkTo, readLine } from './work-overview-text';
+import { WorkOverviewService } from './work-overview.service';
 import { conversationPlace, isRootAtRest } from './work-state';
 
 const CLI_RULE =
   'A conversation with Codex or Claude Code is written to only from its own chat, and you cannot follow it.';
 
 const MESSAGE_DESCRIPTION = [
-  "Pass the user's words to another conversation of theirs. The message is sent at once, without a card, and the agent there works on it with the rights of that conversation.",
+  `Pass the user's words to another conversation of theirs that is already there; ${START_CONVERSATION_TOOL} begins a new one. The message is sent at once, without a card, and the agent there works on it with the rights of that conversation.`,
   'Write the message so that it is clear without this conversation, with every condition that stays in force.',
   `The answer says that the message is accepted, not that it is read: ${READ_WORK_TOOL} shows whether it still waits unread.`,
   'From then on you follow the conversation: it tells you when its work ends, fails or needs the user.',
   CLI_RULE,
+].join('\n');
+
+const START_DESCRIPTION = [
+  'Begin a new chat of the user with its title and its first message. Use it only when the user asks for a new conversation or chat. Work the user calls a task or wants at a time is not for it.',
+  'The agent there does not see this conversation. Write in the message all it needs: the goal, the limits, the materials with their links and what is already decided.',
+  'With activity the whole feed of that activity goes along as a file: name it when the user wants the new chat to have what was said.',
+  `The chat is begun at once, without a card, and you follow it: it tells you when its work ends, fails or needs the user. Then read its last answer with ${READ_WORK_TOOL}.`,
 ].join('\n');
 
 const STOP_DESCRIPTION =
@@ -66,6 +84,17 @@ const MessageArgsSchema = z.object({
   message: ChatTextSchema.describe('The text of the message'),
 });
 
+const StartArgsSchema = z.object({
+  title: ThreadTitleSchema.describe('The title of the new chat'),
+  message: ChatTextSchema.describe('The task for the agent of the new chat'),
+  activity: z
+    .string()
+    .optional()
+    .describe(
+      'The address of your activity whose feed goes along, /chat/{id}?activity={id}',
+    ),
+});
+
 const StopArgsSchema = z.object({ link: LinkSchema });
 
 const FollowArgsSchema = z.object({
@@ -79,11 +108,29 @@ const NO_CONVERSATION = refused(
 
 const CLI_CONVERSATION = refused(`${CLI_RULE} Give the user its link.`);
 
+/** The refusal of a run at its time that may only read; `null` — the turn may act on other conversations. */
+const refusalIn = ({ attendance }: ToolCaller): ToolRefusal | null =>
+  attendance.kind === 'tracker_task' && attendance.access !== 'full'
+    ? refused(
+        'This run was started by a task that may only read, so it does not act on other conversations. Say in your answer what you would do there.',
+        'unattended',
+      )
+    : null;
+
+/** The feed of an activity as a file for the first message of a conversation. */
+interface FeedFile {
+  readonly activityId: string;
+  /** How many items the feed has. */
+  readonly feed: number;
+  readonly name: string;
+  readonly text: string;
+}
+
 const nameOf = (root: RootSession): string => linkTo(conversationPlace(root));
 
 /**
- * The assistant's tools for the user's other conversations: pass words, stop the work, follow it. Only the assistant's
- * class names them. The log holds ids, lengths and outcomes, never the text of a message.
+ * The assistant's tools for the user's other conversations: pass words, begin a new one, stop the work, follow it. Only
+ * the assistant's class names them. The log holds ids, lengths and outcomes, never the text of a message.
  */
 @Injectable()
 export class SteeringTools implements OnModuleInit {
@@ -128,6 +175,73 @@ export class SteeringTools implements OnModuleInit {
 
       return done(
         `Accepted by ${nameOf(target)}, not read yet. You follow this conversation now.`,
+      );
+    },
+  };
+
+  private readonly start: InCommitAgentTool<
+    z.infer<typeof StartArgsSchema>,
+    FeedFile | ToolRefusal | null
+  > = {
+    name: START_CONVERSATION_TOOL,
+    description: START_DESCRIPTION,
+    argsSchema: StartArgsSchema,
+    mode: 'in_commit',
+    loggedArgs: ({ title, message: text, activity }) => ({
+      titleChars: title.length,
+      chars: text.length,
+      activityId: activityIdOf(activity),
+    }),
+    /** The file of the activity's feed, read before the transaction; `null` — the call names no activity. */
+    prepare: async ({ args: { activity }, caller }) =>
+      activity === undefined ? null : this.feedFile(activity, caller),
+    execute: async ({
+      args: { title, message: text },
+      caller,
+      callId,
+      installationId,
+      prepared,
+    }) => {
+      const refusal = refusalIn(caller);
+      if (refusal !== null) return refusal;
+      if (prepared !== null && 'kind' in prepared) return prepared;
+
+      const files =
+        prepared === null
+          ? []
+          : [
+              await this.files.upload({
+                ownerId: caller.ownerId,
+                name: prepared.name,
+                bytes: Buffer.from(prepared.text),
+                declaredType: 'text/plain',
+              }),
+            ];
+
+      const conversationId = randomUUID();
+
+      await this.chats.sendWithoutKey(
+        conversationId,
+        caller.ownerId,
+        {
+          text,
+          installationId: installationId ?? null,
+          files: files.map(({ id }) => id),
+        },
+        { fromAssistant: true, title },
+      );
+
+      this.logger.info('conversation begun', {
+        agentId: caller.agentId,
+        callId,
+        conversationId,
+        chars: text.length,
+        activityId: prepared?.activityId,
+        feed: prepared?.feed,
+      });
+
+      return done(
+        `Begun: ${linkTo({ name: title, path: threadPath(conversationId) })}. The agent there works on your message, and you follow this conversation now.`,
       );
     },
   };
@@ -201,6 +315,10 @@ export class SteeringTools implements OnModuleInit {
     private readonly chats: ConversationsService,
     private readonly conversations: ConversationsRepository,
     private readonly tasks: RuntimeTasksRepository,
+    private readonly activities: AssistantActivitiesRepository,
+    private readonly feeds: ActivityFeedService,
+    private readonly overviews: WorkOverviewService,
+    @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'assistant.steering' });
@@ -208,27 +326,56 @@ export class SteeringTools implements OnModuleInit {
 
   onModuleInit(): void {
     this.registry.register(this.message);
+    this.registry.register(this.start);
     this.registry.register(this.stop);
     this.registry.register(this.follow);
+  }
+
+  /** The feed of the user's activity at the address, as it is now. */
+  private async feedFile(
+    address: string,
+    { ownerId, attendance }: ToolCaller,
+  ): Promise<FeedFile | ToolRefusal> {
+    const activityId = activityIdOf(address);
+
+    const row =
+      activityId === undefined
+        ? undefined
+        : await this.activities.findOwned(activityId, ownerId);
+
+    if (row === undefined) return NO_ACTIVITY;
+
+    const feed = await this.feeds.read(row.id, ownerId);
+
+    const moment = {
+      readAt: new Date(),
+      timeZone: await this.overviews.timeZone(
+        ownerId,
+        trackerTaskIdOf(attendance),
+      ),
+    };
+
+    return {
+      activityId: row.id,
+      feed: feed.length,
+      name: `${row.title}.txt`,
+      text: `${readLine(moment)}\n${activityFeedText(feed, moment)}`,
+    };
   }
 
   /** The user's conversation at the link, with a model or with a CLI; any other link gets one answer, so it tells nothing of its record. */
   private async targetOf(
     address: string,
-    { ownerId, attendance }: ToolCaller,
+    caller: ToolCaller,
   ): Promise<RootSession | ToolRefusal> {
-    if (attendance.kind === 'tracker_task' && attendance.access !== 'full') {
-      return refused(
-        'This run was started by a task that may only read, so it does not act on other conversations. Say in your answer what you would do there.',
-        'unattended',
-      );
-    }
+    const refusal = refusalIn(caller);
+    if (refusal !== null) return refusal;
 
     const link = parsePath(address);
 
     const root =
       link?.kind === 'chat'
-        ? await this.conversationOps.root(link.rootId, ownerId)
+        ? await this.conversationOps.root(link.rootId, caller.ownerId)
         : undefined;
 
     return root?.type === CHAT_TASK_TYPE || root?.type === CLI_AGENT_TASK_TYPE

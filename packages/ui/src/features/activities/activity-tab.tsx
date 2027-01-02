@@ -62,7 +62,14 @@ export function ActivityTab({
   };
 
   return (
-    <div ref={rootRef} className="@container flex flex-1 flex-col">
+    <div
+      ref={rootRef}
+      className={cn(
+        '@container flex flex-1 flex-col',
+        // An open activity scrolls inside the tab; the list scrolls the tab itself.
+        activityId !== null && 'min-h-0',
+      )}
+    >
       {activityId === null ? (
         <ActivityList
           list={list}
@@ -111,11 +118,11 @@ function ActivityList({
     .filter(
       (activity) =>
         (status === 'all' || activity.status === status) &&
-        !(scheduledHidden && (activity.time?.nextRunAt ?? null) !== null),
+        !(scheduledHidden && awaitedRunOf(activity) !== null),
     )
     .map((activity) => ({
       ...activity,
-      activityAt: Date.parse(activity.lastEntry.at),
+      activityAt: Date.parse(activity.updatedAt),
     }));
 
   return (

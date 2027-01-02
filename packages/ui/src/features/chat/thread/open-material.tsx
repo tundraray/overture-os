@@ -14,8 +14,9 @@ import {
 
 import { Chip, fileKindIcon } from '../../../elements';
 import { isHeld, useShellServices } from '../../../lib/shell';
+import { PANEL_TAB_ICON } from '../../../shared';
 
-/** The document or file of the panel that the field of `target` offers to send. */
+/** The document, file or activity of the panel that the field of `target` offers to send. */
 export function useOpenMaterial(target: SeedTarget): OpenMaterial | null {
   const { panel } = useShellServices();
   return useStore(
@@ -26,9 +27,10 @@ export function useOpenMaterial(target: SeedTarget): OpenMaterial | null {
 
 /** Whether the material goes with the message: a document seen only in its current text does not. */
 export const isSent = (material: OpenMaterial | null): boolean =>
-  material !== null && (material.kind === 'file' || material.version !== null);
+  material !== null &&
+  (material.kind !== 'document' || material.version !== null);
 
-/** The pill of the open document in the version on screen, or of the open file; none for a document that is not sent. */
+/** The pill of the open document in the version on screen, of the open file or activity; none for a document that is not sent. */
 export function MaterialPill({
   material,
   onRemove,
@@ -62,7 +64,22 @@ export function MaterialPill({
     );
   }
 
-  const { title, version } = material;
+  const { title } = material;
+  if (material.kind === 'activity') {
+    return (
+      <Chip
+        {...size}
+        icon={PANEL_TAB_ICON.activity}
+        name={title}
+        title={`${title} · ${t('activityHint')}`}
+        label={t('activity', { title })}
+        removeLabel={t('remove', { name: title })}
+        onRemove={remove}
+      />
+    );
+  }
+
+  const { version } = material;
   if (version === null) return null;
 
   return (

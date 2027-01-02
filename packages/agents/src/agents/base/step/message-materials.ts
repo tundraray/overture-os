@@ -1,4 +1,5 @@
 import {
+  activityPath,
   threadPath,
   type FileSummary,
   type Mention,
@@ -64,8 +65,8 @@ export function mentionText(
 }
 
 /**
- * What the model reads of the document or file the user had open when he sent the message: the text of the document's
- * version, or the summary of the file without its content; `null` — he had only the conversation open.
+ * What the model reads of what the user had open when he sent the message: the text of the document's version, the
+ * summary of the file without its content, or the title and address of the activity; `null` — he had only the conversation open.
  */
 export function openMaterialText({
   context,
@@ -91,6 +92,10 @@ export function openMaterialText({
     case 'file': {
       const { id, name, kind, size } = screen.file;
       return `[The user had the file "${escapeData(name)}" (id ${id}, ${kind}, ${size} bytes) open when sending this; its content is not here, and read_file reads it only when it is among your files]`;
+    }
+    case 'activity': {
+      const path = activityPath(context.threadId, screen.activityId);
+      return `[The user had your activity "${escapeData(screen.title)}" (${path}) open when sending this; it is a hint, and the message may be about something else]`;
     }
   }
 }

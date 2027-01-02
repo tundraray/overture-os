@@ -1,5 +1,6 @@
 import preview from '#.storybook/preview';
 
+import { DocumentMarkdown } from '@ui/features/chat/content/document-markdown';
 import { FoldedAnswer } from '@ui/features/tracker/folded-answer';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { text } from '../testing/play';
@@ -9,7 +10,7 @@ import { ANSWER, LONG_ANSWER } from './data';
 const meta = preview.meta({
   title: 'Blocks/Tasks/Folded answer',
   component: FoldedAnswer,
-  args: { text: LONG_ANSWER, children: null },
+  args: { children: <DocumentMarkdown text={LONG_ANSWER} /> },
   decorators: [
     (Story) => (
       <ShellServicesProvider>
@@ -23,7 +24,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'The agent’s answer as in the chat; one taller than 320 px fades out there until "Show more". The whole text is always in the page, so a screen reader reads it folded too, and a link below the edge opens the answer when it takes focus. The button says whether it is expanded.',
+          'An answer of the agent or words of the user; a text taller than 320 px fades out there until "Show more". The whole text is always in the page, so a screen reader reads it folded too, and a link below the edge opens the text when it takes focus. The button says whether it is expanded.',
       },
     },
   },
@@ -31,7 +32,9 @@ const meta = preview.meta({
 
 export const Folded = meta.story();
 
-export const Short = meta.story({ args: { text: ANSWER } });
+export const Short = meta.story({
+  args: { children: <DocumentMarkdown text={ANSWER} /> },
+});
 
 export const Expanded = meta.story({
   tags: ['!autodocs'],

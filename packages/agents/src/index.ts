@@ -50,6 +50,7 @@ export {
 } from './files';
 export {
   AgentsProviders,
+  envelope,
   ModelClient,
   type ModelProviderAuditState,
   ModelProviderError,

@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import {
   ActivityStatusSchema,
   SendRefusalSchema,
+  TrackerAccessSchema,
   type ActivityCall,
   type ActivitySummary,
   type ActivityView,
@@ -19,7 +20,7 @@ import {
 import { httpError, isUuid } from '../common';
 import { stateOf, TaskReader, whenOf } from '../tracker/state';
 
-import { ActivityLinksService } from './activity-links.service';
+import { ActivityFeedService } from './activity-feed.service';
 import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
 
 type Written<Action extends ActivityCall['action']> = Omit<
@@ -49,11 +50,13 @@ function summaryOf(
             when,
             nextRunAt: row.nextRunAt?.toISOString() ?? null,
             paused: row.paused,
+            access: TrackerAccessSchema.parse(row.access),
             lastRefusal: SendRefusalSchema.nullable().parse(
               lastRuns.get(row.id)?.run.refusal ?? null,
             ),
           },
-    lastEntry: { text: row.lastEntry, at: row.updatedAt.toISOString() },
+    updatedAt: row.updatedAt.toISOString(),
+    lastEntry: { text: row.lastEntry, at: row.lastEntryAt.toISOString() },
   };
 }
 
@@ -65,7 +68,7 @@ function summaryOf(
 export class ActivitiesService {
   constructor(
     private readonly activities: AssistantActivitiesRepository,
-    private readonly links: ActivityLinksService,
+    private readonly feeds: ActivityFeedService,
     private readonly tasks: RuntimeTasksRepository,
     private readonly trackerTasks: TrackerTasksRepository,
     private readonly taskReader: TaskReader,
@@ -123,23 +126,16 @@ export class ActivitiesService {
 
     if (row === undefined) throw httpError('ACTIVITY_NOT_FOUND');
 
-    const [work, lastRuns, entries, shown] = await Promise.all([
+    const [work, lastRuns, feed] = await Promise.all([
       this.linkedWork([row], ownerId),
       this.taskReader.lastRuns([id], ownerId),
-      this.activities.entries(id, ownerId),
-      this.links.shown(row.links, ownerId),
+      this.feeds.read(id, ownerId),
     ]);
 
     return {
       ...summaryOf(row, work, lastRuns),
       goal: row.goal,
-      entries: entries.map((entry) => ({
-        id: entry.id,
-        at: entry.createdAt.toISOString(),
-        text: entry.text,
-        status: entry.status,
-        links: entry.links.flatMap((link) => shown.get(link) ?? []),
-      })),
+      feed,
     };
   }
 

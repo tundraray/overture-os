@@ -176,6 +176,14 @@
     "title": "Message to a conversation",
     "args": { "link": "Conversation", "message": "Message" }
   },
+  "start_conversation": {
+    "title": "New chat",
+    "args": {
+      "title": "Title",
+      "message": "Message",
+      "activity": "Activity"
+    }
+  },
   "stop_conversation": {
     "title": "Stop a conversation",
     "args": { "link": "Conversation" }

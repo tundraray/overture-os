@@ -83,6 +83,8 @@ export type ToolExecution =
       readonly file?: FileSummary;
       /** The app a `create_app` or `edit_app` call saved. */
       readonly app?: AppRef;
+      /** The activity the call started, wrote to or read. */
+      readonly activityId?: string;
       /** The `ui://` widget the listing of a direct MCP call's tool named. */
       readonly resourceUri?: string;
       /** The links of a direct MCP call's answer, masked; the tools step numbers them. */

@@ -26,6 +26,7 @@ import {
   sourceOfKey,
   viewSourceKeyOf,
 } from '@overture-os/client';
+import { activityPath } from '@overture-os/contracts';
 
 import {
   actionVisibility,
@@ -41,8 +42,10 @@ import {
 import { cn, outcomeOf } from '../../../lib';
 import { useAssistant, useShellServices } from '../../../lib/shell';
 import {
+  CAPTION_LINK,
   CopyTextButton,
   SEARCH_MARK_CLASS,
+  ShellLink,
   SourceCaption,
 } from '../../../shared';
 import { MarkdownText } from '../content/markdown-text';
@@ -224,9 +227,32 @@ function useFocusFollowsAnsweredCall() {
   return { rootRef, onFocus };
 }
 
-/** The assistant's name over what it did in a turn, one message per turn; any other conversation's answers have none. */
+/** The activities of the assistant the message is about, by their current titles; a deleted one is not among them. */
+function useMessageActivities() {
+  const ids = useAuiState(
+    (s): unknown => s.message.metadata.custom['activityIds'],
+  );
+
+  const tasks = useFeedSelector(
+    ({ view }) => (view?.kind === 'thread' ? view.trackerTasks : null),
+    null,
+  );
+
+  if (tasks === null || !Array.isArray(ids)) return [];
+
+  return ids.flatMap(
+    (id) =>
+      tasks.find((task) => task.ledBy === 'assistant' && task.id === id) ?? [],
+  );
+}
+
+/**
+ * The assistant's name over what it did in a turn, one message per turn, then the activities the turn is about, each a
+ * link that opens it in the panel; any other conversation's answers have none.
+ */
 const AssistantCaption: FC = () => {
   const assistant = useAssistant();
+  const activities = useMessageActivities();
 
   const threadId = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
@@ -235,7 +261,31 @@ const AssistantCaption: FC = () => {
 
   if (assistant === null || assistant.threadId !== threadId) return null;
 
-  return <SourceCaption text={assistant.name} className="mb-1" />;
+  return (
+    <SourceCaption
+      className="mb-1 flex flex-wrap gap-x-1"
+      text={
+        <>
+          <span className="min-w-0 wrap-break-word">
+            {assistant.name}
+            {activities.length > 0 && <span aria-hidden> ·</span>}
+          </span>
+          {activities.map(({ id, title }, index) => (
+            <span key={id} className="flex max-w-full min-w-0 gap-1">
+              <ShellLink
+                href={activityPath(threadId, id)}
+                title={title}
+                className={cn(CAPTION_LINK, 'min-w-0 truncate rounded-sm')}
+              >
+                {title}
+              </ShellLink>
+              {index < activities.length - 1 && <span aria-hidden>·</span>}
+            </span>
+          ))}
+        </>
+      }
+    />
+  );
 };
 
 const messageThinking = (s: AssistantState) => thinkingOf(s.message);

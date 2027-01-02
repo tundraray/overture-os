@@ -25,10 +25,10 @@ export const FromTask = meta.story({
   ),
 });
 
-export const LongTaskWithoutLink = meta.story({
+export const LongActivity = meta.story({
   render: () => (
     <TaskCaption
-      title="A very long title of a task that does not fit in one line and wraps to the next one without being cut"
+      title="A very long title of an activity that does not fit in one line and wraps to the next one without being cut"
       href={null}
     />
   ),

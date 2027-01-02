@@ -13,7 +13,13 @@ import {
   TabError,
   useSkeletonDelay,
 } from '../../../elements';
-import { cn, formatListTime, plainLine, useResource } from '../../../lib';
+import {
+  cn,
+  formatListTime,
+  plainLine,
+  useKeepAtEnd,
+  useResource,
+} from '../../../lib';
 import { useReloadOnThreadChange, useShellServices } from '../../../lib/shell';
 
 const EMPTY_OUTLINE: ThreadOutlineResponse = { rows: [] };
@@ -151,24 +157,13 @@ function OutlineList({
   const format = useFormatter();
   const [chosen, setChosen] = useState<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const atEnd = useRef(true);
+  useKeepAtEnd(listRef, filter, rows.length);
 
   useLayoutEffect(() => {
-    const list = listRef.current;
-    if (list === null) return;
-
-    list.scrollTop = list.scrollHeight;
-    atEnd.current = true;
-
-    list
-      .querySelector('[aria-current="true"]')
+    listRef.current
+      ?.querySelector('[aria-current="true"]')
       ?.scrollIntoView({ block: 'nearest' });
   }, [filter]);
-
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (list !== null && atEnd.current) list.scrollTop = list.scrollHeight;
-  }, [rows.length]);
 
   const show = (seq: number): void => {
     setChosen(seq);
@@ -198,12 +193,6 @@ function OutlineList({
       role="list"
       aria-label={t('list')}
       onKeyDown={moveFocus}
-      onScroll={(event) => {
-        const list = event.currentTarget;
-
-        atEnd.current =
-          list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
-      }}
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
       {rows.map((row) => {

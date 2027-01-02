@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 import { heldToCall } from './action-call';
+import { SendRefusalSchema } from './notices';
 import { ChatTextSchema } from './threads';
 import {
+  TrackerAccessSchema,
   TrackerTaskSummarySchema,
   TrackerTitleSchema,
   TrackerWhenSchema,
@@ -25,12 +27,12 @@ export const ActivityStatusSchema = z.enum([
 ]);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
-/** When an activity runs by itself, and why its last run was refused. */
+/** When an activity runs by itself, what its runs may do, and why the last one was refused. */
 const ActivityTimeSchema = TrackerTaskSummarySchema.pick({
   nextRunAt: true,
   paused: true,
   lastRefusal: true,
-}).extend({ when: TrackerWhenSchema });
+}).extend({ when: TrackerWhenSchema, access: TrackerAccessSchema });
 
 export type ActivityTime = z.infer<typeof ActivityTimeSchema>;
 
@@ -42,7 +44,9 @@ export const ActivitySummarySchema = z.object({
   status: ActivityStatusSchema,
   /** `null` — it does not run by itself. */
   time: ActivityTimeSchema.nullable(),
-  /** Its time is the time of the activity's last change. */
+  /** The last change: an entry, a run or its answer. The list is ordered by it. */
+  updatedAt: z.iso.datetime(),
+  /** Its time is the time the entry was written. */
   lastEntry: z.object({ text: z.string(), at: z.iso.datetime() }),
 });
 export type ActivitySummary = z.infer<typeof ActivitySummarySchema>;
@@ -85,11 +89,35 @@ export const ActivityEntrySchema = z.object({
 });
 export type ActivityEntry = z.infer<typeof ActivityEntrySchema>;
 
+/**
+ * An item of an activity's feed: a progress entry, the words of a turn about the activity — a message of the user or the
+ * answer — or a run at its time.
+ */
+export const ActivityFeedItemSchema = z.discriminatedUnion('kind', [
+  ActivityEntrySchema.extend({ kind: z.literal('entry') }),
+  z.object({
+    kind: z.literal('message'),
+    seq: z.number().int().nonnegative(),
+    at: z.iso.datetime(),
+    author: z.enum(['user', 'assistant']),
+    text: z.string(),
+    fileNames: z.array(z.string()),
+  }),
+  z.object({
+    kind: z.literal('run'),
+    id: z.string().min(1),
+    at: z.iso.datetime(),
+    /** `null` — the run started. */
+    refusal: SendRefusalSchema.nullable(),
+  }),
+]);
+export type ActivityFeedItem = z.infer<typeof ActivityFeedItemSchema>;
+
 /** Response of GET /api/assistant/activities/:id. */
 export const ActivityViewSchema = ActivitySummarySchema.extend({
   goal: z.string(),
-  /** The latest first. */
-  entries: z.array(ActivityEntrySchema),
+  /** The oldest first. */
+  feed: z.array(ActivityFeedItemSchema),
 });
 export type ActivityView = z.infer<typeof ActivityViewSchema>;
 

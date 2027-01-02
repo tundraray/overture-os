@@ -20,7 +20,10 @@ import {
   type ForkRequest,
   type Screen,
 } from '@overture-os/contracts';
+import { Db } from '@overture-os/db';
 import { waitFor } from '@overture-os/db/testing';
+
+import { ActivitiesService } from '../src/assistant/activities.service';
 
 import { removeRunRows } from './support/access';
 import {
@@ -362,10 +365,10 @@ describe('projects, the server side (real AppModule, real Postgres, scripted mod
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: a request that names someone else's document or file, or a version the sender may not read, and still writes the
+  // Catches: a request that names someone else's document, file or activity, or a version the sender may not read, and still writes the
   //   message, the first message of a new conversation or the fork — the agent would then read the text to the sender.
   it(
-    'a message, a delayed message and an edit that name a document, a version or a file closed to the sender write nothing',
+    'a message, a delayed message and an edit that name a document, a version, a file or an activity closed to the sender write nothing',
     async () => {
       replies.on('[pr2]', { text: 'PR2 ok.' });
       const [owner, sender] = [await person(), await person()];
@@ -389,6 +392,15 @@ describe('projects, the server side (real AppModule, real Postgres, scripted mod
         bytes: Buffer.from('Closed file'),
         declaredType: 'text/plain',
       });
+
+      const { id: activityId } = await harness.app.get(Db).transaction(() =>
+        harness.app.get(ActivitiesService).start(owner.session.id, {
+          title: 'Closed activity',
+          goal: 'Closed goal',
+          entry: 'Started',
+          links: [],
+        }),
+      );
 
       const thread = await started(sender, '[pr2] first', 'PR2 ok.');
       const own = await agentDocument(harness.app, thread, 'Own');
@@ -446,6 +458,11 @@ describe('projects, the server side (real AppModule, real Postgres, scripted mod
           '404 DOCUMENT_NOT_FOUND',
         ],
         ["another's file", { kind: 'file', fileId }, '404 FILE_NOT_FOUND'],
+        [
+          "another's activity",
+          { kind: 'activity', activityId },
+          '404 DOCUMENT_NOT_FOUND',
+        ],
       ];
 
       for (const [name, screen, refusal] of rows) {

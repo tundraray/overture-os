@@ -7,7 +7,7 @@ import {
   ASSISTANT_TASK_TYPE,
   parsePath,
   trackerTaskPath,
-  type ActivityLink,
+  type ActivityFeedItem,
   type ActivityStatus,
   type PathTarget,
   type ToolSource,
@@ -20,7 +20,6 @@ import {
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   TrackerTasksRepository,
-  type ActivityEntryRow,
   type RootConversationRow,
   type SessionTask,
   type TrackerTaskRow,
@@ -31,7 +30,7 @@ import { AccessService, type OverspentModel } from '../access';
 import { timeLines } from '../tracker';
 import { whenOf } from '../tracker/state';
 
-import { ActivityLinksService } from './activity-links.service';
+import { ActivityFeedService } from './activity-feed.service';
 import { targetsOf } from './activity-state';
 import { itemAt, type WorkItem } from './work-items';
 import { WorkOverviewService, type ReadMoment } from './work-overview.service';
@@ -49,8 +48,8 @@ import { conversationPlace, type WorkPlace } from './work-state';
 
 /** The sources one answer names. */
 const SOURCES = 15;
-/** How much of a finished direction's report an answer shows. */
-const REPORT_START_CHARS = 400;
+/** How much of a finished direction's report, or of the answer of a conversation inside an item, is shown. */
+const TEXT_START_CHARS = 400;
 
 const { user_message: userMessage, agent_message: agentMessage } =
   AgentMessageKindSchema.enum;
@@ -73,14 +72,12 @@ export interface WorkSpend {
 }
 
 /** What an activity holds itself, beside the work it links to. */
-export interface ActivityProgress {
+interface ActivityProgress {
+  readonly id: string;
   /** The status the assistant gave it. */
   readonly status: ActivityStatus;
-  /** The latest first. */
-  readonly entries: readonly (Pick<
-    ActivityEntryRow,
-    'text' | 'status' | 'createdAt'
-  > & { readonly links: readonly ActivityLink[] })[];
+  /** The oldest first. */
+  readonly feed: readonly ActivityFeedItem[];
 }
 
 /** An item the link names, before its details are read. */
@@ -115,7 +112,7 @@ export interface WorkDetails
   readonly item: WorkItem | undefined;
   readonly question: string | null;
   readonly steps: readonly Pick<SessionTask, 'subject' | 'status'>[];
-  /** The starts of the last answers of the conversations themselves. */
+  /** The last answers of the conversations themselves: whole when the item is one conversation, else their starts. */
   readonly answers: readonly (WorkPlace & {
     readonly text: string;
     readonly at: Date;
@@ -151,7 +148,7 @@ export class WorkDetailsService {
     private readonly steps: ConversationTasksRepository,
     private readonly trackerTasks: TrackerTasksRepository,
     private readonly activities: AssistantActivitiesRepository,
-    private readonly activityLinks: ActivityLinksService,
+    private readonly feeds: ActivityFeedService,
     private readonly calls: RuntimeModelCallsRepository,
     private readonly inbox: RuntimeInboxRepository,
     private readonly access: AccessService,
@@ -191,7 +188,7 @@ export class WorkDetailsService {
       await Promise.all([
         this.overviews.timeZone(ownerId, trackerTaskId),
         this.questionOf(found.question),
-        this.inside(scope, roots),
+        this.inside(scope, roots, kind === 'chat' ? null : TEXT_START_CHARS),
         this.unreadIn(scope, roots),
         this.spendOf(ownerId, scope),
         assistantId === undefined ? null : this.ownSpend(assistantId),
@@ -314,10 +311,9 @@ export class WorkDetailsService {
     const row = await this.activities.findOwned(id, ownerId);
     if (row === undefined) return null;
 
-    const [work, entries, shown, linked] = await Promise.all([
+    const [work, feed, linked] = await Promise.all([
       this.trackerTasks.findWork(id, ownerId),
-      this.activities.entries(id, ownerId),
-      this.activityLinks.shown(row.links, ownerId),
+      this.feeds.read(id, ownerId),
       Promise.all(
         targetsOf(row.links).map((target) => this.find(target, ownerId, roots)),
       ),
@@ -339,15 +335,7 @@ export class WorkDetailsService {
       destination: { kind: 'assistant' },
       question: { kind: 'text', text: row.goal },
       time: work === undefined ? [] : timeOf(work),
-      activity: {
-        status: row.status,
-        entries: entries.map(({ text, status, createdAt, links }) => ({
-          text,
-          status,
-          createdAt,
-          links: links.flatMap((link) => shown.get(link) ?? []),
-        })),
-      },
+      activity: { id, status: row.status, feed },
     };
   }
 
@@ -378,10 +366,14 @@ export class WorkDetailsService {
     }
   }
 
-  /** What the sessions of the item hold: the steps of their lists, the answers, the reports and the sources. */
+  /**
+   * What the sessions of the item hold: the steps of their lists, the answers of at most `answerChars` characters, `null`
+   * — whole, the reports and the sources.
+   */
   private async inside(
     scope: WorkScope,
     roots: Roots,
+    answerChars: number | null,
   ): Promise<Pick<WorkDetails, 'steps' | 'answers' | 'reports' | 'sources'>> {
     const reporters = [...scope.leads, ...directionsOf(scope)];
 
@@ -391,13 +383,13 @@ export class WorkDetailsService {
 
     const [steps, answers, reports, sources] = await Promise.all([
       this.steps.listOf(scope.leads.map(({ taskId }) => taskId)),
-      this.messages.lastAnswerStarts(
+      this.messages.lastAnswers(
         conversations.map(({ taskId }) => taskId),
-        REPORT_START_CHARS,
+        answerChars,
       ),
       this.tasks.reportStarts(
         reporters.map(({ taskId }) => taskId),
-        REPORT_START_CHARS,
+        TEXT_START_CHARS,
       ),
       this.messages.lastSources(
         scope.tasks.map(({ taskId }) => taskId),
