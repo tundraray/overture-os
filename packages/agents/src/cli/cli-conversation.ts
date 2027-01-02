@@ -1,8 +1,8 @@
 import type { ConversationCli } from '@overture-os/db';
 import type { Task } from '@overture-os/runtime';
 
-import type { DesktopAddress } from '../../plugin-actions';
-import type { HistoryEntry, Session } from '../../session';
+import type { DesktopAddress } from '../plugin-actions';
+import type { HistoryEntry, Session } from '../session';
 
 /** A conversation whose CLI works on the computer of `address`. */
 export interface LedConversation {

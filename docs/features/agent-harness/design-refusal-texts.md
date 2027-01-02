@@ -54,7 +54,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `startChild` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | правило ответа с полями (KD-1) |
+| `startChild` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | правило ответа с полями (KD-1) |
 | Шаг инструментов | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | текст о недоступном инструменте (KD-4) |
 | `read_past_document`, `agent_definition`, `propose_version` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | запуски проверок, правило платформы, список скиллов |
 

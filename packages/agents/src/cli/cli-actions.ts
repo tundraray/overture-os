@@ -6,11 +6,11 @@ import {
   RuntimeTasksRepository,
 } from '@overture-os/db';
 
-import { PluginActionTools, type DesktopAddress } from '../../plugin-actions';
-import { RECORD_LIBRARY } from '../../shared';
-import type { RecordLibrary } from '../../start';
-import { argsJsonSchema } from '../../tools';
-import { projectOpenTo } from '../base';
+import { projectOpenTo } from '../agents/base';
+import { PluginActionTools, type DesktopAddress } from '../plugin-actions';
+import { RECORD_LIBRARY } from '../shared';
+import type { RecordLibrary } from '../start';
+import { argsJsonSchema } from '../tools';
 
 /** The actions of the plugins a CLI on the user's computer may call. */
 @Injectable()

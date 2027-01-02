@@ -213,17 +213,17 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Начало запроса `request_start` | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | поле `tools` (KD-1) |
-| Содержимое `tool_result` | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | поле `tools` рядом со `skill` (KD-2) |
+| Начало запроса `request_start` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | поле `tools` (KD-1) |
+| Содержимое `tool_result` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | поле `tools` рядом со `skill` (KD-2) |
 | Описание инструмента для модели | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | одна форма схемы и отметка «загружен»; перевод из zod берётся из `load_tools` |
-| Правило списка запроса | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция «начало + открытые»; пробовали `loadedTools`, но она ищет имена среди живых инструментов, а список от них зависеть не может (KD-2) |
-| Разделы каталогов, `unavailable`, `mode:*` | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | новые ключи существующих разделов (KD-4 – KD-6) |
+| Правило списка запроса | — | new | чистая функция «начало + открытые»; пробовали искать загруженные имена среди живых инструментов, но список от них зависеть не может (KD-2) |
+| Разделы каталогов, `unavailable`, `mode:*` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | новые ключи существующих разделов (KD-4 – KD-6) |
 | `load_tools`, `connect_server`, `read_skill`, инструменты запуска | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | постоянные описания; `load_tools` и `read_skill` возвращают открытые описания |
-| `chatListing` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | reused | те же строки и тот же бюджет, теперь для разделов |
-| Постоянный фильтр кандидатов | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | объединяет существующие `procedureReadTool` и `answeredByTheUser`; одно место для начала, разделов и `load_tools` (KD-6) |
-| Раскладка результата со ссылками | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция рядом с `withReasoningOf`; в неё саму не вошло: та решает о рассуждениях ответа, эта — о результатах (KD-3) |
+| `chatListing` | — | reused | те же строки и тот же бюджет, теперь для разделов |
+| Постоянный фильтр кандидатов | — | extended | объединяет существующие `procedureReadTool` и `answeredByTheUser`; одно место для начала, разделов и `load_tools` (KD-6) |
+| Раскладка результата со ссылками | — | new | чистая функция рядом с `withReasoningOf`; в неё саму не вошло: та решает о рассуждениях ответа, эта — о результатах (KD-3) |
 | Набор вызовов шага, `checkCall`, `AccessGate`, `callRule` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | reused | отказ исполняют они (KD-5, KD-6) |
-| `planRefusal` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | отказ `propose_steps` вне согласования |
+| `planRefusal` | — | extended | отказ `propose_steps` вне согласования |
 | Признак ссылок у адаптера провайдера | — | extended | ещё одно значение `ProviderAdapter`; `reasoningBoundToStart` не подошёл: это другое свойство, ссылки понимают и модели без проверки подписи (KD-3) |
 | Постоянная отложенная запись | — | new | настоящие инструменты, которые агент может загрузить, не годятся: их набор меняется вместе с правами, а схемы всех ехали бы в каждом запросе (KD-3) |
 
@@ -481,17 +481,17 @@ sequenceDiagram
 | `agents/base/rules/request-start.ts` | новые ключи разделов и их порядок; начало со списком |
 | правило списка запроса (новый файл в `agents/base/rules/`) | «начало + открытые», что можно загрузить, имена для `unavailable`, вызван ли инструмент без схемы |
 | `agents/base/step/turn-tools.ts` | одно чтение записей владельца за шаг; `load_tools` и `connect_server` по объявлению; удаляются `offered` и повторное описание инструментов |
-| `agents/base/step/offered-tools.ts` | остаются `messageMarksOf`, `attendanceOf` и `toolFactsOf`; удаляются `offeredTools` и `withoutCard`; добавляется постоянный фильтр кандидатов (KD-6) |
+| `agents/base/step/offered-tools.ts` | `messageMarksOf`, `toolFactsOf` и постоянный фильтр кандидатов `candidateTools` (KD-6) |
 | `tools/calls/call-check.ts`, `tools/procedure-read-only.ts` | отказы `checkCall` прежние; `procedureReadTool` вызывают `checkCall` и фильтр кандидатов |
-| `tools/calls/call-rule.ts` | удаляются `toolOffer`, `planOffer`, `ToolOffer` и `OfferFacts`, кроме полей для `planRefusal`; `planRefusal` отклоняет `propose_steps` вне режима |
+| `tools/calls/call-rule.ts` | правила вызова; `planRefusal` отклоняет `propose_steps` вне режима |
 | `agents/base/step/step-request.ts`, `model-step.ts`, `compaction-step.ts` | разделы каталогов, отзыва и режима; оба шага отправляют один список |
 | `agents/base/step/step-common.ts` | удаляются строки согласования и тренера у слов сотрудника |
 | `agents/base/step/tool-step.ts` | сохраняет открытые описания без обычных инструментов начала (`requestStart` состояния агента); текст отказа вне набора; просьба о загрузке в отказе `invalid_arguments` |
 | `agents/base/platform-rules.ts` | правило о списке, инструментах и режиме |
-| `agents/base/base-agent.ts`, `agents/agent.ts`, `agents/chat/chat-agent.ts` | `offeredDeclaration` и `withSkillCatalogue` заменяет один метод, который отдаёт строки каталогов |
+| `agents/base/base-agent.ts`, `agents/agent.ts`, `agents/chat/chat-agent.ts` | строки каталогов отдаёт один метод `catalogueLines` |
 | `agents/training/trainer.ts`, `agents/training/tools/retrain.ts` | удаляется переопределение, которое прятало `retrain`; отказ уже есть в самом инструменте |
 | `tools/tool.ts` | из `ToolDeclaration` уходят `startable` (кроме помощников `task`), `deepAgents`, `skills` |
-| `tools/load-tools.ts` | постоянное описание; ищет среди кандидатов и знает обычные имена начала; описания в результате; `catalogueLines` становится текстом раздела; удаляется `loadedTools` |
+| `tools/load-tools.ts` | постоянное описание; ищет среди кандидатов и знает обычные имена начала; описания в результате; каталог — текст раздела |
 | `tools/connect-server.ts`, `tools/skills/read-skill.ts`, `tools/agents/start-agent.ts`, `start-deep-agent.ts` | постоянные описания без перечней |
 | `model/mastra-turn.ts` | схема одного вида; отложенные инструменты и постоянная отложенная запись; результат из одних ссылок через `modelOutput`; `withCacheMark` прежний |
 | `model/provider-messages.ts` | результат несёт открытые описания; функция рядом с `withReasoningOf` выбирает, какие ссылки отправлять, и раскладывает результат на ссылки и текст или дописывает схемы в текст |
@@ -504,20 +504,20 @@ sequenceDiagram
 
 | Существующие тесты | Что с ними |
 |---|---|
-| `tools/calls/call-rule.spec.ts` | удаляются таблицы показа (`toolOffer`); остаются правила вызова, добавляется строка о `propose_steps` |
+| `tools/calls/call-rule.spec.ts` | правила вызова, в том числе строка о `propose_steps` |
 | `agents/base/step/offered-tools.spec.ts` | удаляются случаи сужения показа; остаётся чтение отметок |
 | `agents/base/tool-declaration.spec.ts`, `tools/agents/start-deep-agent.spec.ts`, `tools/agents/tool-gate.spec.ts`, `tools/skills/read-skill.spec.ts`, `tools/connect-server.spec.ts` | перечни проверяются в разделах, а не в описаниях инструментов |
-| `tools/load-tools.spec.ts` | каталог — текст раздела; результат — короткий текст и описания; случаи `loadedTools` переходят в тест правила списка |
+| `tools/load-tools.spec.ts` | каталог — текст раздела; результат — короткий текст и описания; загруженные имена проверяет тест правила списка |
 | `agents/base/step/skill-block.spec.ts`, `model/mastra-turn.spec.ts`, `model/model-client.spec.ts`, `model/provider-messages.spec.ts`, `agents/base/rules/compaction-rules.spec.ts` | новая форма инструмента и результата |
 | `packages/agents/test/deferred-tools-agents.int.e2e-spec.ts` | каталог в системном тексте, загруженный инструмент после результата, поведение по виду провайдера |
 | `packages/agents/test/agent-harness-core.int.e2e-spec.ts`, `enterprise-access-mcp-connect.int.e2e-spec.ts`, `tool-output-shapes-core.int.e2e-spec.ts`, `custom-agents-runtime.int.e2e-spec.ts`, `model-providers-core.int.e2e-spec.ts` | наборы имён в списке: добавились постоянные инструменты |
 | `apps/api/test/enterprise-access-access.int.e2e-spec.ts`, `enterprise-access-access-levels.int.e2e-spec.ts`, `enterprise-access-personal-token.int.e2e-spec.ts` | доступное читается из разделов каталога; отозванное остаётся в списке и отклоняется; `connect_server` в списке всегда |
-| `apps/api/test/schedules-search-memory-schedules.int.e2e-spec.ts`, `chat-scheduling-server.int.e2e-spec.ts` | в ходе расписания список целый, проверяются отказ и раздел режима |
+| `apps/api/test/tasks-server.int.e2e-spec.ts` | в ходе расписания список целый, проверяются отказ и раздел режима |
 | `apps/api/test/create-and-test-run.int.e2e-spec.ts` | сценарий решает, запускать ли тренера, по разделу `mode:trainer`, а не по наличию `start_trainer` |
 | `apps/api/test/custom-agents-runtime.int.e2e-spec.ts`, `data-model-agents.int.e2e-spec.ts`, `plugins-library.int.e2e-spec.ts`, `agent-guidance-server.int.e2e-spec.ts`, `agent-platform-chat.int.e2e-spec.ts` | перечни агентов и скиллов — в разделах; строк режима у слов сотрудника нет |
 | `apps/api/test/composer-context-server.int.e2e-spec.ts`, `task-tracker-server.int.e2e-spec.ts`, `self-learning-scripts.int.e2e-spec.ts` | проверить ожидания о составе списка; менять, только если ломаются |
 
-**Документы.** Требования, которые часть меняет, перечисляет [prd.md](./prd.md) в разделе о рисках. Паттерны [tool-declaration.md](../../code-system/patterns/tool-declaration.md) и [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md), [message-mark.md](../../code-system/patterns/message-mark.md) и дизайны `deferred-tools`, `mcp-source-notes`, `turn-context`, `plugins`, `chat-scheduling`, `custom-agents`, `agent-guidance` правит владелец каждого документа.
+**Документы.** Требования, которые часть меняет, перечисляет [prd.md](./prd.md) в разделе о рисках. Паттерн [tool-declaration.md](../../code-system/patterns/tool-declaration.md) и дизайны `deferred-tools`, `mcp-source-notes`, `turn-context`, `plugins`, `chat-scheduling`, `custom-agents`, `agent-guidance` правит владелец каждого документа.
 
 ### Порядок сборки
 

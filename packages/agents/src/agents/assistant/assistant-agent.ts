@@ -23,8 +23,7 @@ import {
   type InstructionBlocks,
   type ToldActivities,
 } from '../base';
-
-import { ChatAgent } from './chat-agent';
+import { ChatAgent } from '../chat';
 
 /** How many activities the model is told of on every step; `list_work` names every open one. */
 const OPEN_TOLD = 20;

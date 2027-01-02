@@ -62,7 +62,7 @@ FR-12 требует места, а не беседы: сообщение и р�
 
 #### KD-7: Совпадение открывается через стор оболочки, а не через адрес
 
-Совпадению нужно донести до ленты, какое место отметить, а адреса оболочки — только путь: `parseShellRoute` и `url-sync.ts` не читают ни параметров, ни `#`. Новый стор поиска ([shell-store.md](../../code-system/patterns/shell-store.md)) держит запрос, загруженные совпадения и открытое совпадение. Открытие кладёт в него цель — беседу или агента и номер записи или id вызова — и переходит обычным `threadPath` беседы. Для совпадения у сабагента стор перед этим открывает его вкладку в панели этой беседы (`panel.open`), и цель отмечает лента вкладки. Стор переживает переход и закрытие мобильной шторки, поэтому совпадения остаются на месте (UXRD KD-5).
+Совпадению нужно донести до ленты, какое место отметить, а адреса оболочки — только путь: `parseShellRoute` и `url-sync.ts` не читают ни параметров, ни `#`. Новый стор поиска ([shell-route.md](../../code-system/patterns/shell-route.md)) держит запрос, загруженные совпадения и открытое совпадение. Открытие кладёт в него цель — беседу или агента и номер записи или id вызова — и переходит обычным `threadPath` беседы. Для совпадения у сабагента стор перед этим открывает его вкладку в панели этой беседы (`panel.open`), и цель отмечает лента вкладки. Стор переживает переход и закрытие мобильной шторки, поэтому совпадения остаются на месте (UXRD KD-5).
 
 `Thread` — одна лента и для беседы, и для вкладки сабагента. Она читает окно вокруг цели — `beforeSeq = seq + 1` и `afterSeq = seq` ([live-feed design-server.md](../live-feed/design-server.md), KD-5), — затем прокручивает и отмечает цель своей беседы. Корни сообщений и блоки вызова несут data-атрибуты с номером записи и id вызова; по ним лента находит и прокручивает элемент. Отвергнуто: цель в адресе — она меняет разбор адресов оболочки ради ссылки, которую никто не просил сохранять или пересылать.
 
@@ -105,8 +105,8 @@ Follows the [code system](../../code-system/README.md).
 | `ConversationSearchService`, `SearchController` в `ChatModule` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | владелец из `req.user`, журнал через `RouteLoggingInterceptor` |
 | Курсор поиска | — | reused | общий помощник `opaque-cursor.ts`; своя схема: дата, ключ и режим запроса (KD-5) |
 | Схемы запроса и ответа поиска | — | new | в `packages/contracts`, рядом со схемами бесед |
-| `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | функция поиска |
-| Стор поиска | [shell-store.md](../../code-system/patterns/shell-store.md) | new | создаётся лениво в `createShellServices` (KD-7) |
+| `threadsApiClient` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | функция поиска |
+| Стор поиска | [shell-route.md](../../code-system/patterns/shell-route.md) | new | создаётся лениво в `createShellServices` (KD-7) |
 | Поле поиска и список совпадений в `AppSidebar` | — | new | список встаёт на место скрытого `ThreadHistoryList` |
 | [Совпадение поиска](../../../apps/storybook/src/shell/search-result.stories.tsx) | — | new | компонента в коде нет |
 | `Thread`, блок вызова (`tool-fallback.aui.tsx`) | — | extended | data-атрибуты, прокрутка, отметка и раскрытие цели |

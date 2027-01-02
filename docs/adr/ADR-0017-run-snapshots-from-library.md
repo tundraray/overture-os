@@ -109,14 +109,12 @@ flowchart LR
 - Определение, которое шаг передаёт модели, вычисляет из версии одна чистая функция (`runDefinition`)
 - Ответвление и перезапуск сабагента берут версию своей беседы, а перезапуск агента или корня — активную версию того же агента под именем перезапущенной беседы
 - Данные, которые должны меняться и у идущей работы, — права, квоты, аккаунты MCP — в версии не лежат и проверяются перед каждым вызовом через `AccessGate`
-- Форма — [immutable-versions.md](../code-system/patterns/immutable-versions.md)
 
 ## Related Information
 
 - [design-agents.md](../features/data-model/design-agents.md) — KD-1, KD-3, KD-6, «Старт: версия, имя и модель беседы»
 - [design-runtime.md](../features/custom-agents/design-runtime.md) — KD-1, KD-2
 - [prd.md](../features/custom-agents/prd.md) — FR-12, FR-13, FR-14, FR-17
-- [immutable-versions.md](../code-system/patterns/immutable-versions.md)
 - [ADR-0016](ADR-0016-library-records-and-visibility.md)
 - [ADR-0015](ADR-0015-access-gate-and-model-catalogue.md)
 - [ADR-0024](ADR-0024-every-reference-is-a-foreign-key.md)

@@ -225,12 +225,12 @@ flowchart TB
 
 | Файл | Что меняется |
 |---|---|
-| `tracker.json` | Новые: колонки, поиск и фильтр, `run` (последний и предыдущие запуски), `form` (окно), `pause`, `card`; `rule` — «Сейчас», «Без времени», последний день, короткие формы правила; `timeErrors` — нет запусков до этого дня. Меняются: пустой список, причины отказа, английская подпись «From task…». Уходят: `tab.details`, `task.lastAnswer` |
+| `tracker.json` | Новые: колонки, поиск и фильтр, `run` (последний и предыдущие запуски), `form` (окно), `pause`, `card`; `rule` — «Сейчас», «Без времени», последний день, короткие формы правила; `timeErrors` — нет запусков до этого дня. Меняются: пустой список, причины отказа, английская подпись «From task…» |
 | `formats.json` | «сегодня в …», «завтра в …» — общие с «Отправить позже»; новые фразы «Сколько прошло» |
-| `chat.json` | Строка «По задаче «{название}»» на месте сообщения запуска; уходят обе подписи расписания |
-| `shell.json` | Уведомление `task_refused`, задачи у подключения, «Задача не найдена», заголовок виджета «Задачи · {N}»; уходят ключи расписаний |
-| `account.json`, `admin.json`, `library.json` | «Задача» вместо «расписания» у подключений, в аудите и при выключении плагина |
-| `tools.json` | `list_tasks` и `manage_task`; уходят `list_schedules` и `manage_schedule` |
+| `chat.json` | Строка «По задаче «{название}»» на месте сообщения запуска |
+| `shell.json` | Уведомление `task_refused`, задачи у подключения, «Задача не найдена», заголовок виджета «Задачи · {N}» |
+| `account.json`, `admin.json`, `library.json` | «Задача» у подключений, в аудите и при выключении плагина |
+| `tools.json` | `list_tasks` и `manage_task` |
 
 ### Contract Definitions
 
@@ -241,14 +241,6 @@ flowchart TB
 - **`TimeRuleField`** — вид времени, его поля, последний день и строка следующего запуска. Какие виды показать («Сейчас», «Без времени»), решает вызывающий. Пояс — отдельное поле `TimeZoneField`: в окне задачи он стоит под «Ещё».
 - **`AccessField`** — добавляется `granted`: полный доступ уже есть, и согласие не спрашивается.
 - **Правило словами** — короткая форма для таблицы и шапки, полная с временем для карточки и активности ([schedule-rule.stories.tsx → Content Rules](../../../apps/storybook/src/tracker/schedule-rule.stories.tsx)).
-
-### Что удаляется
-
-- `task-list.tsx` и `task-screen.tsx`: строки рисует `DataTable`, задачу — `TaskPane`.
-- `ScheduleCaption`, поле расписания у сообщения ленты, `schedulesApi` и его ответ в тестовых обработчиках.
-- Ключи переводов расписаний (таблица выше) и ссылка «Подробнее» во вкладке задачи.
-
-Тесты, которые эти перемены задевают, правит та же фаза: `apps/web/src/test/int/task-tracker-web.int.test.tsx`, `packages/client` (лента), `use-attention-notifications.test.tsx`. Новых тестов в фазах нет.
 
 ## Risks and Mitigation
 
@@ -272,8 +264,8 @@ flowchart TB
 2. **Окно задачи.** Создание и правка, отказы формы, фокус после них.
    - `packages/ui/src/features/tracker/`: `TaskDialog`, `time-rule-field.tsx`, `access-field.tsx`; кнопки «Добавить» и карандаш в файлах фазы 1
    - `translations`: `tracker`
-3. **Задача в чате.** Подписи, карточка, виджет, уведомление, следы расписаний. Начинается, когда сервер отдал `manage_task` и новые контракты.
-   - `packages/client/src`: `to-feed.ts`, разбор результата `manage_task`, `schedules-api.ts` (удаляется)
+3. **Задача в чате.** Подписи, карточка, виджет, уведомление. Начинается, когда сервер отдал `manage_task` и новые контракты.
+   - `packages/client/src`: `to-feed.ts`, разбор результата `manage_task`
    - `packages/ui/src`: `source-caption.tsx`, `use-attention-notifications.ts`, `features/chat/thread/user-message.aui.tsx`, `features/shell/` (`chat-header.tsx`, `shell-slots.tsx`, `workspace/overview-tab.tsx`), `features/tracker/` (карточка, `task-widget.tsx`), `features/library/plugin-page.tsx`, `features/account/connections-section.tsx`, `testing/shell-handlers.ts`
    - `translations`: `chat`, `shell`, `tools`, `tracker`, `account`, `admin`, `library`
 
@@ -284,3 +276,4 @@ flowchart TB
 | 1.0 | 2026-11-28 | Первая версия |
 | 2.0 | 2026-12-31 | Написан заново: таблица, задача рядом со списком, одно окно, задача в чате |
 | 2.1 | 2026-12-31 | Чат не показывает текст инструкции: на месте сообщения запуска строка о задаче, в списке ждущих его нет |
+| 2.2 | 2027-01-02 | По коду: расписаний нет ни в ключах переводов, ни в клиенте — только задачи (Тексты, Build Phases) |

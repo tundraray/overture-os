@@ -131,7 +131,7 @@ export {
   CliHistory,
   type CliWords,
   type WordsEnd,
-} from './agents/cli';
+} from './cli';
 export {
   checkVersionIds,
   compareVersions,

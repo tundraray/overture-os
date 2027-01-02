@@ -6,7 +6,7 @@ Accepted. Правила миграций — по [design-schema.md](../feature
 
 ## Decision
 
-При сыром `pg` каждый репозиторий схемы `app` повторяет имена столбцов, типы строк и маппинг без связи с DDL. Слой данных схемы `app` — Drizzle: модель таблиц на TypeScript через `pgSchema('app')`, миграции генерирует drizzle-kit в `.sql`-файлы, применяет их мигратор drizzle-orm, а запросы строит drizzle-orm поверх существующего драйвера `pg`. Схема `app` из ADR-0002 сохраняется, а `mastra_*` и `audit_events` этим механизмом не затрагиваются. Решение заменяет выбор инструмента в ADR-0002 и связывает `research-runtime`, `chat-storage` и каждую следующую фичу с таблицами в `app`.
+При сыром `pg` каждый репозиторий схемы `app` повторяет имена столбцов, типы строк и маппинг без связи с DDL. Слой данных схемы `app` — Drizzle: модель таблиц на TypeScript через `pgSchema('app')`, миграции генерирует drizzle-kit в `.sql`-файлы, применяет их мигратор drizzle-orm, а запросы строит drizzle-orm поверх существующего драйвера `pg`. Схема `app` из ADR-0002 сохраняется, и все таблицы приложения, включая `audit_events`, лежат в ней. Решение заменяет выбор инструмента в ADR-0002 и связывает `research-runtime`, `chat-storage` и каждую следующую фичу с таблицами в `app`.
 
 ### Decision Details
 
@@ -20,7 +20,7 @@ Accepted. Правила миграций — по [design-schema.md](../feature
 
 ADR-0002 отвёл таблицам приложения схему `app` и выбрал node-pg-migrate с `.sql`-файлами, а запросы при этом пишутся на сыром `pg`. Кода на этом решении ещё нет. Runtime исследований и следующий за ним `chat-storage` дают сотни запросов к одним таблицам.
 
-Запросы runtime требуют от слоя данных многого: частичный UNIQUE и `INSERT … ON CONFLICT` с арбитром по нему, блокировки строк `FOR NO KEY UPDATE` и `FOR UPDATE OF … SKIP LOCKED`, рекурсивный CTE проверки цикла, savepoint во вложенной транзакции, `bytea`, составные FK с каскадом, CHECK и identity. Таблицы `mastra_*` и `audit_events` в `public` остаются чужими. Приложение работает несколькими экземплярами и само не мигрирует.
+Запросы runtime требуют от слоя данных многого: частичный UNIQUE и `INSERT … ON CONFLICT` с арбитром по нему, блокировки строк `FOR NO KEY UPDATE` и `FOR UPDATE OF … SKIP LOCKED`, рекурсивный CTE проверки цикла, savepoint во вложенной транзакции, `bytea`, составные FK с каскадом, CHECK и identity. На момент решения в `public` лежали чужие для этого слоя таблицы `mastra_*` и `audit_events`. Приложение работает несколькими экземплярами и само не мигрирует.
 
 ## Rationale
 
@@ -57,7 +57,7 @@ ADR-0002 отвёл таблицам приложения схему `app` и в
 
 ```mermaid
 ---
-title: "Drizzle и владение схемами Postgres"
+title: "Drizzle и схема app"
 config:
   theme: base
   look: classic
@@ -72,18 +72,13 @@ config:
 flowchart LR
     model["модель схемы<br/>pgSchema app"]
     sqlf["миграции .sql<br/>ревью в PR"]
-    app[("схема app<br/>research_, chat_")]
+    app[("схема app<br/>все таблицы")]
     repo["репозитории<br/>drizzle-orm"]
-    mastra["Mastra PostgresStore"]
-    pub[("схема public<br/>mastra_, audit_events")]
     model -->|"генерирует"| sqlf
     sqlf -->|"создают таблицы"| app
     repo -->|"запросы"| app
-    mastra -->|"свои таблицы"| pub
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
-    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     class model,sqlf,app,repo new
-    class mastra,pub unchanged
 ```
 
 ## Consequences
@@ -92,7 +87,6 @@ flowchart LR
 
 - Таблица, ограничение и тип строки описаны один раз; запросы проверяются компилятором
 - Миграции генерируются из модели; расхождение модели и истории миграций видно как непустой `drizzle-kit generate`
-- Таблицы приложения и таблицы Mastra не пересекаются ни по схеме, ни по инструменту
 
 ### Negative Consequences
 
@@ -105,7 +99,7 @@ flowchart LR
 
 ### Neutral Consequences
 
-- `audit_events` остаётся со своим DDL в `AuditService`; перенос в модель — отдельное решение
+- `audit_events` описана в той же модели, а пишет в неё `AuditLog`
 - drizzle-kit — только инструмент разработки; в рантайме нужен drizzle-orm
 
 ## Implementation Guidance

@@ -30,7 +30,7 @@
 
 #### KD-3: Покрывает ли уровень инструмент, решает одна чистая функция в `@overture-os/contracts`; её зовут проверка вызова в `apps/api` и редакторы доступа в вебе
 
-Веб считает итоги «{n} из {N}», метки и «Откуда» по несохранённым уровням на экране (`uxrd.md` EA-01, LV-01), а сервер проверяет вызовы по сохранённым. Одно правило в двух копиях разошлось бы на первой правке, поэтому правило покрытия — функция пакета `contracts`, который импортируют обе стороны ([pure-decision.md](../../code-system/patterns/pure-decision.md)). Вход — инструмент с классом и признаком «включён», признак супер-администратора, уровни ролей сотрудника с их отмеченными инструментами и личный уровень с личными отметками. Выход — состояние инструмента («выключен для всех», «доступен», «запрещён лично», «нет») и источники доступа.
+Веб считает итоги «{n} из {N}», метки и «Откуда» по несохранённым уровням на экране (`uxrd.md` EA-01, LV-01), а сервер проверяет вызовы по сохранённым. Одно правило в двух копиях разошлось бы на первой правке, поэтому правило покрытия — функция пакета `contracts`, который импортируют обе стороны. Вход — инструмент с классом и признаком «включён», признак супер-администратора, уровни ролей сотрудника с их отмеченными инструментами и личный уровень с личными отметками. Выход — состояние инструмента («выключен для всех», «доступен», «запрещён лично», «нет») и источники доступа.
 
 Функция `effectiveAccess` в `apps/api` (design-access KD-2) выводит уровни из строк сотрудника (KD-1) и отвечает про инструмент этой функцией; модели и квоты в ней не меняются. Супер-администратор — ветка правила покрытия.
 
@@ -42,7 +42,7 @@
 
 #### KD-5: «Все пользователи» — вторая встроенная роль; вид встроенной роли хранит колонка `builtin_kind`, а членство неявное
 
-Колонка `builtin_kind` хранит `super_admin`, `everyone` или пусто; у каждого вида не больше одной строки. Обе строки создаёт миграция встроенных строк ([builtin-record.md](../../code-system/patterns/builtin-record.md)). Строк членства у «Все пользователи» нет: условие `isHeldBy` в `IdentityRolesRepository` считает эту роль ролью каждого сотрудника. Поэтому проверка прав получает её вместе с назначенными ролями, и права роли доходят до каждого включённого сотрудника тем же запросом, что права остальных ролей (AC-38.1). То же условие действует для страницы уровней, аудитории плагинов и проектов, которые видит сотрудник. Заблокированному сотруднику права не нужны: `AccessService.tools` отказывает ему раньше (design-access KD-1).
+Колонка `builtin_kind` хранит `super_admin`, `everyone` или пусто; у каждого вида не больше одной строки. Обе строки создаёт миграция встроенных строк. Строк членства у «Все пользователи» нет: условие `isHeldBy` в `IdentityRolesRepository` считает эту роль ролью каждого сотрудника. Поэтому проверка прав получает её вместе с назначенными ролями, и права роли доходят до каждого включённого сотрудника тем же запросом, что права остальных ролей (AC-38.1). То же условие действует для страницы уровней, аудитории плагинов и проектов, которые видит сотрудник. Заблокированному сотруднику права не нужны: `AccessService.tools` отказывает ему раньше (design-access KD-1).
 
 Назначить и снять эту роль, переименовать, удалить и дать ей право администратора или права обучать сервер не даёт — 409 `BUILTIN_ROLE`, как для «Супер-администратора» (AC-38.2). Уровни и модели ей задаются, как любой роли, и копировать её можно.
 
@@ -92,17 +92,17 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `access_grants`, `AccessGrantsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Вид цели `server_read`; удаление MCP-строк держателя на серверах; копия строк роли |
-| Вывод уровня (строки ↔ уровень) | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | В `apps/api/src/access`; искали в `effective-access.ts` и `grant-rows.ts` — там строки только переводятся в цели |
-| Правило покрытия | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | В `packages/contracts`; инструментальная часть `effectiveAccess` переезжает сюда, чтобы веб звал её же |
-| `effectiveAccess`, `AccessService.tools` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Уровни из строк, ответ по инструменту с классом (KD-4) |
+| Вывод уровня (строки ↔ уровень) | — | new | В `apps/api/src/access`; искали в `effective-access.ts` и `grant-rows.ts` — там строки только переводятся в цели |
+| Правило покрытия | — | new | В `packages/contracts`; инструментальная часть `effectiveAccess` переезжает сюда, чтобы веб звал её же |
+| `effectiveAccess`, `AccessService.tools` | — | extended | Уровни из строк, ответ по инструменту с классом (KD-4) |
 | `AccessLevelsService` и контроллер уровней | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | В модуле `access`; запись и аудит в одной транзакции |
-| `RolesService`, `IdentityDirectory` | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | `builtin_kind`, неявная «Все пользователи», копия роли |
+| `RolesService`, `IdentityDirectory` | — | extended | `builtin_kind`, неявная «Все пользователи», копия роли |
 | `storedMcpTools`, `McpRegistry` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | Настройки инструмента, `new_tools`, пометка в трёх значениях |
-| `checkCall` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Отказ `tool_disabled` до вопроса о правах |
-| Миграция встроенных строк | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | Строка «Все пользователи» |
+| `checkCall` | — | extended | Отказ `tool_disabled` до вопроса о правах |
+| Миграция встроенных строк | — | extended | Строка «Все пользователи» |
 | Адрес вкладки и `?server=` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `AdminPage` записи получает вкладку |
-| Черновик уровней, части редактора | состояние страницы, KD-7 | new | Искали в `components/admin` и `components/library`: `record-editor` копит поля одной записи, а не строки с отметками. Уход держит существующий стор `leaveGuard` ([shell-store.md](../../code-system/patterns/shell-store.md)) |
-| `data-table`, `saving-switch`, `confirm-dialog`, `grants-section` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | `grants-section` показывает только модели |
+| Черновик уровней, части редактора | состояние страницы, KD-7 | new | Искали в `components/admin` и `components/library`: `record-editor` копит поля одной записи, а не строки с отметками. Уход держит существующий стор `leaveGuard` ([shell-route.md](../../code-system/patterns/shell-route.md)) |
+| `data-table`, `saving-switch`, `confirm-dialog`, `grants-section` | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | `grants-section` показывает только модели |
 
 ## Acceptance Criteria
 

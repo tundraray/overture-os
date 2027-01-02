@@ -25,7 +25,7 @@
     "heading": "Language",
     "optionEn": "English",
     "optionRu": "Русский",
-    "notChosen": "Not chosen yet: the interface follows your browser language.",
+    "notChosen": "Not chosen yet: the interface is in English.",
     "appliesEverywhere": "Applies on all your devices.",
     "saveFailed": "Couldn't save the language: try again.",
     "announced": "Interface language: English"

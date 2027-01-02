@@ -114,13 +114,7 @@
 
 Отключить свёртку свойствами `Plan` нельзя: если задач больше `maxVisibleTodos`, он всегда рисует раскрывающуюся строку «ещё N». Отдать виджету только три задачи значило бы держать свой отбор показанных задач — вторую копию того, что делает `Plan`. Поэтому остаток плана раскрывается на месте и в виджете. Так же раскрывается остаток разрешений; у остальных видов остаток — строка «и ещё N» рамки (UXRD KD-13).
 
-**Что удаляется:**
-
-- из карточки плана — строки задач, предел `SHOWN_TASKS`, отбор `shownTasks` (готовые задачи скрываются первыми) и строка остатка с ключом `chat.planCard.more`;
-- из `SessionTaskList` — `TaskRows`, `TaskRow`, колонка номера `--task-number-width` и вторая строка со статусом словом;
-- ключи каталога, у которых после этого не осталось вызова.
-
-Компонент карточки плана в ленте `PlanCompact` переименовывается в `PlanCard`, а его файл — в `features/chat/cards/plan-card.tsx`, чтобы имя `PlanCompact` осталось за элементом. Карточка решения с планом тренера в `features/training/plan-card.tsx` называется `TrainerPlanCard`, так что имя `PlanCard` в вебе одно. `TaskStatusGlyph` остаётся: им пользуются копия, `AgentStatus` и строки обучения.
+Карточка плана в ленте — `PlanCard` (`features/chat/cards/plan-card.tsx`), имя `PlanCompact` принадлежит элементу. Карточка решения с планом тренера — `TrainerPlanCard` в `features/training/plan-card.tsx`. `TaskStatusGlyph` остаётся: им пользуются копия, `AgentStatus` и строки обучения.
 
 #### KD-8: Отзыв — команда стора ленты, строка уходит с перечитыванием
 
@@ -187,30 +181,30 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md) и [web.md](../../code-system/packages/web.md). Искали в `features/shell/workspace`, `features/chat/cards`, `features/chat/feed`, `components/assistant-ui/elements`, `components`, `lib/shell` и в каталоге Elements assistant-ui: вкладки или блока, который собирает превью нескольких видов данных беседы, нет.
+Follows the [code system](../../code-system/README.md). Искали в `features/shell/workspace`, `features/chat/cards`, `features/chat/feed`, `elements`, `lib/shell` и в каталоге Elements assistant-ui: вкладки или блока, который собирает превью нескольких видов данных беседы, нет.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| стор панели | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | `selected: null` — «Обзор»; закрытие не скрывает панель; круг соседних вкладок через «Обзор» (KD-1) |
-| стор цели ленты `feedTargets` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | Цель вида `decision`; нынешняя цель — вид `place` (KD-4) |
-| ряд вкладок `PanelTabs` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | Таблетка «Обзор» первой и вне прокрутки; тело «Обзора» при `selected: null`; строка пустой панели и её текст удаляются |
+| стор панели | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `selected: null` — «Обзор»; закрытие не скрывает панель; круг соседних вкладок через «Обзор» (KD-1) |
+| стор цели ленты `feedTargets` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Цель вида `decision`; нынешняя цель — вид `place` (KD-4) |
+| ряд вкладок `PanelTabs` | — | extended | Таблетка «Обзор» первой и вне прокрутки; тело «Обзора» при `selected: null`; строка пустой панели и её текст удаляются |
 | тело `OverviewTab` | — | new | Пробовали запись `PANEL_TABS`: ей нужен вид в `tabs`, от которого отказался KD-1; тела «Плана», «Документов», «Файлов» показывают по одному виду |
 | рамка `OverviewWidget` | — | new | Пробовали Elements, Tool UI `Plan`, `CompactCard`, `CollapsibleRoot` (KD-3) |
 | список превью `OverviewList` | — | new | Пробовали резать превью в рамке: тело «Плана» — компактный `Plan` со своей свёрткой, поэтому три предмета и «и ещё N» — отдельный список, который берут виды со строками (KD-2) |
 | карта значков `PANEL_TAB_ICON` | — | extended | Значки видов выносятся из `PANEL_TABS` в одну карту; её читают ряд вкладок и заголовки виджетов (KD-2) |
 | строка агента `SubagentList` | — | extended | Строка выносится из списка; справа модель или время работы (KD-3, KD-5) |
 | `ApprovalCardSummary`, `FileName`, `FileOpenTarget`, `useOpenTab`, `menuViews` | — | reused | Голова карточки, имя и открытие файла, открытие вкладки из строки, правило нажатия заголовка |
-| компактный `Plan` из Tool UI (`PlanCompact`) | — | new | Копия Tool UI в `components/assistant-ui/elements/`. Пробовали оставить строки `TaskStatusGlyph` карточки плана: `apps/web/CLAUDE.md` велит начинать список плана с элемента каталога, а Tool UI его даёт (KD-7) |
-| карточка плана ленты `PlanCard` (`features/chat/cards`), `SessionTaskList` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | Свои строки задач и их отбор удаляются, задачи рисует `PlanCompact`; функция «задача → `PlanTodo`» одна в `chat-tasks.ts` (KD-7) |
+| компактный `Plan` из Tool UI (`PlanCompact`) | — | new | Копия Tool UI в `elements/`. Пробовали оставить строки `TaskStatusGlyph` карточки плана: `apps/web/CLAUDE.md` велит начинать список плана с элемента каталога, а Tool UI его даёт (KD-7) |
+| карточка плана ленты `PlanCard` (`features/chat/cards`), `SessionTaskList` | — | extended | Задачи рисует `PlanCompact`; функция «задача → `PlanTodo`» одна в `chat-tasks.ts` (KD-7) |
 | `ConversationMeter` | — | extended | Вариант строки; доля заполнения и сумма считаются одним кодом для кнопки и строки |
-| чтения файлов, расписаний, веток, задачи трекера | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | Каждое чтение выносится в один хук для прежнего места и «Обзора» (KD-6) |
+| чтения файлов, расписаний, веток, задачи трекера | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Каждое чтение выносится в один хук для прежнего места и «Обзора» (KD-6) |
 | хук секунд с начала | — | extended | Выносится из счётчика рассуждения в ленте; второй пользователь — время работы агента (KD-5) |
 | виджет «Разрешено в этой беседе» и его строка с действием | — | new | Пробовали `OverviewList` с `RowLine`: остаток там не нажимается, а справа только текст; строка лотка «Отложено» — время, текст и две кнопки-значка, без второй строки (KD-3, KD-8) |
-| строка «ещё N» копии `Plan` | [chat-element.md](../../code-system/patterns/chat-element.md) | extended | Отдаётся из файла копии виджету разрешений (KD-7) |
+| строка «ещё N» копии `Plan` | — | extended | Отдаётся из файла копии виджету разрешений (KD-7) |
 | `ApprovalButton`, область объявлений | — | reused | Индикатор на месте слова; объявление MC-19 (KD-8) |
 | стор ленты `FeedStore` | — | extended | Команда отзыва через обёртку команд отложенных сообщений (KD-8); признак неудачного перечитывания (KD-9) |
 | повтор чтения ленты | — | extended | Один хук `useFeedRetry` на вкладку сабагента и «Обзор» (KD-9) |
-| `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Функция маршрута отзыва (KD-8) |
+| `threadsApiClient` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Функция маршрута отзыва (KD-8) |
 
 ## Acceptance Criteria
 
@@ -309,7 +303,7 @@ flowchart TB
 
 | Виджет | Источник | Строка открывает |
 |---|---|---|
-| Ждёт вас | `waitingDecisions(view)`; заголовок `waitingTitleOf`, кто просит — `waitingSourceOf` | карточку в стопке (KD-4) |
+| Ждёт вас | `waitingDecisions(view)`; заголовок `waitingTitleOf`, кто просит — `useWaitingAsker` | карточку в стопке (KD-4) |
 | Агенты | все агенты дерева `view.children`, с вложенными; порядок на каждом уровне — ждущие, работающие и в очереди, остальные, внутри группы новые сверху; в заголовке — их число и «работает N» | вкладку сабагента, как имя в блоке сабагентов |
 | План | `PanelData.chatTasks` | описание задачи на месте, «ещё N» — остальные задачи на месте (KD-7); заголовок — вкладку `tasks` |
 | Документы | `PanelData.documents` | вкладку `document` через `useOpenTab`; заголовок — вкладку `documents` |
@@ -559,3 +553,4 @@ stateDiagram-v2
 | 1.4 | 2026-12-26 | По коду: чат глубокого агента — вкладка правой панели |
 | 1.5 | 2026-12-29 | По коду: в ключе вкладок панели есть сотрудник |
 | 1.6 | 2026-12-31 | По коду: путь `panel-tab-icons.ts` |
+| 1.7 | 2027-01-02 | По коду: имя карточки плана и кто подписывает ожидающее решение (`useWaitingAsker`) |

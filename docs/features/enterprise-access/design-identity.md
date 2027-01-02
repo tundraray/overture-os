@@ -90,12 +90,12 @@ Follows the [code system](../../code-system/README.md).
 | `IdentityModule` в `apps/api/src/identity` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Таблицы `identity_*` в `packages/db` |
 | `OidcSignIn`, `PasswordSignIn` | — | new | Обёртки над `openid-client` и `node:crypto` (KD-1, KD-5) |
 | Команда `identity:super-admin` | — | new | Отдельный вход `apps/api`, как миграции (KD-6) |
-| Логгер `packages/common` | [logging.md](../../code-system/patterns/logging.md) | extended | Имена секретных полей входа |
+| Логгер `packages/common` | — | extended | Имена секретных полей входа |
 | `AuditLog` в `apps/api/src/audit` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Запись после изменения, маска секретов (KD-7) |
 | Страница `/login` веба | [shell-route.md](../../code-system/patterns/shell-route.md), Not For | new | Своя страница вне группы `(chat)` |
 | Страница «Мой доступ» с секцией MA-03 | [shell-route.md](../../code-system/patterns/shell-route.md) | new | Экран в оболочке; другие части добавляют секции |
 | `UserMenu` веба | — | extended | Имя и почта из `GET /api/auth/me`, «Мой доступ», «Выйти»; меню следует chat-shell UXRD SB-11 |
-| Клиенты API веба | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Один обработчик ответа 401: переход на вход |
+| Клиенты API веба | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Один обработчик ответа 401: переход на вход |
 
 ## Acceptance Criteria
 
@@ -660,7 +660,7 @@ sequenceDiagram
 - **`identity_providers`** — провайдер: тип, название, включён ли, номер версии, настройки вместе с секретом клиента как есть. Тип после создания не меняется, а включён может быть только провайдер с полными настройками типа.
 - **`identity_login_requests`** — запрос входа: `state`, провайдер, `nonce`, PKCE-верификатор, путь возврата, срок. Строка удаляется при первом возврате от провайдера.
 - **`identity_sessions`** — сеанс: SHA-256 токена (уникален), сотрудник, время создания и последнего запроса, причина завершения или пусто; сроков строка не хранит (KD-2). Выход и сброс пароля администратором удаляют строки, блокировка ставит причину (DC-9), а строки после общего срока удаляются при каждом успешном входе.
-- **Ключ `sign_in_settings` таблицы `settings`** — настройки части (`SignInSettings`, схема ключа), время и автор их последнего изменения ([keyed-settings.md](../../code-system/patterns/keyed-settings.md)). Строку создаёт миграция встроенных строк.
+- **Ключ `sign_in_settings` таблицы `settings`** — настройки части (`SignInSettings`, схема ключа), время и автор их последнего изменения. Строку создаёт миграция встроенных строк.
 - **`audit_events`** — записи аудита (KD-7).
 
 **Invariants**

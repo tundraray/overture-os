@@ -14,7 +14,7 @@
 
 #### KD-1: Текст документа живёт только в неизменных версиях, строка документа указывает на текущую
 
-Человеку нужен список изменений с авторами и возврат к любому из них (FR-04). Ту же задачу платформа решает для записей памяти ([immutable-versions.md](../../code-system/patterns/immutable-versions.md)). Каждая запись сохранённого текста — своя версия, поэтому у отчёта, написанного частями, версия есть на каждую часть. История вызовов инструментов не подходит: в ней нет правок человека.
+Человеку нужен список изменений с авторами и возврат к любому из них (FR-04). Ту же задачу платформа решает для записей памяти. Каждая запись сохранённого текста — своя версия, поэтому у отчёта, написанного частями, версия есть на каждую часть. История вызовов инструментов не подходит: в ней нет правок человека.
 
 #### KD-2: «Документ правил человек» выводится из версий, отдельного признака на строке нет
 
@@ -103,12 +103,12 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `document_versions` | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | ссылка на человека (KD-11) |
+| `document_versions` | — | extended | ссылка на человека (KD-11) |
 | `DocumentsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | имя и почта человека в сводке и версиях |
-| `NotepadDocuments` | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | id человека в сохранении, возврате, принятии и отклонении |
-| Правило правки `editDocument` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | поиск раздела, замена раздела и вставка после него; правило переезжает из файла службы в свой |
+| `NotepadDocuments` | — | extended | id человека в сохранении, возврате, принятии и отклонении |
+| Правило правки `editDocument` | — | extended | поиск раздела, замена раздела и вставка после него; правило переезжает из файла службы в свой |
 | Инструменты блокнота | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | аргумент `section`, новые описания |
-| Встроенный агент чата | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | правила о документах в промпте |
+| Встроенный агент чата | — | extended | правила о документах в промпте |
 
 ## Acceptance Criteria
 

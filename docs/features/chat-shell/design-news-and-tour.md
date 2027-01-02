@@ -26,7 +26,7 @@
 
 #### KD-3: Точку считает чистая функция над стором `currentUser`; отдельного стора у «Что нового» нет
 
-Отметка уже лежит в `CurrentUser`, а стор `currentUser` — единственное место, где оболочка держит этот объект ([shell-store.md](../../code-system/patterns/shell-store.md)). Кнопка в полосе и кнопка «Меню» в шапке узкого экрана берут из стора пользователя и передают его функции, которая по списку записей возвращает невиданные. Открытие окна сразу ставит новую отметку в стор новым сеттером — так же, как `setLanguage` после смены языка, — и точка гаснет везде одновременно. Второй стор отвергнут: он держал бы вторую копию той же отметки и расходился бы с `CurrentUser` после перезагрузки.
+Отметка уже лежит в `CurrentUser`, а стор `currentUser` — единственное место, где оболочка держит этот объект ([shell-route.md](../../code-system/patterns/shell-route.md)). Кнопка в полосе и кнопка «Меню» в шапке узкого экрана берут из стора пользователя и передают его функции, которая по списку записей возвращает невиданные. Открытие окна сразу ставит новую отметку в стор новым сеттером — так же, как `setLanguage` после смены языка, — и точка гаснет везде одновременно. Второй стор отвергнут: он держал бы вторую копию той же отметки и расходился бы с `CurrentUser` после перезагрузки.
 
 Слово «Новое» держится до закрытия окна (`uxrd.md` D-21). Для этого окно запоминает при открытии, какие записи были невиданными, и рисует отметки по этому снимку, а не по стору.
 
@@ -79,12 +79,12 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Стор `currentUser` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | Два сеттера отметок, как `setLanguage` (KD-3) |
-| `authApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Две функции для двух `PUT` |
+| Стор `currentUser` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Два сеттера отметок, как `setLanguage` (KD-3) |
+| `authApi` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Две функции для двух `PUT` |
 | `AuthController`, маршруты `me/*` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | Два `PUT`, сотрудник только из `req.user` |
 | `IdentityUsersRepository` и чтение сессии | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Два сеттера; выборка сессии добавляет три столбца сотрудника |
 | Тексты записей, окна, тура и команды | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | Ключи в `shell.json` обоих языков |
-| Список записей и список шагов | — | new | Искали: [builtin-record.md](../../code-system/patterns/builtin-record.md) — строки в базе, а записи выходят со сборкой веба; [keyed-settings.md](../../code-system/patterns/keyed-settings.md) — их пишет администратор. PRD закрепил данные в коде веба |
+| Список записей и список шагов | — | new | Искали: встроенные строки в базе — а записи выходят со сборкой веба; таблицу `settings` — её пишет администратор. PRD закрепил данные в коде веба |
 | Окно «Что нового» | — | new | Строится на существующем `components/ui/popover.tsx`, который ниже 768 px уже становится нижним листом; кнопка в полосе — как `UserMenu`, с классом `RAIL_BUTTON` |
 | Подсказка тура | — | new | Искали в `components/ui/` и оболочке: ни затемнения с вырезом, ни подсказки у элемента нет. Карточка — модальный диалог Base UI, который даёт ловушку фокуса и Esc; затемнение с вырезом и положение карточки — своё |
 

@@ -22,6 +22,7 @@ import type {
   StepResult,
 } from '@overture-os/runtime';
 
+import { CONTINUED_EVENT, signalAttention, wordsEntry } from '../agents/base';
 import {
   agentOwner,
   attachedFiles,
@@ -29,10 +30,9 @@ import {
   History,
   signalChange,
   type NewHistoryEntry,
-} from '../../session';
-import { AGENTS_LOGGER, CLI_COMPUTER, cutText } from '../../shared';
-import { readToolResultSettings } from '../../tools';
-import { CONTINUED_EVENT, signalAttention, wordsEntry } from '../base';
+} from '../session';
+import { AGENTS_LOGGER, CLI_COMPUTER, cutText } from '../shared';
+import { readToolResultSettings } from '../tools';
 
 import type { CliComputer, CliWords, WordsEnd } from './cli-computer';
 import { lastAnswer } from './cli-conversation';

@@ -211,12 +211,12 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Инструменты памяти | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | описание и аргументы под ассистента — KD-1, KD-2, KD-8 |
-| Запись памяти и её версии | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | версия держит основание; правка формулировки его копирует — KD-2 |
-| Проверка основания | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | сервис чтения места лежит в `apps/api`, и пакету `agents` он не виден; условие видимости, разбор ссылки и правило авторства готовые, из `recall` — KD-2 |
-| Разделы памяти и личной инструкции | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | KD-3, KD-8, KD-9 |
-| Проход и старт разбора | [due-row-pass.md](../../code-system/patterns/due-row-pass.md), [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | ещё один вид пары — KD-4 |
+| Запись памяти и её версии | неизменные версии | extended | версия держит основание; правка формулировки его копирует — KD-2 |
+| Проверка основания | чистая функция | new | сервис чтения места лежит в `apps/api`, и пакету `agents` он не виден; условие видимости, разбор ссылки и правило авторства готовые, из `recall` — KD-2 |
+| Разделы памяти и личной инструкции | раздел состояния шага | extended | KD-3, KD-8, KD-9 |
+| Проход и старт разбора | [due-row-pass.md](../../code-system/patterns/due-row-pass.md), [step-handler.md](../../code-system/patterns/step-handler.md) | extended | ещё один вид пары — KD-4 |
 | Часть разговора | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | чтение прошлого запуска берёт историю целиком и с результатами инструментов; окно `read_place` — соседи одного места — KD-4 |
-| Версия записи `assistant` | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | добавленная миграция |
+| Версия записи `assistant` | встроенная строка в миграции | extended | добавленная миграция |
 
 ## Acceptance Criteria
 

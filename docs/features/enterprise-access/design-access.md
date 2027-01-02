@@ -22,7 +22,7 @@
 
 Функция получает роли сотрудника (`IdentityRolesRepository.ofUser`: назначенные и «Все пользователи»), разрешения этих ролей, личные разрешения и личные запреты и отвечает на три вопроса: доступен ли инструмент сервера, доступна ли модель и какова действующая квота с её слагаемыми. Об инструменте функция отвечает по уровням доступа, которые выводит из строк, правилом покрытия ([design-access-levels.md](./design-access-levels.md), KD-1, KD-3). Запрет модели закрывает модель, и любой личный запрет сильнее любого разрешения. Квоты всех разрешений модели складываются, а одно разрешение без квоты снимает предел.
 
-Этой же функцией пользуются проверка вызова и страница «Мой доступ», поэтому они не расходятся (FR-18). Функция — экземпляр паттерна [pure-decision.md](../../code-system/patterns/pure-decision.md), и все её правила проверяет один табличный тест. Хранимой таблицы действующих прав нет: она была бы вторым местом правды, которое расходится с ролями при сбое посреди пересчёта.
+Этой же функцией пользуются проверка вызова и страница «Мой доступ», поэтому они не расходятся (FR-18). Функция чистая, и все её правила проверяет один табличный тест. Хранимой таблицы действующих прав нет: она была бы вторым местом правды, которое расходится с ролями при сбое посреди пересчёта.
 
 #### KD-3: Каталог моделей с ценами — таблица `models`; цена приходит к вызову вместе с разрешением, и журнал токенов считает стоимость по ней
 
@@ -34,7 +34,7 @@
 
 #### KD-4: Модель проверяется внутри `ModelClient` перед каждым вызовом — у шага модели, у сжатия истории и у заголовка беседы; при запуске агента её проверяет ещё процедура запуска `resolveStart`
 
-Модель берётся при запуске агента ([agent-launch.md](../../code-system/patterns/agent-launch.md)): сабагенты, форк и перезапуск её наследуют. Снятое посреди работы разрешение видно только проверке в момент вызова (AC-20.3), поэтому `ModelClient.call` и `ModelClient.completeText` спрашивают `AccessGate` один раз, до запроса к провайдеру. Если вердикт — не «можно», `ModelClient` возвращает шагу результат «вызов не начат», и шаг модели и шаг сжатия завершают агента одной общей функцией (KD-5).
+Модель берётся при запуске агента ([step-handler.md](../../code-system/patterns/step-handler.md)): сабагенты, форк и перезапуск её наследуют. Снятое посреди работы разрешение видно только проверке в момент вызова (AC-20.3), поэтому `ModelClient.call` и `ModelClient.completeText` спрашивают `AccessGate` один раз, до запроса к провайдеру. Если вердикт — не «можно», `ModelClient` возвращает шагу результат «вызов не начат», и шаг модели и шаг сжатия завершают агента одной общей функцией (KD-5).
 
 `resolveStart` — одна процедура любого запуска: первого сообщения беседы, перезапуска, `start_agent`, `start_deep_agent` и сабагента глубокого агента. Она спрашивает порт о модели снимка до транзакции запуска. При отказе агент не создаётся: инструмент запуска отдаёт отказ в историю родителя (AC-20.1), а первое сообщение и перезапуск получают 409 `START_REFUSED` с причиной и моделью. Вердикт `no_models_allowed` при запуске отдаётся как `model_not_allowed`, `model_not_connected` — как есть, а на `quota_exhausted` агент запускается и завершится на своём первом вызове модели. У `start_agent` проверка идёт в хуке `prepare`, а отказ по модели отдаётся в `execute` после отказа по имени глубокого агента: такой запуск записи `access_denied` не пишет.
 
@@ -90,11 +90,11 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | `AccessModule` в `apps/api/src/access`: `AccessService`, репозитории `access_*`, маршрут сотрудника | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Реализует `AccessGate`; таблицы объявлены в `packages/db` (KD-1) |
 | `AccessAdminModule` в `apps/api/src/access`: маршруты администратора | — | new | Отдельный модуль: цель права сверяется с реестром MCP из `AgentsModule`, а `AgentsModule` импортирует `AccessModule` ради порта; так нет цикла импорта |
-| `effectiveAccess`, `modelVerdict`, `grant-rules` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | Правила прав, вердикта и проверки права (KD-2) |
+| `effectiveAccess`, `modelVerdict`, `grant-rules` | — | new | Правила прав, вердикта и проверки права (KD-2) |
 | `AdminModelsController`, `AdminAccessController`, `MyAccessController` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | Администратор — `@AdminOnly()`, сотрудник — под сеансом |
-| `AccessGate` и хук `AccessAudit` по токенам `ACCESS_GATE`, `ACCESS_AUDIT` | [composition-root.md](../../code-system/patterns/composition-root.md) | new | Порт и хук отдаёт `AgentsPortsModule` в `apps/api` (KD-1, KD-6) |
+| `AccessGate` и хук `AccessAudit` по токенам `ACCESS_GATE`, `ACCESS_AUDIT` | — | new | Порт и хук отдаёт `AgentsPortsModule` в `apps/api` (KD-1, KD-6) |
 | `ModelClient`, шаг модели, шаг сжатия | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Вердикт до вызова, цена в журнал, итог `fail` с причиной вердикта (KD-3, KD-4, KD-5) |
-| `ToolRegistry`, `ToolRunner`, `resolveStart` | [step-handler.md](../../code-system/patterns/step-handler.md), [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | Право на пару «сервер — инструмент»; проверка модели при запуске (KD-4) |
+| `ToolRegistry`, `ToolRunner`, `resolveStart` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Право на пару «сервер — инструмент»; проверка модели при запуске (KD-4) |
 | `TokenLedger` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Цена в записи, `monthSpendByModel`, общий `monthOf` (KD-3) |
 | Скрипт `seed:access` в `apps/api` | — | new | Каталог и права базы разработки (Contract Definitions) |
 | Секция «Модели и расход» страницы `/account`, тексты отказов и сбоев | — | new | `uxrd.md` MA-02, MC-9, MC-10, MC-11, MC-14 |

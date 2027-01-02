@@ -64,13 +64,13 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Цель черновика в `composerSeed` | [shell-store.md](../../code-system/patterns/shell-store.md), исключение | extended | одна постоянная цель; новых операций у стора нет (KD-5) |
-| Операция `sendThreadMessage` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | — |
+| Цель черновика в `composerSeed` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | одна постоянная цель; новых операций у стора нет (KD-5) |
+| Операция `sendThreadMessage` | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | — |
 | Тексты | [interface-text.md](../../code-system/patterns/interface-text.md) | reused | ключи en и ru в `shell.thread`; тексты — UXRD, MC-18 – MC-20 |
-| Лог | [logging.md](../../code-system/patterns/logging.md) | reused | — |
+| Лог | — | reused | — |
 | Окно сообщения | — | new | смотрели окна расписания, поручения и «Отправить позже»: каждое шлёт один запрос, итога по нескольким беседам у них нет |
 | Строки получателей | — | new | ближайшее — `HolderRows` окна «Поделиться»: общего только прокрутка списка, усечённое имя и кнопка «✕», а «Ждёт вас», итог, причина и ход фокуса есть лишь здесь, поэтому общий компонент состоял бы из параметров одного вызова |
-| Отбор получателей | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | правила «кому можно написать» у выбора нет; пункты отметки решают по другим полям строки |
+| Отбор получателей | — | new | правила «кому можно написать» у выбора нет; пункты отметки решают по другим полям строки |
 | Последствия принятого сообщения | — | new | код есть внутри `createShellServices`, но вызвать его снаружи нельзя (KD-2) |
 
 ## Acceptance Criteria

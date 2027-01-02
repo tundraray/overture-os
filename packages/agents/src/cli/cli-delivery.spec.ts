@@ -2,7 +2,7 @@ import { silentLogger } from '@overture-os/common/testing';
 import type { CliEvent } from '@overture-os/contracts';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
 
-import type { HistoryEntry, NewHistoryEntry } from '../../session';
+import type { HistoryEntry, NewHistoryEntry } from '../session';
 
 import type { LedConversation } from './cli-conversation';
 import { CliDelivery } from './cli-delivery';

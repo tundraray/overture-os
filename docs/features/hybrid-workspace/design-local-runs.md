@@ -110,18 +110,18 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Номер установки в сессии | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | Обмен кода входа и `identity_sessions`. Источник `desktop` у сессии уже есть, но двух компьютеров он не различает |
-| Номер установки в сообщении | [message-mark.md](../../code-system/patterns/message-mark.md) | extended | Ещё одна метка рядом с расписанием и согласованием. Поле `context` не подошло: его целиком получает функция плагина |
-| Канал команд на сервере | [desktop-command.md](../../code-system/patterns/desktop-command.md), [port-module-split.md](../../code-system/patterns/port-module-split.md) | new | Пробовали `LiveHub`: он рассылает событие всем клиентам сотрудника и не знает получателя и ответа (KD-4) |
-| Канал команд в Desktop | [desktop-command.md](../../code-system/patterns/desktop-command.md) | new | Поток чата открывает страница окна, а команду страница видеть не должна |
-| Исполнитель «Папки проекта» в Desktop | [desktop-executor.md](../../code-system/patterns/desktop-executor.md) | new | Мост `preload` умеет выбрать и проверить папку. Файлы, git и программы без окна не трогало ничто |
+| Номер установки в сообщении | Метка сообщения | extended | Ещё одна метка рядом с расписанием и согласованием. Поле `context` не подошло: его целиком получает функция плагина |
+| Канал команд на сервере | Команда Desktop через порт | new | Пробовали `LiveHub`: он рассылает событие всем клиентам сотрудника и не знает получателя и ответа (KD-4) |
+| Канал команд в Desktop | Команда Desktop | new | Поток чата открывает страница окна, а команду страница видеть не должна |
+| Исполнитель «Папки проекта» в Desktop | Исполнитель Desktop | new | Мост `preload` умеет выбрать и проверить папку. Файлы, git и программы без окна не трогало ничто |
 | Запуск действия | [tool-declaration.md](../../code-system/patterns/tool-declaration.md), `PluginActionTools` | extended | Для `executor: local` вместо `AppFunctions` вызывает порт канала |
 | Ожидание без места шага | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Приём есть у вопросов MCP. Внешний инструмент получает срок шага и право отдать место |
-| Закрытие вызовов при остановке | [call-closing.md](../../code-system/patterns/call-closing.md), обработчик конца задачи `agents.delivered-messages` | extended | Остановка и ошибка закрывают открытые вызовы действий |
-| Файл беседы | [binary-route.md](../../code-system/patterns/binary-route.md), `POST /api/files` | reused | Desktop загружает файл тем же маршрутом, что поле сообщения |
+| Закрытие вызовов при остановке | Закрытие вызова, обработчик конца задачи `agents.delivered-messages` | extended | Остановка и ошибка закрывают открытые вызовы действий |
+| Файл беседы | Файловый маршрут `POST /api/files` | reused | Desktop загружает файл тем же маршрутом, что поле сообщения |
 | Компонент `FolderChanges` | Набор `PLUGIN_APP_COMPONENTS` | new | Пробовали `RecordList`: он привязан к коллекции приложения и рисует кнопки без состояния и причины у строки |
-| Выбор файла и папки | [app-platform.md](../../code-system/patterns/app-platform.md), мост `preload` | extended | Диалог папки есть, диалога файла внутри неё нет |
-| Аудит действия | [call-closing.md](../../code-system/patterns/call-closing.md), `AuditLog` | extended | Новый вид записи в той же таблице |
-| Строка плагина | [builtin-record.md](../../code-system/patterns/builtin-record.md) | reused | Custom-миграция по [KD-7 части extensions](./design-extensions.md#kd-7-поставляемый-плагин-приходит-миграцией-и-меняется-только-миграцией) |
+| Выбор файла и папки | `AppPlatform` ([shell-route.md](../../code-system/patterns/shell-route.md)), мост `preload` | extended | Диалог папки есть, диалога файла внутри неё нет |
+| Аудит действия | Закрытие вызова, `AuditLog` | extended | Новый вид записи в той же таблице |
+| Строка плагина | Встроенная строка в миграции | reused | Custom-миграция по [KD-7 части extensions](./design-extensions.md#kd-7-поставляемый-плагин-приходит-миграцией-и-меняется-только-миграцией) |
 
 ## Acceptance Criteria
 

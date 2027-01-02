@@ -22,11 +22,11 @@
 
 #### KD-3: Кнопки ветки показывает одно чистое правило «беседу можно ответвить»
 
-Правило стоит рядом с `isBusy` в `to-feed.ts` ([pure-decision.md](../../code-system/patterns/pure-decision.md)): беседа `forkable`, корень не работает и не ждёт решения, и ни один агент её дерева не работает и не ждёт. Это те же факты, по которым сервер отказывает в ответвлении (`answering`, `awaiting_confirmation`, `tasks_running`), поэтому скрытая кнопка не обещает отказа (UXRD KD-7). «Спросить в стороне» стоит только у ответа без вызовов инструментов, и решается это по каждой записи истории: под записью ответа без вызовов кнопка есть, даже если раньше в том же видимом ответе были записи с вызовами. Только такой ответ сервер принимает границей `throughSeq` ([design-server.md, How the fork boundary works](./design-server.md#how-the-fork-boundary-works)). Проверка одного `chat.status` отвергнута — она показала бы кнопки, пока работает сабагент; показ всегда с расчётом на 409 противоречит UXRD KD-7.
+Правило стоит рядом с `isBusy` в `to-feed.ts` : беседа `forkable`, корень не работает и не ждёт решения, и ни один агент её дерева не работает и не ждёт. Это те же факты, по которым сервер отказывает в ответвлении (`answering`, `awaiting_confirmation`, `tasks_running`), поэтому скрытая кнопка не обещает отказа (UXRD KD-7). «Спросить в стороне» стоит только у ответа без вызовов инструментов, и решается это по каждой записи истории: под записью ответа без вызовов кнопка есть, даже если раньше в том же видимом ответе были записи с вызовами. Только такой ответ сервер принимает границей `throughSeq` ([design-server.md, How the fork boundary works](./design-server.md#how-the-fork-boundary-works)). Проверка одного `chat.status` отвергнута — она показала бы кнопки, пока работает сабагент; показ всегда с расчётом на 409 противоречит UXRD KD-7.
 
 #### KD-4: «Прочитано» отмечает показанная лента, а диапазон непрочитанного она фиксирует при открытии
 
-`Thread` ленты беседы — основной и вкладки беседы рядом — шлёт `PUT /api/threads/:threadId/seen` с номером последней записи каждый раз, когда этот номер вырос; одна просьба в полёте и одна после неё, как перечитывание стора ([shell-store.md](../../code-system/patterns/shell-store.md)). При открытии лента запоминает диапазон непрочитанного: от `seenThroughSeq` первого чтения до последней записи этого чтения. Разделитель «Новое» встаёт перед первым сообщением диапазона, кроме тех, что сотрудник сам отправил из поля, и не двигается, пока беседа открыта; сообщение расписания в диапазон входит (UXRD IM-10). Без верхней границы разделитель встал бы в новой беседе перед ответом, пришедшим при открытой беседе: её отметка ещё 0.
+`Thread` ленты беседы — основной и вкладки беседы рядом — шлёт `PUT /api/threads/:threadId/seen` с номером последней записи каждый раз, когда этот номер вырос; одна просьба в полёте и одна после неё, как перечитывание стора. При открытии лента запоминает диапазон непрочитанного: от `seenThroughSeq` первого чтения до последней записи этого чтения. Разделитель «Новое» встаёт перед первым сообщением диапазона, кроме тех, что сотрудник сам отправил из поля, и не двигается, пока беседа открыта; сообщение расписания в диапазон входит (UXRD IM-10). Без верхней границы разделитель встал бы в новой беседе перед ответом, пришедшим при открытой беседе: её отметка ещё 0.
 
 Отметка в эффекте адреса `ConversationView` отвергнута: она не видит вкладку беседы рядом, а её ответы UXRD IM-06 считает прочитанными. Отметка в `FeedStore` после каждого чтения отвергнута: хранилища лент живут в памяти вкладки и перечитываются по заметкам и после ухода с беседы, поэтому отметили бы прочитанным то, чего сотрудник не видел.
 
@@ -40,7 +40,7 @@
 
 #### KD-7: `@` и «В основной чат» — маленькие компоненты над примитивами, которые уже есть
 
-Список по `@` строится из тех же строк агентов, что группа «Агенты» меню «+», и ставит чип тем же `composerSeed.put`. Поле остаётся `ComposerPrimitive.Input` assistant-ui: роль `combobox` оно берёт, только пока список открыт, а закрытым остаётся `textbox` «Сообщение»; список — `listbox` над полем, клавиши — в его `onKeyDown`. `Combobox` и `Autocomplete` из base-ui отвергнуты: они ставят свой ввод вместо поля assistant-ui, и Enter с отправкой пошли бы мимо формы композера; библиотека упоминаний — новая зависимость ради одного списка.
+Список по `@` строится из тех же строк агентов, что подменю «Агенты» меню «+», и ставит чип тем же `composerSeed.put`. Поле остаётся `ComposerPrimitive.Input` assistant-ui: роль `combobox` оно берёт, только пока список открыт, а закрытым остаётся `textbox` «Сообщение»; список — `listbox` над полем, клавиши — в его `onKeyDown`. `Combobox` и `Autocomplete` из base-ui отвергнуты: они ставят свой ввод вместо поля assistant-ui, и Enter с отправкой пошли бы мимо формы композера; библиотека упоминаний — новая зависимость ради одного списка.
 
 «В основной чат» у выделения — shadcn `popover` на base-ui `Popover`, который добавляется в `components/ui`; якорь — прямоугольник выделения, фокус поповер не берёт. В установленной base-ui 1.9.0 позиционер принимает якорь виртуальным элементом, а `initialFocus` — значение `false` (объявления типов пакета). Своя кнопка поверх сообщения отвергнута: корень сообщения держит paint containment и обрезает всё за своими краями, а поповер рисуется в портале.
 
@@ -74,29 +74,29 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md) и [web.md](../../code-system/packages/web.md). Искали в `features/chat`, `features/shell`, `features/agents`, `components/ui`, `lib/shell`: поля правки, списка упоминаний, обработки выделения, поповера и плашки агентов в вебе нет.
+Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | строка причины блока вызова | — | extended | причина `unattended` и для инструментов записей (IM-03) |
 | `ActionCard`, `FeedStore.decide` | — | extended | третья кнопка и признак ответа (KD-6) |
-| `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | тело ответвления; отметка «прочитано» |
+| `threadsApiClient` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | тело ответвления; отметка «прочитано» |
 | `Thread`, `ThreadComponents` | — | extended | кнопки ветки и «В основной чат» в action bar; отметка; разделитель через `NewDividerContext`; плашка агентов |
 | поле правки, `MessageEditProvider` (`message-edit.tsx`) | — | new | искали правку в `thread.aui.tsx` и `use-feed-runtime.ts`: правка assistant-ui не подключена (KD-2); контекст держит одно правящееся сообщение |
 | `useForkThread`, `useOpenBranch` (`features/chat/thread/use-open-branch.ts`) | — | new | вынесено из `ThreadHistoryList`: один путь ответвления для меню списка, правки и бокового чата |
 | `useSeenMark` (`features/chat/feed/use-seen-mark.ts`) | — | new | отметка «прочитано» показанной ленты (KD-4) |
-| Правила ленты в `to-feed.ts` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `canFork`, `newDividerSeq`, `orderAgents`, `withNested`, `isComposerMessage`, `selectThreadId`, признак ответа без вызовов |
+| Правила ленты в `to-feed.ts` | — | extended | `canFork`, `newDividerSeq`, `orderAgents`, `withNested`, `isComposerMessage`, `selectThreadId`, признак ответа без вызовов |
 | разделитель ленты в `event-line.tsx` | — | extended | вариант «Новое» |
 | выравнивание цели поиска `search-target.tsx` | — | extended | вторая цель — разделитель; цель поиска важнее |
 | плашка агентов `ConversationAgents` | — | new | рядом с `QueueTray`; строки `AgentRow` |
-| стор панели `panel-store.ts` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | вкладка `beside` с id ветки |
+| стор панели `panel-store.ts` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | вкладка `beside` с id ветки |
 | `WorkspacePanel`, `WorkspaceDrawer` | — | extended | заголовок, подписи и фокус шторки следуют за вкладкой беседы рядом |
 | «Спросить в стороне» `AskAsideButton`, `AskAsideSelectionAction` (`features/shell/workspace/ask-aside.tsx`) | — | new | ветка открывается вкладкой `beside` (feed-widgets design-beside.md, KD-1) |
 | цели фокуса `focus.ts` | — | extended | поле ветки — своя цель |
-| `components/ui/popover.tsx` | — | new | shadcn popover на base-ui (KD-7) |
+| `packages/ui/src/elements/popover.tsx` | — | new | shadcn popover на base-ui (KD-7) |
 | `ToMainChatButton`, поповер «В основной чат», `messageTextOf` (`to-main-chat.tsx`) | — | new | `messageTextOf` даёт текст ответа и для цитаты бокового чата |
 | список по `@` | — | new | строки агентов `useChatAgents` общие с меню «+» (KD-7) |
-| `ComposerActions`, `ComposerAction` | — | extended | строки агентов `useChatAgents` общие со списком по `@` |
+| `ComposerActions`, `ComposerActionRow` | — | extended | строки агентов `useChatAgents` общие со списком по `@` |
 | адаптер списка, `ThreadListEntry`, строка списка | — | extended | `state` и метка |
 | `agent-status.tsx` | — | extended | состояния беседы по спецификации |
 | `ThreadHistoryList` | — | extended | правило перечитывания первой страницы (KD-5) |
@@ -549,11 +549,11 @@ sequenceDiagram
 
 ### Contract Definitions
 
-Веб потребляет контракт [design-server.md, Contract Definitions](./design-server.md#contract-definitions) и не меняет его. Каждый вызов — функция модуля области поверх `apiRequest`, ответ разбирается схемой из `@overture-os/contracts` ([web-api-client.md](../../code-system/patterns/web-api-client.md)).
+Веб потребляет контракт [design-server.md, Contract Definitions](./design-server.md#contract-definitions) и не меняет его. Каждый вызов — функция модуля области поверх `apiRequest`, ответ разбирается схемой из `@overture-os/contracts` ([shell-route.md](../../code-system/patterns/shell-route.md)).
 
 - **`POST /api/decisions/:decisionId`** — третий ответ шлёт `approve: true` и `allowInConversation: true`; ответ и ошибки — как у «Подтвердить» и «Отклонить»: строка ошибки отправки, кнопки снова доступны.
 - **`GET /api/threads/:threadId/history`, `Confirmation.resolution.allowInConversation`** — карточка в итоге с этим признаком показывает MC-4.
-- **`POST /api/threads/:threadId/fork`** — `threadsApiClient.forkThread(threadId, body?)`; меню «Ответвить чат» шлёт без тела, боковой чат — `{throughSeq}`, правка — `{edit: {seq, text, recordId?}}`. 201 `ThreadSummary` — открыть ветку. 409 `FORK_REFUSED` — уведомление с причиной (`forkRefusalText`), любая другая ошибка — уведомление «Не удалось ответвить чат»; обе пишутся в лог.
+- **`POST /api/threads/:threadId/fork`** — `threadsApiClient.forkThread(threadId, body?)`; меню «Ответвить чат» шлёт без тела, боковой чат — `{throughSeq}`, правка — `{edit: {seq, text, recordId?}}`. 201 `ThreadSummary` — открыть ветку. 409 `FORK_REFUSED` — уведомление с причиной (`forkFailure` из `useThreadTransferErrors`), любая другая ошибка — уведомление «Не удалось ответвить чат»; обе пишутся в лог.
 - **`PUT /api/threads/:threadId/seen`** — новая функция `threadsApiClient`, тело `{throughSeq}`; 204 ничего не меняет на экране, ошибка только пишется в лог.
 - **`GET /api/threads`** — `state` строки доходит до метки; `null` — без метки.
 - **`GET /api/threads/:threadId/history`** — `seenThroughSeq` задаёт нижний край диапазона непрочитанного при открытии.
@@ -635,3 +635,4 @@ jsdom не показывает раскладку, прокрутку и пот
 | 1.5 | 2026-12-23 | По коду: строка Building-block Inventory называет правила ленты в `to-feed.ts` |
 | 1.6 | 2026-12-26 | По коду: агенты над полем ввода — дерево в плашке, имя открывает вкладку сабагента (Snapshot, Building-block Inventory, FR-12, FR-13, C3, UC-8, Проверка в браузере, Risks) |
 | 1.7 | 2026-12-30 | По коду: третья кнопка решения — в `ActionCard` |
+| 1.8 | 2027-01-02 | По коду: агенты меню «+» стоят в подменю «Агенты» (KD-7) |

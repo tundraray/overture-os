@@ -27,9 +27,9 @@
 
 | Что уже работает | Как используем в проекте |
 |---|---|
-| [Записи Библиотеки](../../code-system/patterns/library-record.md), `agents.plugin_id`, `decideRelease` | Сохраняем состав из `PluginContent.records` и перечень MCP-серверов. `LibraryService.copy` сейчас исключает `app`. Для своей программы разрешаем копирование в свой пакет без рабочих данных. |
+| Записи Библиотеки, `agents.plugin_id`, `decideRelease` | Сохраняем состав из `PluginContent.records` и перечень MCP-серверов. `LibraryService.copy` сейчас исключает `app`. Для своей программы разрешаем копирование в свой пакет без рабочих данных. |
 | `identity_roles.manage_plugins`, `leadsPlugin` | Проверяют управление пакетом. При выпуске собственного кода дополнительно применяем [режим автора Server](./design-extensions.md#режим-автора-server). |
-| [Неизменные версии](../../code-system/patterns/immutable-versions.md), `createVersion`, `activateVersion` | До активации кандидата нужно сохранить решение проверяющего. Для этого `library_reviews` связывает его с версией. |
+| Неизменные версии, `createVersion`, `activateVersion` | До активации кандидата нужно сохранить решение проверяющего. Для этого `library_reviews` связывает его с версией. |
 | `pluginComposition`, `findVisible`, `plugin_enablements` | Уже различают черновик, выпуск и личное подключение. В состав для экрана добавляем идентификаторы версий и перечень доступных частей, чтобы Desktop получил нужный Local. |
 | [Профиль Desktop](./design-desktop.md) и подключение Local из SDK | Общее включение пакета не указывает, какой версии доверились на конкретном ПК. Главный процесс хранит выбор и установленный модуль в профиле. |
 | `create_record`, `edit_record`, `create_app`, `edit_app` | Чат уже создаёт личные записи. Добавляем выбор пакета для сборки и недостающие поля агента. |

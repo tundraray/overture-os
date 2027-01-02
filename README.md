@@ -1,6 +1,6 @@
 # Overture OS — сетап
 
-Короткая инструкция по развёртыванию каркаса. Все решения ниже обсуждены и зафиксированы; альтернативы вынесены в конец. Каждая зависимость ставится командой, рядом ссылка на официальную инструкцию установки.
+Короткая инструкция по развёртыванию каркаса. Все решения ниже обсуждены и зафиксированы; альтернативы вынесены в конец. Рядом с каждой частью — ссылка на официальную инструкцию.
 
 ## Решения
 
@@ -21,12 +21,17 @@ overture-os/
   apps/
     web/              Next.js + assistant-ui
     api/              NestJS: API чата, SSE, сборка runtime и agents
+    desktop/          Electron: тот же чат в окне на компьютере, ведёт Codex и Claude Code
+    storybook/        каталог интерфейса
   packages/
-    common/           логгер и общие утилиты
-    contracts/        общие типы: инструменты, события, DTO
-    db/               модель схемы `app` (Drizzle), миграции, мигратор, createDatabase
-    runtime/          durable runtime без NestJS: createRuntime, порты, порт обработчика
-    agents/           агенты и глубокие агенты поверх runtime: снимки, сессии, инструменты, start_deep_agent, MCP: createAgents
+    common/           логгер и маскировка секретов
+    contracts/        общие типы и zod-схемы: API, задачи, записи библиотеки
+    db/               модель схемы `app` (Drizzle), миграции, мигратор, репозитории
+    runtime/          durable runtime: задачи по шагам, очередь сообщений, восстановление; модуль NestJS
+    agents/           агенты и глубокие агенты поверх runtime: сессии, инструменты, MCP, провайдеры моделей; модуль NestJS
+    code-runner/      исполнитель кода для `run_code`: отдельный процесс с QuickJS
+    client/           клиент API и сторы чата без React
+    ui/               общая оболочка web и desktop: чат, разделы, компоненты, тексты
     mcp-fixture/      HTTP-процесс с фикстурными MCP-серверами `logs`, `backoffice`, `tracker` для разработки и тестов
   infra/
     docker-compose.yml       стек из образов: postgres, migrate, api, web
@@ -41,7 +46,7 @@ overture-os/
 | Инструмент | Установка | Инструкция |
 |---|---|---|
 | Node.js 26 | скачать установщик или через менеджер версий | [nodejs.org/en/download](https://nodejs.org/en/download) |
-| pnpm 9+ | `corepack enable && corepack prepare pnpm@latest --activate` | [pnpm.io/installation](https://pnpm.io/installation) |
+| pnpm 10 | `npm install --global pnpm@10.9.0` | [pnpm.io/installation](https://pnpm.io/installation) |
 | Docker + Compose | Docker Desktop или пакет дистрибутива | [docs.docker.com/compose/install](https://docs.docker.com/compose/install/) |
 
 Проверка: `node -v`, `pnpm -v`, `docker compose version`.
@@ -50,45 +55,19 @@ overture-os/
 
 Инструкции: [pnpm workspaces](https://pnpm.io/workspaces), [Turborepo installation](https://turborepo.com/docs/getting-started/installation).
 
+Состав рабочего пространства задаёт `pnpm-workspace.yaml`, задачи — `turbo.json`, команды — корневой `package.json`.
+
 ```bash
-pnpm init
-pnpm pkg set packageManager="pnpm@9" private=true
-printf 'packages:\n  - "apps/*"\n  - "packages/*"\n' > pnpm-workspace.yaml
-mkdir -p apps packages infra
-
-pnpm add -Dw turbo typescript
-pnpm pkg set scripts.dev="turbo dev" scripts.build="turbo build" scripts.lint="turbo lint" scripts.test="turbo test"
-pnpm pkg set scripts.db:up="docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d postgres"
-
-cat > turbo.json <<'EOF'
-{
-  "$schema": "https://turbo.build/schema.json",
-  "tasks": {
-    "build": { "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "lint": {},
-    "test": {}
-  }
-}
-EOF
+pnpm install
 ```
 
-Собираются только приложения (`apps/api`, `apps/web`). Пакеты в `packages/` сборки не имеют: приложения и тесты берут их исходный TypeScript (ADR-0004). Удалённый кэш не нужен, локального достаточно.
+Собираются только приложения (`apps/api`, `apps/web`, `apps/desktop`, `apps/storybook`). Пакеты в `packages/` сборки не имеют: приложения и тесты берут их исходный TypeScript (ADR-0004). Удалённый кэш не нужен, локального достаточно.
 
 ## Шаг 2. Общие типы `packages/contracts`
 
 Инструкция: [zod.dev](https://zod.dev).
 
-```bash
-mkdir -p packages/contracts/src && cd packages/contracts
-pnpm init
-pnpm pkg set name="@overture-os/contracts" type="module" exports="./src/index.ts"
-pnpm add zod
-pnpm add -D typescript
-cd ../..
-```
-
-Здесь живут схемы DTO чата, описания инструментов и события аудита, которые используют и фронт, и бэкенд.
+Здесь живут zod-схемы и типы данных, которые пересекают границу: тела запросов и ответов API, входы и выходы задач, содержимое записей библиотеки. Их используют и фронт, и бэкенд.
 
 ## Шаг 3. Бэкенд `apps/api`
 
@@ -108,21 +87,7 @@ cd ../..
 
 Инструкции: [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [assistant-ui installation](https://www.assistant-ui.com/docs/installation), [shadcn Resizable](https://ui.shadcn.com/docs/components/resizable).
 
-```bash
-cd apps
-pnpm create next-app@latest web --ts --app --tailwind --eslint --src-dir --use-pnpm --no-import-alias
-cd web
-
-# assistant-ui: примитивы ленты и композера (запускать строго внутри apps/web)
-pnpm dlx assistant-ui@latest init
-
-# сплит-раскладка «рабочая область + чат» (ставит react-resizable-panels)
-pnpm dlx shadcn@latest add resizable
-
-# общие типы и логгер из монорепо
-pnpm add @overture-os/contracts@workspace:* @overture-os/common@workspace:*
-cd ../..
-```
+Чат и разделы пользователя лежат в `packages/ui` и общие с `apps/desktop`; в `apps/web` — то, что есть только в браузере: панель администратора и вход.
 
 Лента — assistant-ui с внешним хранилищем (`useExternalStoreRuntime`): команды уходят HTTP-запросами, живые обновления приходят одним потоком SSE `GET /api/events`.
 
@@ -133,7 +98,7 @@ cd ../..
 # API_INTERNAL_URL=http://localhost:4000
 ```
 
-Артефакты рендерятся через Tool UI assistant-ui в правую панель `ResizablePanel`.
+Карточки вызовов инструментов рендерятся через Tool UI assistant-ui; полный вид открывается вкладкой правой панели (`ResizablePanel`).
 
 ## Шаг 5. Инфра
 
@@ -163,36 +128,7 @@ unset PW
 
 Для запуска из исходников (шаг 6) `pnpm db:up` поднимает только `postgres` и публикует его порт `${POSTGRES_PORT:-5432}` наложением `infra/docker-compose.dev.yml`.
 
-Образ — `pgvector/pgvector:pg16-trixie`: PostgreSQL 16 с расширением `vector` на Debian 13 (trixie), как у прежнего `postgres:16`. Debian тот же, поэтому версия сопоставлений (glibc 2.41) у баз на старом томе не меняется. Тег без `-trixie` собран на bookworm — он не подходит.
-
-### Переключение существующей базы разработчика на образ с pgvector
-
-Нужно один раз, если контейнер `infra-postgres-1` был поднят на `postgres:16`. Ниже порт 5433; подставьте свой `POSTGRES_PORT`. Команды — из корня репозитория.
-
-1. Копия базы вне репозитория:
-   ```bash
-   docker exec infra-postgres-1 pg_dump -U agent -d overture_os -Fc -f /tmp/overture_os.dump
-   docker cp infra-postgres-1:/tmp/overture_os.dump <папка-вне-репозитория>/overture_os.dump
-   ```
-   Размер файла больше нуля.
-2. Счёт строк каждой таблицы схемы `app` — в файл рядом с копией:
-   ```bash
-   docker exec infra-postgres-1 psql -U agent -d overture_os -Atc "select table_name, (xpath('/row/c/text()', query_to_xml('select count(*) as c from app.' || quote_ident(table_name), false, true, '')))[1]::text from information_schema.tables where table_schema='app' and table_type='BASE TABLE' order by 1" > <папка-вне-репозитория>/rows-before.txt
-   ```
-3. Пересоздать контейнер с новым образом на том же томе:
-   ```bash
-   POSTGRES_PORT=5433 pnpm db:up
-   ```
-4. Проверки:
-   ```bash
-   docker exec infra-postgres-1 psql -U agent -d overture_os -c "select version()"
-   docker exec infra-postgres-1 psql -U agent -d overture_os -c "select datname, datcollversion, pg_database_collation_actual_version(oid) from pg_database where datname <> 'template0'"
-   docker exec infra-postgres-1 psql -U agent -d overture_os -c "select name from pg_available_extensions where name='vector'"
-   ```
-   `version()` — 16.x; в каждой строке `datcollversion` равна фактической версии (у `template0` версии нет); `vector` — одна строка.
-5. Повторить шаг 2 в `rows-after.txt` и сравнить: файлы совпадают.
-
-Откат при расхождении версий сопоставлений или строк: вернуть в `infra/docker-compose.yml` строку `image: postgres:16` и снова выполнить шаг 3 — контейнер поднимется на прежнем образе с тем же томом. Если данные повреждены, восстановить копию: `docker cp <папка-вне-репозитория>/overture_os.dump infra-postgres-1:/tmp/overture_os.dump`, затем `docker exec infra-postgres-1 pg_restore -U agent -d overture_os --clean --if-exists /tmp/overture_os.dump`.
+Образ — `pgvector/pgvector:pg16-trixie`: PostgreSQL 16 с расширением `vector` на Debian 13 (trixie).
 
 ## Шаг 6. Запуск
 
@@ -227,16 +163,17 @@ POSTGRES_PORT=5433 pnpm db:up
 | `pnpm db:migrate` | применяет миграции из `packages/db/src/migrations/` к базе `DATABASE_URL` из `apps/api/.env`; нужна собранная `apps/api` (`pnpm --filter api build`: сборка кладёт миграции в `apps/api/dist/migrations`) |
 | `pnpm db:generate` | генерирует миграцию из модели `packages/db/src/schema/` (drizzle-kit); после правки модели — затем `pnpm db:migrate` |
 
-Тесты с Postgres берут базу только из переменной окружения `DATABASE_URL` (без неё падают сразу; адрес из `apps/api/.env` они не берут — укажите тестовую базу, не базу разработки) и сами применяют миграции один раз до набора. Запускайте их **по одному**, не параллельно против одной базы: воркеры runtime (relay, reaper) трогают чужие строки.
+Тесты с Postgres берут базу только из переменной окружения `DATABASE_URL` (без неё падают сразу; адрес из `apps/api/.env` они не берут — укажите тестовую базу, не базу разработки) и сами применяют миграции один раз до набора. Запускайте их **по одному**, не параллельно против одной базы: воркеры runtime (выполнение задач, восстановление) трогают чужие строки.
 
 | Команда | Что проверяет |
 |---|---|
 | `pnpm --filter @overture-os/db test:e2e` | миграции и домены CHECK схемы `app` |
 | `pnpm --filter @overture-os/runtime test:e2e` | интеграционные тесты runtime и восстановление после убийства процесса (дочерний процесс запускается из исходников через `tsx`) |
 | `pnpm --filter @overture-os/agents test:e2e` | интеграционные тесты агентов и глубоких агентов |
-| `pnpm --filter api test:e2e` | весь e2e-набор `apps/api` (беседы, агенты, решения, живой поток) |
+| `pnpm --filter api test:e2e` | весь e2e-набор `apps/api` (беседы, агенты, решения, живой поток); нужна собранная `apps/api` |
+| `pnpm --filter @overture-os/code-runner test:e2e` | процесс исполнителя кода; база не нужна |
 
-Настройки runtime — переменные окружения `apps/api` (`apps/api/.env.example`, смысл и правила — [`design-runtime.md`](docs/features/agent-platform/design-runtime.md#runtime-settings)). Неверное значение останавливает старт с именем переменной. Настройки агентов (`AGENT_*`, `MCP_*`) — там же, в `.env.example`.
+Настройки runtime — переменные окружения `apps/api` (`apps/api/.env.example`, смысл и правила — [`design-runtime.md`](docs/features/agent-platform/design-runtime.md#runtime-settings)). Неверное значение останавливает старт с именем переменной. Настройки агентов (`AGENT_*`, `MCP_*`, `CODE_RUN_*`) — там же, в `.env.example`.
 
 | Переменная | По умолчанию |
 |---|---|
@@ -254,18 +191,16 @@ POSTGRES_PORT=5433 pnpm db:up
 
 | Команда | Что делает |
 |---|---|
-| `pnpm lint` | oxlint (`api` и пакеты в `packages/`) и ESLint (`web`); любое предупреждение — ошибка |
+| `pnpm lint` | oxlint (всё, кроме `web`) и ESLint (`web`); любое предупреждение — ошибка |
 | `pnpm typecheck` | `tsc --noEmit` по всем пакетам, включая тесты (`web` сначала генерирует типы роутов `next typegen`) |
-| `pnpm build` | сборка приложений: `apps/api` (бандл Nest CLI на rspack, исходники пакетов внутри) и `apps/web` (Next); у пакетов в `packages/` сборки нет |
+| `pnpm build` | сборка приложений: `apps/api` (бандл Nest CLI на rspack, исходники пакетов внутри), `apps/web` (Next), `apps/desktop` и `apps/storybook`; у пакетов в `packages/` сборки нет |
 | `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` не входит, CI проверяет его первым |
 | `pnpm knip` | неиспользуемые файлы, экспорты и зависимости ([knip](https://knip.dev)); настройки в `knip.json` |
 | `pnpm knip:production` | то же без тестов: находит экспорты рабочего кода, которые нужны только тестам |
 | `pnpm duplicates` | повторы кода длиной от 100 токенов ([jscpd](https://jscpd.dev)); настройки в `.jscpd.json` |
-| `pnpm check` | `lint`, `typecheck`, `build`, `pnpm test`, `knip`, `knip:production` и `duplicates` — то же, что гоняет CI (`.github/workflows/ci.yml`) |
+| `pnpm check` | `lint`, `typecheck`, `build`, `pnpm test`, `knip`, `knip:production` и `duplicates`; CI (`.github/workflows/ci.yml`) сверх того проверяет формат, миграции и запускает e2e |
 
 Сообщения коммитов пишутся на английском и проверяются [commitlint](https://commitlint.js.org) по [Conventional Commits](https://www.conventionalcommits.org): `type(scope): subject`, например `feat(web): add new chat button` или `fix(api): keep thread title after delete`. Хук `commit-msg` ставит husky при `pnpm install`; в CI проверяются все коммиты PR.
-
-Скопированные компоненты shadcn и assistant-ui (`components/ui`, `components/assistant-ui`, `file`, `image`, `media-player`, `surfaces`) исключены из проверки неиспользуемых экспортов: это библиотечный код, его API шире того, что использует приложение. Неиспользуемые файлы и зависимости в них по-прежнему ловятся.
 
 ## Альтернативы, которые отложены
 

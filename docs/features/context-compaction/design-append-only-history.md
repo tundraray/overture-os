@@ -189,7 +189,7 @@ flowchart TB
 
 - **Один путь для всех агентов.** Чат, агент, глубокий агент, тренер, ночная проверка памяти и судьи получают начало и сообщения из общих шагов `ModelAgent`. Вид агента переопределяет только то, что уже переопределяет: `executionPrompt` и `instructionBlocks`.
 - **Список инструментов.** Та же колонка хранит и его, а сообщение платформы несёт разделы каталогов, недоступных инструментов и режима по тому же правилу KD-3 ([design-append-only-tools.md](./design-append-only-tools.md)).
-- **ADR не нужен.** Решение «начало неизменно, изменения дописываются» выбрано из нескольких вариантов и обязательно для будущего кода, но отменить его недорого: одна колонка и код шага. Общее правило держит образец [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md).
+- **ADR не нужен.** Решение «начало неизменно, изменения дописываются» выбрано из нескольких вариантов и обязательно для будущего кода, но отменить его недорого: одна колонка и код шага. Общее правило — в паттерне [step-handler.md](../../code-system/patterns/step-handler.md).
 - **Базы пересоздаются.** Миграция схемы генерируется заново, старые беседы не переносятся.
 
 ## Building-block Inventory
@@ -198,10 +198,10 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Блоки системного текста | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | Собираются один раз и хранятся; дальше — сообщения об изменениях. Образец меняется вместе с этой частью |
+| Блоки системного текста | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Собираются один раз и хранятся; дальше — сообщения об изменениях |
 | Колонка `conversations.request_start` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Пробовали собирать текст из источников заново — они живые и прежний текст не дают (KD-1) |
 | Вид записи `platform_message` | — | new | Пробовали `notice` с полем — его видят API, выгрузка и `read_agent_history` (KD-2) |
-| Правило «что изменилось» | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | Чистая функция: разделы сейчас и последние отправленные → разделы сообщения. Сравнения состояний в пакете нет (KD-4) |
+| Правило «что изменилось» | — | new | Чистая функция: разделы сейчас и последние отправленные → разделы сообщения. Сравнения состояний в пакете нет (KD-4) |
 | Признак связанных рассуждений у адаптера провайдера | — | extended | Ещё одно значение рядом с меткой кэша (KD-9) |
 | Шаг модели и шаг сжатия | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Получают прочитанное один раз состояние аргументом (KD-5) |
 
@@ -457,7 +457,7 @@ sequenceDiagram
 | `packages/agents/src/operations/export-file.ts`, `operations/import-file.ts`, `operations/conversation-operations.ts` | выгрузка без вида, импорт без `parts` |
 | `packages/agents/src/agents/base/agent-state.ts` | чтение начала, отбор сообщений платформы по `seq`, форк родителя без них |
 | `packages/agents/src/agents/base/base-agent.ts` | одно чтение разделов до оценки, новый аргумент шагов; `agents/training/trainer.ts` повторяет подпись |
-| `packages/agents/src/agents/base/step/model-step.ts`, `compaction-step.ts`, `step-common.ts` | начало вместо `withStepBlocks`, запись изменения, обычный и отдельный запрос сводки, пояс по порядку записей |
+| `packages/agents/src/agents/base/step/model-step.ts`, `compaction-step.ts`, `step-common.ts` | начало беседы, запись изменения, обычный и отдельный запрос сводки, пояс по порядку записей |
 | `packages/agents/src/agents/base/step/state-message.ts`, `skill-block.ts`, `turn-context.ts`, `offered-tools.ts` | тексты разделов по отдельности, фраза о поясе, отметки от доставленных записей |
 | `packages/agents/src/files/conversation-files.ts` | список файлов агента принимает записи, которых ещё нет в базе |
 | `packages/db/src/repositories/files.repository.ts` | `listInTree` принимает id файлов из ещё не записанных сообщений и включает их в список |
@@ -471,7 +471,7 @@ sequenceDiagram
 
 | Уровень | Файл | Почему |
 |---|---|---|
-| unit, `packages/agents/src` | `agents/base/rules/compaction-rules.spec.ts` | параметр `stateMessage` оценки; новый вид в строке «нет новых записей» |
+| unit, `packages/agents/src` | `agents/base/rules/compaction-rules.spec.ts` | оценка без сообщения состояния; новый вид в строке «нет новых записей» |
 | | `agents/base/step/state-message.spec.ts` | общий заголовок и общий конверт исчезают |
 | | `agents/base/step/turn-context.spec.ts` | фраза о поясе |
 | | `agents/base/step/offered-tools.spec.ts` | отметки принимают доставленные записи |
@@ -491,7 +491,7 @@ sequenceDiagram
 | | `create-and-test-fork`, `schedules-search-memory-schedules`, `agent-platform-chat` | точные строки входа модели |
 | e2e, `packages/db/test` | `data-model-schema` | состав колонок и видов |
 
-**Документы.** Вместе с этой частью меняются [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) и [design-core.md](./design-core.md).
+**Документы.** Вместе с этой частью меняется [design-core.md](./design-core.md).
 
 ## Security Considerations
 

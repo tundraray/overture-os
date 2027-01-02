@@ -114,14 +114,14 @@ Follows the [code system](../../code-system/README.md).
 | `mcpFailureReason` | — | extended | 401 даёт `auth_required` в обоих личных режимах (KD-5) |
 | `ToolRegistry.toolsFor` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | Отдаёт ещё подключаемые серверы (KD-2) |
 | Инструмент `connect_server` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | Собственный инструмент с постоянным описанием. Проверены `ask_user` (ответы идут модели) и `load_tools` (только читает, без карточки): не подходят (KD-2) |
-| `candidateTools`, `callRule` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Вид `agents.connect` — карточка, на которую отвечает только человек (KD-3) |
+| `candidateTools`, `callRule` | — | extended | Вид `agents.connect` — карточка, на которую отвечает только человек (KD-3) |
 | `ControlOperations.resolveConfirmation`, `DecisionRequestSchema`, `ConfirmationKindSchema` | — | extended | Поле `token`, вид `agents.connect` (KD-3) |
 | `McpConnectionsController`, `AdminMcpServersController` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | `PUT .../token`, `decision` в подключении, поле `token` администратора |
 | `AuditLog` через хук `ACCESS_AUDIT` | [design-access.md](./design-access.md), KD-6 | reused | Вид записи `mcp_token_changed` (KD-5) |
-| Логгер `packages/common` | [logging.md](../../code-system/patterns/logging.md) | reused | Поле `token` уже маскируется по имени; `rememberSecret` |
-| `Sentry.init` в `apps/api` и `apps/web` | [logging.md](../../code-system/patterns/logging.md) | extended | Без тел и заголовков HTTP (KD-7) |
-| Карточка ожидания `agents.connect` в `FEED_WIDGETS` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | new | `uxrd.md` CC-01: поле токена или вход, «Не сейчас» |
-| Страница `/account`, секция «Подключения»; форма и страница сервера панели | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | `uxrd.md` MA-04, AD-08–AD-10 |
+| Логгер `packages/common` | — | reused | Поле `token` уже маскируется по имени; `rememberSecret` |
+| `Sentry.init` в `apps/api` и `apps/web` | — | extended | Без тел и заголовков HTTP (KD-7) |
+| Карточка ожидания `agents.connect` в `FEED_WIDGETS` | — | new | `uxrd.md` CC-01: поле токена или вход, «Не сейчас» |
+| Страница `/account`, секция «Подключения»; форма и страница сервера панели | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `uxrd.md` MA-04, AD-08–AD-10 |
 | Ожидание входа для вызова MCP (провайдер в `packages/agents/src/mcp/`) | [step-handler.md](../../code-system/patterns/step-handler.md) | new | Карточка вызова, который кончился `auth_required`. Проверены `connect_server` (ждёт итогом шага, а у вызова одно подтверждение) и `McpElicitations` (отвечает серверу внутри открытого вызова, а здесь вызов уже отклонён): не подходят (KD-8) |
 | `McpElicitations` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Ожидание вопроса посреди шага вынесено в общую часть с событием `attention` (KD-8) |
 | Прямой вызов MCP: `ToolRunner`, `McpCalls` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Один повтор после входа (KD-8) |
@@ -391,7 +391,7 @@ flowchart TB
     class e4 r2
 ```
 
-- Карточка `agents.connect` — запись `FEED_WIDGETS` для вида решения ([feed-widget.md](../../code-system/patterns/feed-widget.md)), вид и состояния — `uxrd.md` CC-01. «Подключить» шлёт решение с `token`, «Войти в {сервер}» в Web открывает `/api/mcp/connections/<имя>/connect?decision=<id>` в той же вкладке, а в Desktop запускает страницу подключения в системном браузере, «Не сейчас» шлёт `approve: false`. Поле токена — поле секрета `uxrd.md` KD-14; значение живёт только в состоянии поля и очищается в момент отправки.
+- Карточка `agents.connect` — запись `FEED_WIDGETS` для вида решения, вид и состояния — `uxrd.md` CC-01. «Подключить» шлёт решение с `token`, «Войти в {сервер}» в Web открывает `/api/mcp/connections/<имя>/connect?decision=<id>` в той же вкладке, а в Desktop запускает страницу подключения в системном браузере, «Не сейчас» шлёт `approve: false`. Поле токена — поле секрета `uxrd.md` KD-14; значение живёт только в состоянии поля и очищается в момент отправки.
 - Строка ленты `connect_server` — вызов инструмента по `uxrd.md` CC-02 и CC-03: исходы `success`, `rejected`, `refused` и `interrupted` веб показывает словами «подключено», «отклонено», «отказано» с причиной и «прервано».
 - Строка «Мой доступ» сервера режима `token` — `uxrd.md` MA-04: «Сохранить» шлёт `PUT .../token`, «Отключить» — готовый `DELETE`. Строка режима `oauth` не меняется.
 - Страница беседы, куда вернул переход OAuth, показывает уведомление по `connected` и строку ошибки на карточке по `error=connect_failed` (CC-01).

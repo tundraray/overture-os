@@ -106,9 +106,9 @@ Follows the [code system](../../code-system/README.md).
 | `Tasks` в `packages/runtime` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | без drizzle и без таблицы схемы |
 | Репозитории бесед, сообщений, результатов, вызовов кода, списка задач, MCP, провайдеров, моделей | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | называются по таблице; запросы бесед соединяются с задачей (KD-2) |
 | Репозиторий настроек | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | читает строку ключа, пишет её, заменяет значение, если оно не изменилось |
-| Реестр ключей настроек в `@overture-os/contracts` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | ключ → zod-схема значения; чистые значения, не провайдер |
-| Сервис настроек в `apps/api` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) — KD-3 | new | искал в каталоге и коде: нашлась только таблица из одной строки на модуль, с аудитом в своём месте у каждого (KD-3) |
-| Сервисы четырёх групп настроек (вход, каталог, результаты инструментов, модели) | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | extended | читают и пишут через сервис настроек |
+| Реестр ключей настроек в `@overture-os/contracts` | — | new | ключ → zod-схема значения; чистые значения, не провайдер |
+| Сервис настроек в `apps/api` | — (KD-3) | new | искал в каталоге и коде: нашлась только таблица из одной строки на модуль, с аудитом в своём месте у каждого (KD-3) |
+| Сервисы четырёх групп настроек (вход, каталог, результаты инструментов, модели) | — | extended | читают и пишут через сервис настроек |
 
 ## Acceptance Criteria
 
@@ -551,8 +551,7 @@ erDiagram
 
 #### Где записаны решения части
 
-Решения части записаны в ADR: KD-4 — [ADR-0012](../../adr/ADR-0012-closed-api-and-server-issued-employee-id.md), KD-5 — [ADR-0024](../../adr/ADR-0024-every-reference-is-a-foreign-key.md) (ему следуют ADR-0014, ADR-0018 и ADR-0019), KD-3 — [ADR-0025](../../adr/ADR-0025-settings-key-table.md), KD-7 — [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md). Code system описывает таблицу настроек ([keyed-settings.md](../../code-system/patterns/keyed-settings.md)), встроенные строки в миграции, движок без SQL и имена таблиц.
-## Test Strategy
+Решения части записаны в ADR: KD-4 — [ADR-0012](../../adr/ADR-0012-closed-api-and-server-issued-employee-id.md), KD-5 — [ADR-0024](../../adr/ADR-0024-every-reference-is-a-foreign-key.md) (ему следуют ADR-0014, ADR-0018 и ADR-0019), KD-3 — [ADR-0025](../../adr/ADR-0025-settings-key-table.md), KD-7 — [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md).## Test Strategy
 
 Тестов немного и только на критичное: права и изоляция, целостность данных, список бесед, удаление, настройки. Большая часть живёт в сквозных наборах.
 

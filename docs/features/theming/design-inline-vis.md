@@ -65,7 +65,7 @@
 
 #### KD-7: Строка в инструкции агента чата — в его встроенной записи
 
-Инструкция агента чата лежит в его встроенной записи ([builtin-record.md](../../code-system/patterns/builtin-record.md)); строка добавляется туда, и существующие базы получают её при пересоздании. Строка говорит модели:
+Инструкция агента чата лежит в его встроенной записи, которую ставят миграции базы; строка добавляется туда. Строка говорит модели:
 
 - отвечать визуализацией по просьбе сотрудника или когда схема, график либо интерактивный расчёт заметно упрощает понимание, сравнение или исследование данных; если достаточно текста, отвечать текстом (AC-13.1, AC-13.2);
 - писать фрагмент `inline-vis` с названием в строке ограждения и одной самостоятельной HTML-страницей внутри: встроенный SVG или простой скрипт, без библиотек, файлов и сети;
@@ -147,16 +147,16 @@ CSP не запрещает WebRTC в Chrome 158: директиву `webrtc 'bl
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md) и [web.md](../../code-system/packages/web.md). Искали в `apps/web/src` `iframe`, `srcdoc` и компоненты языков фрагментов: ничего из этого нет, а `componentsByLanguage` никто не передаёт (LSP, ссылки на `MarkdownText`: лента, отчёт, документ блокнота, рассуждения и тест).
+Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | блок визуализации со сборкой документа, хешами скриптов и встроенным скриптом рамки | — | new | готового компонента рамки или фрагмента в вебе нет |
 | `MarkdownText` в ленте, отчёте и документе блокнота | — | extended | передают набор языков с `inline-vis`; заголовок кода ответа доступен блоку |
 | `linkPolicy` | — | reused | решает, какой адрес из рамки идёт на подтверждение |
-| `ConfirmDialog` (`apps/web/src/components/admin/confirm-dialog.tsx`) | [inline-visualization.stories.tsx](../../../apps/storybook/src/cards/inline-visualization.stories.tsx), «Подтверждение адреса» | extended | подтверждение адреса из рамки: необязательные `address`, `confirmVariant`, `returnFocus` (KD-9) |
+| `ConfirmDialog` (`packages/ui/src/elements/confirm-dialog.tsx`) | [inline-visualization.stories.tsx](../../../apps/storybook/src/cards/inline-visualization.stories.tsx), «Подтверждение адреса» | extended | подтверждение адреса из рамки: необязательные `address`, `confirmVariant`, `returnFocus` (KD-9) |
 | заголовки страницы в `next.config.ts` | — | extended | `frame-src` только с оболочкой MCP App |
-| инструкция агента чата | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | одна строка (KD-7) |
+| инструкция агента чата | — | extended | одна строка (KD-7) |
 | каталоги текста | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | MC-9 … MC-13 |
 
 ## Acceptance Criteria

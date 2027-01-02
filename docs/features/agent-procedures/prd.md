@@ -113,8 +113,8 @@ flowchart TD
 | Существующий механизм | Применение |
 |---|---|
 | [Saved scripts](../self-learning/design-scripts.md) | Вычисления и read-only MCP. Одного запуска скрипта недостаточно для ожидания durable-ребёнка. |
-| [DeepAgent task delegation](../../../packages/agents/src/deep/task-delegation.ts) | Запуск и ожидание семантической подзадачи, `answerFields`, ссылки на файлы. |
-| [Trainer](../self-learning/design-training.md), [propose-version.ts](../../../packages/agents/src/training/propose-version.ts) | Предложение процедуры вместе с версией, сравнение и активация. |
+| [DeepAgent task delegation](../../../packages/agents/src/agents/deep/task-delegation.ts) | Запуск и ожидание семантической подзадачи, `answerFields`, ссылки на файлы. |
+| [Trainer](../self-learning/design-training.md), [propose-version.ts](../../../packages/agents/src/agents/training/tools/propose-version.ts) | Предложение процедуры вместе с версией, сравнение и активация. |
 | [ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md) | Состояние читается из БД на каждом шаге; объект живёт один шаг; fencing по attempt. |
 | [Code System](../../code-system/README.md) | Логика в agents, durable-владение задачей в runtime, запросы к БД в db, общие формы в contracts. |
 

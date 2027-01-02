@@ -18,7 +18,7 @@
 
 #### KD-2: Тема организации — ключ `appearance_settings` таблицы настроек со строкой «Графит» по умолчанию
 
-Настройку, которую администратор меняет одной формой для всей платформы, проект хранит по образцу [keyed-settings.md](../../code-system/patterns/keyed-settings.md). Образец сразу даёт маршруты под `@AdminOnly()` с отказом сотруднику без права (AC-08.5) и запись аудита `admin_change`. Значение ключа — `{theme}`. Строка по умолчанию с «Графитом» стоит в миграции встроенных строк, поэтому правило «пока администратор не выбирал, тема организации — Графит» (UXRD KD-5) не требует отдельной ветки для пустого значения. Маршруты — `AdminAppearanceController` в `SettingsModule` рядом с `AdminInstructionsController`, устроены как `AdminSelfLearningSettingsController`.
+Настройку, которую администратор меняет одной формой для всей платформы, проект хранит значением под своим ключом в общей таблице настроек ([ADR-0025](../../adr/ADR-0025-settings-key-table.md)). Такой путь сразу даёт маршруты под `@AdminOnly()` с отказом сотруднику без права (AC-08.5) и запись аудита `admin_change`. Значение ключа — `{theme}`. Строка по умолчанию с «Графитом» стоит в миграции встроенных строк, поэтому правило «пока администратор не выбирал, тема организации — Графит» (UXRD KD-5) не требует отдельной ветки для пустого значения. Маршруты — `AdminAppearanceController` в `SettingsModule` рядом с `AdminInstructionsController`, устроены как `AdminSelfLearningSettingsController`.
 
 #### KD-3: Cookie `aos_theme` пишут два места: API при входе и `chooseTheme` веба
 
@@ -73,12 +73,12 @@ Follows the [code system](../../code-system/README.md). Общий компон�
 |---|---|---|---|
 | столбец `identity_users.theme`, `IdentityUsersRepository`, `UsersService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | запись своей темы — тем же путём, что язык: `UsersService.updateOwn` над `IdentityUsersRepository.update` |
 | `AuthController`, `SignInService`, проверка сеанса | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | маршрут темы, тема в ответе о сотруднике и cookie при входе; колонка темы читается в запросе сеанса рядом с языком |
-| ключ `appearance_settings` и маршрут панели | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | extended | `AdminAppearanceController` в `SettingsModule`, по образцу `AdminSelfLearningSettingsController` |
-| cookie `aos_theme` при входе | [pre-paint-preference.md](../../code-system/patterns/pre-paint-preference.md) | extended | API пишет cookie только при входе, сохранение её не пишет (KD-3) |
+| ключ `appearance_settings` и маршрут панели | — | extended | `AdminAppearanceController` в `SettingsModule`, по образцу `AdminSelfLearningSettingsController` |
+| cookie `aos_theme` при входе | — | extended | API пишет cookie только при входе, сохранение её не пишет (KD-3) |
 | раздел панели `appearance` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | последний id в `ADMIN_SECTION_IDS`, после `instructions` части agent-guidance; без страниц записей, иконка `Palette`, ветка в `AdminScreen` |
 | `ThemePicker` | — | new | карточки из `ThemeSection` и состояние «Не сохранилось» (KD-5) |
 | сверка темы | — | new | рядом с `LocaleSync`: язык применяется обновлением серверного дерева, тема — атрибутом, поэтому в `LocaleSync` она не встаёт |
-| `authApi.saveTheme`, `adminApi.appearance` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | через `apiRequest` |
+| `authApi.saveTheme`, `adminApi.appearance` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | через `apiRequest` |
 | каталоги текста | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | MC-3, MC-5, MC-6, MC-8 |
 
 ## Acceptance Criteria

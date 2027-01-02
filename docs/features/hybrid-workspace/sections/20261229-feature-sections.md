@@ -326,7 +326,7 @@ Files changed: `apps/desktop/src/main/{desktop,mcp-connect}.ts`; `apps/desktop/s
 - об уходе с правкой спрашивает `leaveTo` после ответа `opensHere`, а полная ссылка из текста в Desktop идёт через `openLink` в его `app-platform.tsx`;
 - вход после 401 открывает вкладку по сохранённому полному адресу, если правило вкладок его знает;
 - тему окна Desktop держит `window-storage.ts`, режим вида — `next-themes`;
-- контекст возможностей описан в [app-platform.md](../../../code-system/patterns/app-platform.md).
+- то, что различается у Web и Desktop, общие экраны берут из контекста возможностей `useAppPlatform`.
 
 ### Общие файлы параллельных фаз
 

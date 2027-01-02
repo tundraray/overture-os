@@ -106,7 +106,7 @@
 
 - Без совместимости: существующие записи не переносятся.
 - Предел длины текста ошибки — константа кода, без настроек и переменных окружения.
-- Журнал пишется через логгер `common` ([logging.md](../../code-system/patterns/logging.md)). Новые записи и поля этой части не несут значений аргументов, текстов результатов и секретов (NFR-01) — [Записи журнала](#contract-definitions).
+- Журнал пишется через логгер `common`. Новые записи и поля этой части не несут значений аргументов, текстов результатов и секретов (NFR-01) — [Записи журнала](#contract-definitions).
 - Валидатор берётся из уже установленной зависимости (KD-2).
 - Тестов мало, по одному на нижнем уровне, который ловит дефект ([Test Strategy](#test-strategy)).
 
@@ -116,16 +116,16 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | вход «ответ обрезан», а в `ChatAgent.endOfTurn` — `notice` с просьбой продолжить (KD-3); исход `empty_answer` на пустой текст, который уточняют `DeepAgent.endOfTurn`, `TrainingAgent.endOfTurn`, `TestRunAgent.endOfTurn` и `ChatAgent.endOfTurn` (KD-9) |
+| `endOfTurn` | — | extended | вход «ответ обрезан», а в `ChatAgent.endOfTurn` — `notice` с просьбой продолжить (KD-3); исход `empty_answer` на пустой текст, который уточняют `DeepAgent.endOfTurn`, `TrainingAgent.endOfTurn`, `TestRunAgent.endOfTurn` и `ChatAgent.endOfTurn` (KD-9) |
 | `ModelClient.call` | — | extended | признак `cutOff` в ответе, в том числе у закрытого потока (KD-3), ошибка `model_refused` (KD-8), свой id у каждого вызова инструмента ([Contract Definitions](#contract-definitions)) |
-| Правило пропуска отклонённых сообщений, `withoutRefusedMessages` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | сборщик сообщений режет результаты и отбрасывает рассуждения, а правила, которое заменяет текст сообщения, не было (KD-8) |
+| Правило пропуска отклонённых сообщений, `withoutRefusedMessages` | — | new | сборщик сообщений режет результаты и отбрасывает рассуждения, а правила, которое заменяет текст сообщения, не было (KD-8) |
 | `isRetryable`, `AgentFailureReasonSchema` | — | extended | причина `answer_limit`, ход с ней повторяется (KD-3); причина `model_refused`, ход с ней не повторяется (KD-8); причина `empty_answer`, ход с ней повторяется (KD-9) |
-| Шаг модели | [step-handler.md](../../code-system/patterns/step-handler.md), [logging.md](../../code-system/patterns/logging.md) | extended | поля журнала шага (FR-07); сбой `empty_answer` без записи ответа (KD-9); передаёт `ModelClient` занятые id вызовов беседы |
+| Шаг модели | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | поля журнала шага (FR-07); сбой `empty_answer` без записи ответа (KD-9); передаёт `ModelClient` занятые id вызовов беседы |
 | `checkCall` | — | extended | проверка MCP-аргументов по схеме, текст ошибки (KD-2) |
 | `AjvJsonSchemaValidator` | — | reused | из `@modelcontextprotocol/client/validators/ajv`; в коде проекта валидатора JSON Schema нет (KD-2) |
 | `toOutcome`, `McpOutcome`, `ToolExecution` | — | extended | `unknown`, текст сбоя (KD-4) |
 | Шаг инструментов, `runToolStep` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | аудит отказов (KD-6) |
-| Порт `AccessAudit`, хук в `apps/api` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | вторая запись `tool_call_refused` (KD-6) |
+| Порт `AccessAudit`, хук в `apps/api` | — | extended | вторая запись `tool_call_refused` (KD-6) |
 
 Проверку делает функция `checkCall` из `tools/calls/call-check.ts`.
 

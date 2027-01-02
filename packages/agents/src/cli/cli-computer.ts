@@ -1,6 +1,6 @@
 import type { DesktopCommand, PreparedPlace } from '@overture-os/contracts';
 
-import type { DesktopAddress } from '../../plugin-actions';
+import type { DesktopAddress } from '../plugin-actions';
 
 /** Words for a CLI on the user's computer, as the command gives them. */
 export type CliWords = Omit<

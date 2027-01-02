@@ -100,17 +100,14 @@ flowchart LR
 - Что вернуть, решает запрос Postgres; хранилищу векторов правило видимости не передаётся, оно работает только с id записей
 - Настройку хранилища поиск читает один раз на операцию и один раз выбирает вариант; операции шва вид хранилища не получают
 - Запросы к таблице векторов — репозиторий `packages/db`, и его методы — это операции шва, без переходника
-- Запросы к Qdrant шлёт один провайдер NestJS пакета `agents` по [outbound-call.md](../code-system/patterns/outbound-call.md): таймаут, без повторов, типизированная ошибка, лог пишет вызывающий; другой код к Qdrant не обращается
+- Запросы к Qdrant шлёт один провайдер NestJS пакета `agents`: таймаут, без повторов, типизированная ошибка, лог пишет вызывающий; другой код к Qdrant не обращается
 - Пути записи памяти хранилище векторов не зовут; вектор считает и сохраняет поиск
-- Адрес и ключ Qdrant — настройка в базе по [keyed-settings.md](../code-system/patterns/keyed-settings.md) и [write-only-secret.md](../code-system/patterns/write-only-secret.md)
-- Форма целиком — [derived-vector-index.md](../code-system/patterns/derived-vector-index.md)
+- Адрес и ключ Qdrant — настройка в базе, ключ `vector_store_settings` таблицы `settings` ([ADR-0025](ADR-0025-settings-key-table.md)); сохранённый ключ Qdrant наружу не отдаётся
 
 ## Related Information
 
 - [design-memory.md](../features/self-learning/design-memory.md) — KD-8 – KD-13
 - [prd.md](../features/self-learning/prd.md) — FR-39 – FR-42, Constraints
-- [derived-vector-index.md](../code-system/patterns/derived-vector-index.md)
-- [outbound-call.md](../code-system/patterns/outbound-call.md)
 - [ADR-0022](ADR-0022-one-database-and-nestjs-modules.md)
 - [ADR-0024](ADR-0024-every-reference-is-a-foreign-key.md)
 - [ADR-0025](ADR-0025-settings-key-table.md)

@@ -95,7 +95,7 @@ Follows the [code system](../../code-system/README.md).
 | Крючок конца задачи частичного ответа в `agents` | [step-handler.md](../../code-system/patterns/step-handler.md) | reused | «Реакция на конец задачи», только конец `stopped`; регистрируется в `onModuleInit` модуля агентов |
 | Охраняемая запись шага (`StepContext.guard`) | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | вариант, который в той же транзакции отмечает сообщения шага доставленными — KD-1 |
 | `ModelClient` | — | extended | держит текст идущего вызова агента до конца вызова |
-| `ProviderAdapter` трёх видов и `classifyRejection` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | правило переполнения рядом с правилом отказа в инструментах |
+| `ProviderAdapter` трёх видов и `classifyRejection` | чистая функция | extended | правило переполнения рядом с правилом отказа в инструментах |
 | Шаг модели и шаг сжатия | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | шаг модели пишет долг до вызова модели; переполнение — коммит с отметкой или сбой; превью при отметке |
 
 ## Acceptance Criteria
@@ -240,7 +240,7 @@ flowchart TB
     class e7 r4
 ```
 
-`ProviderAdapter` каждого вида решает по статусу и телу ошибки, переполнение ли это; `classifyRejection` спрашивает его раньше правила инструментов. `ModelClient` возвращает `model_error` с причиной `context_overflow` и пишет в лог тело ошибки, как делает с каждым отказом. Шаг модели и шаг сжатия решают по отметке, что делать с переполнением (KD-5). `BaseAgent.step` выбирает сжатие по отметке правилом `stepWork` (context-compaction KD-1). Шаг сжатия с отметкой просит сборку сообщений обрезать результаты инструментов. Остальное у вызова то же, что у обычного шага сжатия: те же инструменты и тот же системный текст с тем набором блоков, который задаёт этот шаг (agent-guidance [design-server.md](../agent-guidance/design-server.md), KD-3; [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md)).
+`ProviderAdapter` каждого вида решает по статусу и телу ошибки, переполнение ли это; `classifyRejection` спрашивает его раньше правила инструментов. `ModelClient` возвращает `model_error` с причиной `context_overflow` и пишет в лог тело ошибки, как делает с каждым отказом. Шаг модели и шаг сжатия решают по отметке, что делать с переполнением (KD-5). `BaseAgent.step` выбирает сжатие по отметке правилом `stepWork` (context-compaction KD-1). Шаг сжатия с отметкой просит сборку сообщений обрезать результаты инструментов. Остальное у вызова то же, что у обычного шага сжатия: те же инструменты и тот же системный текст с тем набором блоков, который задаёт этот шаг (agent-guidance [design-server.md](../agent-guidance/design-server.md), KD-3).
 
 #### Как адаптер узнаёт переполнение
 

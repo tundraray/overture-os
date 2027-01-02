@@ -62,7 +62,7 @@
 
 Схема аргументов отвергает скрипт, в котором есть символ смены направления текста (U+202A–U+202E, U+2066–U+2069), символ нулевой ширины (U+200B–U+200D, U+2060, U+FEFF) или конец строки JavaScript, который браузер рисует внутри строки: U+2028, U+2029 и CR без следующего за ним LF. С ними код в карточке читается не так, как исполняется. Например, код после такого конца строки внутри комментария `//` QuickJS исполняет, а карточка показывает его частью комментария. CRLF разрешён, а одиночный CR отказ называет U+000D. Набор в `packages/contracts` записан экранированными кодами `\u`, а не самими символами. Схему проверяет `checkCall`, как аргументы любого встроенного инструмента, поэтому в любом классе запуска вызов получает отказ `invalid_arguments` до запроса решения и до старта процесса (AC-01.5). Новой причины отказа и нового пути нет. Такой символ внутри строки скрипт пишет экранированным (`\u200B`): экранирование — обычные видимые символы. Не взяты: проверка в `run_code` при старте — запрос `write` к этому времени уже показан сотруднику; молча удалять символы — исполнился бы не тот текст, что лежит в вызове ответа модели (KD-4).
 
-Карточка (`apps/web/src/components/script-toggle.tsx`) и счётчик строк песочницы (`packages/code-runner/src/executor/sandbox.ts`) делят текст на строки по всем концам строк JavaScript — CRLF, LF, CR, U+2028, U+2029. Поэтому строки, которые видит сотрудник, и номера строк в ошибках совпадают со строками, которые исполняет QuickJS. Правило записано в двух местах намеренно: `apps/web` и `code-runner` друг от друга не зависят.
+Карточка (`packages/ui/src/elements/script-toggle.tsx`) и счётчик строк песочницы (`packages/code-runner/src/executor/sandbox.ts`) делят текст на строки по всем концам строк JavaScript — CRLF, LF, CR, U+2028, U+2029. Поэтому строки, которые видит сотрудник, и номера строк в ошибках совпадают со строками, которые исполняет QuickJS. Правило записано в двух местах намеренно: `packages/ui` и `code-runner` друг от друга не зависят.
 
 #### KD-10: Список «Может вызвать» строится один раз, хранится в запросе решения, и по нему же фильтруется подтверждённый запуск
 
@@ -163,7 +163,7 @@
   - Запрет держит сам исполнитель: `createCodeRunner` отказывает под Node ниже 26, и процесс API на такой версии не стартует (KD-1, UC-E12).
 - **Изоляция работает на Windows разработчика и Ubuntu CI.** Docker есть только для Postgres, поэтому преграды — процесс и модель разрешений, а не контейнер. Спайк проверил флаги на Windows 11 и Linux ([spike-node-permissions.md](./spike-node-permissions.md)).
 - **PoC.** Без переключателей и параллельных версий; поля контрактов обязательны там, где они есть по смыслу.
-- **Логи** — через логгер `common` по [logging.md](../../code-system/patterns/logging.md); процесс исполнителя сам не пишет логов, всё пишет процесс API.
+- **Логи** — через логгер `common`; процесс исполнителя сам не пишет логов, всё пишет процесс API.
 - **Процесс API стартует с `--disable-sigusr1`** — в `apps/api`, в e2e и в CI: `process._debugProcess` в процессе исполнителя целится именно в процесс API, а флаг защищает только тот процесс, которому передан ([Node CLI](https://nodejs.org/api/cli.html)).
   - Скрипты `apps/api`: `start` — `nest start --exec "node --disable-sigusr1"`; `dev` — `nest start --watch --exec "node --disable-sigusr1"`; `start:prod` — `node --disable-sigusr1 dist/main`.
   - Тесты, где процесс API — работник Vitest, получают флаг опцией `test.execArgv` со значением `['--disable-sigusr1']`. Опция действует на пул `forks`, а он в конфигурациях репозитория стоит по умолчанию.
@@ -172,11 +172,11 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Пакет `code-runner` описан в [code-system/packages/base.md](../../code-system/packages/base.md).
+Follows the [code system](../../code-system/README.md). Пакет `code-runner` описан в [packages/code-runner/CLAUDE.md](../../../packages/code-runner/CLAUDE.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `createCodeRunner`, `CodeRunner.run` | [composition-root.md](../../code-system/patterns/composition-root.md) | new — KD-1 | новый пакет `packages/code-runner`; искали в коде дочерние процессы: есть только транспорт MCP SDK и тестовый `fork` runtime |
+| `createCodeRunner`, `CodeRunner.run` | — | new — KD-1 | новый пакет `packages/code-runner`; искали в коде дочерние процессы: есть только транспорт MCP SDK и тестовый `fork` runtime |
 | Вход процесса исполнителя и мост | — | new — KD-1, KD-2 | вход запускают только с флагами модели разрешений; рамки кадров и пределы — в пакете |
 | Инструмент `run_code` | — | new — KD-3, KD-10, KD-11, KD-12 | встроенный инструмент `agents` рядом с `start_agent`, режим `outside`; рядом `canCallOf`, счёт мест сотрудников, таблица всех текстов запуска для модели `runTexts` (Error handling) и маскировка итога и вывода `maskResult` (FR-11); имя — `RUN_CODE_TOOL` из `packages/contracts`, а не константа рядом с `START_AGENT_TOOL` в `definitions/definition.ts`: имя читает и веб |
 | `ToolRunner`, `CodeCalls` | — | extended — KD-2, KD-4, KD-10 | `CodeCalls.call` переиспользует `checkCall`, добавляет фильтры кода, класса и подтверждённого списка и прячет от скрипта текст сервера при сбое (`withoutServerText`, AC-03.8); `ToolRunner.needsConfirmation` спрашивает `required(args)`; `ToolRunner.confirmationRequest` передаёт набор сессии в `content`; полный результат прямого вызова и обёртка большого результата (`large-result.ts`) |
@@ -188,16 +188,16 @@ Follows the [code system](../../code-system/README.md). Пакет `code-runner`
 | `scriptEndingOf` | — | new — KD-14 | чистая функция: конец задачи скрипта → исход, причина и текст; одна на представления, доставку и профиль запуска тренера |
 | Доставка (`packages/agents/src/agents/base/step/deliver.ts`) | — | extended — KD-14 | конец задачи `code_run` пишет запись `notice`, а не `child_report` |
 | `stop_agent`, `list_agents`, раздел `scripts` состояния, `ControlOperations.stop` | — | extended — KD-12 | видят и останавливают скрипт по id его задачи; `message_agent` и остальные операции отвечают на него как на отсутствующего агента |
-| `callRecords.close`, `closeOpen`, `markIntent` (`packages/agents/src/tools/calls/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
+| `callRecords.close`, `markIntent` (`packages/agents/src/tools/calls/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
 | `kindTools` вида агента (`FILES_AND_CODE`) | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended — KD-3 | называет `run_code` среди собственных инструментов агента |
 | `ToolRegistry.toolsFor` | — | reused — KD-15 | даёт набор для `searchTools` |
 | Схема аргументов инструмента (`inputSchema`) | — | reused — KD-15 | модель и скрипт видят одну и ту же схему |
 | `ToolRegistry.declaredMcpTools`, `callTargetOf` | — | extended | `declaredMcpTools(servers)` на каждый вызов даёт MCP-инструменты серверов, которые объявил вызывающий, без фильтра прав сотрудника; `callTargetOf(tools, name)` рядом с `callTarget` в `tool-registry.ts` даёт инструмент и сервер для строки аудита вызова из кода |
 | Постоянные правила платформы (`packages/agents/src/agents/base/platform-rules.ts`) | — | extended — KD-3 | несут правило выбора кода в системном тексте каждого агента |
 | Репозитории `toolResults` (`tool_results`) и `codeCalls` (`code_calls`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new — KD-5, KD-6 | пишут эти таблицы только они (Data Model) |
-| Логирование запуска | [logging.md](../../code-system/patterns/logging.md) | reused | дочерний логгер шага с `runId` |
-| Маскировка секретов вне лога: `maskSecrets`, `rememberSecret` | [logging.md](../../code-system/patterns/logging.md) | extended — FR-11 | `maskSecrets` из `packages/common` — та же маскировка по значению, что у логгера, доступная и вне лога; секреты она берёт из памяти секретов процесса, которую пополняет `rememberSecret` (Contract Definitions, `run_code`) |
-| Настройки `CODE_RUN_*` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `AgentsEnvSchema` и список `AGENTS_VARIABLES` в `apps/api` |
+| Логирование запуска | — | reused | дочерний логгер шага с `runId` |
+| Маскировка секретов вне лога: `maskSecrets`, `rememberSecret` | — | extended — FR-11 | `maskSecrets` из `packages/common` — та же маскировка по значению, что у логгера, доступная и вне лога; секреты она берёт из памяти секретов процесса, которую пополняет `rememberSecret` (Contract Definitions, `run_code`) |
+| Настройки `CODE_RUN_*` | — | extended | `AgentsEnvSchema` и список `AGENTS_VARIABLES` в `apps/api` |
 | `RUN_CODE_TOOL`, `RunCodeArgsSchema`, `RunCodeConfirmationContentSchema`, поле `output` | — | new — KD-9, KD-10 | в `packages/contracts`, общие для `agents` и веба |
 | Вызов инструмента и карточка решения в вебе | — | extended | по UXRD, со списком «Может вызвать» в карточке; данные — Contract Definitions |
 | MCP-фикстура | — | extended | логи за неделю, источник `tracker` с тикетами (AC-01.4) |
@@ -798,7 +798,7 @@ sequenceDiagram
     end
 ```
 
-**Outcome:** запуск кончается итогом или ошибкой не позже чем через 5 с после срока (NFR-03): решает таймер процесса API, а не QuickJS. При прерывании и остановке `run_code` сам закрывает строку аудита отменённого вызова — своей короткой транзакцией, без `guard`: это запись о том, что вызов отменён, а не новое действие. Сам запуск закрывает `callRecords.closeOpen` записью `tool_result` — в шаге, который возьмёт сообщение `interrupt`, а у остановленного агента в первом шаге после продолжения. Исход запуска в обоих классах — «прервано» с причиной `stopped` (KD-7), а у отменённого вызова из кода — «прервано» в запуске `read` и «исход неизвестен» в запуске `write`. Строку вызова из кода, которую `run_code` не успел закрыть, закрытие запуска закрывает вместе с ним (Invariant 4). Скрипт, который уже в фоне, кончается по тем же правилам, только вместо шага агента его держит задача скрипта (Flow 6).
+**Outcome:** запуск кончается итогом или ошибкой не позже чем через 5 с после срока (NFR-03): решает таймер процесса API, а не QuickJS. При прерывании и остановке `run_code` сам закрывает строку аудита отменённого вызова — своей короткой транзакцией, без `guard`: это запись о том, что вызов отменён, а не новое действие. Сам запуск закрывает `callRecords.close` записью `tool_result` — в шаге, который возьмёт сообщение `interrupt`, а у остановленного агента в первом шаге после продолжения. Исход запуска в обоих классах — «прервано» с причиной `stopped` (KD-7), а у отменённого вызова из кода — «прервано» в запуске `read` и «исход неизвестен» в запуске `write`. Строку вызова из кода, которую `run_code` не успел закрыть, закрытие запуска закрывает вместе с ним (Invariant 4). Скрипт, который уже в фоне, кончается по тем же правилам, только вместо шага агента его держит задача скрипта (Flow 6).
 
 **Failure handling:**
 

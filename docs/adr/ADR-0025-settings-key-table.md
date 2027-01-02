@@ -6,7 +6,7 @@ Accepted (2026-11-23).
 
 ## Decision
 
-Раньше каждая группа настроек жила в своей таблице из одной строки со своими колонками, CHECK и своим местом аудита. Решено: настройки, которые администратор меняет формой, лежат в одной таблице `settings`. Строка — ключ группы (`sign_in_settings`, `library_settings`, `tool_result_settings`, `model_defaults`), значение — один JSON, время и автор последнего изменения. Реестр ключей в `packages/contracts/src/settings.ts` связывает ключ с zod-схемой значения, и значение, которое схему не проходит, — сбой, а не значение по умолчанию. Пишет таблицу только `SettingsService` в `apps/api`: проверка схемой, замена строки и одна запись `admin_change` в транзакции вызывающего. Строку каждого ключа со значениями по умолчанию создаёт миграция встроенных строк ([ADR-0003](ADR-0003-drizzle-data-layer.md)). Решение исключает таблицу на группу, строку на поле и значения по умолчанию из кода при отсутствии строки. Настройки знаний `agent_knowledge_settings` остаются таблицей из одной строки до переделки знаний ([design-schema.md](../features/data-model/design-schema.md), Out of scope).
+Раньше каждая группа настроек жила в своей таблице из одной строки со своими колонками, CHECK и своим местом аудита. Решено: настройки, которые администратор меняет формой, лежат в одной таблице `settings`. Строка — ключ группы (например `sign_in_settings` или `model_defaults`), значение — один JSON, время и автор последнего изменения. Реестр ключей в `packages/contracts/src/settings.ts` связывает ключ с zod-схемой значения, и значение, которое схему не проходит, — сбой, а не значение по умолчанию. Пишет таблицу только `SettingsService` в `apps/api`: проверка схемой, замена строки и одна запись `admin_change` в транзакции вызывающего. Строку каждого ключа со значениями по умолчанию создаёт миграция встроенных строк ([ADR-0003](ADR-0003-drizzle-data-layer.md)). Решение исключает таблицу на группу, строку на поле и значения по умолчанию из кода при отсутствии строки.
 
 ## Context
 
@@ -37,13 +37,11 @@ Accepted (2026-11-23).
 - Новая группа — ключ и схема в реестре `@overture-os/contracts` и строка по умолчанию в миграции встроенных строк
 - Запись администратора — только через `SettingsService.write`; служебная запись — через `SettingsService.replaceIf`
 - Читатель разбирает значение схемой ключа при каждом чтении; кэша нет
-- В таблице настроек нет секретов ([write-only-secret.md](../code-system/patterns/write-only-secret.md))
-- Форма — [keyed-settings.md](../code-system/patterns/keyed-settings.md)
+- Секрет внутри значения (ключ Qdrant, приватный ключ push) не отдаётся ни одним маршрутом, а аудит и лог его маскируют
 
 ## Related Information
 
 - [design-schema.md](../features/data-model/design-schema.md) — KD-3, «Хранилище настроек», Flow 3
-- [keyed-settings.md](../code-system/patterns/keyed-settings.md)
 - [ADR-0003](ADR-0003-drizzle-data-layer.md)
 - [ADR-0024](ADR-0024-every-reference-is-a-foreign-key.md)
 - [drizzle-kit custom migrations](https://orm.drizzle.team/docs/kit-custom-migrations)

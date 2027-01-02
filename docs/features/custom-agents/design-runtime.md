@@ -22,7 +22,7 @@
 
 #### KD-3: Запуск пишут `createAgent` службы `AgentStarts` — корень вне шага, и `startChild` — ребёнка в коммите шага родителя
 
-Обе в одной транзакции создают задачу и строку беседы с версией, именем, моделью и первой записью журнала `task` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `createAgent` зовут старт и перезапуск корня, расписание и обучение; `startChild` — инструменты старта, `task` глубокого агента, повтор тренера и пробный запуск. Строка беседы держит то, что читают виды и счёт запусков: имя и версию.
+Обе в одной транзакции создают задачу и строку беседы с версией, именем, моделью и первой записью журнала `task` ([step-handler.md](../../code-system/patterns/step-handler.md)). `createAgent` зовут старт и перезапуск корня, расписание и обучение; `startChild` — инструменты старта, `task` глубокого агента, повтор тренера и пробный запуск. Строка беседы держит то, что читают виды и счёт запусков: имя и версию.
 
 #### KD-4: Главный чат получает список видимых записей на каждом шаге модели корня и запускает запись по имени; чип приходит полем сообщения
 
@@ -34,7 +34,7 @@
 
 #### KD-5: Агенты по умолчанию — строки миграции встроенных строк
 
-Миграция `packages/db/src/migrations/0001_builtin_rows.sql` создаёт агентов с ключами `chat`, `agent`, `deep_agent`, `trainer` и `deep-research` без ключа, у каждого версия 1 с постоянным id ([data-model](../data-model/design-agents.md), KD-4; [builtin-record.md](../../code-system/patterns/builtin-record.md)). Код находит агента по умолчанию по ключу (`RecordLibrary.resolveBuiltin`), поэтому переименование его не ломает.
+Миграция `packages/db/src/migrations/0001_builtin_rows.sql` создаёт агентов с ключами `chat`, `agent`, `deep_agent`, `trainer` и `deep-research` без ключа, у каждого версия 1 с постоянным id ([data-model](../data-model/design-agents.md), KD-4). Код находит агента по умолчанию по ключу (`RecordLibrary.resolveBuiltin`), поэтому переименование его не ломает.
 
 ## Terms
 
@@ -72,14 +72,14 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Порт `RecordLibrary`, двойник `createLibraryDouble` | [port-module-split.md](../../code-system/patterns/port-module-split.md) | new | по образцу `AccessGate`; реализует `LibraryService` |
-| `resolveStart`, `resolveNamedStart` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | KD-2 |
-| `chatListing`, `inRootLaunchSet` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | список чата с бюджетом (KD-4) |
-| `createAgent`, `startChild` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | new | KD-3 |
-| `ToolRegistry` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | список чата, инструменты корня |
-| Агенты по умолчанию | [builtin-record.md](../../code-system/patterns/builtin-record.md) | new | KD-5 |
+| Порт `RecordLibrary`, двойник `createLibraryDouble` | — | new | по образцу `AccessGate`; реализует `LibraryService` |
+| `resolveStart`, `resolveNamedStart` | — | new | KD-2 |
+| `chatListing`, `inRootLaunchSet` | — | new | список чата с бюджетом (KD-4) |
+| `createAgent`, `startChild` | [step-handler.md](../../code-system/patterns/step-handler.md) | new | KD-3 |
+| `ToolRegistry` | — | extended | список чата, инструменты корня |
+| Агенты по умолчанию | — | new | KD-5 |
 | `ConversationsService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | чип, корень из записи `chat`, происхождение |
-| `LibraryService`, `AccessGate`, логгер | [logging.md](../../code-system/patterns/logging.md) | reused | — |
+| `LibraryService`, `AccessGate`, логгер | — | reused | — |
 
 ## Acceptance Criteria
 
@@ -354,7 +354,7 @@ sequenceDiagram
 
 ### Логирование
 
-Через логгер `common` ([logging.md](../../code-system/patterns/logging.md)); промпт и содержимое записи в лог не идут.
+Через логгер `common`; промпт и содержимое записи в лог не идут.
 
 - Старт и его отказ: владелец, родитель, агент, источник, id записи, версия, член команды, итог, модель отказа, длительность.
 - Вызов `start_agent` в логе вызовов инструментов несёт только `agent` и `description` (`loggedArgs`); задание в лог не идёт.

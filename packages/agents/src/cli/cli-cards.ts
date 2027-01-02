@@ -15,12 +15,12 @@ import {
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, TaskControl } from '@overture-os/runtime';
 
+import { askTellingParent, signalAttention } from '../agents/base';
 import {
   ConversationNews,
   type ConfirmationResolutionSchema,
-} from '../../session';
-import { AGENTS_LOGGER } from '../../shared';
-import { askTellingParent, signalAttention } from '../base';
+} from '../session';
+import { AGENTS_LOGGER } from '../shared';
 
 import type { LedConversation } from './cli-conversation';
 

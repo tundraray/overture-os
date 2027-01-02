@@ -1071,20 +1071,14 @@ flowchart LR
 
 **Команда канала `cli`.** Единственный вид для бесед с CLI в `GET /api/desktop/commands`. Конверт, доставка и `POST …/result` — из [local-runs](../hybrid-workspace/design-local-runs.md#contract-definitions).
 
-```diff
- GET /api/desktop/commands
-+  ?runId: uuid                           // до ready сервер закрывает чужие ходы этого компьютера
+```text
+GET /api/desktop/commands
+  ?runId: uuid                           // до ready сервер закрывает чужие ходы этого компьютера
 
- DesktopCommand
--  cli_turn: turnId, start?, messages, stop, …
--  cli_answer: turnId, requestId, answer
-+  cli: {do: 'message', conversation, messageId, text, files, byAgent}
-+     | {do: 'stop', conversationId}
-
- action: action, args, threadId
--  projectId: uuid | null
--  placeId?
-+  projectId: uuid
+DesktopCommand
+  cli:    {do: 'message', conversation, messageId, text, files, byAgent}
+        | {do: 'stop', conversationId}
+  action: callId, action, args, threadId | null, projectId
 ```
 
 - `conversation` — всё, что нужно, чтобы вести беседу с нуля: `conversationId`, `placeId`, `executor`, `projectId` (`null` — вне проекта), `model` и `effort` последнего хода, `lastSeq` — номер последней записи истории, `firstPending` — первое сообщение ещё не принято
@@ -1097,19 +1091,16 @@ flowchart LR
 - **`POST /api/desktop/conversations/:conversationId/events`** — принять пачку. Только для сессии Desktop, Web получает 403. 401 — сессия истекла, Desktop держит события. 410 `CONVERSATION_CLOSED` — беседа удалена, чужая, с другого компьютера или с моделью: Desktop завершает программу и забывает беседу. 400 — пачка не по схеме или с пропуском номера, 413 — тело больше 8 МБ. После 400 и 413 Desktop завершает ход и ничего больше по этой беседе не отправляет: это дефект, он пишется в журнал. Программы в этой беседе он не запускает, пока его не перезапустят или сотрудник не выйдет: `sendCli`, `compactCli` и `sendHeldCli` отвечают ошибкой, а слова с сервера он не берёт, и они кончаются ошибкой `desktop_offline`. `end` этого хода до сервера не доходит, поэтому там ход остаётся открытым, пока Desktop не откроет канал с новым номером запуска (`turn_lost`). Это принято как есть
 - **`GET /api/desktop/conversations/:conversationId/actions`** — набор действий для следующего хода и `threadId`, беседа, в которую действие кладёт файл. Те же 401, 403 и 410
 
-```diff
--POST /api/desktop/turns/:turnId/events
--  conversationId, events, requests, live?
--  → {accepted}
-+POST /api/desktop/conversations/:conversationId/events
-+  runId: uuid
-+  events: CliEvent[]                     // number подряд, пусто — только спросить
-+  live?: {generationId, offset, text}
-+  stopDone?: true                        // остановка по stop выполнена
-+  → {accepted: int, lastSeq: int, refused?: messageId, stop?: true}
-+
-+GET /api/desktop/conversations/:conversationId/actions
-+  → {threadId, actions: {name, description, argsSchema, timeoutSeconds, action: {plugin, title}}[]}
+```text
+POST /api/desktop/conversations/:conversationId/events
+  runId: uuid
+  events: CliEvent[]                     // number подряд, пусто — только спросить
+  live?: {generationId, offset, text}
+  stopDone?: true                        // остановка по stop выполнена
+  → {accepted: int, lastSeq: int, refused?: messageId, stop?: true}
+
+GET /api/desktop/conversations/:conversationId/actions
+  → {threadId, actions: {name, description, argsSchema, timeoutSeconds, action: {plugin, title}}[]}
 ```
 
 - `accepted` — последний принятый номер этого запуска. Пачка с новым `runId` начинает счёт с единицы
@@ -1165,14 +1156,13 @@ flowchart LR
 
 **Сообщение и остановка из Web.** У самостоятельной беседы и у поручения разные маршруты, проверки одни.
 
-```diff
- POST /api/threads/:threadId/messages
-   text, sendKey, files, agentId?
-   cli?: {model, effort}                  // только вместе с agentId, в первом сообщении
+```text
+POST /api/threads/:threadId/messages
+  text, sendKey, files, agentId?
+  cli?: {model, effort}                  // только вместе с agentId, в первом сообщении
 
- POST /api/agents/:agentId/messages
-   text, sendKey, files?
--  cli?: {model, effort}
+POST /api/agents/:agentId/messages
+  text, sendKey, files?
 ```
 
 - 409 `PLUGIN_OFF` — плагин выключен
@@ -1184,46 +1174,33 @@ flowchart LR
 
 **Чтение беседы**
 
-```diff
- CliView
-   executor, placeId, model, effort
-   offline: boolean                       // ход не закончен, а канала нет
--  closed: desktop_required | other_desktop | plugin_off | null
-+  pluginOff: boolean                     // писать нельзя
-+  here: boolean                          // читает компьютер беседы
-+  firstPending: boolean                  // первое сообщение ещё не принято и не закончилось ошибкой
+```text
+CliView
+  executor, placeId, model, effort
+  offline: boolean                       // ход не закончен, а канала нет
+  pluginOff: boolean                     // писать нельзя
+  here: boolean                          // читает компьютер беседы
+  firstPending: boolean                  // первое сообщение ещё не принято и не закончилось ошибкой
 
- GET /api/agents/:agentId/history
-   cli: CliView | null
--  delayed: DelayedMessage[]
+GET /api/agents/:agentId/history
+  cli: CliView | null
 ```
 
 По `executor` в сводке беседы история показывает иконку и имя CLI (UXRD, LC-5). По `here` окно решает, показать ли модель, папку и «Сжать контекст» и нужен ли порт `computer`. `offline` вместе с работающим ходом даёт строку «Компьютер не на связи», а после отметки остановки — что CLI остановят позже (UXRD, MC-14). `contextTokens` у беседы с CLI всегда `null`, `retryable` и `compactable` — `false`.
 
 **Решение по карточке.** `POST /api/decisions/:decisionId` для карточки CLI всегда отвечает 409 `ACTION_UNAVAILABLE` с причиной `other_desktop`.
 
-```diff
- POST /api/decisions/:decisionId
--  forSession?: true
-```
-
-Согласие «до конца ответа» сервер узнаёт из события `decision` и хранит в решении карточки и в `tool_decision`.
+Согласия «до конца ответа» в теле этого запроса нет: сервер узнаёт его из события `decision` и хранит в решении карточки и в `tool_decision`.
 
 **История**
 
-```diff
- HistoryEvent
-+  message_refused                        // reason: folder_not_chosen | folder_unavailable | file_not_saved, detail?
+```text
+HistoryEvent
+  message_refused                        // reason: folder_not_chosen | folder_unavailable | file_not_saved, detail?
+  interrupted                            // reason?: desktop_closed | turn_lost
 
- событие interrupted
--  reason?: desktop_closed | turn_lost | computer_offline
-+  reason?: desktop_closed | turn_lost
-
- SendRefusalSchema
--  interrupted
-
- AgentMessageKind, виды строк очереди задачи
-+  cli_turn_changed                       // ход поручения начался или закончился
+AgentMessageKind, виды строк очереди задачи
+  cli_turn_changed                       // ход поручения начался или закончился
 ```
 
 `message_refused` ход не заканчивает: идущая работа продолжается. Ответ с `parentCallId` пропускает каждый, кто ищет ответ беседы: отметка «новый ответ», уведомление, отчёт поручения.
@@ -1281,14 +1258,13 @@ flowchart LR
 
 - **`conversations.cli`** — поле `jsonb`, пустое у бесед с моделью.
 
-```diff
- conversations.cli
-   installationId, placeId
-   model, effort                          // последнего хода
--  turn: {id, accepted, fromSeq} | null
-+  feed: {runId, accepted} | null         // null — Desktop ещё ничего не присылал
-+  turn: {startedAt, compact, requests, stopped?: true} | null
-   lastTurnAfterSeq: int | null
+```text
+conversations.cli
+  installationId, placeId
+  model, effort                          // последнего хода
+  feed: {runId, accepted} | null         // null — Desktop ещё ничего не присылал
+  turn: {startedAt, compact, requests, stopped?: true} | null
+  lastTurnAfterSeq: int | null
 ```
 
   - `feed` живёт дольше хода: счёт событий один на всю беседу в пределах запуска.
@@ -1417,31 +1393,6 @@ stateDiagram-v2
 
 В тестах программу заменяет адаптер с записанными событиями. Карточки Codex вручную проверены только частично ([Risks and Mitigation](#risks-and-mitigation)).
 
-| Существующий набор | Что с ним |
-|---|---|
-| `cli-step.spec.ts` | Удаляется. Остаётся короткая проверка отчёта поручения |
-| `desktop-turns.spec.ts` | Удаляется вместе с файлом |
-| `turns.test.ts` Desktop | Переписывается в тест бесед из таблицы выше |
-| `cli-turns.int.e2e-spec.ts`, `test/support/desktop.ts` | Переписываются под маршрут беседы и команду `cli` |
-| `cli-feed.test.ts` клиента, `cli-feed.test.tsx` в `ui` | Правятся: порт `computer`, решения без API |
-| `tool-gate.spec.ts`, `start-agent.spec.ts`, `access-gate.spec.ts`, `command-channel.test.ts`, `desktop.test.ts` | Правятся под новые типы и правило истёкшей сессии |
-| `action-server.test.ts`, `action-http.test.ts` | Правятся: действие выполняется на месте |
-| `place.test.ts`, `process-tree.test.ts`, тесты адаптеров | Не меняются |
-
-## Что уходит из кода
-
-| Где | Файлы целиком | Что остаётся без вызова и удаляется |
-|---|---|---|
-| `packages/contracts` | `cli-turn.ts` | Причины `CliClosedReason`; `computer_offline`, `SendRefusal.interrupted`; `forSession` в теле решения; коды `TURN_NOT_ATTACHED`, `TURN_CLOSED`; `placeId` команды `action` |
-| `packages/db` | — | Тип `CliTurnMark`, поля `accepted` и `fromSeq` хода |
-| `packages/runtime` | — | `StepContext.leaveInQueue` |
-| `packages/agents` | `action-calls.ts`, `attached-turn.ts`, `cli-agent.ts`, `cli-end.ts`, `cli-entries.ts`, `cli-step.ts`, `cli-turns.ts`, `request-cards.ts`, `stopped-messages.ts`, `tell-entries.ts`, `turn-mark.ts` | Порт `CLI_TURNS`; источник `cli` в проверке действия; `placeId` в запуске локального действия; проверка «до конца ответа» в решении по карточке; подписка `MidStepQuestions.hear` снаружи класса |
-| `apps/api` | `desktop-turns.ts`, `desktop-turns.controller.ts` | `DesktopChannels.opened`; `CliAccessService.checkRestart` и `closed`; выбор модели при отправке в начатую беседу; отложенные сообщения дочерней беседы; сжатие CLI |
-| `apps/desktop` | `turn.ts`, `turn-feed.ts`, `turns.ts` | Ветки `cli_turn` и `cli_answer` в `run-command.ts`; `turns.drop()` при закрытии канала |
-| `packages/ui` | — | Причины «откройте в Desktop» и «другой компьютер» в `cli-closed.tsx` и их история в Storybook; передача `computer` через поле сообщения в ленту |
-
-На сервере от хода остаются приём истории, короткий обработчик шага и крючок конца задачи. Перевод событий в записи лежит в `packages/contracts` (KD-16).
-
 ## Open Questions
 
 - **OQ-1**: Можно ли раздавать приложение с SDK Claude Code и запускать программу под личной подпиской сотрудника? [Условия Anthropic](https://code.claude.com/docs/en/legal-and-compliance) требуют от продуктов на SDK ключа API, но не запрещают сотруднику войти в неизменённую программу под своей подпиской. Это OQ-3 из PRD. Она блокирует раздачу сборки, но не разработку. Решает владелец с юристом.
@@ -1458,3 +1409,4 @@ stateDiagram-v2
 | 2026-12-30 | CLI запускается и получает сообщения от агента без карточки, действия плагинов выполняются сразу, стоимости хода нет; сокращены сроки ожидания, согласие до конца ответа — да или нет, у Claude Code нет минимальной версии |
 | 2027-01-01 | Беседу с CLI ведёт Desktop, а сервер хранит её историю: открытая беседа работает без связи, писать в неё можно из Web, действия плагинов выполняет сам Desktop |
 | 2027-01-02 | Уточнено по коду: нерешённые запросы в поле `cli`, подтверждение остановки, ход и уточнение при остановке без связи, отказ 400 и 413, U+0000 и обрезка текстов, остановка во время запуска, снимок окна, место маршрутов, причина `file_not_saved`, запись `task ended`; убрана оценка объёма |
+| 2027-01-02 | Contract Definitions и Data Model показывают только действующие формы; убраны разделы о старых файлах и тестах |

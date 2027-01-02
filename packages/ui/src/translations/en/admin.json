@@ -346,7 +346,7 @@
       "modelNamePlaceholder": "name",
       "name": "Name",
       "description": "Description",
-      "descriptionHint": "One line for users under the model's name in the model menu, for example “Fast and cheap, for simple tasks”.",
+      "descriptionHint": "One line for users next to the model's name in the model menu, for example “Fast and cheap, for simple tasks”.",
       "toolCalling": "Calls tools",
       "toolCallingHint": "Without it the model can't be an agent's or a conversation's model: agents work through tools.",
       "dimensions": "Dimensions",

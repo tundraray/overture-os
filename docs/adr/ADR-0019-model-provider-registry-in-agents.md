@@ -8,7 +8,7 @@ Accepted (2026-11-20); связь каталога с реестром — по 
 
 Провайдеры моделей переезжают из окружения в базу. Решено: строка провайдера — имя, вид, адрес, ключ и признак «включён» — лежит в таблице `model_providers`; её ведёт сервис `AgentsProviders` пакета `agents`, а его операции зовут контроллеры `apps/api`. `ModelClient` на каждом вызове читает строку провайдера по первой части id модели ([ADR-0018](ADR-0018-model-id-provider-prefix.md)), без кэша, поэтому новый ключ действует со следующего вызова на любом экземпляре API.
 
-Каталог моделей `models`, права и квоты остаются в модуле `access`, модели по умолчанию — в ключе `model_defaults` таблицы `settings` ([ADR-0025](ADR-0025-settings-key-table.md)). Каталог ссылается на провайдера колонкой `models.provider` — первой частью id модели — с внешним ключом на реестр и запретом удаления ([ADR-0024](ADR-0024-every-reference-is-a-foreign-key.md)). Когда операции реестра или каталога, которую зовёт контроллер `apps/api`, нужен факт другой стороны, его читает контроллер и передаёт входом операции ([port-module-split.md](../code-system/patterns/port-module-split.md)): вид провайдера при добавлении модели, число моделей провайдера в каталоге (`catalogModels`) при его удалении, готовность провайдеров для «Мой доступ». Агенты во время работы получают факты каталога — модель по умолчанию, модель эмбеддингов — через порт `AccessGate` ([ADR-0015](ADR-0015-access-gate-and-model-catalogue.md)).
+Каталог моделей `models`, права и квоты остаются в модуле `access`, модели по умолчанию — в ключе `model_defaults` таблицы `settings` ([ADR-0025](ADR-0025-settings-key-table.md)). Каталог ссылается на провайдера колонкой `models.provider` — первой частью id модели — с внешним ключом на реестр и запретом удаления ([ADR-0024](ADR-0024-every-reference-is-a-foreign-key.md)). Когда операции реестра или каталога, которую зовёт контроллер `apps/api`, нужен факт другой стороны, его читает контроллер и передаёт входом операции: вид провайдера при добавлении модели, число моделей провайдера в каталоге (`catalogModels`) при его удалении, готовность провайдеров для «Мой доступ». Агенты во время работы получают факты каталога — модель по умолчанию, модель эмбеддингов — через порт `AccessGate` ([ADR-0015](ADR-0015-access-gate-and-model-catalogue.md)).
 
 Решение исключает реестр в модуле `access`, новый пакет для реестра и связь каталога с реестром текстом без ключа.
 
@@ -20,7 +20,7 @@ Accepted (2026-11-20); связь каталога с реестром — по 
 
 ## Context
 
-На момент решения ключ, адрес и модель по умолчанию сервер читал из `ANTHROPIC_API_KEY`, `AGENTS_ANTHROPIC_BASE_URL` и `AGENT_DEFAULT_MODEL` при старте. PRD фичи `model-providers` требует, чтобы провайдеров и ключи задавал администратор в базе, а переменных окружения для них не было ([prd.md](../features/model-providers/prd.md), FR-01, FR-02). Пакет пишет и читает только таблицы своего префикса, не импортирует `apps/api` и получает порты параметрами ([ADR-0004](ADR-0004-agent-framework-packages.md), [code-system README](../code-system/README.md)).
+На момент решения ключ, адрес и модель по умолчанию сервер читал из `ANTHROPIC_API_KEY`, `AGENTS_ANTHROPIC_BASE_URL` и `AGENT_DEFAULT_MODEL` при старте. PRD фичи `model-providers` требует, чтобы провайдеров и ключи задавал администратор в базе, а переменных окружения для них не было ([prd.md](../features/model-providers/prd.md), FR-01, FR-02). По правилам кода на момент решения пакет писал и читал только таблицы своего префикса, не импортировал `apps/api` и получал порты параметрами ([ADR-0004](ADR-0004-agent-framework-packages.md)).
 
 **Почему это архитектурное решение.**
 
@@ -72,7 +72,7 @@ Accepted (2026-11-20); связь каталога с реестром — по 
 ## Implementation Guidance
 
 - `model_providers` пишет только `AgentsProviders` пакета `agents`; `apps/api` зовёт его операции
-- Пишущая операция возвращает «было» и «стало», где ключ — `changed`, а не значение ([write-only-secret.md](../code-system/patterns/write-only-secret.md))
+- Пишущая операция возвращает «было» и «стало», где ключ — `changed`, а не значение
 - Ключ, прочитанный или принятый, сразу попадает в память секретов логгера (`rememberSecret`)
 - Канонический вид таблицы и транзакции — [repository-over-transaction.md](../code-system/patterns/repository-over-transaction.md)
 
@@ -80,7 +80,6 @@ Accepted (2026-11-20); связь каталога с реестром — по 
 
 - [design-core.md](../features/model-providers/design-core.md) — KD-1, KD-2, KD-7, Contract Definitions, Data Model (инвариант 5)
 - [prd.md](../features/model-providers/prd.md) — FR-01, FR-02, NFR-02
-- [code-system, пакет `agents`](../code-system/packages/agents.md) — Правила, пункт «Провайдеры моделей»
 - [ADR-0014](ADR-0014-mcp-registry-owned-by-agents.md)
 - [ADR-0015](ADR-0015-access-gate-and-model-catalogue.md)
 - [ADR-0018](ADR-0018-model-id-provider-prefix.md)

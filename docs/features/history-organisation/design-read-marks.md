@@ -82,14 +82,14 @@ Follows the [code system](../../code-system/README.md).
 | Отметка в `ConversationsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | `markSeen` без номера ставит отметку на последнюю запись; новый запрос ставит её перед последним ответом (KD-2) |
 | `ConversationsService`: отметки | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | обе отметки пишутся вместе с событием `summary` в одной транзакции (KD-3) |
 | Название в `ConversationsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | переименование ставит признак ручного названия; новая запись названия модели проходит, только пока признака нет (KD-5) |
-| `TitleService` | [outbound-call.md](../../code-system/patterns/outbound-call.md) | extended | путь с ожиданием ответа над последними сообщениями; исход — название или ошибка вызывающему; одна инструкция и одна очистка ответа на оба пути (KD-5) |
-| Строка списка `ThreadListItem` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `answered` из того же чтения, что состояние (KD-4); `titleSetByHand` из корня |
-| Операции `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | `markSeen` без номера, отметка «непрочитано», новое название |
-| Пункты отметки строки | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | одна чистая функция из состояния строки, `answered` и открытой беседы; её зовут меню и панель выбора (KD-7) |
+| `TitleService` | — | extended | путь с ожиданием ответа над последними сообщениями; исход — название или ошибка вызывающему; одна инструкция и одна очистка ответа на оба пути (KD-5) |
+| Строка списка `ThreadListItem` | — | extended | `answered` из того же чтения, что состояние (KD-4); `titleSetByHand` из корня |
+| Операции `threadsApiClient` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `markSeen` без номера, отметка «непрочитано», новое название |
+| Пункты отметки строки | — | new | одна чистая функция из состояния строки, `answered` и открытой беседы; её зовут меню и панель выбора (KD-7) |
 | Выбор строк в `ThreadHistoryList` | — | new | выбора бесед в вебе нет; ближайшее — набор отмеченных строк в окне моделей провайдера, тоже локальное состояние компонента, и выбор строится так же (KD-6) |
 | Панель выбора | — | new | смотрели панель сохранения настроек администратора: она про несохранённую форму, а не про набор строк; панель — новый компонент сайдбара |
 | Тексты | [interface-text.md](../../code-system/patterns/interface-text.md) | reused | ключи en и ru в `shell.thread` |
-| Лог операций | [logging.md](../../code-system/patterns/logging.md) | reused | id беседы, число выбранных, исход, длительность вызова модели; без текста сообщений и названий |
+| Лог операций | — | reused | id беседы, число выбранных, исход, длительность вызова модели; без текста сообщений и названий |
 
 ## Acceptance Criteria
 

@@ -16,7 +16,7 @@
 
 #### KD-1: Адреса — один вид маршрута `library` для страниц сотрудника и раздел панели `library`, у которого вкладки и форма создания — сегменты пути
 
-Сотрудник открывает `/library`, `/library/<id>`, `/library/new/agent` и `/library/new/skill` (UXRD KD-1). `parseShellRoute` разбирает их в один вид `library` со страницей: список, запись по номеру, новая запись или память глубокого агента; буквальные `new/agent` и `new/skill` разбираются раньше номера. Адрес памяти глубокого агента — `/library/<id>/memory`, его экран описывает [self-learning design-web.md](../self-learning/design-web.md). Панель получает раздел `library`: «Системные» — `/admin/library`, «Плагины» — `/admin/library/plugins`, запись — `/admin/library/<id>`. Номер записи — UUID, поэтому со словами вкладок он не совпадёт.
+Сотрудник открывает `/library`, `/library/<id>`, `/library/new/agent` и `/library/new/skill` (UXRD KD-1). `parseShellRoute` разбирает их в один вид `library` со страницей: список, запись по номеру, новая запись или память глубокого агента; буквальные `new/agent` и `new/skill` разбираются раньше номера. Адрес памяти глубокого агента — `/library/<id>/memory`, его экран описывает [self-learning design-memory.md](../self-learning/design-memory.md). Панель получает раздел `library`: «Системные» — `/admin/library`, «Плагины» — `/admin/library/plugins`, запись — `/admin/library/<id>`. Номер записи — UUID, поэтому со словами вкладок он не совпадёт.
 
 Вкладка в пути, а не в состоянии компонента или в `?tab=`: «Назад» и перезагрузка возвращают ту же вкладку, а `useSearchParams` под `cacheComponents` потребовал бы `Suspense` у каждой страницы оболочки (документация Next 16.4.3, `use-search-params.md`).
 
@@ -59,7 +59,7 @@
 - **Запись** — агент или глубокий агент в библиотеке (PRD, Terms); в интерфейсе этого слова нет.
 - **Живые данные записи** — строка `RecordSummary` из `GET /api/library`: последняя версия, аудитория, права смотрящего.
 - **Происхождение** — `RunOrigin` запуска: запись, версия и имя на момент старта.
-- **Стор оболочки** — хранилище zustand, которое создаёт `createShellServices` и видят все экраны оболочки ([shell-store.md](../../code-system/patterns/shell-store.md)).
+- **Стор оболочки** — хранилище zustand, которое создаёт `createShellServices` и видят все экраны оболочки ([shell-route.md](../../code-system/patterns/shell-route.md)).
 - **Чип** — запись в поле сообщения (UXRD CH-01); **заготовка** — текст, который встаёт в поле новой беседы.
 
 ## Part
@@ -73,13 +73,13 @@
 **Out of scope**
 
 - Правила видимости, версии, копии, проверки сохранения и запуска — их держит сервер; веб только показывает ответы.
-- Карточка глубокого агента, карточка подтверждения «Запись», панель «Схема» и ход глубокого агента — [deep-agents](../deep-agents/design-agent-types.md); экран знаний и блок самообучения в панели — [self-learning design-web.md](../self-learning/design-web.md).
+- Карточка глубокого агента, карточка подтверждения «Запись», панель «Схема» и ход глубокого агента — [deep-agents](../deep-agents/design-agent-types.md); экран памяти агента и настройки самообучения в панели — [self-learning design-memory.md](../self-learning/design-memory.md).
 - Лента, поток событий, лоток, карточки отчёта и вызова инструмента остаются, как в agent-platform; меняются только подписи.
 - Остальные разделы панели, их формы и таблицы.
 
 **Constraints**
 
-- `apps/web` зависит только от `contracts` и `common`; к API ходит только через `apiRequest` ([web-api-client.md](../../code-system/patterns/web-api-client.md)).
+- Экраны лежат в `packages/ui`, клиент API — в `packages/client`; к API клиент ходит только через `apiRequest` ([shell-route.md](../../code-system/patterns/shell-route.md)).
 - Лог — через `src/lib/logger.ts` ([Логирование](#логирование)); тестов мало ([Test Strategy](#test-strategy)).
 - WCAG 2.1 AA и работа от 360 px (NFR-05) — как задают UXRD «Accessibility», «Responsive Behavior» и спецификации компонентов; проверяют L1-сценарии.
 
@@ -90,16 +90,16 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `parseShellRoute`, `MainView`, `AppSidebar`, `ChatHeader`, `DocumentTitle` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | вид `library`, раздел панели `library` (KD-1) |
-| `libraryApi` и `systemLibraryApi` в `features/library/library-api.ts`, `describeLibraryError` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `adminApi` и `describeAdminError` |
-| `threadsApiClient`, `useFeedRuntime` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | `recordId` у сообщения; `getRun` разбирает `DeepAgentRunViewSchema` |
-| `useResource` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | метка лога экрана |
-| `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` | [shell-store.md](../../code-system/patterns/shell-store.md) | new | KD-2, KD-4–KD-6 |
+| `libraryApi` и `systemLibraryApi` в `packages/client/src/library-api.ts`, `describeLibraryError` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | по образцу `adminApi` и `describeAdminError` |
+| `threadsApiClient`, `useFeedRuntime` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `recordId` у сообщения; `getRun` разбирает `DeepAgentRunViewSchema` |
+| `useResource` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | метка лога экрана |
+| `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | KD-2, KD-4–KD-6 |
 | `RecordEditor`, `useRecordForm` | — | new | KD-3; части формы панели — reused |
 | `LibrarySettingsForm` | — | new | блок «Настройки новых записей» на вкладке «Системные»: `AdminForm` с одним полем `AdminTextField` |
 | `RecordLabel`, `LibraryCard` на `RecordCard`, `DefinitionView`, `ShareRecordDialog` | спецификации дизайн-системы | new | по [Дереву компонентов](#дерево-компонентов) |
 | `ActionCard`, `BriefCard`, `AgentMeta`, `AgentTabHeader`, `StateBadge`, `ThreadNotice`, `Composer`, `tool-fallback.aui.tsx` | спецификации дизайн-системы | extended | подписи записи, состояние «Сведения», RV-02, чип, отказы |
 | `PageHeader` | — | extended | шапка через портал и для страниц библиотеки; родитель — ссылка, а не раздел панели |
-| `SectionNavItem` | — | extended | второй пункт сайдбара «Библиотека» |
+| `NavRail`, `section-list.ts` | — | extended | пункт «Библиотека» в колонке разделов |
 | `DataTable`, `ConfirmDialog`, `FormError`, лента `ConversationView`, announcer, `formatModel` | — | reused | — |
 | shadcn `tabs`; поиск на `Combobox` base-ui; `CollapsibleRoot` | — | new / reused | `command` в проекте нет: поиск — `Combobox` без cmdk; раскрытие — существующий `CollapsibleRoot` |
 
@@ -119,7 +119,7 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 ### FR-23: Окно «Поделиться»
 
 - From the PRD: AC-23.1, AC-23.2
-- Без ролей у сотрудника и под запретом делиться кнопка аудитории недоступна с причиной MC-14, а окно не открывается (DC-5).
+- Кнопка аудитории есть только у своей записи (`canShare`); у адресата, у записи плагина и у системной записи её нет (DC-5).
 
 ### FR-24: Раздел панели
 
@@ -341,14 +341,14 @@ flowchart TB
 
 #### Данные экранов
 
-Каждый экран читает при открытии ([read-on-open.md](../../code-system/patterns/read-on-open.md)), а после своего изменения перечитывает затронутое и `libraryIndex`. Живого обновления нет, оптимистичных правок нет.
+Каждый экран читает при открытии ([shell-route.md](../../code-system/patterns/shell-route.md)), а после своего изменения перечитывает затронутое и `libraryIndex`. Живого обновления нет, оптимистичных правок нет.
 
 | Экран | Читает | Пишет |
 |---|---|---|
-| Библиотека | `libraryIndex`; `GET /api/auth/me/roles` | копия, удаление, аудитория |
+| Библиотека | `libraryIndex` | копия, удаление, аудитория |
 | Страница записи | `GET /api/library/:id`; `libraryIndex` для «Может запускать»; у редактора — `GET /api/library/choices` и `GET /api/access/models` | `POST` или `PUT /api/library`, аудитория, копия, удаление |
-| Окно «Поделиться» | у сотрудника `GET /api/auth/me/roles`; у администратора `adminApi.roles.list` и `adminApi.users.list` | `PUT …/audience` своего маршрута |
-| Раздел панели | `GET /api/admin/library/system`, `/shared`, `/bans`, `/:id`, `/settings`; у редактора `GET /api/library/choices`, `adminApi.servers.list`, `adminApi.models.list` | создание, правка, аудитория, удаление, закрытие доступа, снятие запрета, лимит ходов новой записи |
+| Окно «Поделиться» | поиск людей `audienceApi.shareUsers`; у администратора ещё роли `audienceApi.roles` | `PUT …/audience` своего маршрута |
+| Раздел панели | `GET /api/admin/library/system`, `/:id`, `/settings`; у редактора `GET /api/library/choices`, `adminApi.servers.list`, `adminApi.models.list` | создание, правка и удаление системной записи, лимит ходов новой записи |
 | Беседа | вид беседы; `libraryIndex` | сообщение с `recordId` |
 | Вкладка сабагента | `libraryIndex`; у глубокого агента — `getRun` для брифа в задании | «Запустить с нуля» |
 
@@ -507,16 +507,16 @@ sequenceDiagram
 #### Адреса
 
 - **`LIBRARY_PATH`, `recordPath(id)`, `newRecordPath(kind)`** — адреса страниц сотрудника; номер кодируется `encodeURIComponent`. `parseShellRoute` разбирает их в `{ kind: 'library', page }`, где `page` — `list`, `record` с номером, `new` или `memory` с номером (`memoryPath(id)`, экран self-learning).
-- **`adminPath('library')`, `adminLibraryTabPath(tab)`, `adminRecordPath('library', id)`, `adminNewAgentPath()`** — адреса раздела панели; `tab` — `system`, `shared` или `bans`.
+- **`adminPath('library')`, `adminLibraryTabPath(tab)`, `adminRecordPath('library', id)`, `adminNewAgentPath()`** — адреса раздела панели; `tab` — `system` или `plugins`.
 - Все потребители вида — `MainView`, `AppSidebar` (пункт «Библиотека» выбран на всех страницах вида `library`), `ChatHeader`, `DocumentTitle` (MC-1, MC-6, MC-7, MC-18), рабочая область и skip link — обрабатывают вид `library`; пустая страница `app/(chat)/library/[[...path]]/page.tsx` занимает адреса.
 
 #### Клиент API библиотеки
 
-- **`libraryApi`** (`features/library/library-api.ts`) — по функции на маршрут сотрудника из [design-library.md](./design-library.md#contract-definitions): `list`, `get`, `create`, `save` (с `version`), `saveAudience`, `copy` (с языком страницы), `remove`, `choices`. Ответы разбирают схемы `packages/contracts/src/library.ts`. Функции памяти глубокого агента описывает [self-learning design-web.md](../self-learning/design-web.md).
+- **`libraryApi`** (`packages/client/src/library-api.ts`) — по функции на маршрут сотрудника из [design-library.md](./design-library.md#contract-definitions): `list`, `get`, `create`, `save` (с `version`), `saveAudience`, `copy` (с языком страницы), `remove`, `choices`. Ответы разбирают схемы `packages/contracts/src/agents/library.ts`. Функции памяти глубокого агента описывает [self-learning design-memory.md](../self-learning/design-memory.md).
 - **`systemLibraryApi`** (тот же файл) — по функции на маршрут панели: `system`, `get`, `save`, а также `settings` и `saveSettings` — `GET` и `PUT /api/admin/library/settings` с полем `defaultMaxTurns`.
 - **`recordAction`** — одно изменение записи с логом итога; при 409 `RECORD_VERSION_CONFLICT` дочитывает сохранённую версию и бросает `RecordConflictError`.
 - **`describeLibraryError(t, error, context)`** — переводит `ApiRequestError` в место и текст: поле формы по имени, форма или экран; правила — [Ошибки и их место](#ошибки-и-их-место). Неизвестный код — «Не удалось сохранить: {причина}» с сообщением сервера.
-- Пределы полей для счётчиков и проверки до отправки — константы `packages/contracts/src/library.ts`; веб своих пределов не держит. Модель и «Максимум шагов» новой записи `blankAgent` берёт из `GET /api/library/choices` (`defaultModel`, `defaultMaxTurns`); второе — настройка, которую администратор меняет в панели. Правило имени записи — без управляющих символов и переводов строки — редактор берёт из схемы контракта.
+- Пределы полей для счётчиков и проверки до отправки — константы `packages/contracts/src/agents/library.ts`; веб своих пределов не держит. Модель и «Максимум шагов» новой записи `blankAgent` берёт из `GET /api/library/choices` (`defaultModel`, `defaultMaxTurns`); второе — настройка, которую администратор меняет в панели. Правило имени записи — без управляющих символов и переводов строки — редактор берёт из схемы контракта.
 
 #### Сторы оболочки
 
@@ -528,7 +528,7 @@ sequenceDiagram
 #### Компоненты
 
 - **`RecordLabel`** — запись (номер, вид, имя, автор, аудитория со строки `RecordSummary` или из `RunOrigin`), вариант «Строка», «Под названием» или «Чип», необязательная версия, `onRemove` у чипа. Сама решает «моя», «от компании», роли смотрящего и состояние «агент недоступен» или «глубокий агент недоступен» (MC-17).
-- **`LibraryCard`** — `RecordSummary` и действия меню. «Поделиться» и «Удалить» карточка показывает только у своей записи (`mine`) и по `canShare`, `canDelete`; «Использовать в чате» — по правилу ниже, недоступность «Поделиться» — по ролям смотрящего и `ban`.
+- **`LibraryCard`** — `RecordSummary` и действия меню. «Удалить» карточка показывает только у своей записи (`mine`) и по `canDelete`; «Использовать в чате» — по правилу ниже.
 - **`DefinitionView`** — вид, содержимое, имена систем смотрящего для пометок, вариант «В карточке» или «На странице» и пояснение получателю.
 - **`RecordEditor`** — режим (`user` или `system`), сохранённая запись агента или пустой агент, выборы (системы, модели, модель и «Максимум шагов» новой записи) и отметка `created` из `createdHandoff`. Событий наружу нет: редактор сам зовёт клиент API и ведёт по адресам.
 - **`ShareRecordDialog`** — запись, `open`, `onOpenChange`, `onSaved(RecordDetail)`; право администратора, роли и поиск читает сам.
@@ -551,8 +551,7 @@ sequenceDiagram
 | 422 `server_not_allowed`, `all_servers_not_allowed` | поле «Системы» | MC-8 |
 | 422 `model_not_allowed` | поле «Модель», «Дополнительно» раскрывается | MC-8 |
 | 422 `agent_not_visible` | поле «Может запускать» | MC-8 |
-| 422 `role_not_member`, `sharing_banned` | ошибка формы окна «Поделиться» | MC-14 |
-| 422 `audience_fixed`, `builtin`, `holder_not_found` | ошибка формы панели | MC-8 «Не удалось сохранить: {причина}» |
+| 422 `builtin`, `holder_not_found`, `program_invalid` | ошибка формы | MC-8 «Не удалось сохранить: {причина}» |
 | 403 `RECORD_READ_ONLY` | ошибка формы; введённое остаётся | MC-8 |
 | 409 `START_REFUSED` на «Запустить с нуля» | уведомление у «Запустить с нуля», нового агента нет | MC-16 |
 | 409 `START_REFUSED` на первое сообщение новой беседы | уведомление под полем; текст и чип возвращаются, беседы в списке нет (Flow 2) | MC-16 с «чат» на месте вида |
@@ -610,10 +609,10 @@ stateDiagram-v2
 
 ### Логирование
 
-Через `logger` из `src/lib/logger.ts` с `describeApiError` ([logging.md](../../code-system/patterns/logging.md)); пишет место, где ошибка обработана. Промпт, описание и содержимое записи в лог не идут.
+Через `useLogger` с `describeApiError`; пишет место, где ошибка обработана. Промпт, описание и содержимое записи в лог не идут.
 
 - Чтения: маршрут, статус, код и причина ошибки; `useResource` получает метку экрана.
-- Изменения записи (`recordAction`): `recordId`, вид, действие (`create`, `save`, `audience`, `copy`, `delete`, `close`, `unban`), версия, итог или код и причина отказа, `durationMs`; у конфликта — версия правки и сохранённая версия.
+- Изменения записи (`recordAction`): `recordId`, вид, действие (`create`, `save`, `audience`, `copy`, `delete`, `release`, `rollback`, `restore`, `enable`), версия, итог или код и причина отказа, `durationMs`; у конфликта — версия правки и сохранённая версия.
 - Сообщение с чипом: `threadId`, `recordId`, итог или код.
 - Перезапуск: `agentId`, итог.
 
@@ -636,13 +635,13 @@ stateDiagram-v2
   - When: Аня открывает редактор, меняет инструкцию и сохраняет, затем «Взять сохранённое» и «Вернуть»
   - Then: Jira помечена и не мешает отправке; ответ 409 — блок MC-10 с изменившимися полями и введённое на месте; «Вернуть» возвращает введённое над версией 4
 - **UC-4: Окно «Поделиться»** — covers AC-23.2
-  - Given: у Ани роли «SRE» и «Оплаты»; запись открыта роли «Дежурный», из которой Аня ушла
-  - When: Аня открывает окно, отмечает «SRE» и сохраняет
-  - Then: флажки — её роли и отмеченная «Дежурный» с пометкой; тело — роли и `offerInChat`; уведомление MC-14
+  - Given: запись Ани открыта роли «Дежурный», роль выбрал администратор
+  - When: Аня открывает окно, находит коллегу поиском, добавляет его и сохраняет
+  - Then: роль стоит строкой с пометкой «выбрал администратор» и без «Убрать»; тело — `everyone`, `roleIds`, `userIds`; уведомление MC-14
 - **UC-5: Раздел панели** — covers AC-24.1, DC-6
-  - Given: администратор; ответ `shared` с записью Ани для «SRE»
-  - When: он открывает «Открытые ролям», перезагружает страницу, открывает запись и закрывает доступ
-  - Then: вкладка та же после перезагрузки; карточка — имя, автор и роли, страница — инструкция; после подтверждения карточка ушла
+  - Given: администратор; системная запись
+  - When: он открывает вкладку «Системные», открывает запись и перезагружает страницу
+  - Then: после перезагрузки открыта та же запись, вкладка панели та же
 - **UC-6: Подписи запусков** — covers AC-25.1, DC-7
   - Given: агент Ани в беседе Бориса просит подтверждения; второй запуск — с записью, которой нет в живых данных
   - When: Борис открывает беседу, затем вкладку второго агента
@@ -667,9 +666,9 @@ stateDiagram-v2
   - When: сотрудник жмёт пункт сайдбара, затем «Новый чат»
   - Then: диалог MC-11 с фокусом на «Остаться»; «Остаться» оставляет введённое, «Уйти без сохранения» уходит
 - **UC-E3: Делиться нельзя** — covers DC-5
-  - Given: строки — у сотрудника нет ролей; у записи `ban`
-  - When: он открывает редактор своей записи
-  - Then: кнопка аудитории недоступна с причиной MC-14; окно не открывается
+  - Given: запись коллеги, открытая сотруднику
+  - When: он открывает её страницу
+  - Then: кнопки «Кто видит» нет
 - **UC-E4: Чип недоступной записи** — covers DC-10
   - Given: чип в поле, сообщение отвечает 404 `RECORD_NOT_FOUND`
   - When: Аня отправляет
@@ -723,3 +722,4 @@ stateDiagram-v2
 | 1.13 | 2026-12-29 | По коду: переход после «Уйти без сохранения» занимает запасную запись истории, шага назад при переходе нет (KD-4) |
 | 1.14 | 2026-12-30 | По коду: окно «Поделиться» — `ShareRecordDialog` без варианта, карточки решений — по видам, адрес библиотеки — константа `LIBRARY_PATH` |
 | 1.15 | 2026-12-31 | По коду: действия `createdHandoff` |
+| 1.16 | 2027-01-02 | По коду: кнопка «Кто видит» только у своей записи, коды отказа библиотеки, вкладки и чтения панели, чтения окна «Поделиться» |

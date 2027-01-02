@@ -65,9 +65,9 @@
 
 Условие «родитель — чат» исключает беседы обучения и повторы: их запускает тренер внутри своего дерева. Это верно уже сейчас и останется верным, когда часть `training` добавит тип задачи тренера. В перечне — 30 документов, сначала недавно изменённые. `notepad_read` читает прошлый документ по тому же правилу. Отвергнуто: исключать дерево с корнем типа `trainer` — такого типа ещё нет, а условие на родителя-чат его не требует.
 
-#### KD-7: Показ — перечень беседы, адрес документа, вкладка «Документы» и часть карточки отчёта; обновление по сигналу дерева
+#### KD-7: Показ — перечень беседы, адрес документа, вкладка «Документы» и карточка документа в ленте; обновление по сигналу дерева
 
-Документы показывает панель беседы чата: вкладка «Документы» перечисляет документы всех запусков беседы (UXRD DC-02), а карточка отчёта в ленте показывает свой документ по ссылке (UXRD DC-01). Поэтому перечень стоит под беседой и проверяет владельца так же, как остальные маршруты бесед. Сам документ читается по своему адресу `/api/documents/:documentId`, где доступ решает `ItemAccess` ([space design-sharing.md](../space/design-sharing.md), KD-3, KD-4). Каждый коммит шага посылает сигнал дерева беседы, и веб перечитывает список и открытый документ по `live.onTree`, как список задач (`useAgentTasks`). Таймера опроса нет. Потоковой передачи аргументов инструментов тоже нет, поэтому документ растёт с каждой записанной частью, а не по словам.
+Документы показывает панель беседы чата: вкладка «Документы» перечисляет документы всех запусков беседы (UXRD DC-02), а карточка документа в ленте открывает документ из отчёта (UXRD DC-01). Поэтому перечень стоит под беседой и проверяет владельца так же, как остальные маршруты бесед. Сам документ читается по своему адресу `/api/documents/:documentId`, где доступ решает `ItemAccess` ([space design-sharing.md](../space/design-sharing.md), KD-3, KD-4). Каждый коммит шага посылает сигнал дерева беседы, и веб перечитывает перечень и открытый документ при изменениях беседы (`useReloadOnThreadChange`). Таймера опроса нет. Потоковой передачи аргументов инструментов тоже нет, поэтому документ растёт с каждой записанной частью, а не по словам.
 
 ## Terms
 
@@ -104,14 +104,14 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | Таблица `documents` и `DocumentsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | искали среди `conversation_tasks` и `tool_results`: первая привязана к одной беседе, во вторую модель не пишет (KD-1) |
 | Шесть инструментов блокнота | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | по образцу инструментов списка задач (`task-list-tools.ts`) |
-| Правило правки: дописать, заменить фрагмент или раздел, предел | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция, как `decideTaskChange` |
+| Правило правки: дописать, заменить фрагмент или раздел, предел | чистая функция | new | как `decideTaskChange` |
 | `ToolCaller` | — | extended | поле `parentId` (KD-3) |
-| `deepAgentDefinition`, `subagentDefinition`, `DEEP_AGENT_RULES` | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | имена инструментов и строка правила об отчёте |
+| `deepAgentDefinition`, `subagentDefinition`, `DEEP_AGENT_RULES` | неизменные версии | extended | имена инструментов и строка правила об отчёте |
 | Конец хода `DeepAgent` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | поиск документа-отчёта и ссылка в результате (KD-4) |
 | Результат агента, `child_report`, сообщение модели чата | — | extended | поле `document` ([Contract Definitions](#результат-агента-и-отчёт-в-истории)) |
 | `pageOf`, `linesOf` | — | reused | страницы документа |
 | Маршруты бесед и `ConversationsService` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | перечень под `/api/threads/:threadId` и чтение `/api/documents/:documentId` |
-| `AgentReport`, панель беседы `SchemaTabs`, клиент `threads-api-client` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | часть «Документ» в карточке, вкладка «Документы», перечитывание по `live.onTree` |
+| `DocumentCompact`, вкладка `DocumentsTab`, клиент `document-api` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | часть «Документ» в карточке, вкладка «Документы», перечитывание по `live.onTree` |
 | Подписи инструментов `tools.json` | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | шесть инструментов на обоих языках |
 
 ## Acceptance Criteria
@@ -272,8 +272,8 @@ sequenceDiagram
 #### Результат агента и отчёт в истории
 
 - **`AgentResultSchema`** (`packages/agents/src/agents/base/step/deliver.ts`) — результат завершённой задачи агента: `report` (текст последнего ответа; у глубокого агента с документом-отчётом он короткий) и `document` (номер `id` и `title` документа-отчёта у глубокого агента; `null` у всех остальных агентов и у глубокого агента, чей запуск кончился без документа, KD-4). `reportOf` отдаёт текст; его читают `DeepAgent.finalSubagentReport`, правила делегирования, `childReport` и `view-operations.ts`.
-- **`ChildFinishedPayload.result`** (`packages/contracts/src/runtime.ts`) — без изменений: поле несёт результат как есть.
-- **`child_report`** — содержимое записи истории (`HistoryContent` в `packages/agents/src/history/history.ts`, `HistoryEntrySchema` в `packages/contracts/src/chat.ts`) получает поле `document`: `{ id, title }` или `null`. Вид записи тот же, поэтому перечень видов и проверка колонки `messages.kind` не меняются. Модель чата видит после текста отчёта строку с номером и заголовком документа и пометкой, что сотрудник видит документ в беседе.
+- **`ChildFinishedPayload.result`** (`packages/contracts/src/agents/runtime.ts`) — без изменений: поле несёт результат как есть.
+- **`child_report`** — содержимое записи истории (`HistoryContent` в `packages/agents/src/session/history-entries.ts`, `HistoryEntrySchema` в `packages/contracts/src/conversations/chat.ts`) получает поле `document`: `{ id, title }` или `null`. Вид записи тот же, поэтому перечень видов и проверка колонки `messages.kind` не меняются. Модель чата видит после текста отчёта строку с номером и заголовком документа и пометкой, что сотрудник видит документ в беседе.
 
 #### Маршруты чтения
 
@@ -302,9 +302,9 @@ sequenceDiagram
 
 #### Веб
 
-- **`AgentReport`** — когда у `child_report` есть `document`, под коротким ответом стоит часть «Документ»: заголовок, описание и текст Markdown, свёрнутый по UXRD DC-01, с копированием. Карточка читает документ вторым маршрутом и перечитывает его по `live.onTree` своей беседы.
-- **Панель беседы** — `SchemaTabs` и `SchemaTab` из `workspace-store.ts` получают третью вкладку «Документы · {n}» (UXRD DC-02): она появляется с первым документом беседы, а число — размер перечня из первого маршрута; открытый документ читается вторым маршрутом. Хук перечитывает их по `live.onTree`, как `useAgentTasks`.
-- **Клиент** — две функции чтения в `threads-api-client.ts`; типы и схемы ответов — из `packages/contracts`.
+- **Карточка документа** (`DocumentCompact`) — когда у `child_report` есть `document`, в ленте стоит карточка с названием и строкой «Документ · v{версия} · {время}»; клик открывает вкладку документа. Карточка читает перечень документов беседы.
+- **Панель беседы** — вкладка «Документы» (`DocumentsTab`, вид `documents` в `panel-store.ts` клиента; UXRD DC-02) перечисляет документы из первого маршрута; открытый документ — своя вкладка вида `document`, он читается вторым маршрутом. Перечень читает `useThreadDocuments` и перечитывает его при изменениях беседы.
+- **Клиент** — функции чтения в `documentApi` (`document-api.ts` пакета `client`); типы и схемы ответов — из `packages/contracts`.
 - **Вызовы инструментов** — подписи шести инструментов и их аргументов в `tools.json` на обоих языках (UXRD MC-13). Существующий блок вызова инструмента показывает второй строкой заголовок документа: у `notepad_create` — из аргумента `title`, у остальных — из первой строки результата `Document {id}: {title}`, с которой начинается ответ каждого инструмента одного документа.
 
 #### Что берёт часть `training`
@@ -390,3 +390,4 @@ sequenceDiagram
 | 1.8 | 2026-12-29 | По коду: прошлые документы берутся из бесед, проект которых виден сотруднику (KD-6) |
 | 1.9 | 2026-12-30 | Отчёт просит инструкция: напоминания в конце хода и отметки `asksReport` нет, запуск без документа кончается своим текстом (KD-4) |
 | 1.10 | 2026-12-31 | По коду: поля `DocumentSummary` |
+| 1.11 | 2027-01-02 | По коду: веб документов — карточка `DocumentCompact`, вкладки `documents` и `document`, клиент `documentApi` (KD-7, Contract Definitions) |

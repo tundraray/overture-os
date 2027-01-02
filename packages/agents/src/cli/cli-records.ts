@@ -7,23 +7,23 @@ import type {
 } from '@overture-os/contracts';
 import { SettingsRepository } from '@overture-os/db';
 
-import { ConversationFiles } from '../../files';
-import { FILE_NOT_FOUND_TEXT, localFailureText } from '../../plugin-actions';
+import { ConversationFiles } from '../files';
+import { FILE_NOT_FOUND_TEXT, localFailureText } from '../plugin-actions';
 import {
   History,
   openCalls,
   type HistoryContent,
   type HistoryEntry,
   type NewHistoryEntry,
-} from '../../session';
-import { MASK_SECRETS } from '../../shared';
+} from '../session';
+import { MASK_SECRETS } from '../shared';
 import {
   CallRecords,
   isActionCall,
   LOST_ON_COMPUTER_TEXT,
   readToolResultSettings,
   storedValueResult,
-} from '../../tools';
+} from '../tools';
 
 import type { LedConversation } from './cli-conversation';
 

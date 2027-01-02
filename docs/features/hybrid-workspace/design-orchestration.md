@@ -26,10 +26,10 @@
 
 | Основа | Как используем и чего недостаёт |
 |---|---|
-| [Запуск агента](../../code-system/patterns/agent-launch.md), `startChild`, `TaskControl` | Дерево и связь с вызовом уже различают попытки. Расширяем вход запуска контекстом обращения из [workspace](./design-workspace.md). |
+| [Запуск агента](../../code-system/patterns/step-handler.md), `startChild`, `TaskControl` | Дерево и связь с вызовом уже различают попытки. Расширяем вход запуска контекстом обращения из [workspace](./design-workspace.md). |
 | `message_agent`, `runtime_inbox` | Адресация потомков и текст сообщения не покрывают соседние ветви и версии. Расширяем выбор адресата и содержимое `agent_message`. |
 | `AgentControlService`, `ControlOperations`, `StartOperations.restart` | Используем [управление агентом](../agent-platform/design-agents.md#contract-definitions). Продолжению нужна ссылка на выбранный результат из [capture](./design-capture.md). |
-| `memoryTarget`, `MemoryRecords`, `memories` | [Память сотрудника и агента](../self-learning/design-memory.md) дополняем тредом, проектом, командой и компанией. [Версии](../../code-system/patterns/immutable-versions.md) и поиск остаются общими. |
+| `memoryTarget`, `MemoryRecords`, `memories` | [Память сотрудника и агента](../self-learning/design-memory.md) дополняем тредом, проектом, командой и компанией. Неизменные версии и поиск остаются общими. |
 | `ReviewOperations.start`, `TrainingService` | Ночной разбор выбирает задачи за период. Для команды автора добавляем выбор одной задачи. Сравнение и активация уже есть на вкладке обучения. |
 
 ## Acceptance Criteria
@@ -54,7 +54,7 @@
 
 ### Architecture
 
-`apps/api` определяет сотрудника по сессии, принимает команды и отдаёт дерево. В `packages/agents` обработчик `AgentFactory.step` создаёт [объект серверного агента](../../code-system/patterns/agent-object.md) на один шаг, а `CLI_TASK_TYPE` направляет обработчику CLI: он передаёт слова в Desktop и заканчивает поручение, сам ход ведёт Desktop. Один процесс `packages/runtime` исполняет шаги разных задач параллельно. Состояние между шагами хранится в Postgres через репозитории `packages/db`.
+`apps/api` определяет сотрудника по сессии, принимает команды и отдаёт дерево. В `packages/agents` обработчик `AgentFactory.step` создаёт [объект серверного агента](../../code-system/patterns/step-handler.md) на один шаг, а `CLI_AGENT_TASK_TYPE` направляет обработчику CLI: он передаёт слова в Desktop и заканчивает поручение, сам ход ведёт Desktop. Один процесс `packages/runtime` исполняет шаги разных задач параллельно. Состояние между шагами хранится в Postgres через репозитории `packages/db`.
 
 ```mermaid
 flowchart TD

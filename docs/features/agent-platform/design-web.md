@@ -52,9 +52,9 @@
 
 #### KD-6: Тексты, которых нет в UXRD
 
-Тексты лежат в каталогах сообщений `src/i18n/translations` ([interface-text.md](../../code-system/patterns/interface-text.md)).
+Тексты лежат в каталогах сообщений `packages/ui/src/translations` ([interface-text.md](../../code-system/patterns/interface-text.md)).
 
-- Причины отказа `unknown_agent`, `unknown_model`, `invalid_arguments` и любая будущая — одна строка «Платформа отказала в вызове»; код причины — в подсказке строки. Остальные причины — тексты MC-22.
+- Причина отказа, у которой в группе `refusal` каталога `errors.json` нет своего текста, — одна строка «Платформа отказала в вызове». Остальные причины — тексты MC-22.
 - Причины сбоя вне MC-14 и MC-18 (`handler_error`, `step_timeout`, `recovery_exhausted`, `invalid_step_result`) — «Сбой: ошибка платформы» в строке события и «Причина: ошибка платформы» в отчёте; код — в подсказке.
 - Сбой «Остановить» или «Запустить с нуля» — тост sonner, как сбой переименования беседы: «Не удалось остановить агента. Попробуйте ещё раз.» и «Не удалось запустить агента с нуля.»; экран перечитывается и показывает настоящий статус.
 
@@ -69,8 +69,8 @@
 
 - **Part**: `web` из Delivery Parts в PRD.
 - **Covers**: FR-21, FR-22, FR-23, FR-24, FR-29, NFR-08; веб-доля AC-14.x, AC-16.x, AC-17.x, которые UXRD относит к экранам.
-- **Depends on**: [design-chat.md, Contract Definitions](./design-chat.md#contract-definitions) — маршруты бесед, агентов, решений, `GET /spend`, поток `GET /events`, `ConversationView`, `AgentPageView`, `AgentNode`, `Confirmation`, коды ошибок; [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentView`, `HistoryEntry`, исходы и причины отказа; [deep-agents/design-agent-types.md, Contract Definitions](../deep-agents/design-agent-types.md#contract-definitions) — `start_deep_agent`, карточка `agents.brief`, `DeepAgentRunView` маршрута `GET /agents/:agentId/run`; [logging.md](../../code-system/patterns/logging.md) — логгер `src/lib/logger.ts`.
-- **Prerequisite ADRs**: [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) — `apps/web` зависит только от `contracts` и `common`; [ADR-0020](../../adr/ADR-0020-next-intl-client-layer.md) — тексты интерфейса через next-intl.
+- **Depends on**: [design-chat.md, Contract Definitions](./design-chat.md#contract-definitions) — маршруты бесед, агентов, решений, `GET /spend`, поток `GET /events`, `ConversationView`, `AgentPageView`, `AgentNode`, `Confirmation`, коды ошибок; [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentView`, `HistoryEntry`, исходы и причины отказа; [deep-agents/design-agent-types.md, Contract Definitions](../deep-agents/design-agent-types.md#contract-definitions) — `start_deep_agent`, карточка `agents.brief`, `DeepAgentRunView` маршрута `GET /agents/:agentId/run`; логгер — `useLogger` в общем коде, в Web это `apps/web/src/lib/logger.ts`.
+- **Prerequisite ADRs**: [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) — слои пакетов монорепо; [ADR-0020](../../adr/ADR-0020-next-intl-client-layer.md) — тексты интерфейса через next-intl.
 - **Sibling parts**: `runtime`, `agents`, `chat` — их требования здесь только контракты.
 
 **Два поля контракта**, на которые опираются экраны:
@@ -88,16 +88,16 @@
 **Constraints**
 
 - Всё внутри оболочки chat-shell; спецификации дизайн-системы и UXRD реализуются как написаны, `apps/storybook/src/pages/motion.mdx` задаёт движение: смена статуса не мигает и не меняет высоту.
-- Логи — только через `logger` из `src/lib/logger.ts`, который пишет в консоль и `@sentry/nextjs`. Тела ответов и тексты сообщений не логируются.
+- Логи — только через логгер платформы: общий код берёт его из `useLogger`, а в Web это `logger` из `apps/web/src/lib/logger.ts`, который пишет в консоль и `@sentry/nextjs`. Тела ответов и тексты сообщений не логируются.
 - Тесты — немного, только главный путь каждой поверхности с MSW ([Test Strategy](#test-strategy)).
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Новых паттернов часть не вводит: все её модули используются одним приложением.
+Follows the [code system](../../code-system/README.md). Новых паттернов часть не вводит. Клиент API и сторы лежат в `packages/client`, компоненты — в `packages/ui`.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `threadsApiClient` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | функция на каждый маршрут беседы и агента поверх `apiRequest` и схем `contracts` |
+| `threadsApiClient` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | функция на каждый маршрут беседы и агента поверх `apiRequest` и схем `contracts` |
 | `ShellStatusStore` | — | reused | статусы истории беседы, `titleWaiting`, `activityAt`; `FeedStore` пишет в него `ready`, `not_found`, `load_failed`, `deleted` |
 | `LiveStore` | — | new — KD-2 | `EventSource` вкладки или канал от вкладки с блокировкой |
 | `FeedStore`, `settledFeed`, `liveTail`, `useFeedRuntime` | — | new — KD-1, KD-3 | одно хранилище для беседы и агента |
@@ -106,7 +106,7 @@ Follows the [code system](../../code-system/README.md). Новых паттер�
 | `ToolFallback` | — | extended — KD-5 | по tool-call.stories.tsx, без подтверждения |
 | `UserMenu`, `DeleteThreadDialog` | — | extended | SP-01, MC-26 |
 | `AgentStatus`, `ActionCard`, `BriefCard`, `QueueTray`, `ConversationAgents` с `AgentRow`, `ConnectionBar`, `Announcer`, `AgentTab` с `AgentTabHeader` и `AgentChat`, `InheritedHistory` | — | new | спецификации дизайн-системы и UXRD; `AgentTab` — вид `agent` вкладок панели ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-6) |
-| `TurnChain`, `SubagentBlock` с копиями `SubagentList` и `AgentHandoff` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | reused | цепочка хода, агенты шага и их отчёты ([chat-aui-model design-timeline.md](../chat-aui-model/design-timeline.md)) |
+| `TurnChain`, `SubagentBlock` с копиями `SubagentList` и `AgentHandoff` | — | reused | цепочка хода, агенты шага и их отчёты ([chat-aui-model design-timeline.md](../chat-aui-model/design-timeline.md)) |
 
 ## Acceptance Criteria
 
@@ -471,7 +471,7 @@ sequenceDiagram
 
 ### Contract Definitions
 
-Все запросы идут через `apiRequest` ([web-api-client.md](../../code-system/patterns/web-api-client.md)) на путь `/api/...` адреса веба с `credentials: 'include'`; сервер Next пересылает его в API (`rewrites` в `next.config.ts`). Ответы разбираются схемами `@overture-os/contracts`; несовпадение схемы — ошибка вида `invalid_response`. Маршруты и формы — [design-chat.md, Contract Definitions](./design-chat.md#contract-definitions).
+Все запросы идут через `apiRequest` из `packages/client` ([shell-route.md](../../code-system/patterns/shell-route.md)) на путь `/api/...` адреса самой страницы с `credentials: 'include'`; в Web сервер Next пересылает его в API (`rewrites` в `next.config.ts`), в Desktop это делает главный процесс ([ADR-0029](../../adr/ADR-0029-desktop-window-server-origin.md)). Ответы разбираются схемами `@overture-os/contracts`; несовпадение схемы — ошибка вида `invalid_response`. Маршруты и формы — [design-chat.md, Contract Definitions](./design-chat.md#contract-definitions).
 
 **`threadsApiClient`** — по функции на каждый маршрут из [design-chat.md](./design-chat.md#contract-definitions), который нужен вебу, и `getRun` для `GET /agents/:agentId/run`. Функция возвращает разобранную форму или бросает `ApiRequestError`; 404 с кодом `*_NOT_FOUND` — вид `not_found`.
 
@@ -613,3 +613,4 @@ sequenceDiagram
 | 1.10 | 2026-12-26 | По коду: чат сабагента — вкладка `agent` правой панели со вторым потоком событий, список агентов — дерево беседы над композером; своих адресов и экранов у агентов нет (Snapshot, KD-1, KD-2, Building-block Inventory, FR-21, компоненты и маршруты, Flow 2, Flow 3, Contract Definitions, инварианты, Test Strategy) |
 | 1.11 | 2026-12-29 | По коду: ответ на отправку и чтение агента в беседе закрытого проекта |
 | 1.12 | 2026-12-30 | По коду: у каждого вида решения своя карточка |
+| 1.13 | 2027-01-02 | По коду: клиент API и сторы — в `packages/client`, тексты — в `packages/ui`; причина отказа без своего текста читается как отказ платформы |

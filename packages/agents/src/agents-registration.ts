@@ -31,8 +31,8 @@ import {
   writeDelivered,
   writePartialAnswer,
 } from './agents/base';
-import { CliDelivery, CliHistory } from './agents/cli';
 import { logReviewSummary } from './agents/review';
+import { CliDelivery, CliHistory } from './cli';
 import { ModelClient } from './model';
 import {
   agentOwner,
