@@ -1,11 +1,13 @@
 import preview from '#.storybook/preview';
 import { http, HttpResponse } from 'msw';
+import { screen, userEvent } from 'storybook/test';
 
 import { fixtureId, recordSummary } from '@overture-os/contracts/testing';
 
 import { Conversation } from '../environments';
-import { reads, usesAfter } from '../handlers';
-import { turnOf } from '../testing/turns';
+import { conversationHandlers, reads, uses, usesAfter } from '../handlers';
+import { SLOW, text } from '../testing/play';
+import { ask, turnOf } from '../testing/turns';
 
 import { cliView, onComputer } from './cli';
 import { keepField } from './view';
@@ -56,6 +58,44 @@ const meta = preview.meta({
 });
 
 export const Started = meta.story();
+
+/** In the browser or on another computer: files and the text, without the model and the folder. */
+export const OtherComputer = meta.story({
+  tags: ['!autodocs'],
+  ...reads(cliView(turnOf([]), { here: false })),
+});
+
+/** The computer of a running turn is not connected, so the interrupt did not reach it. */
+export const InterruptRefused = meta.story({
+  tags: ['!autodocs'],
+  ...uses(
+    ...conversationHandlers(
+      cliView([ask()], { here: false, offline: true }, { status: 'working' }),
+    ),
+    http.post('/api/threads/t1/interrupt', () =>
+      HttpResponse.json(
+        {
+          statusCode: 409,
+          message: 'The computer is not connected',
+          errorCode: 'ACTION_UNAVAILABLE',
+          reason: 'desktop_offline',
+        },
+        { status: 409 },
+      ),
+    ),
+  ),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: text('agents.interrupt') },
+        SLOW,
+      ),
+    );
+
+    await screen.findByText(text('chat.cli.interruptRefused'), {}, SLOW);
+  },
+});
 
 export const NewChat = meta.story({
   tags: ['!autodocs'],

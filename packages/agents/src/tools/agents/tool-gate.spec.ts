@@ -423,7 +423,6 @@ function stepContext(): StepContext {
     signal: new AbortController().signal,
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
-    leaveInQueue: () => {},
     logger: silentLogger,
     guard: NO_SERVER_CALLS,
     guardWithDelivery: NO_SERVER_CALLS,
@@ -916,9 +915,9 @@ describe('an agent stops and messages only what it may in its tree', () => {
   it.each([
     ['open to it', null, { kind: 'done' }, 1],
     [
-      'on another computer',
-      'other_desktop',
-      { kind: 'refused', reason: 'other_desktop' },
+      'whose computer is away',
+      'desktop_offline',
+      { kind: 'refused', reason: 'desktop_offline' },
       0,
     ],
   ] as const)('message_agent to a CLI %s', async (_, closed, result, sent) => {
@@ -948,7 +947,6 @@ describe('an agent stops and messages only what it may in its tree', () => {
       await tool.execute({
         ...inputOf({ agentId: 'cli-1', message: 'go on' }),
         prepared: { mayTrain: false },
-        installationId: 'computer-1',
         effects: {
           enqueue: async (message: unknown) => {
             messages.push(message);
@@ -957,7 +955,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
       }),
     ).toMatchObject(result);
 
-    expect(asked).toEqual([['cli-1', 'computer-1']]);
+    expect(asked).toEqual([['cli-1']]);
     expect(messages).toHaveLength(sent);
   });
 });

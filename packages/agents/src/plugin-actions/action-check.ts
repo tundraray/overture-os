@@ -84,7 +84,7 @@ export interface ActionCheckFacts {
   readonly projectOpen: boolean;
   readonly args: unknown;
   /**
-   * Who calls. The model's call has a rule of its own: whether its steps wait for approval. A CLI plans by its own rules.
+   * Who calls. The model's call has a rule of its own: whether its steps wait for approval.
    * `readOnlyRun` — a task that may only read started the turn; it does not bind the user, who presses a button
    * himself.
    */
@@ -94,7 +94,6 @@ export interface ActionCheckFacts {
         readonly readOnlyRun: boolean;
         readonly planMode: boolean;
       }
-    | { readonly kind: 'cli'; readonly readOnlyRun: boolean }
     | { readonly kind: 'button' };
 }
 
@@ -131,7 +130,7 @@ export function checkAction({
       : null;
 
   if (planRefused !== null) return { kind: 'refuse', ...planRefused };
-  if (source.kind !== 'button' && source.readOnlyRun && declared.changes) {
+  if (source.kind === 'model' && source.readOnlyRun && declared.changes) {
     return READ_ONLY_REFUSAL;
   }
 

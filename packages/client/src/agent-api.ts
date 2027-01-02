@@ -60,8 +60,8 @@ export const agentApi = {
     agentId: string,
     text: string,
     sendKey: string,
-    /** What only a CLI takes: files and the model it runs on from its next turn. */
-    forCli: Pick<SendMessageRequest, 'files' | 'cli'>,
+    /** Only a CLI takes files. */
+    forCli: Pick<SendMessageRequest, 'files'>,
   ): Promise<SendMessageResponse> => {
     const body: SendMessageRequest = { text, sendKey, ...forCli };
     return apiRequest({

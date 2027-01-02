@@ -38,6 +38,7 @@ export function newCli(
     placeId,
     model,
     effort,
+    feed: null,
     turn: null,
     lastTurnAfterSeq: null,
   };

@@ -25,12 +25,10 @@ function launched(
   {
     projectId = 'project-1',
     installationId = 'computer-1',
-    placeId,
     ran = () => {},
   }: {
     readonly projectId?: string | null;
     readonly installationId?: string | null;
-    readonly placeId?: string;
     readonly ran?: (run: LocalActionRun) => void;
   } = {},
 ) {
@@ -62,7 +60,6 @@ function launched(
     rootId: 'root-1',
     callId: 'call-1',
     installationId,
-    placeId,
     args: {},
     signal: new AbortController().signal,
     step: { deadline: Date.now() + 120_000, yieldSlot: () => {} },
@@ -118,20 +115,6 @@ describe("the end of a call on the user's computer", () => {
     );
 
     expect(end).toMatchObject({ kind: 'done', outcome: 'tool_error' });
-  });
-
-  // Red if an action of a CLI is refused outside projects or works in another folder than the CLI.
-  it('an action a CLI calls outside projects runs in the folder of its conversation', async () => {
-    const runs: LocalActionRun[] = [];
-
-    const end = await launched(
-      CHANGE,
-      { outcome: 'success', value: 'done' },
-      { projectId: null, placeId: 'place-1', ran: (run) => runs.push(run) },
-    );
-
-    expect(end).toMatchObject({ outcome: 'success' });
-    expect(runs).toMatchObject([{ projectId: null, placeId: 'place-1' }]);
   });
 
   // Red if the lines that say why a program failed are cut off, or its secrets are shown.

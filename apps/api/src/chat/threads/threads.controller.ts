@@ -463,11 +463,7 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    return this.conversations.compact(
-      threadId,
-      ownerId,
-      req.user.installationId,
-    );
+    return this.conversations.compact(threadId, ownerId);
   }
 
   /** Stars the user's message; a repeat changes nothing. */

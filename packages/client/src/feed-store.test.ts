@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { FileSummary } from '@overture-os/contracts';
+import type {
+  CliChange,
+  CliLedState,
+  CliSnapshot,
+  FileSummary,
+  HistoryEntry,
+} from '@overture-os/contracts';
 import {
   conversationView,
   fixtureId,
@@ -8,6 +14,7 @@ import {
 } from '@overture-os/contracts/testing';
 
 import { ApiRequestError } from './api-request';
+import type { FeedComputer } from './cli-computer';
 import type { ComposerFile } from './composer-seed';
 import type { FeedSource } from './feed-source';
 import { createFeedStore } from './feed-store';
@@ -330,9 +337,9 @@ function sendHarness(refused: string | undefined) {
 }
 
 describe('feed-store - the chat of an agent a CLI leads', () => {
-  // Catches: a file or the chosen model lost on the way to a delegated CLI, a message sent before its files are on the
-  //   computer, or a put-off message of that chat that no button can send.
-  it('sends the files and the choice once the place is prepared, and a put-off message by the agent', async () => {
+  // Catches: a file lost on the way to a delegated CLI, or a message sent before its files are on
+  //   the computer.
+  it('sends the files once the place is prepared', async () => {
     const { tile } = upload(1, 'a.csv', true);
     const calls: unknown[] = [];
 
@@ -348,10 +355,6 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
           calls.push(['send', id, text, more]);
           return Promise.resolve({ messageId: 'm1' });
         },
-        sendDelayed: (id: string, delayedId: string) => {
-          calls.push(['send now', id, delayedId]);
-          return Promise.resolve({ refusal: null });
-        },
         // The re-read after a command fails quietly.
         getAgentPage: () => Promise.reject(new Error('no read')),
       } as unknown as ThreadsApiClient,
@@ -359,13 +362,11 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
       logger: { info: vi.fn(), warn: vi.fn() },
     });
 
-    const choice = { model: 'opus', effort: null };
-
     await store.send('fix it', {
       files: [tile],
       cli: {
         start: undefined,
-        choice,
+        choice: undefined,
         prepare: (files) => {
           calls.push(['prepare', files.map(({ name }) => name)]);
           return Promise.resolve();
@@ -373,82 +374,12 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
       },
     });
 
-    await store.sendDelayedNow('d1');
-
     const id = agent.kind === 'agent' ? agent.agentId : '';
 
     expect(calls).toEqual([
       ['prepare', ['a.csv']],
-      ['send', id, 'fix it', { files: [(await tile.outcome).id], cli: choice }],
-      ['send now', id, 'd1'],
+      ['send', id, 'fix it', { files: [(await tile.outcome).id] }],
     ]);
-  });
-});
-
-describe('feed-store - where a message for a CLI stands', () => {
-  // Catches: a message shown as taken by the CLI while the server holds it until the compaction ends, or held in the
-  //   tray after that.
-  it('waits in the tray while the CLI compacts its context, and only then', async () => {
-    const entries = [historyEntry({ kind: 'task', seq: 1 })];
-    let status: 'idle' | 'working' = 'idle';
-
-    const store = createFeedStore({
-      source: thread,
-      api: {
-        getConversation: () =>
-          Promise.resolve(
-            conversationView({
-              entries,
-              chat: {
-                ...conversationView().chat,
-                status,
-                cli: {
-                  executor: 'codex',
-                  placeId: 'p1',
-                  model: null,
-                  effort: null,
-                  offline: false,
-                  closed: null,
-                },
-              },
-            }),
-          ),
-        compactThread: () => {
-          status = 'working';
-          return Promise.resolve();
-        },
-        sendThreadMessage: () => Promise.resolve({ messageId: 'm1' }),
-      } as unknown as ThreadsApiClient,
-      announcer: silentAnnouncer,
-      logger: { info: vi.fn(), warn: vi.fn() },
-    });
-
-    const places: (string | undefined)[] = [];
-
-    store.subscribe(({ optimistic }, before) => {
-      if (optimistic.length > before.optimistic.length) {
-        places.push(optimistic.at(-1)?.place);
-      }
-    });
-
-    await store.load();
-
-    await store.compact();
-    await store.send('during');
-
-    // The turn of the held message follows at once, so the conversation is never idle in between.
-    entries.push(
-      historyEntry({
-        kind: 'event',
-        seq: 2,
-        content: { event: 'compacted' },
-      }),
-    );
-
-    await store.load();
-    await store.send('after');
-
-    expect(places).toEqual(['tray', 'feed']);
   });
 });
 
@@ -548,5 +479,197 @@ describe('feed-store - send order and waiting for files', () => {
     await run(harness);
 
     expect(harness.log).toEqual(log);
+  });
+});
+
+describe('feed-store - a conversation this computer leads', () => {
+  const IDLE: CliLedState = {
+    turn: { status: 'idle' },
+    choice: { model: null, effort: null },
+    cards: [],
+    queue: [],
+    held: [],
+  };
+
+  const WORKING: CliLedState = {
+    ...IDLE,
+    turn: { status: 'working', compact: false },
+  };
+
+  const answer = (seq: number, text: string): HistoryEntry =>
+    historyEntry({
+      kind: 'model_answer',
+      seq,
+      content: { text, toolCalls: [] },
+    });
+
+  const asked = historyEntry({ kind: 'task', seq: 1 });
+
+  /** The feed over a server that holds `stored` and a computer that leads the conversation unless `here` is false. */
+  function ledFeed(here = true) {
+    const stored = [asked, answer(2, 'one')];
+    const view = conversationView();
+    const sent: string[] = [];
+    let tell = (_change: CliChange): void => {};
+
+    const sides: { snapshot: CliSnapshot | null; serverIsLost: boolean } = {
+      snapshot: {
+        from: 3,
+        entries: [answer(3, 'two')],
+        state: WORKING,
+        live: null,
+      },
+      serverIsLost: false,
+    };
+
+    const conversations: Partial<FeedComputer['conversations']> = {
+      open: () => Promise.resolve(sides.snapshot),
+      onChange: (listener) => {
+        tell = listener;
+        return () => {};
+      },
+      send: (_conversation, { text }) => {
+        sent.push(`computer: ${text}`);
+        return Promise.resolve();
+      },
+      interrupt: () => {
+        sent.push('computer: interrupt');
+        return Promise.resolve();
+      },
+    };
+
+    const store = createFeedStore({
+      source: { kind: 'thread', threadId: view.thread.id },
+      api: {
+        getConversation: (
+          _id: string,
+          { afterSeq = 0 }: { afterSeq?: number },
+        ) => {
+          if (sides.serverIsLost) return Promise.reject(new Error('offline'));
+
+          return Promise.resolve(
+            conversationView({
+              entries: stored.filter(({ seq }) => seq > afterSeq),
+              chat: {
+                ...view.chat,
+                cli: {
+                  executor: 'codex',
+                  placeId: 'p1',
+                  model: null,
+                  effort: null,
+                  offline: false,
+                  pluginOff: false,
+                  here,
+                  firstPending: false,
+                },
+              },
+            }),
+          );
+        },
+        sendThreadMessage: (_id: string, text: string) => {
+          sent.push(`server: ${text}`);
+          return Promise.resolve({ messageId: 'm1' });
+        },
+        interruptThread: () => {
+          sent.push('server: interrupt');
+          return Promise.resolve({});
+        },
+      } as unknown as ThreadsApiClient,
+      announcer: silentAnnouncer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+      computer: { conversations } as FeedComputer,
+    });
+
+    return {
+      store,
+      stored,
+      sides,
+      sent,
+      tell: (change: CliChange) => tell(change),
+      conversationId: view.thread.id,
+      texts: () =>
+        store
+          .getState()
+          .view?.entries.map((entry) =>
+            entry.kind === 'model_answer' ? entry.content.text : entry.kind,
+          ),
+    };
+  }
+
+  // Catches: a row lost or shown twice while the computer and the server both hold it.
+  it('shows each entry once, whoever told it first', async () => {
+    const { store, stored, tell, conversationId, texts } = ledFeed();
+    await store.load();
+    expect(texts()).toEqual(['task', 'one', 'two']);
+
+    tell({
+      kind: 'entries',
+      conversationId,
+      from: 3,
+      entries: [answer(3, 'two, corrected'), answer(4, 'three')],
+    });
+
+    stored.push(answer(3, 'two, corrected'));
+    await store.load();
+    expect(texts()).toEqual(['task', 'one', 'two, corrected', 'three']);
+
+    tell({ kind: 'state', conversationId, state: IDLE });
+    stored.push(answer(4, 'three'));
+    await store.load();
+    expect(texts()).toEqual(['task', 'one', 'two, corrected', 'three']);
+    expect(store.getState().view).toMatchObject({ chat: { status: 'idle' } });
+  });
+
+  // Catches: a message written without the server into an old conversation whose answer and turn never show.
+  it('follows a conversation the computer begins to lead after the server is lost', async () => {
+    const { store, sides, tell, conversationId, texts } = ledFeed();
+    sides.snapshot = null;
+    await store.load();
+    expect(texts()).toEqual(['task', 'one']);
+
+    sides.serverIsLost = true;
+    await store.load();
+
+    sides.snapshot = {
+      from: 3,
+      entries: [answer(3, 'two')],
+      state: WORKING,
+      live: null,
+    };
+
+    tell({
+      kind: 'entries',
+      conversationId,
+      from: 3,
+      entries: [answer(3, 'two')],
+    });
+
+    tell({ kind: 'state', conversationId, state: WORKING });
+    await vi.waitFor(() => expect(texts()).toEqual(['task', 'one', 'two']));
+
+    tell({
+      kind: 'entries',
+      conversationId,
+      from: 4,
+      entries: [answer(4, 'three')],
+    });
+
+    expect(texts()).toEqual(['task', 'one', 'two', 'three']);
+
+    expect(store.getState().view).toMatchObject({
+      chat: { status: 'working' },
+    });
+  });
+
+  // Catches: a command of the user's own conversation that needs the server, or one of another computer that skips it.
+  it.each([
+    { here: true, by: 'computer' },
+    { here: false, by: 'server' },
+  ])('here: $here - the $by takes the commands', async ({ here, by }) => {
+    const { store, sent } = ledFeed(here);
+    await store.load();
+    await store.send('go on');
+    await store.interrupt();
+    expect(sent).toEqual([`${by}: go on`, `${by}: interrupt`]);
   });
 });

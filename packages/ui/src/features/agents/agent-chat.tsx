@@ -24,13 +24,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '../../elements';
-import {
-  BRIEF_PARTS,
-  cn,
-  useAppPlatform,
-  useResource,
-  type Resource,
-} from '../../lib';
+import { BRIEF_PARTS, cn, useResource, type Resource } from '../../lib';
 import { useShellServices } from '../../lib/shell';
 import { SessionTaskList, useAgentTasks } from '../../shared';
 import {
@@ -231,7 +225,6 @@ export function AgentChat({
   }
 
   const { composerSeed, libraryIndex, slots } = useShellServices();
-  const { cliOnComputer } = useAppPlatform();
   // A CLI's agent takes what its own conversation would: files and a model with each message.
   const withCli = useFeedSelector(({ view }) => cliOf(view) !== null, false);
 
@@ -239,7 +232,6 @@ export function AgentChat({
     sendFromSeat(feed, text, {
       composerSeed,
       target: agentId,
-      computer: cliOnComputer,
     }),
   );
 

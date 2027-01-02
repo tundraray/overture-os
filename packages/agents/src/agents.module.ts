@@ -13,6 +13,13 @@ import { LOGGER, maskSecrets, type Logger } from '@overture-os/common';
 import { AgentsRegistration } from './agents-registration';
 import { AgentFactory } from './agents/agent-factory';
 import { OwnTools, PromptBlocks } from './agents/base';
+import {
+  CliActionSet,
+  CliCards,
+  CliDelivery,
+  CliHistory,
+  CliRecords,
+} from './agents/cli';
 import { ReviewTools } from './agents/review';
 import {
   StartTrainer,
@@ -102,6 +109,9 @@ const PUBLIC_SERVICES = [
   ViewOperations,
   // The plugins' actions the user calls from a plugin's tab.
   ActionOperations,
+  // What the computer of a CLI tells of its conversation, and the actions it gets for the CLI.
+  CliHistory,
+  CliActionSet,
   // The operations on a conversation as a whole.
   ConversationOperations,
   // A new conversation from an existing history: a fork, an import.
@@ -208,6 +218,10 @@ export class AgentsModule {
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,
         LocalActionRuns,
+        // The conversations with the CLIs on the users' computers: the cards, the entries and the step that sends words.
+        CliCards,
+        CliRecords,
+        CliDelivery,
         // The vector store in Qdrant, the only code that calls it.
         MemorySearch,
         QdrantVectors,

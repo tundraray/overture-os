@@ -27,7 +27,6 @@ export {
 export {
   buildProviderMessages,
   DATA_PREAMBLE,
-  endingText,
   envelope,
   escapeData,
   escapePlatformTag,

@@ -125,9 +125,10 @@ const {
   compact,
   child_waiting: childWaiting,
   conversation_news: conversationNews,
+  cli_turn_changed: cliTurnChanged,
 } = AgentMessageKindSchema.enum;
 
-/** A message of an agent's queue with its payload parsed; an agent's queue holds only these eight kinds. */
+/** A message of an agent's queue with its payload parsed; an agent's queue holds only these nine kinds. */
 const QueueMessageSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal(userMessage),
@@ -150,7 +151,7 @@ const QueueMessageSchema = z.discriminatedUnion('kind', [
     kind: z.literal(conversationNews),
     payload: MessagePayloadSchemas.conversation_news,
   }),
-  z.object({ kind: z.enum([interrupt, retry, compact]) }),
+  z.object({ kind: z.enum([interrupt, retry, compact, cliTurnChanged]) }),
 ]);
 
 const ResumeCarrierSchema = z.object({ resume: ResumeMarkSchema.optional() });
@@ -160,14 +161,45 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   return ResumeCarrierSchema.parse(message.payload).resume;
 }
 
-/** The user's message in the queue as he sent it; `undefined` — a message of another kind. */
-export function userMessageOf(
-  message: Pick<StepMessage, 'kind' | 'payload'>,
-): z.infer<typeof MessagePayloadSchemas.user_message> | undefined {
-  return message.kind === userMessage
-    ? MessagePayloadSchemas.user_message.parse(message.payload)
-    : undefined;
+type QueueMessage = z.infer<typeof QueueMessageSchema>;
+
+/** The entry of a message with words for the agent, the user's or its parent's. */
+type WordsEntry = Extract<
+  NewHistoryEntry,
+  { kind: 'user_message' | 'agent_message' }
+>;
+
+function wordsOf(message: QueueMessage): WordsEntry | undefined {
+  if (message.kind === userMessage) {
+    const { text, tools, trackerTaskId, fromAssistant } = message.payload;
+    const { files, mentions, context, installationId } = message.payload;
+
+    return {
+      kind: 'user_message',
+      content: {
+        text,
+        tools,
+        ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
+        ...(fromAssistant === undefined ? {} : { fromAssistant }),
+        // The time the message waited in the queue from.
+        sentAt: message.createdAt.toISOString(),
+        files,
+        mentions,
+        context,
+        installationId,
+      },
+    };
+  }
+  if (message.kind !== agentMessage) return undefined;
+
+  const { text, fromAgentId } = message.payload;
+  return { kind: 'agent_message', content: { text, agentId: fromAgentId } };
 }
+
+/** The entry of a queued message with words for the agent; `undefined` — a message of another kind. */
+export const wordsEntry = (
+  message: Pick<StepMessage, 'kind' | 'payload' | 'createdAt'>,
+): WordsEntry | undefined => wordsOf(QueueMessageSchema.parse(message));
 
 async function childReport(
   agent: Pick<BaseAgent, 'messageRows'>,
@@ -305,11 +337,12 @@ async function scriptNotice(
  * the user, `agent_message` with the parent's `agentId`, and the runtime's `child_finished` as a `child_report` with
  * the child's description, tool call count, duration and the failure's text cut for the model. An `interrupt` writes
  * nothing here: the step writes the `interrupted` event; nor does a `retry`, which only wakes a failed root to run its
- * turn again; nor does a `compact`, the user's command the step carries out by compacting; nor does the
+ * turn again; nor does a `compact`, the user's command the step carries out by compacting; nor does a `cli_turn_changed`, which
+ * only wakes the task of a CLI; nor does the
  * `child_finished` of a question: the tool step reads the answer, and a stopped question has none. The end of a background
  * script is a `notice` with its outcome, not a report. A subagent's `child_waiting` is a `notice` naming it and what it waits for. A
  * `conversation_news` is a `notice` with the news. A question and a script have no session, so only a child without one
- * is read from the runtime. The reports of one list call share the length of its table (`withSharedTable`). Any other kind throws: the queue of an agent holds only these eight.
+ * is read from the runtime. The reports of one list call share the length of its table (`withSharedTable`). Any other kind throws: the queue of an agent holds only these nine.
  */
 export async function entriesOf(
   agent: Pick<
@@ -334,40 +367,9 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
 
   for (const message of messages) {
-    if (message.kind === userMessage) {
-      const {
-        text,
-        tools,
-        trackerTaskId,
-        fromAssistant,
-        files,
-        mentions,
-        context,
-        installationId,
-      } = message.payload;
-
-      entries.push({
-        kind: 'user_message',
-        content: {
-          text,
-          tools,
-          ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
-          ...(fromAssistant === undefined ? {} : { fromAssistant }),
-          // The time the message waited in the queue from.
-          sentAt: message.createdAt.toISOString(),
-          files,
-          mentions,
-          context,
-          installationId,
-        },
-      });
-    } else if (message.kind === agentMessage) {
-      const { text, fromAgentId } = message.payload;
-
-      entries.push({
-        kind: 'agent_message',
-        content: { text, agentId: fromAgentId },
-      });
+    const words = wordsOf(message);
+    if (words !== undefined) {
+      entries.push(words);
     } else if (message.kind === CHILD_FINISHED_KIND) {
       const notice = message.payload;
       const child = children.get(notice.taskId);

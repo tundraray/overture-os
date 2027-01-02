@@ -13,7 +13,7 @@ async function invoke<T>(
 }
 
 function subscribe<T extends unknown[]>(
-  channel: 'session' | 'notificationClick' | 'uploadProgress',
+  channel: 'session' | 'notificationClick' | 'uploadProgress' | 'cli',
   listener: (...args: T) => void,
 ): () => void {
   const receive = (_event: unknown, ...args: T) => listener(...args);
@@ -49,6 +49,19 @@ const desktop: Desktop = {
   preparePlace: (placeId, source, files) =>
     invoke('preparePlace', placeId, source, files),
   placeOf: (placeId) => invoke('placeOf', placeId),
+  openCli: (conversation) => invoke('openCli', conversation),
+  sendCli: (conversation, message) => invoke('sendCli', conversation, message),
+  interruptCli: (conversationId) => invoke('interruptCli', conversationId),
+  compactCli: (conversation) => invoke('compactCli', conversation),
+  decideCli: (conversationId, requestId, answer) =>
+    invoke('decideCli', conversationId, requestId, answer),
+  chooseCli: (conversation, choice) =>
+    invoke('chooseCli', conversation, choice),
+  sendHeldCli: (conversationId, messageId) =>
+    invoke('sendHeldCli', conversationId, messageId),
+  deleteHeldCli: (conversationId, messageId) =>
+    invoke('deleteHeldCli', conversationId, messageId),
+  onCliChange: (listener) => subscribe('cli', listener),
   onNotificationClick: (listener) => subscribe('notificationClick', listener),
   onSession: (listener) => subscribe('session', listener),
   onUploadProgress: (listener) => subscribe('uploadProgress', listener),

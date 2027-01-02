@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   type FC,
+  type ReactNode,
 } from 'react';
 import {
   useFormatter,
@@ -29,8 +30,10 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  ConnectionStrip,
   fileKindIcon,
   selectedPillElement,
+  ServerWait,
   WorkspaceTabs,
 } from '../../../elements';
 import {
@@ -44,7 +47,9 @@ import {
 } from '../../../lib';
 import {
   isHeld,
+  tabWorksOffline,
   useIsAssistant,
+  useServerWait,
   useShellServices,
   type ChatTasks,
 } from '../../../lib/shell';
@@ -413,6 +418,34 @@ function tabPresentation(tab: PanelTab) {
   };
 }
 
+/**
+ * Without the server a conversation this computer leads goes on under the connection strip, and the other tabs beside a
+ * covered main area wait with it, their content kept as it is.
+ */
+function TabFrame({
+  tab,
+  children,
+}: {
+  tab: PanelTab | null;
+  children: ReactNode;
+}) {
+  const { feeds } = useShellServices();
+  const { waits, covered } = useServerWait();
+  const works = waits && tabWorksOffline(feeds, tab);
+  const hidden = covered && !works;
+  return (
+    <>
+      {works && <ConnectionStrip className="mb-2 rounded-md" />}
+      <div className={hidden ? 'hidden' : 'contents'}>{children}</div>
+      {hidden && (
+        <div className="flex flex-1 items-center justify-center">
+          <ServerWait />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PanelTabs({
   data,
   onHide,
@@ -463,10 +496,20 @@ export function PanelTabs({
         focusBeside={focusBeside}
       >
         {(tab, onClose) => {
-          if (tab === null) return <OverviewTab data={data} views={views} />;
+          if (tab === null) {
+            return (
+              <TabFrame tab={tab}>
+                <OverviewTab data={data} views={views} />
+              </TabFrame>
+            );
+          }
 
           const { Body } = viewOf(tab);
-          return <Body tab={tab} onClose={onClose} />;
+          return (
+            <TabFrame tab={tab}>
+              <Body tab={tab} onClose={onClose} />
+            </TabFrame>
+          );
         }}
       </WorkspaceTabs>
     </PanelDataContext>

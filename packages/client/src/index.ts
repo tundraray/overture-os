@@ -45,6 +45,8 @@ export * from './assistant-api';
 export * from './plugin-actions-api';
 export { startTimer } from './timer';
 export * from './waiting-title';
+export * from './cli-computer';
+export * from './cli-led';
 export * from './cli-view';
 export * from './to-feed';
 export * from './task-card';

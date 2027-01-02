@@ -41,6 +41,7 @@ import { TrainingChecksRepository } from './training-checks.repository';
 import { TrainingsRepository } from './trainings.repository';
 
 export * from './access-grants.repository';
+export { isCliTurnRunning } from './cli-turn';
 export * from './app-consents.repository';
 export * from './app-records.repository';
 export * from './assistant-activities.repository';

@@ -1,10 +1,10 @@
-import type {
-  CliClosedReason,
-  ToolRefusalReason,
-} from '@overture-os/contracts';
+import type { ToolRefusalReason } from '@overture-os/contracts';
 
 /** Why a CLI takes no message now. */
-export type CliRefusal = CliClosedReason | 'desktop_offline';
+export type CliRefusal = Extract<
+  ToolRefusalReason,
+  'plugin_off' | 'desktop_offline'
+>;
 
 /** Why an agent cannot set a CLI to work for this conversation now. */
 export type CliStartRefusal = Extract<
@@ -27,10 +27,6 @@ export const CLI_REFUSAL_TEXT: Readonly<
     why: "it runs on the user's computer, and the user did not write from the desktop app",
     tell: 'to write from the desktop app',
   },
-  other_desktop: {
-    why: 'it works on another computer of the user',
-    tell: 'to write from that computer',
-  },
   desktop_offline: {
     why: "there is no connection with the user's computer",
     tell: 'to open the desktop app on that computer',
@@ -43,14 +39,8 @@ export const CLI_REFUSAL_TEXT: Readonly<
 
 /** Who may write to a CLI; the upper part provides it as `CLI_ACCESS`. */
 export interface CliAccess {
-  /**
-   * Why the conversation's CLI takes no message written on this computer now (`null` — the web or a task at its time);
-   * `null` — it takes it. A conversation with a model takes any.
-   */
-  refusal(
-    conversationId: string,
-    installationId: string | null,
-  ): Promise<CliRefusal | null>;
+  /** Why the conversation's CLI takes no message now; `null` — it takes it. A conversation with a model takes any. */
+  refusal(conversationId: string): Promise<CliRefusal | null>;
   /**
    * Why no CLI starts inside the conversation `rootId` on this computer (`null` — none); `null` — it does. It works in
    * the folder of the conversation's project.

@@ -513,7 +513,7 @@
     "sendFailed": "Couldn't send. Try again.",
     "deleteFailed": "Couldn't delete. Try again.",
     "rowName": "{time}, {text}",
-    "rowNameRefused": "{time}, {text}, not sent: {reason}"
+    "rowNameRefused": "{name}, not sent: {reason}"
   },
   "archived": {
     "label": "Archived",
@@ -597,7 +597,6 @@
       "payer": "{cli} reports these models. Your provider account pays for them.",
       "next": "A change applies from the next reply."
     },
-    "closed": "You can write to {cli} on the computer where the work started.",
     "pluginOff": "The plugin “{plugin}” is off. Turn it on to continue this chat.",
     "openInLibrary": "Open in Library",
     "program": {
@@ -613,6 +612,7 @@
       "failed": "{cli} didn't respond. Run it in the terminal and check again."
     },
     "stopping": "Stopping…",
+    "interruptRefused": "Couldn't interrupt: the computer isn't connected.",
     "compacting": "{cli} is compacting its context…",
     "fileNotSaved": "Couldn't save {file} on the computer: {reason}. The message was not sent."
   }

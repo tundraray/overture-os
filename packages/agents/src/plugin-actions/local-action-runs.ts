@@ -23,7 +23,11 @@ import type {
 import { localFailureText } from './local-failure-text';
 
 /** What a step that waits for the user's computer keeps of its time to write what came. */
-export const STEP_RESERVE_MS = 30_000;
+const STEP_RESERVE_MS = 30_000;
+
+/** What is told about a file the desktop app named and did not upload. */
+export const FILE_NOT_FOUND_TEXT =
+  'The file did not reach the conversation: it is not found.';
 
 /** An action that runs on the user's computer. */
 export type LocalAction = Extract<PluginAction, { executor: 'local' }>;
@@ -37,8 +41,6 @@ interface LocalRequest {
   readonly callId: string;
   readonly args: Record<string, unknown>;
   readonly signal: AbortSignal;
-  /** The folder of a CLI's conversation; absent — the folder of the project. */
-  readonly placeId?: string;
 }
 
 /** A call of the conversation `rootId`; `step` — the step that waits for it. */
@@ -196,23 +198,16 @@ export class LocalActionRuns {
     ownerId,
     installationId,
     projectId,
-    placeId,
     ...request
   }: LocalRequest &
     Pick<LocalActionRun, 'threadId' | 'timeoutMs'> &
     Pick<LocalTabCall, 'projectId'>): Promise<StartedAnswer> {
     if (installationId === null) return notStarted('no_computer');
-
-    const folder =
-      placeId === undefined
-        ? projectId !== null && { projectId }
-        : { projectId, placeId };
-
-    if (folder === false) return notStarted('folder_not_chosen');
+    if (projectId === null) return notStarted('folder_not_chosen');
 
     const answer = await this.local.run({
       ...request,
-      ...folder,
+      projectId,
       address: { ownerId, installationId },
       action: action.name,
     });
@@ -235,7 +230,7 @@ export class LocalActionRuns {
   ): Promise<ToolRunResult> {
     const file = (await this.files.ownSummaries(ownerId, [fileId]))?.[0];
     return file === undefined
-      ? failed('The file did not reach the conversation: it is not found.')
+      ? failed(FILE_NOT_FOUND_TEXT)
       : { ...storedValueResult(callId, file, settings), file };
   }
 }

@@ -13,8 +13,6 @@ import type {
   PreparedPlace,
 } from '@overture-os/contracts';
 
-import type { CliOnComputer } from '../../../lib';
-
 type RefusedPlace = Exclude<PreparedPlace, { status: 'ready' }>;
 
 /** The computer did not prepare the folder or a file of a message, so the message did not go. */
@@ -33,8 +31,9 @@ export class PlaceError extends Error {
 type Source = { source: PlaceFolder | null; folder: string | null };
 
 /**
- * What a message for a CLI carries besides its text; `undefined` — the conversation is not with a CLI. `chip` — the CLI
- * the message starts a new chat with, `from` — the field it was written in, which keeps the chosen folder and model.
+ * What a message for a CLI carries besides its text; `undefined` — the conversation is not with a CLI of this computer.
+ * `chip` — the CLI the message starts a new chat with, `from` — the field it was written in, which keeps the chosen
+ * folder and model.
  */
 export function cliSendOf(
   feed: FeedStore,
@@ -43,19 +42,19 @@ export function cliSendOf(
     threadId,
     from,
     chip,
-    computer,
   }: {
     composerSeed: ComposerSeed;
     threadId: SeedTarget;
     from: SeedTarget;
     chip: CliChip | undefined;
-    computer: CliOnComputer | undefined;
   },
 ): CliSend | undefined {
+  const { computer } = feed;
   const { view, startingCli } = feed.getState();
   const cli = cliOf(view);
   const executor = chip?.cli ?? cli?.executor ?? startingCli;
   if (executor === null || computer === undefined) return undefined;
+  if (cli?.here === false) return undefined;
 
   const placeId = cli?.placeId ?? threadId;
   const { cliChoices, folders } = composerSeed.getState();

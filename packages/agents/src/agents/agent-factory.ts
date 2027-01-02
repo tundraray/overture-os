@@ -6,7 +6,6 @@ import {
   AGENT_TASK_TYPE,
   ASSISTANT_TASK_TYPE,
   CHAT_TASK_TYPE,
-  CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
   TRAINER_TASK_TYPE,
@@ -19,7 +18,6 @@ import { AGENTS_LOGGER } from '../shared';
 import { Agent } from './agent';
 import type { BaseAgent } from './base';
 import { AssistantAgent, ChatAgent } from './chat';
-import { CliAgent } from './cli';
 import { DeepAgent } from './deep';
 import { MemoryReview } from './review';
 import { Trainer, VersionCheck } from './training';
@@ -33,7 +31,6 @@ const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
   [TRAINER_TASK_TYPE]: Trainer,
   [TRAINING_CHECK_TASK_TYPE]: VersionCheck,
   [MEMORY_REVIEW_TASK_TYPE]: MemoryReview,
-  [CLI_AGENT_TASK_TYPE]: CliAgent,
 };
 
 /**

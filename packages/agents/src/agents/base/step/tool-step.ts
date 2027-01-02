@@ -143,7 +143,7 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
 }
 
 /** The turn was started by a task at its time, and the task may only read. */
-export const isReadOnlyRun = ({
+const isReadOnlyRun = ({
   attendance,
 }: Pick<ToolCaller, 'attendance'>): boolean =>
   attendance.kind === 'tracker_task' &&
@@ -184,7 +184,7 @@ interface AskedCall {
 }
 
 /** How a call the runner ran ends in its `tool_result`. */
-export function endingOf(
+function endingOf(
   execution: ToolExecution,
   startedAt: Date,
   finishedAt: Date,

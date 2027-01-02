@@ -15,6 +15,8 @@ export interface ChatStatusInput {
     readonly status: TaskStatus;
     readonly waitReason: WaitReason | null;
   };
+  /** The root's CLI works in a turn, while the task only waits for messages. */
+  readonly cliTurnRuns: boolean;
 }
 
 export interface ChatState {
@@ -26,9 +28,13 @@ export interface ChatState {
 /**
  * The chat status for the composer. It follows the root's view,
  * except that the view shows both waiting for messages and working as `working`, which the composer
- * tells apart by the root's task. A root stopped other than by delete is `idle`: a message revives it.
+ * tells apart by the root's task and the turn of its CLI. A root stopped other than by delete is `idle`: a message revives it.
  */
-export function chatStatus({ root, task }: ChatStatusInput): ChatState {
+export function chatStatus({
+  root,
+  task,
+  cliTurnRuns,
+}: ChatStatusInput): ChatState {
   switch (root.status) {
     case 'interrupted':
     case 'awaiting_confirmation':
@@ -41,7 +47,9 @@ export function chatStatus({ root, task }: ChatStatusInput): ChatState {
     case 'working':
       return {
         status:
-          task.status === 'waiting' && task.waitReason === 'messages'
+          task.status === 'waiting' &&
+          task.waitReason === 'messages' &&
+          !cliTurnRuns
             ? 'idle'
             : 'working',
         failureReason: null,

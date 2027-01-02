@@ -1,4 +1,3 @@
-export { APP_FUNCTION_TIMEOUT_MS } from './app-function-rules';
 export {
   type AppFunctionRunAnswer,
   AppFunctions,

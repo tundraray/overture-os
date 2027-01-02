@@ -20,7 +20,6 @@ export {
   signalConversation,
 } from './conversation-signal';
 export {
-  type ActionCall,
   type AgentToolDefinition,
   type AnswerCall,
   type AnswerPart,

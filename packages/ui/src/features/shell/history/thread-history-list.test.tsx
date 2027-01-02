@@ -51,7 +51,7 @@ const servePage = (nextCursor: string | null = null) =>
 
 /** The list of the sidebar over the shell's real runtime; a new `layout` draws the list anew, as the drawer does. */
 async function openList() {
-  createTestLiveSource();
+  const live = createTestLiveSource();
   const services = createTestShellServices();
 
   const view = (layout: string) => (
@@ -76,7 +76,7 @@ async function openList() {
 
   const { rerender } = render(view('column'));
   await screen.findByRole('link', { name: 'Archive' });
-  return { drawAs: (layout: string) => rerender(view(layout)) };
+  return { live, drawAs: (layout: string) => rerender(view(layout)) };
 }
 
 const titles = () =>
@@ -166,6 +166,23 @@ describe('ThreadHistoryList — deleting a thread that is not open', () => {
       expect(screen.queryByRole('link', { name: title })).toBeNull();
     },
   );
+});
+
+// Catches: conversations that began while the server was away missing from the list until the page is opened anew.
+it('reads the list again when the connection returns', async () => {
+  let chats = [REPORT, OLD];
+
+  server.use(
+    http.get('/api/threads', () => HttpResponse.json(threadList(chats))),
+  );
+
+  const { live } = await openList();
+  live.emit('ready', {});
+  live.fail();
+  chats = [RELEASE, ...chats];
+  live.emit('ready', {});
+
+  await screen.findByRole('link', { name: 'Release plan' });
 });
 
 it('selects across groups and restores only the conversations that were archived', async () => {

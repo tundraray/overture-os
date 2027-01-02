@@ -1,6 +1,8 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { createStore } from 'zustand/vanilla';
 
+import type { FeedComputer } from '@overture-os/client';
+
 import { WaitingFrameContext } from '../elements/card-parts';
 import { createShellServices } from '../features/shell/create-shell-services';
 import type {
@@ -38,12 +40,15 @@ const testNotifications = (): NotificationsStore =>
 /** An app without the admin panel. */
 const NO_SECTIONS: ShellSections = { AdminSidebarNav: () => null };
 
-/** The shell's real services in an app without sections. */
-export const createTestShellServices = (): ShellServices =>
+/** The shell's real services in an app without sections; `computer` — the CLIs of the Desktop app. */
+export const createTestShellServices = (
+  computer?: FeedComputer,
+): ShellServices =>
   createShellServices({
     logger: silentLogger,
     notifications: testNotifications(),
     sections: NO_SECTIONS,
+    ...(computer && { computer }),
   });
 
 /** The shell's services for a component rendered without the shell, one set per mount. */

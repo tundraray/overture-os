@@ -79,8 +79,7 @@ const AnswerCallSchema = z.object({
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
 /** A call of a plugin's action by a CLI: it always names its plugin and title. */
-export const ActionCallSchema = AnswerCallSchema.required({ action: true });
-export type ActionCall = z.infer<typeof ActionCallSchema>;
+const ActionCallSchema = AnswerCallSchema.required({ action: true });
 
 /** A checked operation's projection, persisted with its ordinary tool result. */
 const ProcedureValueSchema = z.discriminatedUnion('kind', [

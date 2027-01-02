@@ -26,7 +26,12 @@ import {
   type RecordLibrary,
   type StartDeps,
 } from '../../start';
-import { FORK_AGENT, type InCommitAgentTool, type ToolCaller } from '../tool';
+import {
+  FORK_AGENT,
+  isUserTurn,
+  type InCommitAgentTool,
+  type ToolCaller,
+} from '../tool';
 
 import { refuseMissingFile, refuseStart, startChild } from './start-child';
 
@@ -201,9 +206,7 @@ export function createStartAgentTool(
             ? await deps.cliAccess.startRefusal(
                 caller.rootId,
                 // Only the user's own message sets a CLI to work: not a task at its time and not a training.
-                caller.attendance.kind === 'user' && caller.trainingId === null
-                  ? (installationId ?? null)
-                  : null,
+                isUserTurn(caller) ? (installationId ?? null) : null,
               )
             : null,
       };

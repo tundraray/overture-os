@@ -177,6 +177,13 @@ export interface ToolCaller {
   readonly ordinaryTools: ReadonlySet<string>;
 }
 
+/** The user himself works with the caller: not a task at its time, not a training. */
+export const isUserTurn = ({
+  attendance,
+  trainingId,
+}: Pick<ToolCaller, 'attendance' | 'trainingId'>): boolean =>
+  attendance.kind === 'user' && trainingId === null;
+
 /** What a tool's execution ends with; a refusal does not reach any external system. */
 export type ToolRunResult =
   | {
@@ -277,8 +284,6 @@ export interface OutsideToolInput<Args> {
   readonly yieldSlot: StepContext['yieldSlot'];
   /** The user's computer the call was made for; absent for a call that goes to none. */
   readonly installationId?: string;
-  /** The folder of the conversation whose CLI made the call; absent for every other call. */
-  readonly placeId?: string;
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise. */
   readonly confirmed?: unknown;
   /**

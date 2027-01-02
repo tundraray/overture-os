@@ -6,6 +6,7 @@ import {
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
+  CLI_AGENT_TASK_TYPE,
   CliPermissionSchema,
   CliPlanSchema,
   ConfirmationKindSchema,
@@ -127,6 +128,10 @@ function confirmationStatus(status: Task['status']): ConfirmationStatus {
       return 'open';
   }
 }
+
+/** Whether the end of the agent's history is only shown, not written: a stop writes nothing into it but in a CLI's. */
+const endsDerived = ({ status, type }: Task): boolean =>
+  status === stopped && type !== CLI_AGENT_TASK_TYPE;
 
 function runNotFound(agentId: string, cause?: unknown): AgentsError {
   return new AgentsError(
@@ -321,12 +326,15 @@ export class ViewOperations {
     return page.slice(0, limit);
   }
 
-  /** The entries a stopped agent's history ends with; none for any other agent. */
+  /**
+   * The entries a stopped agent's history ends with; none for any other agent, nor for a CLI, whose stop is written and
+   * whose calls wait for their results.
+   */
   private async derivedEntries(
     task: Task,
     ownerId: string,
   ): Promise<AgentHistoryEntry[]> {
-    if (task.status !== stopped) return [];
+    if (!endsDerived(task)) return [];
 
     return stopEntries(
       { history: this.entries, messageRows: this.messageRows },
@@ -343,11 +351,7 @@ export class ViewOperations {
     ownerId: string,
     stored: readonly PageEntry[],
   ): Promise<AgentHistoryEntry[]> {
-    const calls = await this.callsOf(
-      task.taskId,
-      stored,
-      task.status === stopped,
-    );
+    const calls = await this.callsOf(task.taskId, stored, endsDerived(task));
 
     const entries = await this.shownMessages.entries(ownerId, stored);
     return entries.map((entry) => {
@@ -615,9 +619,7 @@ export class ViewOperations {
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
     return agents.map(({ task, session }) =>
       toAgentView(task, session, {
-        // A CLI works until its computer has stopped it, and the step then closes the turn.
-        pendingInterrupt:
-          interrupted.has(task.taskId) && (session.cli?.turn ?? null) === null,
+        pendingInterrupt: interrupted.has(task.taskId),
         waitsForSlot: waitingForSlot.has(task.taskId),
       }),
     );

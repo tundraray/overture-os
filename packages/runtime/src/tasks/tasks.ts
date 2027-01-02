@@ -101,15 +101,17 @@ export class Tasks {
    * Inserts a question to a human as a child of `asker`, `waiting` for its answer; no handler ever claims it.
    * `awaitedStep` — the step number the asking commit writes to the asker (a step commit's `ask`); `null` for a
    * question asked in the
-   * middle of a step, whose end tells the asker nothing (step-handler.md).
+   * middle of a step or outside one, whose end tells the asker nothing (step-handler.md). `questionId` — the id its
+   * caller already gave it.
    */
   async insertQuestion(
     asker: RuntimeTaskRow,
     question: Question,
     awaitedStep: number | null,
+    questionId: string = randomUUID(),
   ): Promise<RuntimeTaskRow> {
     const inserted = await this.insert({
-      taskId: randomUUID(),
+      taskId: questionId,
       type: QUESTION_TASK_TYPE,
       ownerId: asker.ownerId,
       parentId: asker.taskId,

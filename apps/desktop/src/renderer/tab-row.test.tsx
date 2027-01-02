@@ -109,6 +109,7 @@ it.each([
               tabs={tabs}
               services={services}
               changeUser={() => undefined}
+              waitsForServer={false}
             >
               <TabRow tabs={tabs} />
               <Screen />

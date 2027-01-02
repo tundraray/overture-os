@@ -44,8 +44,6 @@ export interface TestAppOptions {
   embeddings?: ScriptedEmbeddings;
   /** Runs the runtime workers (`RUNTIME_WORKERS=on`); default — as `vitest.config.e2e.ts` sets it (off). */
   workers?: boolean;
-  /** The time of one step (`RUNTIME_STEP_MS`); default — the runtime's. */
-  stepMs?: number;
   /**
    * Starts a fixture process writing into `fixtureLog` and registers the run's server of each source at
    * its shared-token path once the app is up; without it no fixture process runs.
@@ -112,12 +110,7 @@ export async function createTestApp(
       ? undefined
       : await startFixtureProcess(fixtureLog);
 
-  const restoreEnv = setEnv({
-    ...(options.workers ? { RUNTIME_WORKERS: 'on' } : {}),
-    ...(options.stepMs === undefined
-      ? {}
-      : { RUNTIME_STEP_MS: String(options.stepMs) }),
-  });
+  const restoreEnv = setEnv(options.workers ? { RUNTIME_WORKERS: 'on' } : {});
 
   const log = options.captureLog ? captureConsole() : undefined;
   let app: INestApplication<App>;

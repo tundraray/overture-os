@@ -4,27 +4,17 @@ import {
   type DesktopCommandResult,
 } from '@overture-os/contracts';
 
-import { placeOf } from './cli/place';
-import type { Employee } from './cli/turn';
-import type { Turns } from './cli/turns';
-import type { CommandRun } from './command-channel';
+import type { Conversations } from './cli/conversations';
+import type { AskServer, CommandRun } from './command-channel';
 import { readProject } from './employee-projects';
 import { runFolderAction } from './project-folder/actions';
 import { folderOpens } from './project-folder/folder-path';
 
-/** The signed-in employee: whose folders, whose session, whose turns of the CLIs. */
-type CommandEmployee = Employee & { turns: Turns };
-
-/** The folder of the conversation whose CLI asks, otherwise the project's; `null` — none on this computer. */
-const folderOf = async (
-  { projectId, placeId }: { projectId: string | null; placeId?: string },
-  userId: string,
-): Promise<string | null> => {
-  if (placeId !== undefined) return placeOf(userId, placeId);
-
-  return projectId === null
-    ? null
-    : (await readProject(userId, projectId)).folder;
+/** The signed-in employee: whose folders, whose session, whose conversations with the CLIs. */
+type Employee = {
+  userId: string;
+  send: AskServer;
+  conversations: Conversations;
 };
 
 async function runAction(
@@ -32,12 +22,12 @@ async function runAction(
   run: CommandRun,
   { userId, send }: Employee,
 ): Promise<DesktopCommandResult> {
-  const { action, args } = body;
+  const { action, args, projectId } = body;
   if (!isProjectFolderAction(action)) {
     return { outcome: 'refused', reason: 'desktop_outdated' };
   }
 
-  const folder = await folderOf(body, userId);
+  const { folder } = await readProject(userId, projectId);
   if (folder === null) {
     return { outcome: 'refused', reason: 'folder_not_chosen' };
   }
@@ -52,17 +42,19 @@ async function runAction(
 export async function runCommand(
   command: DesktopCommand,
   run: CommandRun,
-  { turns, ...employee }: CommandEmployee,
+  employee: Employee,
 ): Promise<DesktopCommandResult> {
   switch (command.kind) {
     case 'action':
       return runAction(command.body, run, employee);
-    case 'cli_turn':
-      return {
-        outcome: 'success',
-        value: await turns.run(command.body, run.signal, employee),
-      };
-    case 'cli_answer':
-      return { outcome: 'success', value: turns.answer(command.body) };
+    case 'cli': {
+      const { conversations } = employee;
+      return command.body.do === 'message'
+        ? conversations.take(command.body, run.signal)
+        : {
+            outcome: 'success',
+            value: conversations.stop(command.body.conversationId),
+          };
+    }
   }
 }

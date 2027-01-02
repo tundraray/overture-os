@@ -1,11 +1,6 @@
-// Turns of a CLI on the user's computer. Integration over the real AppModule and Postgres, workers on; the desktop app is a client of the
-// real command stream, and the test plays the program with recorded events (`support/desktop.ts`). Run by `pnpm --filter api test:e2e`
-// against a test database.
-//
-// Proven elsewhere and not repeated here:
-// - unit `cli-step.spec.ts`: what a step does with each end of a turn, a late message, a card and an action;
-// - unit `desktop-turns.spec.ts`: whose events a turn takes, step by step;
-// - unit specs of `apps/desktop/src/main/cli`: how a program's own stream becomes these events.
+// Conversations with a CLI on the user's computer. Integration over the real AppModule and Postgres, workers on; the desktop app is a client
+// of the real command stream, and the test plays the program (`support/desktop.ts`). Run by `pnpm --filter api test:e2e` against a test
+// database.
 
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'supertest';
@@ -13,26 +8,26 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ActionUnavailableErrorSchema,
-  ASK_USER_TOOL,
-  CliTurnEventsResponseSchema,
-  type CliEvent,
-  type CliRequest,
-  type CliTurn,
+  CliEventsResponseSchema,
+  pluginActionToolName,
+  type CliEventsResponse,
+  type ConfirmationStatus,
   type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import { expectBody, untilAnswered, type ChatApi } from './support/api';
-import { signInDesktop, type FakeDesktop } from './support/desktop';
+import { auditOf } from './support/access';
+import { expectBody, type ChatApi } from './support/api';
+import {
+  signInDesktop,
+  type FakeDesktop,
+  type Happened,
+} from './support/desktop';
 import {
   ANSWER,
-  callOf,
   desktopSuite,
-  NEXT_ANSWER,
-  NEXT_MESSAGE,
   openCard,
   PROGRAM,
-  PROGRAM_DONE,
   PROJECT_FOLDER_ID,
   TEST_TIMEOUT_MS,
 } from './support/desktop-suite';
@@ -41,26 +36,30 @@ import {
 const CODEX_PLUGIN_ID = 'd1b38552-79c4-4f09-bdbd-18762bb52109';
 const CODEX_AGENT_ID = 'b729dec6-4854-4314-93a5-92bb565924e6';
 const TASK = 'Fix the test';
-const QUEUED = 'And the lint';
-/** A step this long leaves a turn after three seconds: it keeps the last thirty for its writes. */
-const SHORT_STEP_MS = 33_000;
+const NEXT = 'And the lint';
+const READY = { outcome: 'success', value: { status: 'ready' } } as const;
 
 const COMMAND = {
-  callId: 'command-1',
+  callId: randomUUID(),
   name: 'cli_command',
   args: { command: 'npm test' },
 } as const;
 
-const COMMAND_CALLED: CliEvent = {
-  number: 1,
+const STARTED: Happened = {
+  kind: 'start',
+  model: null,
+  effort: null,
+  compact: false,
+};
+
+const COMMAND_CALLED: Happened = {
   kind: 'answer',
   generationId: 'generation-1',
   text: '',
   calls: [COMMAND],
 };
 
-const COMMAND_DONE: CliEvent = {
-  number: 2,
+const COMMAND_DONE: Happened = {
   kind: 'result',
   callId: COMMAND.callId,
   outcome: 'success',
@@ -68,226 +67,288 @@ const COMMAND_DONE: CliEvent = {
   cut: false,
 };
 
-const PERMISSION: CliRequest = {
-  requestId: 'request-1',
-  callId: COMMAND.callId,
-  kind: 'permission',
-  subject: 'command',
-  target: COMMAND.args.command,
-  session: true,
-};
+/** A request of the CLI for its command and the user's consent; the card takes the id of the request, so each is new. */
+function permission() {
+  const requestId = randomUUID();
 
-/** A child another agent set to work is refused every permission, but its plan still waits for the user. */
-const PLAN: CliRequest = {
-  requestId: PERMISSION.requestId,
-  callId: COMMAND.callId,
-  kind: 'plan',
-  text: 'Run the tests',
-};
+  const asked: Happened = {
+    kind: 'request',
+    request: {
+      requestId,
+      callId: COMMAND.callId,
+      kind: 'permission',
+      subject: 'command',
+      target: COMMAND.args.command,
+      session: true,
+    },
+  };
 
-const ALLOWED = { requestId: PERMISSION.requestId, answer: { kind: 'allow' } };
-const { tool: action, args } = callOf('run_program', PROGRAM);
+  const allowed: Happened = {
+    kind: 'decision',
+    requestId,
+    answer: { kind: 'allow' },
+  };
 
-const ACTION: CliRequest = {
-  requestId: 'request-2',
-  callId: 'action-1',
+  return { requestId, asked, allowed };
+}
+
+const COMPLETED: Happened = { kind: 'end', outcome: 'completed' };
+
+/** The computer could not take the words. */
+const NOT_TAKEN = {
+  outcome: 'success',
+  value: { status: 'folder_unavailable' },
+} as const;
+
+/** Where the words of a row go. */
+interface Place {
+  /** Sends the words of the row; returns the conversation of the CLI. */
+  put(text: string): Promise<string>;
+  /** The user's own message to the CLI. */
+  say(id: string, text: string): Promise<unknown>;
+  entries(id: string): Promise<HistoryEntry[]>;
+}
+
+const ACTION_CALL_ID = randomUUID();
+
+const ACTION_CALLED: Happened = {
   kind: 'action',
-  action,
-  args,
-};
-
-const NO_REQUESTS = { requests: [] };
-
-/** A question of the main agent, which waits for the user on its card. */
-const QUESTION = {
-  tool: ASK_USER_TOOL,
-  args: {
-    steps: [
-      {
-        kind: 'choice',
-        id: 'period',
-        header: 'Period',
-        question: 'Which period?',
-        options: [
-          { label: 'Week', description: 'The last week' },
-          { label: 'Month', description: 'The last month' },
-        ],
-      },
-    ],
+  callId: ACTION_CALL_ID,
+  name: pluginActionToolName('project_folder', 'run_program'),
+  args: PROGRAM,
+  action: {
+    plugin: { key: 'project_folder', name: 'Project folder' },
+    title: 'Run a program',
   },
 };
 
-/** The end of the turn whose program got all the messages of the command. */
-const endOf = (
-  { messages }: CliTurn,
-  number: number,
-  outcome: 'completed' | 'interrupted' = 'completed',
-): CliEvent => ({
-  number,
-  kind: 'end',
-  outcome,
-  messageIds: messages.map(({ id }) => id),
-});
-
-const textsOf = ({ messages }: Pick<CliTurn, 'messages'>): string[] =>
-  messages.map(({ text }) => text);
-
-const outcomesOf = (
-  entries: readonly HistoryEntry[],
-  callId: string,
-): string[] =>
+/** The results of the calls, in order. */
+const outcomesOf = (entries: readonly HistoryEntry[]): string[] =>
   entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.callId === callId
-      ? [entry.content.outcome]
+    entry.kind === 'tool_result'
+      ? [`${entry.content.callId} ${entry.content.outcome}`]
       : [],
   );
 
-/** The number of the last event the server has accepted. */
-const acceptedOf = async (reported: Promise<Response>): Promise<number> =>
-  (await expectBody(reported, 200, CliTurnEventsResponseSchema)).accepted;
+/** The marks and the errors among the entries, in order. */
+const eventsOf = (entries: readonly HistoryEntry[]): string[] =>
+  entries.flatMap((entry) =>
+    entry.kind === 'event' ? [entry.content.event] : [],
+  );
 
-/** A conversation with a CLI: its own or one inside the main conversation `threadId`. */
-interface Started {
-  readonly threadId: string;
-  readonly turn: CliTurn;
-}
+const reportsOf = (entries: readonly HistoryEntry[]) =>
+  entries.flatMap((entry) =>
+    entry.kind === 'child_report' ? [entry.content] : [],
+  );
 
-describe("turns of a CLI on the user's computer", () => {
-  const suite = desktopSuite([PROJECT_FOLDER_ID, CODEX_PLUGIN_ID]);
-  const { app, connect, newUser, askFor, restart } = suite;
+const accepted = (answer: Response): Promise<CliEventsResponse> =>
+  expectBody(Promise.resolve(answer), 200, CliEventsResponseSchema);
 
-  /** The user writes to the CLI himself. */
-  async function startOwn(desktop: FakeDesktop): Promise<Started> {
+describe("conversations with a CLI on the user's computer", () => {
+  const suite = desktopSuite([CODEX_PLUGIN_ID, PROJECT_FOLDER_ID]);
+  const { app, connect, newUser, askFor } = suite;
+
+  /** The user's own conversation; the computer has taken its first message, and then `happened`. */
+  async function startTurn(
+    desktop: FakeDesktop,
+    happened: readonly Happened[] = [STARTED],
+  ): Promise<string> {
     const { id } = await desktop.api.createThread();
     await desktop.api.send(id, TASK, { agentId: CODEX_AGENT_ID });
-    return { threadId: id, turn: await desktop.nextTurn() };
+    const command = await desktop.nextWords();
+
+    expect(command.body).toMatchObject({
+      messageId: id,
+      text: TASK,
+      byAgent: false,
+      conversation: { conversationId: id, firstPending: true },
+    });
+
+    await begin(desktop, command, happened);
+    return id;
   }
 
-  /** The main agent hands the work to the CLI. */
-  async function startAssigned(desktop: FakeDesktop): Promise<Started> {
+  /** The assignment the main chat gives to the CLI; the computer has taken it, and then `happened`. */
+  async function startAssignment(
+    desktop: FakeDesktop,
+    happened: readonly Happened[] = [STARTED],
+  ): Promise<{ threadId: string; agentId: string }> {
     const threadId = await askFor(desktop, {
       tool: 'start_agent',
       args: { agent: 'Codex', description: 'Fixes the test', prompt: TASK },
     });
 
-    return { threadId, turn: await desktop.nextTurn() };
+    const command = await desktop.nextWords();
+    expect(command.body).toMatchObject({ text: TASK, byAgent: true });
+    await begin(desktop, command, happened);
+    const { conversationId } = command.body.conversation;
+    return { threadId, agentId: conversationId };
   }
 
-  const isOwn = ({ threadId, turn }: Started): boolean =>
-    turn.conversationId === threadId;
+  /** The computer takes the words, and then `happened`. */
+  async function begin(
+    desktop: FakeDesktop,
+    command: Awaited<ReturnType<FakeDesktop['nextWords']>>,
+    happened: readonly Happened[],
+  ): Promise<void> {
+    const { messageId, conversation } = command.body;
 
-  const viewOf = async (api: ChatApi, started: Started) =>
-    isOwn(started)
-      ? api.history(started.threadId)
-      : api.agentPage(started.turn.conversationId);
+    const { answer } = await desktop.report(conversation.conversationId, [
+      { kind: 'message', messageId },
+      ...happened,
+    ]);
 
-  const write = (
-    api: ChatApi,
-    started: Started,
-    text: string,
-  ): Promise<Response> =>
-    api.raw(
-      'post',
-      `/${isOwn(started) ? 'threads' : 'agents'}/${started.turn.conversationId}/messages`,
-      { text, sendKey: randomUUID() },
-    );
+    expect(await accepted(answer)).not.toHaveProperty('refused');
+    await desktop.answer(command, READY);
+  }
 
-  // Catches: a batch repeated after a lost answer written twice, and the next step running an open call of the CLI as a tool of the platform.
-  it(
-    'takes each event once, whatever step gets it, and runs no call of the CLI',
-    async () => {
-      const { desktop } = await newUser();
-      const { threadId, turn } = await startOwn(desktop);
-      const called = { events: [COMMAND_CALLED], ...NO_REQUESTS };
-      expect(await acceptedOf(desktop.report(turn, called))).toBe(1);
-      expect(await acceptedOf(desktop.report(turn, called))).toBe(1);
+  // Catches: words delivered twice, or standing with an error beside the event that took them, when the answer of the computer and its batch
+  //   meet; a message of an agent that was not delivered ends the assignment the CLI still works on.
+  it.each<{
+    name: string;
+    placeOf: (web: ChatApi, desktop: FakeDesktop) => Promise<Place>;
+  }>([
+    {
+      name: 'a message from the queue',
+      placeOf: async (web, desktop) => {
+        const rootId = await startTurn(desktop);
 
-      await desktop.api.send(threadId, QUEUED);
-      const next = await desktop.nextTurn();
-      expect([next.turnId, next.start]).toEqual([turn.turnId, undefined]);
-      expect(textsOf(next)).toEqual([TASK, QUEUED]);
+        return {
+          put: async (text) => {
+            await web.send(rootId, text);
+            return rootId;
+          },
+          say: (id, text) => web.send(id, text),
+          entries: async (id) => (await web.history(id)).entries,
+        };
+      },
+    },
+    {
+      name: 'the first message of a conversation',
+      placeOf: async (web, desktop) => ({
+        put: async (text) => {
+          const { id } = await desktop.api.createThread();
+          await desktop.api.send(id, text, { agentId: CODEX_AGENT_ID });
+          return id;
+        },
+        say: (id, text) => web.send(id, text),
+        entries: async (id) => (await web.history(id)).entries,
+      }),
+    },
+    {
+      name: 'a message of the agent above during the turn',
+      placeOf: async (web, desktop) => {
+        const { threadId, agentId } = await startAssignment(desktop);
 
-      const answered: CliEvent = {
-        number: 3,
-        kind: 'answer',
-        generationId: 'generation-2',
-        text: 'Done',
-        calls: [],
+        return {
+          put: async (message) => {
+            const request = `Tell the CLI ${randomUUID()}`;
+            const args = { agentId, message };
+
+            suite.replies.on(request, { text: ANSWER }, [
+              { calls: [{ tool: 'message_agent', args }] },
+            ]);
+
+            await web.send(threadId, request);
+            return agentId;
+          },
+          say: (id, text) => web.sendToAgent(id, text),
+          entries: async (id) => (await web.agentPage(id)).entries,
+        };
+      },
+    },
+  ])(
+    'takes words once or closes them with an error: $name',
+    async ({ placeOf }) => {
+      const { web, desktop } = await newUser();
+      const place = await placeOf(web, desktop);
+
+      /** The next words come only after the step has done with those before. */
+      const settle = async (id: string) => {
+        await place.say(id, NEXT);
+        await begin(desktop, await desktop.nextWords(), []);
       };
 
-      const events = [COMMAND_CALLED, COMMAND_DONE, answered, endOf(next, 4)];
+      /** How many entries hold the words, and the errors of the conversation. */
+      const read = async (id: string, text: string) => {
+        const entries = await place.entries(id);
 
-      expect(
-        await acceptedOf(desktop.report(next, { events, ...NO_REQUESTS })),
-      ).toBe(4);
+        const held = entries.filter((entry) =>
+          JSON.stringify(entry.content).includes(text),
+        );
 
-      const { entries } = await desktop.api.history(threadId);
+        return { times: held.length, errors: eventsOf(entries) };
+      };
 
-      expect(entries.map(({ kind }) => kind)).toEqual([
-        'task',
-        'model_answer',
-        'user_message',
-        'tool_result',
-        'model_answer',
+      const taken = `Taken ${randomUUID()}`;
+      const first = await place.put(taken);
+      const command = await desktop.nextWords();
+      expect(command.body.text).toContain(taken);
+
+      const event: Happened = {
+        kind: 'message',
+        messageId: command.body.messageId,
+      };
+
+      await accepted((await desktop.report(first, [event])).answer);
+      await desktop.answer(command, NOT_TAKEN);
+      await settle(first);
+      expect(await read(first, taken)).toEqual({ times: 1, errors: [] });
+
+      const lost = `Lost ${randomUUID()}`;
+      const second = await place.put(lost);
+      const late = await desktop.nextWords();
+      const { messageId } = late.body;
+      await desktop.answer(late, NOT_TAKEN);
+
+      const closed = await waitFor(
+        () => read(second, lost),
+        ({ errors }) => errors.length > 0,
+        'the error of the words',
+      );
+
+      expect(closed).toMatchObject({ times: 1, errors: [expect.any(String)] });
+
+      const { answer } = await desktop.report(second, [
+        { kind: 'message', messageId },
       ]);
 
-      expect(outcomesOf(entries, COMMAND.callId)).toEqual(['success']);
+      expect(await accepted(answer)).toMatchObject({ refused: messageId });
+      await settle(second);
+      expect(await read(second, lost)).toEqual(closed);
     },
     TEST_TIMEOUT_MS,
   );
 
-  // Catches: a decision, a message or events taken from a client that is not the conversation's computer, or an action that goes to another one,
-  //   also after the main conversation went on in the web; events taken after the end of the turn.
-  it.each<{
-    name: string;
-    start: (desktop: FakeDesktop, web: ChatApi) => Promise<Started>;
-  }>([
-    { name: 'its own conversation', start: startOwn },
-    {
-      name: 'an assignment whose main conversation went on in the web',
-      start: async (desktop, web) => {
-        const started = await startAssigned(desktop);
-        await web.send(started.threadId, NEXT_MESSAGE);
-        await untilAnswered(web, started.threadId, NEXT_ANSWER);
-        return started;
-      },
-    },
-  ])(
-    'obeys only its computer: $name',
-    async ({ start }) => {
+  // Catches: events taken from a client that does not lead the conversation or for a deleted one, a card answered past the computer, a message
+  //   accepted for a computer that is away.
+  it(
+    'obeys only its computer',
+    async () => {
       const { web, desktop } = await newUser();
       const other = await connect(await signInDesktop(app, web.session));
       const { desktop: stranger } = await newUser();
-      const started = await start(desktop, web);
-      const { threadId, turn } = started;
+      const id = await startTurn(desktop);
+      const { requestId, asked, allowed } = permission();
 
       const refusal = async (refused: Promise<Response>) =>
         (await expectBody(refused, 409, ActionUnavailableErrorSchema)).reason;
 
-      await desktop.report(turn, {
-        events: [COMMAND_CALLED],
-        requests: [PLAN],
-      });
-
-      const { decisionId } = await openCard(desktop.api, threadId);
-      const end = { events: [endOf(turn, 2)], ...NO_REQUESTS };
+      await accepted(
+        (await desktop.report(id, [COMMAND_CALLED, asked])).answer,
+      );
 
       for (const computer of [other, stranger]) {
-        expect((await computer.report(turn, end)).status).toBe(410);
+        const { body, answer } = await computer.report(id, [COMPLETED]);
+        expect(answer.status).toBe(410);
+        const path = `/desktop/conversations/${id}/events`;
+        expect((await web.raw('post', path, body)).status).toBe(403);
       }
 
-      expect(await refusal(write(web, started, QUEUED))).toBe(
-        'desktop_required',
-      );
+      const { decisionId } = await openCard(web, id);
+      expect(decisionId).toBe(requestId);
 
-      expect(await refusal(write(other.api, started, QUEUED))).toBe(
-        'other_desktop',
-      );
-
-      expect((await viewOf(web, started)).pending).toEqual([]);
-      expect(desktop.answers).toEqual([]);
-
-      for (const client of [web, other.api]) {
+      for (const client of [web, other.api, desktop.api]) {
         expect(
           await refusal(
             client.raw('post', `/decisions/${decisionId}`, { approve: true }),
@@ -295,182 +356,236 @@ describe("turns of a CLI on the user's computer", () => {
         ).toBe('other_desktop');
       }
 
-      expect(await desktop.api.decide(decisionId, { approve: true })).toEqual({
-        outcome: 'resolved',
-      });
+      await accepted(
+        (await desktop.report(id, [allowed, COMMAND_DONE])).answer,
+      );
+
+      const { decisions, entries } = await web.history(id);
+      expect(decisions).toMatchObject([{ decisionId, status: 'resolved' }]);
+      expect(outcomesOf(entries)).toEqual([`${COMMAND.callId} success`]);
+
+      await web.interrupt(id);
+      expect(desktop.stops).toEqual([id]);
+      desktop.close();
 
       await waitFor(
-        () => desktop.answers.length,
-        (count) => count > 0,
-        'the decision on the computer',
+        () => web.history(id),
+        ({ chat }) => chat.cli?.offline === true,
+        'the closed stream of the computer',
       );
-
-      expect(desktop.answers).toMatchObject([ALLOWED]);
-
-      await desktop.report(turn, {
-        events: [COMMAND_DONE],
-        requests: [ACTION],
-      });
-
-      const command = await desktop.received('run_program');
-
-      expect(command.body).toMatchObject({
-        args: PROGRAM,
-        placeId: turn.placeId,
-      });
-
-      await desktop.answer(command, PROGRAM_DONE);
-
-      await waitFor(
-        () => desktop.answers.length,
-        (count) => count > 1,
-        'the outcome of the action',
-      );
-
-      expect(desktop.answers[1]).toMatchObject({
-        requestId: ACTION.requestId,
-        answer: { kind: 'action', outcome: 'success' },
-      });
-
-      expect([other.turns, other.answers, other.actions]).toEqual([[], [], []]);
-
-      const last = { events: [endOf(turn, 3)], ...NO_REQUESTS };
-      expect(await acceptedOf(desktop.report(turn, last))).toBe(3);
-      const late = { events: [endOf(turn, 4)], ...NO_REQUESTS };
-      expect((await desktop.report(turn, late)).status).toBe(410);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: a stop that leaves the turn open, is lost with a restart of the server, or lets a message from the queue go to the CLI by itself.
-  //   The rows close the turn in different places: the end of the task, the step after a restart.
-  it.each<{
-    name: string;
-    start: (desktop: FakeDesktop) => Promise<Started>;
-    stop: (
-      web: ChatApi,
-      desktop: FakeDesktop,
-      started: Started,
-    ) => Promise<void>;
-  }>([
-    {
-      name: 'with its main conversation',
-      start: startAssigned,
-      stop: async (web, desktop, { threadId }) => {
-        const message = `Ask me ${randomUUID()}`;
-        suite.replies.on(message, { text: ANSWER }, [{ calls: [QUESTION] }]);
-        await desktop.api.send(threadId, message);
-        await openCard(web, threadId, threadId);
-        await web.interrupt(threadId);
-      },
-    },
-    {
-      name: 'while the server restarts',
-      start: startOwn,
-      stop: async (web, desktop, { threadId, turn }) => {
-        await web.interrupt(threadId);
-        await desktop.nextTurn(({ stop }) => stop);
-        await restart(() => desktop.reopen());
-        await desktop.nextTurn(({ stop }) => stop);
-        const end = endOf(turn, 2, 'interrupted');
-
-        await acceptedOf(
-          desktop.report(turn, { events: [end], ...NO_REQUESTS }),
-        );
-      },
-    },
-  ])(
-    'is over after a stop $name',
-    async ({ start, stop }) => {
-      const { web, desktop } = await newUser();
-      const started = await start(desktop);
-      const { threadId, turn } = started;
-
-      await desktop.report(turn, {
-        events: [COMMAND_CALLED],
-        requests: [PLAN],
-      });
-
-      await openCard(desktop.api, threadId, turn.conversationId);
-      expect((await write(desktop.api, started, QUEUED)).status).toBe(202);
-
-      await stop(web, desktop, started);
-
-      const { entries, pending, delayed, decisions } = await waitFor(
-        () => viewOf(web, started),
-        // The two lists are separate reads: one answer may still show the message in both.
-        (view) => view.delayed.length > 0 && view.pending.length === 0,
-        'the message kept aside',
-      );
-
-      expect(delayed).toMatchObject([{ text: QUEUED, refusal: 'interrupted' }]);
-      expect(pending).toEqual([]);
-      expect(decisions.filter(({ status }) => status === 'open')).toEqual([]);
-      expect(outcomesOf(entries, COMMAND.callId)).toEqual(['interrupted']);
-      const late = { events: [endOf(turn, 3)], ...NO_REQUESTS };
-      expect((await desktop.report(turn, late)).status).toBe(410);
-
-      // The next message starts a turn of its own, without the one kept aside
-      expect((await write(desktop.api, started, NEXT_MESSAGE)).status).toBe(
-        202,
-      );
-
-      const next = await desktop.nextTurn(({ start }) => start !== undefined);
-      expect(textsOf(next)).toEqual([NEXT_MESSAGE]);
-      const end = { events: [endOf(next, 1)], ...NO_REQUESTS };
-      expect(await acceptedOf(desktop.report(next, end))).toBe(1);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // Catches: a CLI started a second time, a card lost or asked twice, and a message given to the CLI past an open card, when the server restarts
-  //   and when the time of a step ends. Last in the file: it leaves the app with short steps.
-  it(
-    'goes on with its card and its queue after a restart and the end of a step',
-    async () => {
-      const { desktop } = await newUser();
-      const { threadId, turn } = await startOwn(desktop);
-
-      await desktop.report(turn, {
-        events: [COMMAND_CALLED],
-        requests: [PERMISSION],
-      });
-
-      const { decisionId } = await openCard(desktop.api, threadId);
-      await desktop.api.send(threadId, QUEUED);
-
-      await restart(() => desktop.reopen(), { stepMs: SHORT_STEP_MS });
-      // The first step attaches after the restart, the second after the time of the first
-      await desktop.nextTurn();
-      await desktop.nextTurn();
-
-      expect(await openCard(desktop.api, threadId)).toMatchObject({
-        decisionId,
-      });
-
-      const { pending } = await desktop.api.history(threadId);
-      expect(pending).toMatchObject([{ text: QUEUED }]);
-      expect(new Set(desktop.turns.flatMap(textsOf))).toEqual(new Set([TASK]));
-
-      await desktop.api.decide(decisionId, { approve: true });
-
-      const next = await desktop.nextTurn(
-        ({ messages }) => messages.length > 1,
-      );
-
-      expect(textsOf(next)).toEqual([TASK, QUEUED]);
-      expect(desktop.answers).toMatchObject([ALLOWED]);
-
-      expect(new Set(desktop.turns.map(({ turnId }) => turnId))).toEqual(
-        new Set([turn.turnId]),
-      );
-
-      expect(desktop.turns.filter(({ start }) => start)).toHaveLength(1);
-      const events = [COMMAND_DONE, endOf(next, 3)];
 
       expect(
-        await acceptedOf(desktop.report(next, { events, ...NO_REQUESTS })),
-      ).toBe(3);
+        await refusal(
+          web.raw('post', `/threads/${id}/messages`, {
+            text: NEXT,
+            sendKey: randomUUID(),
+          }),
+        ),
+      ).toBe('desktop_offline');
+
+      expect((await web.history(id)).pending).toEqual([]);
+      expect([other.words, other.stops]).toEqual([[], []]);
+
+      await web.deleteThread(id);
+      expect((await desktop.report(id, [COMPLETED])).answer.status).toBe(410);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Catches: a turn closed while the app that runs it only lost its connection, or shown as running for ever when the app is gone, its
+  //   assignment hanging with it; a batch repeated after a lost answer written twice; an open call run by the platform or closed as if its
+  //   end were known.
+  it.each<{
+    name: string;
+    isOwn?: true;
+    happened: Happened[];
+    outcomes: string[];
+    cards: ConfirmationStatus[];
+  }>([
+    {
+      name: 'a message no program has got',
+      happened: [],
+      outcomes: [],
+      cards: [],
+    },
+    {
+      name: 'an open command of the CLI',
+      happened: [STARTED, COMMAND_CALLED, permission().asked],
+      outcomes: [`${COMMAND.callId} unknown`],
+      cards: ['cancelled'],
+    },
+    {
+      name: "an open command in the user's own conversation",
+      isOwn: true,
+      happened: [STARTED, COMMAND_CALLED, permission().asked],
+      outcomes: [`${COMMAND.callId} unknown`],
+      cards: ['cancelled'],
+    },
+    {
+      name: 'an open action of a plugin',
+      happened: [STARTED, ACTION_CALLED],
+      outcomes: [`${ACTION_CALL_ID} unknown`],
+      cards: [],
+    },
+  ])(
+    'closes what another run of the app left: $name',
+    async ({ isOwn, happened, outcomes, cards }) => {
+      const { web, desktop } = await newUser();
+
+      const { threadId, agentId } = isOwn
+        ? { threadId: null, agentId: await startTurn(desktop, happened) }
+        : await startAssignment(desktop, happened);
+
+      const read = () =>
+        threadId === null ? web.history(agentId) : web.agentPage(agentId);
+
+      desktop.close();
+      await desktop.reopen();
+
+      const { body, answer } = await desktop.report(agentId, [
+        {
+          kind: 'answer',
+          generationId: randomUUID(),
+          text: 'Looking',
+          calls: [],
+        },
+      ]);
+
+      const path = `/desktop/conversations/${agentId}/events`;
+      const first = await accepted(answer);
+      const repeated = await desktop.api.raw('post', path, body);
+      expect(await accepted(repeated)).toEqual(first);
+
+      const alive = (await read()).entries;
+      expect([eventsOf(alive), outcomesOf(alive)]).toEqual([[], []]);
+
+      await desktop.relaunch();
+
+      if (threadId !== null) {
+        const { entries } = await waitFor(
+          () => web.history(threadId),
+          (view) => reportsOf(view.entries).length > 0,
+          'the report of the lost assignment',
+        );
+
+        expect(reportsOf(entries)).toMatchObject([
+          { status: 'failed', reason: 'turn_lost' },
+        ]);
+      }
+
+      const closed = await read();
+
+      const answers = closed.entries.filter(
+        (entry) =>
+          entry.kind === 'model_answer' && entry.content.text === 'Looking',
+      );
+
+      expect(answers).toHaveLength(1);
+      expect(outcomesOf(closed.entries)).toEqual(outcomes);
+
+      expect(
+        eventsOf(closed.entries).filter((event) => event === 'interrupted'),
+      ).toHaveLength(1);
+
+      expect(closed.decisions.map(({ status }) => status)).toEqual(cards);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Catches: a stop that leaves no mark or two, loses a result, a decision or an audit record of what the program did before it heard of the
+  //   stop, or is over before the computer has told everything.
+  it(
+    'stops an assignment without its computer and writes the rest after the mark',
+    async () => {
+      const { web, desktop } = await newUser();
+      const { agentId } = await startAssignment(desktop);
+      const { asked, allowed } = permission();
+
+      await accepted(
+        (await desktop.report(agentId, [COMMAND_CALLED, asked, ACTION_CALLED]))
+          .answer,
+      );
+
+      desktop.close();
+      await web.stopAgent(agentId);
+      const stopped = await web.agentPage(agentId);
+      expect(stopped.decisions).toMatchObject([{ status: 'cancelled' }]);
+
+      expect(stopped.entries.at(-1)).toMatchObject({
+        kind: 'event',
+        content: { event: 'stopped' },
+      });
+
+      await desktop.reopen();
+
+      const tell = async (
+        happened: readonly Happened[],
+        said?: { stopDone: true },
+      ) => accepted((await desktop.report(agentId, happened, said)).answer);
+
+      expect(await tell([allowed])).toMatchObject({ stop: true });
+
+      await tell([
+        COMMAND_DONE,
+        {
+          kind: 'result',
+          callId: ACTION_CALL_ID,
+          outcome: 'success',
+          text: 'done',
+          cut: false,
+        },
+      ]);
+
+      const messageId = randomUUID();
+      const end: Happened = { kind: 'end', outcome: 'interrupted' };
+
+      expect(
+        await tell([{ kind: 'message', messageId }, end], { stopDone: true }),
+      ).toMatchObject({ refused: messageId, stop: true });
+
+      expect(await tell([end], { stopDone: true })).not.toHaveProperty('stop');
+
+      const { agent, entries } = await web.agentPage(agentId);
+      expect(agent.status).toBe('stopped');
+
+      expect(entries.map(({ kind }) => kind)).toEqual([
+        'task',
+        'model_answer',
+        'action_call',
+        'event',
+        'tool_result',
+        'tool_result',
+      ]);
+
+      expect(outcomesOf(entries)).toEqual([
+        `${COMMAND.callId} success`,
+        `${ACTION_CALL_ID} success`,
+      ]);
+
+      const { pool } = suite.harness;
+
+      // No client is shown the entry of a decision.
+      const { rows } = await pool.query<{ content: object }>(
+        "SELECT content FROM app.messages WHERE conversation_id = $1 AND kind = 'tool_decision'",
+        [agentId],
+      );
+
+      expect(rows).toMatchObject([
+        { content: { callId: COMMAND.callId, approved: true } },
+      ]);
+
+      expect(
+        await auditOf(pool, {
+          kind: 'plugin_action_call',
+          objectType: 'tool',
+          actors: [web.session.id],
+        }),
+      ).toMatchObject([
+        {
+          objectId: 'plugin:project_folder/run_program',
+          outcome: 'success',
+        },
+      ]);
     },
     TEST_TIMEOUT_MS,
   );

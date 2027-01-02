@@ -130,6 +130,7 @@ describe('start_agent with the name of a CLI', () => {
             placeId: 'chat-1:call-1',
             model: null,
             effort: null,
+            feed: null,
             turn: null,
             lastTurnAfterSeq: null,
           },

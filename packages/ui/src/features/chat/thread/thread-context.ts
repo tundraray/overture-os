@@ -68,7 +68,7 @@ export const isTrainerConversation = (
 ): boolean => training.isRoot && !training.testRun;
 
 /**
- * The feed takes the user's messages: not a deleted conversation, not a CLI's away from its computer and, in a training,
+ * The feed takes the user's messages: not a deleted conversation, not a CLI's whose plugin is off and, in a training,
  * only its open trainer's.
  */
 export function useTakesMessages(): boolean {
@@ -77,7 +77,7 @@ export function useTakesMessages(): boolean {
   const cliClosed = useCliClosed();
   return (
     !DeletedNotice &&
-    cliClosed === null &&
+    !cliClosed &&
     (training === null ||
       (isTrainerConversation(training) && training.closedReason === null))
   );

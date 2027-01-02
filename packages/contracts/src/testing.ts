@@ -241,7 +241,6 @@ export function agentPageView(
     scripts: [],
     training: null,
     cli: null,
-    delayed: [],
     ...rest,
   });
 }

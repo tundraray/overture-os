@@ -3,36 +3,40 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { Logger } from '@overture-os/common';
 import type {
-  CliAnswer,
+  CliActions,
   CliCall,
+  CliDecision,
   CliEvent,
   CliFailure,
   CliRequest,
   CliState,
-  CliTurn,
   FileSummary,
 } from '@overture-os/contracts';
 
 /** Drops fields from each variant of a union on its own. */
-type Without<T, Key extends PropertyKey> = T extends unknown
+export type Without<T, Key extends PropertyKey> = T extends unknown
   ? Omit<T, Key>
   : never;
 
-type EndEvent = Extract<CliEvent, { kind: 'end' }>;
+/** An event of the conversation before the feed has given it a number and a time. */
+export type FeedEvent = Without<CliEvent, 'number' | 'at'>;
 
-/** An event of the program; the turn numbers it. */
-export type CliOutput = Without<Exclude<CliEvent, EndEvent>, 'number'>;
+/** An event of the program. */
+export type CliOutput = Extract<
+  FeedEvent,
+  { kind: 'answer' | 'result' | 'compacted' }
+>;
 /** A call as a row of the feed, before it has an id. */
 export type CallBody = Without<CliCall, 'callId'>;
 export type CallResult = Omit<
   Extract<CliOutput, { kind: 'result' }>,
   'kind' | 'callId'
 >;
-/** How the program itself ended the turn; the turn adds the messages the program got. */
-export type CliEnd = Without<EndEvent, 'number' | 'kind' | 'messageIds'>;
-/** What the program waits for; the turn gives it an id. */
+/** How the program itself ended its work. */
+export type CliEnd = Without<Extract<FeedEvent, { kind: 'end' }>, 'kind'>;
+/** What the program waits for the user to decide; the conversation gives it an id. */
 export type CliAsk = Without<CliRequest, 'requestId'>;
-export type CliReply = CliAnswer['answer'];
+export type CliReply = CliDecision;
 
 /** A failure with a reason the server knows. Any other error of an adapter becomes `cli_failed` without a text. */
 export class CliError extends Error {
@@ -103,19 +107,19 @@ export type CliTurnRun = CliRun & {
   compact: boolean;
   messages: CliMessage[];
   /** The plugins' actions; without them the program gets no `overture` server. */
-  actions: NonNullable<CliTurn['start']>['actions'];
+  actions: CliActions['actions'];
   /** A new MCP server `overture` with the actions, for one connection. */
   actionServer: () => McpServer;
   /**
-   * Adds an event to the history. Every call gets one `result`, a notice right after itself. The server closes the
-   * calls left open at the end as interrupted, so the adapter itself closes as `unknown` those of a program that has
+   * Adds an event to the history. Every call gets one `result`, a notice right after itself. The end of the
+   * turn closes the calls left open as interrupted, so the adapter itself closes as `unknown` those of a program that has
    * gone. A text stays within 512 KB: `textPart`.
    */
   emit: (event: CliOutput) => void;
   /** Adds to the text the program writes now; an `answer` with the same `generationId` takes its place. */
   write: (generationId: string, delta: string) => void;
   /**
-   * Asks the user or the server; the call itself is emitted first. `withdrawn` — the program no longer waits. Rejects
+   * Asks the user; the call itself is emitted first. `withdrawn` — the program no longer waits. Rejects
    * when it is withdrawn and when the turn ends.
    */
   ask: (request: CliAsk, withdrawn: AbortSignal) => Promise<CliReply>;

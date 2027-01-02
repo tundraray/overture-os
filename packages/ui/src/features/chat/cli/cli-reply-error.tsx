@@ -4,7 +4,7 @@ import { ChevronDownIcon, PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { CliReplyFailure } from '@overture-os/client';
+import { cliOf, type CliReplyFailure } from '@overture-os/client';
 
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 import { CLI_COMMANDS, formatComingTime } from '../../../lib';
 import { useShellActions } from '../../../lib/shell';
 import { ReplyErrorFrame } from '../../../shared';
+import { useFeedSelector } from '../feed/feed-context';
 
 import { useCli } from './use-cli';
 
@@ -27,7 +28,7 @@ const ENDS_CONVERSATION: ReadonlySet<CliReplyFailure> = new Set([
 
 /**
  * The reply error block of a CLI's turn: what stopped it and the user's own step. It has no retry: the turn ran on the
- * user's computer, and he sends the message again himself.
+ * user's computer, and he sends the message again himself. A new chat with the CLI starts only on that computer.
  */
 export function CliReplyError({
   reason,
@@ -39,6 +40,7 @@ export function CliReplyError({
   resetAt: string | null;
 }) {
   const { executor } = useCli();
+  const here = useFeedSelector(({ view }) => cliOf(view)?.here ?? true, true);
   return (
     <ReplyErrorFrame>
       <p role="alert" className="text-foreground min-w-0">
@@ -50,7 +52,7 @@ export function CliReplyError({
       {reason === 'program_missing' && executor !== null && (
         <GuideLink executor={executor} />
       )}
-      {ENDS_CONVERSATION.has(reason) && <NewChatButton />}
+      {here && ENDS_CONVERSATION.has(reason) && <NewChatButton />}
     </ReplyErrorFrame>
   );
 }

@@ -33,7 +33,6 @@ import {
   isRecordChip,
   isThreadTaken,
   liveTail,
-  NEW_THREAD_TARGET,
   quotedText,
   returnMessage,
   screenOf,
@@ -59,12 +58,7 @@ import {
   type Screen,
 } from '@overture-os/contracts';
 
-import {
-  focusShellTarget,
-  noSubscription,
-  type AppLogger,
-  type CliOnComputer,
-} from '../../../lib';
+import { focusShellTarget, noSubscription, type AppLogger } from '../../../lib';
 import type { FeedWidgets, ShellServices } from '../../../lib/shell';
 import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
 import { isQuoteInfo } from '../quote';
@@ -102,8 +96,6 @@ function textOf(message: AppendMessage): string {
 export type ComposerSeat = {
   composerSeed: ComposerSeed;
   target: SeedTarget;
-  /** Where a message for a CLI has its folder and files prepared; absent in a browser. */
-  computer?: CliOnComputer | undefined;
 };
 
 /**
@@ -161,7 +153,6 @@ async function sendToFeed(
     threadId: seat.target,
     from,
     chip: cliChip,
-    computer: seat.computer,
   });
 
   const chosen = takeCliChoice(seat.composerSeed, from);
@@ -461,7 +452,6 @@ function neverSaved({
 export function useThreadFeedRuntime(
   services: ShellServices,
   logger: AppLogger,
-  computer?: CliOnComputer,
 ): AssistantRuntime {
   const aui = useAui();
   const itemId = useAuiState((s) => s.threadListItem.id);
@@ -516,36 +506,6 @@ export function useThreadFeedRuntime(
         .chips.get(target)
         ?.find(isCliChip);
 
-      /** The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat. */
-      const notCreated = (cause: unknown): void => {
-        setCreatingFrom(itemId, null);
-        returnMessage(composerSeed, target, { text, files });
-
-        // The library would return the text to the field on screen, which may be another page's by now.
-        setNewThreadSendFailure({
-          target,
-          text,
-          files,
-          uploadFailed: false,
-          sendKey: crypto.randomUUID(),
-          cause,
-          context: { where: 'first_message' },
-        });
-      };
-
-      if (
-        cliChip !== undefined &&
-        target === NEW_THREAD_TARGET &&
-        !composerSeed.getState().folders.has(target)
-      ) {
-        notCreated(
-          new PlaceError({ status: 'folder_not_chosen' }, cliChip.cli, null),
-        );
-
-        focusShellTarget('folder', logger, { byCommand: true });
-        return;
-      }
-
       let created: string;
 
       try {
@@ -556,7 +516,21 @@ export function useThreadFeedRuntime(
           describeApiError(error),
         );
 
-        notCreated(error);
+        setCreatingFrom(itemId, null);
+        // The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat.
+        returnMessage(composerSeed, target, { text, files });
+
+        // The library would return the text to the field on screen, which may be another page's by now.
+        setNewThreadSendFailure({
+          target,
+          text,
+          files,
+          uploadFailed: false,
+          sendKey: crypto.randomUUID(),
+          cause: error,
+          context: { where: 'first_message' },
+        });
+
         return;
       }
 
@@ -576,7 +550,7 @@ export function useThreadFeedRuntime(
       await sendToFeed(
         createdFeed,
         text,
-        { composerSeed, target: created, computer },
+        { composerSeed, target: created },
         { choice, files, screen, createdFrom: target },
       );
 
@@ -614,7 +588,7 @@ export function useThreadFeedRuntime(
         focusShellTarget('folder', logger, { byCommand: true });
       }
     },
-    [aui, computer, itemId, logger, services],
+    [aui, itemId, logger, services],
   );
 
   const send = useCallback(
@@ -624,12 +598,12 @@ export function useThreadFeedRuntime(
         ? sendFromSeat(
             feed,
             text,
-            { composerSeed, target: remoteId, computer },
+            { composerSeed, target: remoteId },
             screenOf(panel.getState(), remoteId),
           )
         : composerSeed.sending(sendFirst(text));
     },
-    [computer, feed, remoteId, sendFirst, services],
+    [feed, remoteId, sendFirst, services],
   );
 
   const hasModelAnswer = useSyncExternalStore(

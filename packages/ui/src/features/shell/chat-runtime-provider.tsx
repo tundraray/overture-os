@@ -47,7 +47,7 @@ export function ChatRuntimeProvider({
   children,
 }: ChatRuntimeProviderProps) {
   const platform = useAppPlatform();
-  const { logger, cliOnComputer } = platform;
+  const { logger } = platform;
   const route = parseShellRoute(useAppPath());
   const threadId = route.kind === 'chat' ? route.threadId : undefined;
   const t = useTranslations('chat');
@@ -72,9 +72,9 @@ export function ChatRuntimeProvider({
   // Runs inside assistant-ui tap resources, once per hosted thread.
   const runtimeHook = useCallback(
     function useShellThreadRuntime() {
-      return useThreadFeedRuntime(services, logger, cliOnComputer);
+      return useThreadFeedRuntime(services, logger);
     },
-    [services, logger, cliOnComputer],
+    [services, logger],
   );
 
   const runtime = useRemoteThreadListRuntime({

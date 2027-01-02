@@ -30,7 +30,7 @@ import {
 import { focusShellTarget, useLogger } from '../../../lib';
 import { useComposerFocusTarget } from '../../../lib/shell';
 import type { AgentMention } from '../../../shared';
-import { CliInterrupt } from '../cli/cli-interrupt';
+import { CliInterrupt, CliInterruptRefused } from '../cli/cli-interrupt';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 
@@ -299,6 +299,7 @@ export const Composer: FC<{
           {note}
         </p>
       )}
+      <CliInterruptRefused />
       {below}
     </ComposerPrimitive.Root>
   );

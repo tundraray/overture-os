@@ -2,6 +2,7 @@ import type { TabRelay } from '@overture-os/client';
 import type { CurrentUser } from '@overture-os/contracts';
 import { createShellServices, type ShellServices } from '@overture-os/ui';
 
+import { cliOnComputer } from './cli-on-computer';
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';
 import { DESKTOP_SECTIONS } from './sections';
@@ -39,6 +40,7 @@ export const openWorkspace = (user: CurrentUser): Workspace => ({
     logger,
     notifications: createNotificationsStore(),
     sections: DESKTOP_SECTIONS,
+    computer: cliOnComputer,
   }),
 });
 

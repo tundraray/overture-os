@@ -6,12 +6,18 @@ import type { BaseAgent } from '../base-agent';
 
 import { waitsForOf, type ChildWaitingPayload } from './deliver';
 
+/** The agent that asks. */
+type AskingAgent = Pick<
+  StepContext,
+  'taskId' | 'parentId' | 'rootId' | 'ownerId' | 'logger'
+>;
+
 type EnqueuedMessage = Parameters<StepEffects['enqueue']>[0];
 
 /** Asks the user a question of the agent and, when a subagent begins to wait for him with it, tells its direct parent. */
 export async function askTellingParent(
   agent: Pick<BaseAgent, 'tasks'>,
-  ctx: StepContext,
+  ctx: AskingAgent,
   question: {
     readonly kind: string;
     ask(): Promise<string>;
@@ -51,7 +57,7 @@ export async function askTellingParent(
  */
 async function parentToTell(
   agent: Pick<BaseAgent, 'tasks'>,
-  ctx: StepContext,
+  ctx: AskingAgent,
 ): Promise<string | null> {
   if (ctx.parentId === null) return null;
 

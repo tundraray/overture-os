@@ -12,6 +12,10 @@ import { TrainingApiModule } from '../training';
 
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
+import {
+  DesktopCommandsController,
+  DesktopConversationsController,
+} from './cli';
 import { DecisionsController } from './decisions.controller';
 import { DelayedMessagesController } from './delayed/delayed-messages.controller';
 import { DelayedMessagesService } from './delayed/delayed-messages.service';
@@ -53,7 +57,8 @@ import { TitleService } from './threads/title.service';
  * delayed message is refused, checked in `IdentityModule` as the runs of tasks do. `LiveHub` hands an attention
  * event of an owner without streams to `PushService`. A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message.
- * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`.
+ * Who may write to a conversation with a CLI is asked of `CliAccessService` of `AgentsPortsModule`. The routes of the
+ * desktop app stand here, above the agents: its stream of commands and the conversations with a CLI it leads.
  * One document, its comments, one file and what the user had open at a send are read through `ItemAccess` of
  * `SpaceModule`.
  * `TaskReader` of the tasks is provided here, for the mentions and for the modules that import this one.
@@ -87,6 +92,8 @@ import { TitleService } from './threads/title.service';
     MentionsController,
     PromptsController,
     DelayedMessagesController,
+    DesktopCommandsController,
+    DesktopConversationsController,
   ],
   providers: [
     TitleService,

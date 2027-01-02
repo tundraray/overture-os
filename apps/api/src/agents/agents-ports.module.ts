@@ -4,7 +4,7 @@ import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   CLI_ACCESS,
-  CLI_TURNS,
+  CLI_COMPUTER,
   LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
@@ -17,7 +17,7 @@ import { Db, RuntimeTasksRepository } from '@overture-os/db';
 import { AccessModule, AccessService } from '../access';
 import { AuditLog } from '../audit';
 import { CliAccessService } from '../chat/cli';
-import { DesktopActions, DesktopModule, DesktopTurns } from '../desktop';
+import { DesktopActions, DesktopCli, DesktopModule } from '../desktop';
 import { LibraryModule, LibraryService } from '../library';
 
 import { AGENT_TEXT_DELTA_CHANNEL, DeltaPublisher } from './delta-publisher';
@@ -69,7 +69,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
  * The ports of the agents package that `apps/api` implements: `AccessService` as the `AccessGate`, `AuditLog` behind
  * the
  * audit hook, `LibraryService` as the `RecordLibrary` (`LibraryModule` does not import the agents),
- * `DesktopActions` as the `LocalActions`, `DesktopTurns` as the `CliTurns`, `CliAccessService` as the `CliAccess`
+ * `DesktopActions` as the `LocalActions`, `DesktopCli` as the `CliComputer`, `CliAccessService` as the `CliAccess`
  * and the `DeltaPublisher` as the receiver of text parts. The package's module lists this one in its `imports`.
  */
 @Module({
@@ -78,7 +78,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
     { provide: ACCESS_GATE, useExisting: AccessService },
     { provide: RECORD_LIBRARY, useExisting: LibraryService },
     { provide: LOCAL_ACTIONS, useExisting: DesktopActions },
-    { provide: CLI_TURNS, useExisting: DesktopTurns },
+    { provide: CLI_COMPUTER, useExisting: DesktopCli },
     CliAccessService,
     { provide: CLI_ACCESS, useExisting: CliAccessService },
     {
@@ -112,7 +112,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
     ACCESS_GATE,
     RECORD_LIBRARY,
     LOCAL_ACTIONS,
-    CLI_TURNS,
+    CLI_COMPUTER,
     CLI_ACCESS,
     CliAccessService,
     ACCESS_AUDIT,

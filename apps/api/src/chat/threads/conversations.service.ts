@@ -70,6 +70,7 @@ import {
   Db,
   DelayedMessagesRepository,
   IdentityUsersRepository,
+  isCliTurnRunning,
   MessagesRepository,
   NOW_MS,
   ProjectsRepository,
@@ -891,11 +892,10 @@ export class ConversationsService {
     ) {
       throw httpError('VALIDATION_FAILED');
     }
-    if (root.executor === null) {
-      if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
-    } else {
-      await this.cliAccess.check(threadId, parts.installationId);
-    }
+    // What a CLI runs on is chosen on its computer.
+    if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
+
+    await this.cliAccess.check(threadId);
 
     const trainingRow = await this.trainings.find(threadId);
 
@@ -905,9 +905,6 @@ export class ConversationsService {
       }
       if (parts.fromAssistant) {
         await this.conversations.setFollowedByAssistant(threadId, true);
-      }
-      if (cliChoice !== undefined) {
-        await this.conversations.update(threadId, { cli: cliChoice });
       }
 
       const { screen, ...rest } = parts;
@@ -1162,15 +1159,17 @@ export class ConversationsService {
     });
   }
 
-  /** Interrupts the root's step; `not_active` when the root is not active. */
+  /** Interrupts the root's step, or the turn of its CLI on the computer; `not_active` when there is none. */
   async interrupt(
     threadId: string,
     ownerId: string,
   ): Promise<InterruptResponse> {
     await this.owned(threadId, ownerId);
-    return {
-      outcome: await this.control.interrupt({ agentId: threadId, ownerId }),
-    };
+    return (
+      (await this.cliAccess.interrupt(threadId)) ?? {
+        outcome: await this.control.interrupt({ agentId: threadId, ownerId }),
+      }
+    );
   }
 
   /**
@@ -1192,21 +1191,16 @@ export class ConversationsService {
    * POST /threads/:threadId/compact: puts the user's command to compact the history in the root's queue. A malformed,
    * missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409 `COMPACT_NOT_AVAILABLE` before anything is
    * written; so is a root the message did not wake or that failed, checked by `ControlOperations.compact` in the
-   * transaction that writes the message. A CLI compacts its own context, so the command is refused as a message to it
-   * would be.
+   * transaction that writes the message. A CLI compacts its own context on its computer: 400 `VALIDATION_FAILED`.
    */
-  async compact(
-    threadId: string,
-    ownerId: string,
-    installationId: string | null,
-  ): Promise<void> {
-    await this.owned(threadId, ownerId);
+  async compact(threadId: string, ownerId: string): Promise<void> {
+    const { executor } = await this.owned(threadId, ownerId);
+    if (executor !== null) throw httpError('VALIDATION_FAILED');
 
     if ((await this.trainings.find(threadId)) !== undefined) {
       throw httpError('COMPACT_NOT_AVAILABLE');
     }
 
-    await this.cliAccess.check(threadId, installationId);
     await this.control.compact({ agentId: threadId, ownerId });
   }
 
@@ -1312,15 +1306,16 @@ export class ConversationsService {
       thread,
       projectId: owned.projectId,
       chat: {
-        ...chatStatus({ root, task }),
+        ...chatStatus({
+          root,
+          task,
+          cliTurnRuns: isCliTurnRunning(conversation.cli),
+        }),
         rootAgentId: threadId,
         ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
         retryable: cli === null && closedReason === null && isRetryable(root),
-        compactable:
-          compactable &&
-          (cli === null ||
-            (cli.closed === null && this.cliAccess.isConnected(conversation))),
+        compactable: cli === null && compactable,
         waitReason: root.waitReason,
         // The root's last call after its last compaction: the compaction clears it.
         contextTokens: conversation.lastInputTokens,

@@ -2,9 +2,6 @@
 
 import { useEffect, useMemo, type ReactNode } from 'react';
 
-import { createFeedStore, isFocusInPanel } from '@overture-os/client';
-
-import { announcerWhile, useLogger } from '../../../lib';
 import { useShellServices } from '../../../lib/shell';
 
 import { FeedProvider } from './feed-context';
@@ -15,8 +12,9 @@ import { FeedProvider } from './feed-context';
  * row and deletion of its conversation and `ready` re-read the page; the answer and reasoning parts of this agent
  * alone build the draft.
  * The main stream watches the conversation, so the
- * second stream watches the agent while the tab is on screen and brings those parts, and the feed announces only while
- * focus is in the panel. The provider is keyed by `agentId`, so another agent gets a new store.
+ * second stream watches the agent while the tab is on screen and brings those parts,
+ * which the store, kept while the tab is open, puts into its draft. The provider is keyed by `agentId`, so another
+ * agent gets a new store.
  */
 export function AgentFeedProvider({
   agentId,
@@ -25,19 +23,8 @@ export function AgentFeedProvider({
   agentId: string;
   children: ReactNode;
 }) {
-  const { apiClient, live, besideLive, announcer } = useShellServices();
-  const logger = useLogger();
-
-  const feed = useMemo(
-    () =>
-      createFeedStore({
-        source: { kind: 'agent', agentId },
-        api: apiClient,
-        announcer: announcerWhile(announcer, isFocusInPanel),
-        logger,
-      }),
-    [agentId, apiClient, announcer, logger],
-  );
+  const { feeds, live, besideLive } = useShellServices();
+  const feed = useMemo(() => feeds.forAgent(agentId), [agentId, feeds]);
 
   useEffect(() => {
     // Before the first read the agent's conversation is unknown; that read shows the change.
@@ -74,7 +61,6 @@ export function AgentFeedProvider({
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe();
       besideLive.dispose();
-      feed.dispose();
     };
   }, [feed, live, besideLive, agentId]);
 

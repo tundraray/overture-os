@@ -31,7 +31,7 @@ const PlaceSchema = z.object({
 
 export type Place = z.infer<typeof PlaceSchema>;
 
-type SavedPlace =
+export type SavedPlace =
   | { status: 'ready'; place: Place }
   | { status: 'folder_not_chosen' | 'folder_unavailable' }
   | Extract<PreparedPlace, { status: 'file_not_saved' }>;

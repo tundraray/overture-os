@@ -7,18 +7,14 @@ import type {
 } from '@overture-os/agents';
 import {
   CliExecutorSchema,
-  type CliClosedReason,
   type CliExecutor,
   type CliView,
+  type InterruptResponse,
 } from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  type ConversationCli,
-  type ConversationRow,
-} from '@overture-os/db';
+import { ConversationsRepository, type ConversationRow } from '@overture-os/db';
 
 import { httpError } from '../../common';
-import { DesktopChannels } from '../../desktop';
+import { DesktopChannels, DesktopCli } from '../../desktop';
 import { LibraryService } from '../../library';
 
 /** The part of a conversation's row the rules of its CLI read. */
@@ -33,14 +29,16 @@ export interface CliStart {
 }
 
 /**
- * Who may write to a CLI: the user, and an agent on his message, from the computer the conversation belongs to, while
- * the CLI's plugin is on and the computer is connected. `installationId` everywhere is the client's own, `null` — the web.
+ * When a CLI may be worked with: a new conversation starts on the computer that asks; to one that exists the user writes
+ * from any client, and an agent on his message, while the CLI's plugin is on and its computer is connected.
+ * `installationId` everywhere is the client's own, `null` — the web.
  */
 @Injectable()
 export class CliAccessService implements CliAccess {
   constructor(
     private readonly library: LibraryService,
     private readonly channels: DesktopChannels,
+    private readonly computer: DesktopCli,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
   ) {}
@@ -101,44 +99,51 @@ export class CliAccessService implements CliAccess {
     return root.projectId === null ? 'folder_not_chosen' : null;
   }
 
-  /**
-   * Why the conversation's CLI takes no new work from this computer now; `null` — it takes it. A conversation with a
-   * model passes from anywhere.
-   */
-  async refusal(
-    conversationId: string,
-    installationId: string | null,
-  ): Promise<CliRefusal | null> {
+  /** Why the conversation's CLI takes no new work now; `null` — it takes it. A conversation with a model takes any. */
+  async refusal(conversationId: string): Promise<CliRefusal | null> {
     const row = await this.conversations.find(conversationId);
     if (row?.cli == null) return null;
+    if (await this.library.pluginOff(row.ownerId, row.agentId)) {
+      return 'plugin_off';
+    }
 
-    const conversation = { ...row, cli: row.cli };
-    const closed = await this.closed(conversation, installationId);
-    if (closed !== null) return closed;
-
-    return this.isConnected(conversation) ? null : 'desktop_offline';
+    return this.isConnected(row) ? null : 'desktop_offline';
   }
 
-  /** Refuses new work for the conversation's CLI from a client that cannot give it now (`refusal`). */
-  async check(
-    conversationId: string,
-    installationId: string | null,
-  ): Promise<void> {
-    const refusal = await this.refusal(conversationId, installationId);
+  /** Refuses new work for the conversation's CLI while it takes none (`refusal`). */
+  async check(conversationId: string): Promise<void> {
+    const refusal = await this.refusal(conversationId);
     if (refusal === 'plugin_off') throw httpError('PLUGIN_OFF');
     if (refusal !== null) throw httpError('ACTION_UNAVAILABLE', refusal);
   }
 
-  /** Refuses to repeat the assignment of a CLI whose plugin is off or whose computer is not connected. */
-  async checkRestart(conversationId: string): Promise<void> {
+  /**
+   * Interrupts the turn of the conversation's CLI on its computer; one that gives no answer is `ACTION_UNAVAILABLE`.
+   * `null` — the conversation is with a model.
+   */
+  async interrupt(conversationId: string): Promise<InterruptResponse | null> {
     const row = await this.conversations.find(conversationId);
-    if (row?.cli == null) return;
+    if (row?.cli == null) return null;
 
-    await this.check(conversationId, row.cli.installationId);
+    const { installationId } = row.cli;
+
+    const end = await this.computer.stop(
+      { ownerId: row.ownerId, installationId },
+      conversationId,
+    );
+
+    if (end === 'offline') {
+      throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
+    }
+
+    return { outcome: end === 'stopping' ? 'interrupted' : 'not_active' };
   }
 
   /** The computer the conversation's CLI works on is connected. */
-  isConnected({ ownerId, cli }: Pick<CliRow, 'ownerId' | 'cli'>): boolean {
+  private isConnected({
+    ownerId,
+    cli,
+  }: Pick<CliRow, 'ownerId' | 'cli'>): boolean {
     return (
       cli !== null &&
       this.channels.isOpen({ ownerId, installationId: cli.installationId })
@@ -152,24 +157,15 @@ export class CliAccessService implements CliAccess {
   ): Promise<CliView | null> {
     if (cli === null) return null;
 
-    const conversation = { ...row, cli };
     return {
       executor: CliExecutorSchema.parse(row.model),
       placeId: cli.placeId,
       model: cli.model,
       effort: cli.effort,
-      offline: cli.turn !== null && !this.isConnected(conversation),
-      closed: await this.closed(conversation, installationId),
+      offline: cli.turn !== null && !this.isConnected({ ...row, cli }),
+      pluginOff: await this.library.pluginOff(row.ownerId, row.agentId),
+      here: installationId === cli.installationId,
+      firstPending: cli.lastTurnAfterSeq === null,
     };
-  }
-
-  private async closed(
-    { agentId, ownerId, cli }: CliRow & { readonly cli: ConversationCli },
-    installationId: string | null,
-  ): Promise<CliClosedReason | null> {
-    if (await this.library.pluginOff(ownerId, agentId)) return 'plugin_off';
-    if (installationId === null) return 'desktop_required';
-
-    return installationId === cli.installationId ? null : 'other_desktop';
   }
 }

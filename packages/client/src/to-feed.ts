@@ -6,6 +6,7 @@ import {
 
 import {
   ChatRecordToolSchema,
+  CliFailureReasonSchema,
   CliToolSchema,
   CREATE_APP_TOOL,
   EDIT_APP_TOOL,
@@ -133,8 +134,6 @@ export type FeedView = {
       children: readonly AgentNode[];
       training: AgentPageView['training'];
       cli: AgentPageView['cli'];
-      /** What a CLI's stop left unsent; empty for an agent on a model. */
-      delayed: AgentPageView['delayed'];
     }
 );
 
@@ -194,7 +193,6 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
     scripts: page.scripts,
     training: page.training,
     cli: page.cli,
-    delayed: page.delayed,
   };
 }
 
@@ -1822,7 +1820,14 @@ function placeEntry(
       turn?.seqs.push(entry.seq);
       return turn;
     case 'event': {
-      const { event, reason, model, detail, resetAt } = entry.content;
+      const { event, model, detail, resetAt } = entry.content;
+
+      // A file the computer did not save is any other failure of the CLI: its name and the cause stand in the details.
+      const reason =
+        entry.content.reason === 'file_not_saved'
+          ? CliFailureReasonSchema.enum.cli_failed
+          : entry.content.reason;
+
       // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider.
       if (event === 'forked' && entry.seq <= context.inheritedThrough) {
         return turn;
@@ -2038,7 +2043,11 @@ export function liveTail(
   }
 
   const lastEntry = view.entries.at(-1);
-  if (cliOf(view)?.offline === true && lastEntry !== undefined) {
+  if (
+    cliOf(view)?.offline === true &&
+    isBusy(view) &&
+    lastEntry !== undefined
+  ) {
     messages.push(
       partsMessage('cli-offline', lastEntry.createdAt, [
         { name: FEED_PART.cliOffline, data: {} },

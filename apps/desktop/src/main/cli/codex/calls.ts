@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { CliCallOutcome } from '@overture-os/contracts';
 
 import type { CallBody, CallResult } from '../adapter';
-import { shown, shownPath, textPart } from '../event-text';
+import { shown, shownPath, TEXT_LIMIT_BYTES, textPart } from '../event-text';
 
 import type { Item, ItemOf } from './protocol';
 
@@ -44,23 +44,24 @@ function commandCall(
   };
 }
 
-const editCall = (
-  { changes }: ItemOf<'fileChange'>,
-  folder: string,
-): CallBody => ({
-  name: 'cli_edit',
-  args: {
-    files: changes.map(({ path, kind, diff }) => {
-      const { text, cut } = textPart(diff);
-      return {
-        path: shownPath(folder, path),
-        change: kind.type,
-        diff: text,
-        ...(cut && { cut }),
-      };
-    }),
-  },
-});
+/** The comparisons of all the files of an edit together stay within the limit of one text. */
+function editCall({ changes }: ItemOf<'fileChange'>, folder: string): CallBody {
+  let left = TEXT_LIMIT_BYTES;
+
+  const files = changes.map(({ path, kind, diff }) => {
+    const { text, cut } = textPart(diff, left);
+    left -= Buffer.byteLength(text);
+    return {
+      path: shownPath(folder, path),
+      change: kind.type,
+      // Nothing of it fits: an empty comparison would read as an edit without changes.
+      diff: cut && text === '' ? undefined : text,
+      ...(cut && { cut }),
+    };
+  });
+
+  return { name: 'cli_edit', args: { files } };
+}
 
 /** Items that open a row when they start and close it when they complete. */
 export type RunningItem = ItemOf<

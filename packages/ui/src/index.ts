@@ -8,6 +8,7 @@ export {
   builtinName,
   builtinRoleName,
   catalogueReadiness,
+  type CliOnComputer,
   cn,
   failedText,
   fieldErrorText,
@@ -197,6 +198,7 @@ export {
   useFoundAnnouncement,
   useIsMobile,
   useSidebar,
+  WaitLine,
   WidePageLoading,
 } from './elements';
 export {
@@ -213,6 +215,7 @@ export {
   useAdminTitles,
   useConversationName,
   useShellServices,
+  worksOffline,
 } from './lib/shell';
 export { useSavedShown } from './documents';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';

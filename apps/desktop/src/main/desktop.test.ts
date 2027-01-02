@@ -647,7 +647,7 @@ it('keeps the command channel when a request of the window fails', async () => {
 });
 
 // Catches: the next employee at this computer reads the previous one's PDF files or titles of conversations, or a
-// program started for the previous one works on.
+// command of the session before works on.
 it.each([
   {
     end: 'sign-out',

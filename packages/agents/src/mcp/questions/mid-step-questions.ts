@@ -15,8 +15,8 @@ import {
 
 import { ConversationNews, signalConversation } from '../../session';
 
-/** The call a card asks the user about in the middle of a step, as every card of it names it. */
-export interface AskedCall {
+/** The direct MCP call that needs the user in the middle of its step, and until when it may wait for him. */
+export interface McpCallScope {
   readonly agentId: string;
   readonly ownerId: string;
   /** The conversation: the root of the agent's tree. */
@@ -24,16 +24,10 @@ export interface AskedCall {
   /** The session's description, as on every card of the agent. */
   readonly description: string;
   readonly callId: string;
-  /** `null` — the call is of no MCP server. */
-  readonly server: string | null;
+  readonly server: string;
   readonly tool: string;
   readonly args: unknown;
   readonly logger: Logger;
-}
-
-/** The direct MCP call that needs the user in the middle of its step, and until when it may wait for him. */
-export interface McpCallScope extends AskedCall {
-  readonly server: string;
   /** Ends the wait at once: the step or the call was cut off. */
   readonly signal: AbortSignal;
   /** Epoch ms: the wait ends here, before the step's limit. */
@@ -65,9 +59,8 @@ export interface QuestionWatch {
 }
 
 /**
- * Questions to the user in the middle of a step. Such a question does not wake the agent and leaves nothing in its
- * history. One of an MCP call lives as long as the call waits for it, with the step's slot free (`follow`); one of a
- * CLI outlives the step and is closed by whoever leads the CLI's turn.
+ * Questions to the user in the middle of a step. Such a question does not wake the agent, leaves nothing in its
+ * history and lives as long as the MCP call waits for it, with the step's slot free.
  */
 @Injectable()
 export class MidStepQuestions {
@@ -145,7 +138,7 @@ export class MidStepQuestions {
   }
 
   /** Hears every change in the tree of the conversation until the returned function is called. */
-  hear(
+  private hear(
     rootId: string,
     listener: (notice: RuntimeTreeSignal) => void,
   ): () => void {
@@ -159,8 +152,8 @@ export class MidStepQuestions {
    * Writes the question, then tells the owner's streams, and the assistant that follows the conversation, that it waits
    * for his decision; all of it joins the caller's transaction, if he has one. Returns the question's id.
    */
-  async ask(
-    call: AskedCall,
+  private async ask(
+    call: McpCallScope,
     kind: string,
     payload: Readonly<Record<string, unknown>>,
   ): Promise<string> {

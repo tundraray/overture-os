@@ -56,10 +56,14 @@ export type ThreadFeeds = {
    * every item loaded from the list.
    */
   forThread: (remoteId: string, itemId?: string) => FeedStore;
+  /** The store of a sub-agent's chat, kept while its tab of the panel is open; its reader loads it. */
+  forAgent: (agentId: string) => FeedStore;
   /** Whether the agent the stream watches — a conversation's root or a sub-agent in its tree — works now. */
   isAnswering: (target: LiveTarget | null) => boolean;
   /** The conversation's store, if it was opened here; reads nothing. */
   known: (remoteId: string) => FeedStore | undefined;
+  /** The store of a sub-agent's chat, if its tab was opened here. */
+  knownAgent: (agentId: string) => FeedStore | undefined;
   /** The conversation was deleted: its store stops reading and is dropped. */
   forget: (remoteId: string) => void;
 };

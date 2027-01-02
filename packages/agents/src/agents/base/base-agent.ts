@@ -98,7 +98,7 @@ interface Launch {
  *
  * The class holds what every agent does, whoever answers for it: the session, the messages of a step, a stop, an
  * interrupt and a continuation. What the step then works on is `work`: `ModelAgent` runs the model of the platform and
- * its tools, `CliAgent` a program on the user's computer.
+ * its tools.
  */
 export abstract class BaseAgent {
   /** The session of the agent: its row read as a `Session` and the named transitions of it. */
@@ -146,7 +146,7 @@ export abstract class BaseAgent {
 
   /**
    * The verdict on the session's model, asked once per step: its window and answer limit set the compaction threshold,
-   * and the step's model call goes with it. A CLI's turn has no model of the platform and asks only the user's rights.
+   * and the step's model call goes with it.
    */
   @Inject(ACCESS_GATE)
   readonly accessGate!: Pick<AccessGate, 'model' | 'tools'>;

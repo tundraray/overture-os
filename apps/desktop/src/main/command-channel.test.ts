@@ -47,6 +47,7 @@ function openChannel(statuses: number[] = []) {
   const answers: { id: string; result: unknown }[] = [];
 
   void receiveCommands({
+    runId: '00000000-0000-4000-8000-000000000001',
     signal: employee.signal,
     onOpen: () => {},
     logger: silentLogger,

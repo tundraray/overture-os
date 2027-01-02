@@ -3,14 +3,14 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it, vi } from 'vitest';
 
 import { openActionServer } from './action-server';
-import type { CliAsk, CliReply } from './adapter';
+import type { CallResult } from './adapter';
 
-// Catches: an action the program no longer waits for stays open and runs after a late consent.
-it('turns a call into a request and withdraws the one the program cancels', async () => {
-  const asked: {
-    request: CliAsk;
-    withdrawn: AbortSignal;
-    reply: (reply: CliReply) => void;
+// Catches: an action the program no longer waits for works on, or the program takes a failed one for a success.
+it('gives the program what an action gave and stops the one it cancels', async () => {
+  const called: {
+    args: Record<string, unknown>;
+    cancelled: AbortSignal;
+    end: (result: CallResult) => void;
   }[] = [];
 
   const server = openActionServer(
@@ -19,10 +19,12 @@ it('turns a call into a request and withdraws the one the program cancels', asyn
         name: 'plugin__mail__send',
         description: 'Sends a letter',
         argsSchema: { properties: { to: { type: 'string' } } },
+        timeoutSeconds: 10,
+        action: { plugin: { key: 'mail', name: 'Mail' }, title: 'Send' },
       },
     ],
-    (request, withdrawn) =>
-      new Promise((reply) => asked.push({ request, withdrawn, reply })),
+    (_action, args, cancelled) =>
+      new Promise((end) => called.push({ args, cancelled, end })),
   );
 
   const [here, there] = InMemoryTransport.createLinkedPair();
@@ -38,26 +40,20 @@ it('turns a call into a request and withdraws the one the program cancels', asyn
     );
 
   const sent = call();
-  await vi.waitFor(() => expect(asked).toHaveLength(1));
-
-  expect(asked[0].request).toMatchObject({
-    kind: 'action',
-    action: 'plugin__mail__send',
-    args: { to: 'anna' },
-  });
-
-  asked[0].reply({ kind: 'action', outcome: 'refused', text: 'Not allowed' });
+  await vi.waitFor(() => expect(called).toHaveLength(1));
+  expect(called[0].args).toEqual({ to: 'anna' });
+  called[0].end({ outcome: 'error', text: 'No such address', cut: false });
 
   expect(await sent).toMatchObject({
-    content: [{ type: 'text', text: 'Not allowed' }],
+    content: [{ type: 'text', text: 'No such address' }],
     isError: true,
   });
 
   const stop = new AbortController();
-  const cancelled = call(stop.signal);
-  await vi.waitFor(() => expect(asked).toHaveLength(2));
-  expect(asked[1].withdrawn.aborted).toBe(false);
+  const given = call(stop.signal);
+  await vi.waitFor(() => expect(called).toHaveLength(2));
+  expect(called[1].cancelled.aborted).toBe(false);
   stop.abort();
-  await expect(cancelled).rejects.toThrow();
-  await vi.waitFor(() => expect(asked[1].withdrawn.aborted).toBe(true));
+  await expect(given).rejects.toThrow();
+  await vi.waitFor(() => expect(called[1].cancelled.aborted).toBe(true));
 });

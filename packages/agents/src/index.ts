@@ -7,7 +7,7 @@ export {
   AgentsError,
   assistantNameOf,
   CLI_ACCESS,
-  CLI_TURNS,
+  CLI_COMPUTER,
   conversationGrantEntry,
   type EmbeddingVerdict,
   type GateTool,
@@ -125,7 +125,13 @@ export {
   type LocalActions,
 } from './plugin-actions';
 export { compactionThreshold } from './agents/base';
-export type { CliAttachment, CliAttachmentEnd, CliTurns } from './agents/cli';
+export {
+  CliActionSet,
+  type CliComputer,
+  CliHistory,
+  type CliWords,
+  type WordsEnd,
+} from './agents/cli';
 export {
   checkVersionIds,
   compareVersions,

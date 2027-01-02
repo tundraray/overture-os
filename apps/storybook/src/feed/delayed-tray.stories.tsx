@@ -12,6 +12,8 @@ import { reads } from '../handlers';
 import { press } from '../testing/play';
 import { REPORT, turnOf } from '../testing/turns';
 
+import { cliView, onComputer, READY } from './cli';
+
 const delayed = (
   index: number,
   text: string,
@@ -60,6 +62,30 @@ export const Refused = meta.story({
       refusal: 'model_unavailable',
     }),
   ]),
+});
+
+/** An interrupt of the user's own CLI left these messages unsent. */
+export const Held = meta.story({
+  tags: ['!autodocs'],
+  decorators: [
+    onComputer(READY, {
+      held: [
+        {
+          messageId: fixtureId(61),
+          text: 'Then update the changelog',
+          files: [],
+          createdAt: fixtureTime(1),
+        },
+        {
+          messageId: fixtureId(62),
+          text: 'And compare with the last report',
+          files: [REPORT],
+          createdAt: fixtureTime(2),
+        },
+      ],
+    }),
+  ],
+  ...reads(cliView(turnOf([]))),
 });
 
 export const Many = meta.story({

@@ -6,16 +6,19 @@ import {
   chosenRecords,
   CliInterruptionSchema,
   ThreadsErrorCodeSchema,
+  ToolRefusalReasonSchema,
   toToolChoice,
   trainerRunOf,
   TrainingErrorCode,
   type AgentPageView,
   type AgentStatus,
+  type CliChange,
   type CliChoice,
+  type CliConversation,
   type CliExecutor,
   type CliInterruption,
+  type CliLedState,
   type ConversationView,
-  type DecisionRequest,
   type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
@@ -32,7 +35,16 @@ import {
 } from '@overture-os/contracts';
 
 import { describeApiError, isApiRequestError } from './api-request';
-import { cliNameOf, cliOf } from './cli-view';
+import type { CliComputer, FeedComputer } from './cli-computer';
+import {
+  changedLed,
+  cliDecisionOf,
+  newEntries,
+  withCliLed,
+  type CardAnswer,
+  type CliLed,
+} from './cli-led';
+import { cliExecutorOf, cliNameOf, cliOf } from './cli-view';
 import { createCoalescedRunner } from './coalesced-runner';
 import type { CliChip, Pill } from './composer-choices';
 import { summariesOf } from './composer-files';
@@ -140,9 +152,12 @@ export const viewSourceKeyOf = (view: FeedView | null): string | null =>
 export type FeedState = {
   /**
    * Every entry read so far, with the rest of the latest page; null until the first read succeeds. Its `hasOlder` comes
-   * from the first read and from each earlier window.
+   * from the first read and from each earlier window. A conversation this computer leads also shows what the server has
+   * not told yet.
    */
   view: FeedView | null;
+  /** The messages to a CLI its stop left unsent: the user sends or deletes each. */
+  held: CliLedState['held'];
   /** The greatest `seq` read: the next re-read continues after it. */
   lastSeq: number;
   /** The last load of an earlier window failed: the feed shows the error with "Retry" in place of the button. */
@@ -165,6 +180,8 @@ export type FeedState = {
   startingCli: CliExecutor | null;
   /** The agent was asked to interrupt its work, which has not ended yet. */
   stopping: boolean;
+  /** The last interrupt did not reach the computer of the CLI: it is not connected. */
+  interruptRefused: boolean;
   /** The work that runs now was started by `compact`. */
   compacting: boolean;
   /**
@@ -214,7 +231,7 @@ export type FeedAnnouncer = {
         | 'announce.waitingForAnswer'
         | 'announce.reportArrived'
         | 'announce.cliOffline'
-        | `announce.cliInterrupted.${CliInterruption | 'user'}`
+        | `announce.cliInterrupted.${CliInterruption | 'user' | 'pendingStop'}`
         | 'announce.delegationEnded'
         | 'announce.agentEnded'
         | 'announce.thought',
@@ -235,6 +252,8 @@ export type FeedAnnouncer = {
 };
 
 export type FeedStore = StoreApi<FeedState> & {
+  /** The CLIs of this computer; absent in a browser. */
+  computer: FeedComputer | undefined;
   /** Speaks for this feed: the beside conversation is heard only while focus is in the panel. */
   announcer: FeedAnnouncer;
   /**
@@ -303,10 +322,15 @@ export type FeedStore = StoreApi<FeedState> & {
    * the screen is behind the server: no error, the re-read hides the command. Rejects on another failure.
    */
   compact: () => Promise<void>;
+  /** Chooses what the CLI of this computer runs on from its next turn. */
+  chooseCli: (choice: CliChoice) => Promise<void>;
+  /** Sends a message of `held` to the CLI. */
+  sendHeld: (messageId: string) => Promise<void>;
+  deleteHeld: (messageId: string) => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
   /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card. */
-  decide: (decisionId: string, decision: DecisionRequest) => Promise<void>;
+  decide: (decisionId: string, answer: CardAnswer) => Promise<void>;
   /** Stops the agent, or a conversation's root. */
   stop: () => Promise<void>;
   /** Stops a background script by its id, then re-reads the view; a script that has already ended is a success. */
@@ -343,22 +367,12 @@ type FeedLogger = Record<
   (message: string, fields?: Record<string, unknown>) => void
 >;
 
-/** Whether a message sent now waits in the tray: a CLI takes it at once unless a card or its compaction holds it. */
-const goesToTray = ({
-  view,
-  compacting,
-}: Pick<FeedState, 'view' | 'compacting'>): boolean =>
-  compacting ||
-  (isBusy(view) && (cliOf(view) === null || waitingDecisions(view).length > 0));
+/** Whether a message sent now waits in the tray: for a CLI — until its computer takes it. */
+const goesToTray = (view: FeedView | null): boolean =>
+  isBusy(view) || cliOf(view) !== null;
 
-/** Whether these entries tell that a CLI is done compacting its context; a held message's turn may follow at once. */
-const endsCompaction = (added: readonly HistoryEntry[]): boolean =>
-  added.some(
-    (entry) =>
-      entry.kind === 'event' &&
-      (entry.content.event === 'compacted' ||
-        entry.content.event === 'compaction_failed'),
-  );
+/** Whether the computer that runs this page leads the CLI of the view. */
+const ledHere = (view: FeedView | null): boolean => cliOf(view)?.here === true;
 
 export type CreateFeedStoreInput = {
   source: FeedSource;
@@ -375,6 +389,8 @@ export type CreateFeedStoreInput = {
   projectId?: () => string | undefined;
   /** Whether the conversation is the user's own with the assistant: "not found" about it means that it has no messages yet. */
   isAssistant?: (threadId: string) => Promise<boolean>;
+  /** The CLIs of this computer; absent in a browser. It takes every command of a conversation it leads. */
+  computer?: FeedComputer | undefined;
 };
 
 export function createFeedStore({
@@ -387,6 +403,7 @@ export function createFeedStore({
   onNotSent,
   projectId = () => undefined,
   isAssistant = () => Promise.resolve(false),
+  computer,
 }: CreateFeedStoreInput): FeedStore {
   const ids =
     source.kind === 'thread'
@@ -403,6 +420,7 @@ export function createFeedStore({
 
   const store = createStore<FeedState>()(() => ({
     view: null,
+    held: [],
     lastSeq: 0,
     earlierFailed: false,
     refreshFailed: false,
@@ -413,11 +431,39 @@ export function createFeedStore({
     loadError: null,
     startingCli: null,
     stopping: false,
+    interruptRefused: false,
     compacting: false,
     sendFailure: null,
   }));
 
   const { getState: get, setState: set } = store;
+
+  /** An agent's chat is a conversation of its own, whose id is the agent's. */
+  const conversationId =
+    source.kind === 'thread' ? source.threadId : source.agentId;
+
+  // What `view` is drawn from: the server's own view, and what this computer holds of a conversation it leads.
+  let server: FeedView | null = null;
+  let led: CliLed | null = null;
+  let unfollow: (() => void) | undefined;
+
+  /** Shows `next` of the server together with what the computer holds. */
+  function show(next: FeedView, changes: Partial<FeedState> = {}): void {
+    server = next;
+    const lastSeq = changes.lastSeq ?? get().lastSeq;
+    const turn = led?.state.turn;
+
+    set({
+      ...changes,
+      lastSeq,
+      view: led === null ? next : withCliLed(next, lastSeq, led),
+      held: led?.state.held ?? [],
+      ...(turn !== undefined && {
+        stopping: turn.status === 'stopping',
+        compacting: turn.status !== 'idle' && turn.compact,
+      }),
+    });
+  }
 
   const setHistory = (value: HistoryStatus): void => {
     if (source.kind === 'thread') {
@@ -469,11 +515,15 @@ export function createFeedStore({
     }
 
     const cli = cliOf(next);
-    if (cli?.offline === true && cliOf(previous)?.offline !== true) {
+
+    const cutOff = (view: FeedView): boolean =>
+      cliOf(view)?.offline === true && isBusy(view);
+
+    if (cutOff(next) && !cutOff(previous)) {
       announcer.getState().announce('announce.cliOffline');
     }
 
-    for (const entry of added) {
+    for (const entry of newEntries(previous, added)) {
       if (
         cli !== null &&
         entry.kind === 'event' &&
@@ -481,11 +531,11 @@ export function createFeedStore({
       ) {
         const cause = CliInterruptionSchema.safeParse(entry.content.reason);
 
-        announcer
-          .getState()
-          .announce(`announce.cliInterrupted.${cause.data ?? 'user'}`, {
-            cli: cliNameOf(cli.executor),
-          });
+        const reason = cause.data ?? (cli.offline ? 'pendingStop' : 'user');
+
+        announcer.getState().announce(`announce.cliInterrupted.${reason}`, {
+          cli: cliNameOf(cli.executor),
+        });
       }
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {
@@ -511,6 +561,106 @@ export function createFeedStore({
     });
   }
 
+  /** The conversation as the computer that leads it knows it. */
+  function cliConversation(
+    view: FeedView | null,
+    lastSeq: number,
+  ): CliConversation {
+    const cli = cliOf(view);
+    if (view === null || cli === null) {
+      throw new Error('The conversation is not with a CLI');
+    }
+
+    const { placeId, executor, model, effort, firstPending } = cli;
+    return {
+      conversationId,
+      placeId,
+      executor,
+      model,
+      effort,
+      firstPending,
+      lastSeq,
+      projectId:
+        view.kind === 'thread'
+          ? view.projectId
+          : (status?.getState().projectOf[view.agent.threadId] ?? null),
+    };
+  }
+
+  const shownConversation = (): CliConversation =>
+    cliConversation(get().view, get().lastSeq);
+
+  /** The computer, when it leads the conversation: it takes the commands in place of the server. */
+  const leader = (): CliComputer | undefined =>
+    ledHere(get().view) ? computer?.conversations : undefined;
+
+  /** A change the computer tells of this conversation; nothing changes before the first read. */
+  function followChange(change: CliChange): void {
+    const { view: before, draft, lastSeq } = get();
+    if (
+      change.conversationId !== conversationId ||
+      server === null ||
+      before === null
+    ) {
+      return;
+    }
+    if (led === null) {
+      // The computer has begun to lead the conversation: its snapshot holds the change.
+      void follow(server, lastSeq).then(() => server && show(server));
+      return;
+    }
+    if (change.kind === 'text') {
+      set({
+        draft: applyDraftPart(draft, { ...change, at: Date.now() }),
+      });
+
+      return;
+    }
+
+    led = changedLed(led, change);
+
+    show(server, {
+      draft: draftAfterRead({
+        draftAtStart: draft,
+        draft,
+        added: change.kind === 'entries' ? change.entries : [],
+        status: led.state.turn.status === 'idle' ? 'idle' : 'working',
+      }),
+    });
+
+    const { view } = get();
+    if (view !== null) {
+      announce(before, view, change.kind === 'entries' ? change.entries : []);
+    }
+  }
+
+  /**
+   * Takes what the computer holds of the conversation and follows its changes from then on. Never rejects: without the
+   * computer the feed is the server's.
+   */
+  async function follow(view: FeedView, lastSeq: number): Promise<void> {
+    if (computer === undefined || !ledHere(view)) return;
+
+    unfollow ??= computer.conversations.onChange(followChange);
+
+    try {
+      const snapshot = await computer.conversations.open(
+        cliConversation(view, lastSeq),
+      );
+
+      led = snapshot;
+      if (!snapshot?.live) return;
+
+      const live = { ...snapshot.live, offset: 0, at: Date.now() };
+      set({ draft: applyDraftPart(get().draft, { ...live, kind: 'text' }) });
+    } catch (error) {
+      logger.warn('feed not followed on the computer', {
+        ...ids,
+        error: String(error),
+      });
+    }
+  }
+
   /** One read: the last window until the first success, then from `lastSeq`; never rejects. */
   async function read(): Promise<void> {
     const before = get();
@@ -524,7 +674,7 @@ export function createFeedStore({
 
     try {
       result = await readToEnd(readPage, refreshing ? before.lastSeq : null);
-      updated = await readOpenToolEntries(readPage, before.view?.entries ?? []);
+      updated = await readOpenToolEntries(readPage, server?.entries ?? []);
     } catch (error) {
       const description = describeApiError(error);
       if (
@@ -552,39 +702,45 @@ export function createFeedStore({
     }
 
     const { page, pages, added, lastSeq } = result;
-    const current = get();
     const pageView = feedViewOf(page);
+
+    // The computer learns from the window that the server has taken the first message.
+    const delivered =
+      cliOf(server)?.firstPending === true && !cliOf(pageView)?.firstPending;
+
+    if (led === null || delivered) await follow(pageView, lastSeq);
+
+    const current = get();
 
     // A re-read page says nothing of the entries before the feed: `hasOlder` and their marks stay the feed's own.
     const view: FeedView =
-      refreshing && current.view !== null
+      refreshing && server !== null
         ? joinWindowMarks(
             keepMarks(
               {
                 ...pageView,
-                hasOlder: current.view.hasOlder,
+                hasOlder: server.hasOlder,
                 entries: [
-                  ...current.view.entries.map(
+                  ...server.entries.map(
                     (entry) => updated.get(entry.seq) ?? entry,
                   ),
                   ...added,
                 ],
               },
-              current.view,
+              server,
               before.lastSeq,
             ),
             pages,
           )
         : joinWindowMarks({ ...pageView, entries: added }, pages);
 
-    set({
-      view,
+    show(view, {
       lastSeq,
       draft: draftAfterRead({
         draftAtStart: before.draft,
         draft: current.draft,
         added,
-        status: statusOf(view),
+        status: led === null ? statusOf(view) : 'working',
       }),
       reasoningTimes: reasoningTimesAfterRead({
         times: current.reasoningTimes,
@@ -593,8 +749,11 @@ export function createFeedStore({
         now: Date.now(),
       }),
       optimistic: remaining(current.optimistic, eligible, view),
-      ...(!isBusy(view) && { stopping: false }),
-      ...((!isBusy(view) || endsCompaction(added)) && { compacting: false }),
+      ...(!isBusy(view) && {
+        stopping: false,
+        interruptRefused: false,
+        compacting: false,
+      }),
       loaded: true,
       loadError: null,
       refreshFailed: false,
@@ -608,7 +767,10 @@ export function createFeedStore({
 
     setHistory('ready');
     // Announced only after a re-read: the first load announces nothing.
-    if (refreshing && before.view !== null) announce(before.view, view, added);
+    const shown = get().view;
+    if (refreshing && current.view !== null && shown !== null) {
+      announce(current.view, shown, added);
+    }
   }
 
   const reads = createCoalescedRunner(() => inQueue(read), {
@@ -617,7 +779,7 @@ export function createFeedStore({
 
   /** The window before the first entry goes in front; the conversation's facts stay those of the newer read. */
   async function readEarlier(): Promise<void> {
-    const before = get().view;
+    const before = server;
     const first = before?.entries[0];
     if (before?.hasOlder !== true || first === undefined) return;
 
@@ -637,19 +799,18 @@ export function createFeedStore({
       return;
     }
 
-    const { view } = get();
-    if (view === null) return;
+    if (server === null) return;
 
-    set({
-      view: joinWindowMarks(
+    show(
+      joinWindowMarks(
         {
-          ...view,
+          ...server,
           hasOlder: page.hasOlder,
-          entries: [...page.entries, ...view.entries],
+          entries: [...page.entries, ...server.entries],
         },
         [page],
       ),
-    });
+    );
   }
 
   /** The window that ends at `seq` and the page after it replace the entries in one change. */
@@ -672,15 +833,17 @@ export function createFeedStore({
 
     const entries = [...older.entries, ...newer.entries];
 
-    set({
-      view: joinWindowMarks(
+    show(
+      joinWindowMarks(
         { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
         [older],
       ),
-      lastSeq: Math.max(seq, entries.at(-1)?.seq ?? seq),
-      earlierFailed: false,
-      refreshFailed: false,
-    });
+      {
+        lastSeq: Math.max(seq, entries.at(-1)?.seq ?? seq),
+        earlierFailed: false,
+        refreshFailed: false,
+      },
+    );
 
     // The rest of the history comes with the ordinary re-read, below the match; not awaited — it queues after this job.
     if (newer.nextAfterSeq !== null) void reads.request();
@@ -756,7 +919,7 @@ export function createFeedStore({
 
   /** The stars of every entry read: the window from its first entry again, whose pages each report their own. */
   async function rereadStars(): Promise<void> {
-    const first = get().view?.entries[0];
+    const first = server?.entries[0];
     if (first === undefined) return;
 
     let pages: (ConversationView | AgentPageView)[];
@@ -772,9 +935,8 @@ export function createFeedStore({
       return;
     }
 
-    const { view } = get();
-    if (view?.kind === 'thread') {
-      set({ view: joinWindowMarks({ ...view, starredSeqs: [] }, pages) });
+    if (server?.kind === 'thread') {
+      show(joinWindowMarks({ ...server, starredSeqs: [] }, pages));
     }
   }
 
@@ -789,8 +951,11 @@ export function createFeedStore({
     return noTask && !optimistic.some((entry) => entry.first);
   }
 
-  /** One request of a message under `sendKey`; its files are uploaded. */
-  type Send = (sendKey: string, message: MessageContent) => Promise<Accepted>;
+  /** One request of a message under `sendKey`; its files are uploaded. Null — the computer took it and shows it itself. */
+  type Send = (
+    sendKey: string,
+    message: MessageContent,
+  ) => Promise<Accepted | null>;
 
   /** How `post` sends a message. */
   type Delivery = {
@@ -813,8 +978,11 @@ export function createFeedStore({
     { sendKey, call, quiet, waitingId, createsConversation }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
-    const place = goesToTray(get()) ? 'tray' : 'feed';
-    let accepted: Accepted;
+
+    const place =
+      where === 'message' && goesToTray(get().view) ? 'tray' : 'feed';
+
+    let accepted: Accepted | null;
 
     try {
       accepted = await call(sendKey, message);
@@ -830,19 +998,23 @@ export function createFeedStore({
 
     const { text, files, tools, pills } = message;
 
-    addOptimistic(
-      {
-        text,
-        files: files.length,
-        attached: summariesOf(files),
-        waiting: false,
-        place,
-        tools,
-        pills,
-        ...accepted,
-      },
-      waitingId,
-    );
+    if (accepted === null) {
+      dropOptimistic(waitingId);
+    } else {
+      addOptimistic(
+        {
+          text,
+          files: files.length,
+          attached: summariesOf(files),
+          waiting: false,
+          place,
+          tools,
+          pills,
+          ...accepted,
+        },
+        waitingId,
+      );
+    }
 
     onActivity?.();
   }
@@ -970,7 +1142,12 @@ export function createFeedStore({
 
     // A message that failed early still holds the ones after it until the ones before it are done.
     outbox = Promise.allSettled([ahead, posted]);
-    return posted.then(() => reads.request());
+    return posted.then(reread);
+  }
+
+  /** Reads what a command changed; what the computer changed it tells itself. */
+  function reread(): Promise<void> {
+    return leader() === undefined ? reads.request() : Promise.resolve();
   }
 
   const sendCall = (
@@ -980,12 +1157,9 @@ export function createFeedStore({
   ): Promise<SendMessageResponse> => {
     const project = projectId();
 
-    const filesAndCli = {
-      // Each tile is uploaded by now: the message waited for its files.
-      ...(files.length > 0 && {
-        files: summariesOf(files).map((summary) => summary.id),
-      }),
-      ...(cli?.choice !== undefined && { cli: cli.choice }),
+    // Each tile is uploaded by now: the message waited for its files.
+    const attached = files.length > 0 && {
+      files: summariesOf(files).map((summary) => summary.id),
     };
 
     return source.kind === 'thread'
@@ -993,13 +1167,16 @@ export function createFeedStore({
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
           // Only the message that starts the conversation may carry a choice.
           ...(firstMessage() && choice),
-          ...filesAndCli,
+          ...attached,
           ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
           ...(screen !== undefined && { screen }),
           ...(project !== undefined && { projectId: project }),
-          ...(cli?.start !== undefined && { agentId: cli.start.id }),
+          ...(cli?.start !== undefined && {
+            agentId: cli.start.id,
+            cli: cli.choice,
+          }),
         })
-      : api.sendAgentMessage(source.agentId, text, sendKey, filesAndCli);
+      : api.sendAgentMessage(source.agentId, text, sendKey, { ...attached });
   };
 
   /** The files of a message for a CLI are on the computer, and its folder is known, before the server hears of it. */
@@ -1024,10 +1201,6 @@ export function createFeedStore({
       ? api.interruptThread(source.threadId)
       : api.interruptAgent(source.agentId);
 
-  /** An agent's chat is a conversation of its own, whose delayed messages the server keeps by the agent's id. */
-  const conversationId =
-    source.kind === 'thread' ? source.threadId : source.agentId;
-
   function threadOnly(name: string): string {
     if (source.kind !== 'thread') {
       throw new Error(`${name} is a conversation command`);
@@ -1051,6 +1224,20 @@ export function createFeedStore({
     }
   }
 
+  /** A command only the computer that leads the conversation takes. */
+  async function computerCommand(
+    name: string,
+    run: (here: CliComputer) => Promise<void>,
+    extra: Record<string, string> = {},
+  ): Promise<void> {
+    const here = leader();
+    if (here === undefined) {
+      throw new Error(`${name} needs the computer of the CLI`);
+    }
+
+    await command(name, () => run(here), extra);
+  }
+
   function agentOnly(name: string): string {
     if (source.kind !== 'agent') throw new Error(`${name} is an agent command`);
 
@@ -1058,11 +1245,15 @@ export function createFeedStore({
   }
 
   return Object.assign(store, {
+    computer,
     announcer,
     load: () => reads.request(),
     loadEarlier: () => inQueue(readEarlier),
     openAt: (seq: number) => inQueue(() => readAround(seq)),
     applyDelta: (part: LiveDelta) => {
+      // The computer tells the text of the CLI it leads itself.
+      if (led !== null) return;
+
       const draft = applyDraftPart(get().draft, { ...part, at: Date.now() });
       if (draft !== get().draft) set({ draft });
     },
@@ -1086,6 +1277,19 @@ export function createFeedStore({
         const extra = recordFields(tools);
         if (options.cli !== undefined) {
           await preparePlace(options.cli, uploaded.files);
+        }
+
+        const here = leader();
+        if (here !== undefined) {
+          await command('send', () =>
+            here.send(shownConversation(), {
+              text: uploaded.text,
+              files: summariesOf(uploaded.files),
+              ...(options.cli?.choice && { choice: options.cli.choice }),
+            }),
+          );
+
+          return null;
         }
 
         const { messageId } = await command(
@@ -1117,7 +1321,7 @@ export function createFeedStore({
           quiet: true,
           waitingId: null,
           createsConversation: false,
-        }).then(() => reads.request());
+        }).then(reread);
       }
 
       return inOrder(message, call, options.createsConversation ?? false);
@@ -1144,15 +1348,12 @@ export function createFeedStore({
         { seq: `${seq}` },
       );
 
-      const { view } = get();
-      if (view?.kind === 'thread') {
-        set({
-          view: {
-            ...view,
-            starredSeqs: starred
-              ? [...view.starredSeqs, seq]
-              : view.starredSeqs.filter((other) => other !== seq),
-          },
+      if (server?.kind === 'thread') {
+        show({
+          ...server,
+          starredSeqs: starred
+            ? [...server.starredSeqs, seq]
+            : server.starredSeqs.filter((other) => other !== seq),
         });
       }
 
@@ -1174,18 +1375,22 @@ export function createFeedStore({
       );
     },
     sendDelayedNow: async (delayedId: string) => {
+      const threadId = threadOnly('sendDelayedNow');
+
       const { refusal } = await rereadCommand(
         'send delayed',
-        () => api.sendDelayed(conversationId, delayedId),
+        () => api.sendDelayed(threadId, delayedId),
         { delayedId },
       );
 
       return refusal;
     },
     deleteDelayed: async (delayedId: string) => {
+      const threadId = threadOnly('deleteDelayed');
+
       await rereadCommand(
         'delete delayed',
-        () => api.deleteDelayed(conversationId, delayedId),
+        () => api.deleteDelayed(threadId, delayedId),
         { delayedId },
       );
     },
@@ -1203,7 +1408,29 @@ export function createFeedStore({
       await command('retry', () => api.retryThread(threadId));
       await reads.request();
     },
+    chooseCli: (choice: CliChoice) =>
+      computerCommand('choose cli model', (here) =>
+        here.choose(shownConversation(), choice),
+      ),
+    sendHeld: (messageId: string) =>
+      computerCommand(
+        'send held',
+        (here) => here.sendHeld(conversationId, messageId),
+        { messageId },
+      ),
+    deleteHeld: (messageId: string) =>
+      computerCommand(
+        'delete held',
+        (here) => here.deleteHeld(conversationId, messageId),
+        { messageId },
+      ),
     compact: async () => {
+      const here = leader();
+      if (here !== undefined) {
+        await command('compact', () => here.compact(shownConversation()));
+        return;
+      }
+
       const threadId = threadOnly('compact');
 
       try {
@@ -1221,23 +1448,56 @@ export function createFeedStore({
       await reads.request();
     },
     interrupt: async () => {
-      set({ stopping: true });
+      const here = leader();
+      if (here !== undefined) {
+        await command('interrupt', () => here.interrupt(conversationId));
+        return;
+      }
+
+      set({ stopping: true, interruptRefused: false });
 
       try {
         await command('interrupt', interruptCall);
       } catch (error) {
-        set({ stopping: false });
+        set({
+          stopping: false,
+          interruptRefused:
+            isBusy(get().view) &&
+            isApiRequestError(error) &&
+            error.reason === ToolRefusalReasonSchema.enum.desktop_offline,
+        });
+
         throw error;
       }
 
       await reads.request();
     },
-    decide: async (decisionId: string, decision: DecisionRequest) => {
-      await command('decide', () => api.decide(decisionId, decision), {
-        decisionId,
-      });
+    decide: async (decisionId: string, answer: CardAnswer) => {
+      const { view } = get();
 
-      await reads.request();
+      const asker = view?.decisions.find(
+        (decision) => decision.decisionId === decisionId,
+      )?.agentId;
+
+      const ofCli = asker !== undefined && cliExecutorOf(view, asker) !== null;
+
+      await command(
+        'decide',
+        async () => {
+          if (computer !== undefined && ofCli) {
+            await computer.conversations.decide(
+              asker,
+              decisionId,
+              cliDecisionOf(answer),
+            );
+          } else {
+            await api.decide(decisionId, answer);
+          }
+        },
+        { decisionId },
+      );
+
+      await reread();
     },
     stop: async () => {
       // A conversation stops its root, whose id is the conversation's (a training's "Stop").
@@ -1265,6 +1525,9 @@ export function createFeedStore({
       await reads.request();
       return response;
     },
-    dispose: () => reads.cancel(),
+    dispose: () => {
+      reads.cancel();
+      unfollow?.();
+    },
   });
 }

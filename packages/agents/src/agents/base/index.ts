@@ -17,7 +17,7 @@ export {
   entriesOf,
   hasOtherMessages,
   onlyStoppedWork,
-  userMessageOf,
+  wordsEntry,
   writeDelivered,
 } from './step/deliver';
 export {
@@ -25,21 +25,11 @@ export {
   type TurnAnswer,
   type TurnEnd,
 } from './step/model-step';
-export { turnWorkOf } from './step/offered-tools';
 export { writePartialAnswer } from './step/partial-answer';
+export { CONTINUED_EVENT } from './step/prelude';
 export { closeSentCalls } from './step/sent-calls';
 export type { ToldActivities } from './step/state-message';
-export {
-  failedEvent,
-  FAILURE_REASONS,
-  interruptedEvent,
-  stepLogFields,
-} from './step/step-common';
-export { endingOf, isReadOnlyRun } from './step/tool-step';
+export { signalAttention } from './step/step-common';
 export { writtenTurn } from './step/turn-tasks';
-export {
-  actionToolsOf,
-  projectOpenTo,
-  type TurnTools,
-} from './step/turn-tools';
+export { projectOpenTo, type TurnTools } from './step/turn-tools';
 export { askTellingParent } from './step/wait-notice';

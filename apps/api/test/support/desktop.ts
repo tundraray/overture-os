@@ -4,13 +4,13 @@ import type { Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import {
+  CliEventsResponseSchema,
+  CliEventsSchema,
   DesktopAuthorizationSchema,
   DesktopCommandSchema,
   DesktopExchangeBodySchema,
-  type CliAnswer,
-  type CliRequest,
-  type CliTurn,
-  type CliTurnEvents,
+  type CliEvent,
+  type CliEvents,
   type DesktopAuthorizeBody,
   type DesktopCommand,
   type DesktopCommandResult,
@@ -97,15 +97,22 @@ export async function signInDesktop(
 
 type ActionCommand = Extract<DesktopCommand, { kind: 'action' }>;
 
-/** A turn of a CLI as the app names it to the server. */
-type TurnRef = Pick<CliTurn, 'turnId' | 'conversationId'>;
-/** What the program did since the last report, and everything it waits for now. */
-type TurnReport = Pick<CliTurnEvents, 'events' | 'requests'>;
+type CliCommand = Extract<DesktopCommand, { kind: 'cli' }>;
+/** A command with words for a CLI. */
+type WordsCommand = CliCommand & {
+  readonly body: Extract<CliCommand['body'], { do: 'message' }>;
+};
+
+/** What happened in a conversation with a CLI; the app numbers it and stamps its time. */
+export type Happened = CliEvent extends infer Event
+  ? Event extends CliEvent
+    ? Omit<Event, 'number' | 'at'>
+    : never
+  : never;
 
 /**
  * A desktop app whose folder is ready: it says every action runs, and the test answers the actions themselves. The test
- * plays the CLIs too: it reports what a program did. As the real app, this one names the open requests again to every
- * step that attaches, drops a request that got its answer and says `ended` once the server has the end of a turn.
+ * plays the CLIs too: it takes the words for them and reports what happened. The app itself carries out every stop.
  */
 export interface FakeDesktop {
   readonly session: DesktopSession;
@@ -121,19 +128,26 @@ export interface FakeDesktop {
     command: DesktopCommand,
     result: DesktopCommandResult,
   ): Promise<Response>;
-  /** The commands about CLI turns, in order: those that start one and those that attach to it. */
-  readonly turns: readonly CliTurn[];
-  /** The answers the CLIs got to their requests, in order. */
-  readonly answers: readonly CliAnswer[];
-  /** Waits for the next command about a turn, or the next that matches; the ones before it are passed over. */
-  nextTurn(matches?: (turn: CliTurn) => boolean): Promise<CliTurn>;
-  /** Sends the events until a step takes them or the server refuses them for good. */
-  report(turn: TurnRef, report: TurnReport): Promise<Response>;
-  /** The program waits for nothing any more; the server learns it when a step attaches. */
-  giveUp(turn: TurnRef): void;
+  /** The words for the CLIs the server sent, in order. */
+  readonly words: readonly WordsCommand[];
+  /** The conversations whose turn the server asked to stop, in order. */
+  readonly stops: readonly string[];
+  /** Waits for the next words. */
+  nextWords(): Promise<WordsCommand>;
+  /**
+   * Tells the server what happened in the conversation, and with `stopDone` that its stop is carried out; returns the
+   * body it sent and the answer.
+   */
+  report(
+    conversationId: string,
+    happened: readonly Happened[],
+    said?: Pick<CliEvents, 'stopDone'>,
+  ): Promise<{ readonly body: CliEvents; readonly answer: Response }>;
   close(): void;
   /** Opens the stream again after `close`; the app and its programs lived on. */
   reopen(): Promise<void>;
+  /** The app was closed with its programs and started again. */
+  relaunch(): Promise<void>;
 }
 
 /** Opens the stream of commands of the installation. */
@@ -143,74 +157,25 @@ export async function openDesktop(
 ): Promise<FakeDesktop> {
   const api = chatApi(app, session);
   const actions: ActionCommand[] = [];
+  const words: WordsCommand[] = [];
+  const stops: string[] = [];
+  let wordsRead = 0;
+  let runId: string = randomUUID();
+  /** The number of the last event of each conversation the server has accepted in this run. */
+  const numbers = new Map<string, number>();
 
   const answer: FakeDesktop['answer'] = async ({ commandId }, result) =>
     api.raw('post', `/desktop/commands/${commandId}/result`, result);
 
-  const turns: CliTurn[] = [];
-  const answers: CliAnswer[] = [];
-
-  /** What the program of each reported turn waits for; `ended` — the server has its end. */
-  const programs = new Map<
-    string,
-    { requests: readonly CliRequest[]; ended: boolean }
-  >();
-
-  let turnsRead = 0;
-  let posts: Promise<unknown> = Promise.resolve();
-
-  /** One report after another, so an older list of requests never replaces a newer one. */
-  const post = (
-    { turnId, conversationId }: TurnRef,
-    events: TurnReport['events'],
-  ): Promise<Response> => {
-    const sent = posts.then(() =>
-      api.raw('post', `/desktop/turns/${turnId}/events`, {
-        conversationId,
-        events,
-        requests: programs.get(turnId)?.requests ?? [],
-      }),
-    );
-
-    posts = sent.catch(() => undefined);
-    return sent;
-  };
-
-  const sayEnded = (command: DesktopCommand) =>
-    answer(command, { outcome: 'success', value: { status: 'ended' } });
-
-  /** The last command of each turn. */
-  const attached = new Map<string, DesktopCommand>();
-
-  async function attach(command: DesktopCommand, turn: CliTurn) {
-    turns.push(turn);
-    attached.set(turn.turnId, command);
-    const program = programs.get(turn.turnId);
-    if (program === undefined) return;
-    if (program.ended) await sayEnded(command);
-    // The next step gets what this one did not; the server may be going down.
-    else await post(turn, []).catch(() => undefined);
-  }
-
   function take(command: DesktopCommand): void {
-    switch (command.kind) {
-      case 'action':
-        actions.push(command);
-        return;
-      case 'cli_turn':
-        void attach(command, command.body);
-        return;
-      case 'cli_answer': {
-        const { turnId, requestId } = command.body;
-        const program = programs.get(turnId);
-        if (program !== undefined) {
-          program.requests = program.requests.filter(
-            (request) => request.requestId !== requestId,
-          );
-        }
-
-        answers.push(command.body);
-        void answer(command, { outcome: 'success', value: 'accepted' });
+    if (command.kind === 'action') {
+      actions.push(command);
+    } else if (command.kind === 'cli') {
+      if (command.body.do === 'message') {
+        words.push({ ...command, body: command.body });
+      } else {
+        stops.push(command.body.conversationId);
+        void answer(command, { outcome: 'success', value: 'stopping' });
       }
     }
   }
@@ -219,7 +184,7 @@ export async function openDesktop(
     const opened = await openEvents(
       app,
       session,
-      '/api/desktop/commands',
+      `/api/desktop/commands?runId=${runId}`,
       ({ type, data }) => {
         if (type === 'command') take(DesktopCommandSchema.parse(data));
       },
@@ -235,8 +200,8 @@ export async function openDesktop(
     session,
     api,
     actions,
-    turns,
-    answers,
+    words,
+    stops,
     async received(action) {
       const command = await waitFor(
         () => actions.find(({ body }) => body.action === action),
@@ -259,48 +224,50 @@ export async function openDesktop(
         `the stop of the command ${commandId}`,
       ),
     answer,
-    async nextTurn(matches = () => true) {
-      const turn = await waitFor(
-        () => {
-          while (turnsRead < turns.length) {
-            const next = turns[turnsRead];
-            turnsRead += 1;
-            if (next !== undefined && matches(next)) return next;
-          }
-
-          return undefined;
-        },
+    async nextWords() {
+      const command = await waitFor(
+        () => words[wordsRead],
         (found) => found !== undefined,
-        'the next command about a turn',
+        'the next words for a CLI',
       );
 
-      if (turn === undefined) throw new Error('No command about a turn');
+      if (command === undefined) throw new Error('No words for a CLI');
 
-      return turn;
+      wordsRead += 1;
+      return command;
     },
-    async report(turn, { events, requests }) {
-      const program = { requests, ended: false };
-      programs.set(turn.turnId, program);
+    async report(conversationId, happened, said = {}) {
+      const last = numbers.get(conversationId) ?? 0;
 
-      const taken = await waitFor(
-        () => post(turn, events),
-        ({ status }) => status !== 409,
-        'a step that takes the events',
+      const body = CliEventsSchema.parse({
+        runId,
+        events: happened.map((event, index) => ({
+          ...event,
+          number: last + index + 1,
+          at: new Date().toISOString(),
+        })),
+        ...said,
+      });
+
+      const answer = await api.raw(
+        'post',
+        `/desktop/conversations/${conversationId}/events`,
+        body,
       );
 
-      if (taken.status === 200 && events.at(-1)?.kind === 'end') {
-        program.ended = true;
-        const command = attached.get(turn.turnId);
-        if (command !== undefined) await sayEnded(command);
-      }
+      const { data } = CliEventsResponseSchema.safeParse(answer.body);
+      if (data) numbers.set(conversationId, data.accepted);
 
-      return taken;
-    },
-    giveUp({ turnId }) {
-      programs.set(turnId, { requests: [], ended: false });
+      return { body, answer };
     },
     close: () => stream.close(),
     async reopen() {
+      stream = await open();
+    },
+    async relaunch() {
+      stream.close();
+      runId = randomUUID();
+      numbers.clear();
       stream = await open();
     },
   };

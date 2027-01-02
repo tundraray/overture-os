@@ -23,7 +23,6 @@ import {
 
 import {
   History,
-  openCalls,
   type AgentToolDefinition,
   type AnswerCall,
   type CallState,
@@ -97,8 +96,6 @@ export interface CallDecision {
   readonly args?: unknown;
   /** Whose permission sent the call. */
   readonly grant?: ToolGrant;
-  /** The CLI's request was allowed until its reply ends. */
-  readonly forSession?: true;
 }
 
 /** The agent whose call is closed. */
@@ -133,9 +130,6 @@ function decisionEntry(
       approved: decision.approved,
       ...(decision.args === undefined ? {} : { args: decision.args }),
       ...(decision.grant === undefined ? {} : { grant: decision.grant }),
-      ...(decision.forSession === undefined
-        ? {}
-        : { forSession: decision.forSession }),
     },
   };
 }
@@ -264,13 +258,13 @@ function interruptedEnding(call: CutOffCall): CallEnding {
 }
 
 /** Closing on a failure or a loss: nobody stopped the call, so a sent one is lost; one never sent did not run. */
-export function failedEnding(call: CutOffCall): CallEnding {
+function failedEnding(call: CutOffCall): CallEnding {
   return call.sentAt === null
     ? { outcome: ToolOutcomeSchema.enum.interrupted }
     : lostEnding(call, 'restarted');
 }
 
-/** Closing at the end of the agent or of its CLI's turn. */
+/** Closing at the end of the agent. */
 export const endingAtEnd = (
   call: CutOffCall,
   end: Extract<TaskStatus, 'stopped' | 'failed'>,
@@ -378,26 +372,31 @@ export class CallRecords {
       throw new Error(`The result of call ${call.callId} was not appended`);
     }
 
-    const pair = actionPairOf(call);
-    if (pair !== null) {
-      await this.audit(
-        pluginActionCallEntry({
-          ownerId: agent.ownerId,
-          pair,
-          outcome: ending.outcome,
-          reason: ending.refusalReason,
-          callId: call.callId,
-          place: {
-            threadId: agent.rootId,
-            agentId: taskId,
-            source: call.origin.kind,
-          },
-          args: maskValue(closing.args, this.mask),
-        }),
-      );
-    }
-
+    await this.auditAction(agent, { ...closing, ...ending }, call.origin.kind);
     return result;
+  }
+
+  /** Writes the audit record of a closed call when it is of a plugin's action, in the caller's transaction. */
+  async auditAction(
+    agent: CallingAgent,
+    call: Pick<AnswerCall, 'callId' | 'tool' | 'server' | 'args'> &
+      Pick<CallEnding, 'outcome' | 'refusalReason'>,
+    source: CallState['origin']['kind'],
+  ): Promise<void> {
+    const pair = actionPairOf(call);
+    if (pair === null) return;
+
+    await this.audit(
+      pluginActionCallEntry({
+        ownerId: agent.ownerId,
+        pair,
+        outcome: call.outcome,
+        reason: call.refusalReason,
+        callId: call.callId,
+        place: { threadId: agent.rootId, agentId: agent.agentId, source },
+        args: maskValue(call.args, this.mask),
+      }),
+    );
   }
 
   /** The ending of a code run with its external changes listed after its text; any other ending as it is. */
@@ -442,18 +441,6 @@ export class CallRecords {
     }
   }
 
-  /** Closes the open calls of plugins' actions of an agent whose turn is over; its other calls stay as they are. */
-  async closeActions(
-    agent: CallingAgent,
-    end: Extract<TaskStatus, 'stopped' | 'failed'>,
-  ): Promise<void> {
-    for (const call of openCalls(await this.history.visible(agent.agentId))) {
-      if (isActionCall(call)) {
-        await this.close(agent, call, endingAtEnd(call, end));
-      }
-    }
-  }
-
   /**
    * Writes the user's approval and the `tool_sent` intent of a call that awaits confirmation, before
    * the call goes out (Invariant 2). `args` — the arguments the user edited; they replace the
@@ -474,16 +461,6 @@ export class CallRecords {
    */
   markIntent(call: CallKey, grant?: ToolGrant): Promise<boolean> {
     return this.appendIntent(call, false, grant);
-  }
-
-  /** Writes the user's decision on a call that its CLI runs itself; a call keeps its first one. */
-  async recordDecision(call: CallKey, decision: CallDecision): Promise<void> {
-    const records = await this.history.callRecords(call.taskId, [call.callId]);
-    if (records.some((record) => record.kind === 'tool_decision')) return;
-
-    await this.history.append(call.taskId, [
-      decisionEntry(call.callId, decision),
-    ]);
   }
 
   private async appendIntent(

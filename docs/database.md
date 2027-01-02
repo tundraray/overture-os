@@ -830,7 +830,7 @@ Check:
 
 Check:
 
-- `refusal in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted', 'interrupted')`
+- `refusal in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')`
 
 <!-- /table -->
 
@@ -1239,7 +1239,7 @@ Unique:
 
 Check:
 
-- `refusal in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted', 'interrupted')`
+- `refusal in ('agent_unavailable', 'conversation_closed', 'model_unavailable', 'not_accepted')`
 - `(conversation_id is null) = (refusal is not null) and (conversation_id is not null or (not opened and answer_seq is null))`
 
 <!-- /table -->

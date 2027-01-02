@@ -110,6 +110,7 @@ it.each([
           tabs={createWindowTabs()}
           services={services}
           changeUser={() => undefined}
+          waitsForServer={false}
         >
           <Shell />
         </DesktopAppPlatform>

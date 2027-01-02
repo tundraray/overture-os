@@ -5,8 +5,6 @@ import {
   isStartableKind,
   type AttentionEvent,
   type ChipRecord,
-  type CliFailure,
-  type CliInterruption,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -195,13 +193,11 @@ export function providerMessagesOf(
 
 /**
  * The `failed` event that ends the turn in the history: it names the model of the failed call, or
- * `null` when the runtime failed the task or the turn is of a CLI, whose program tells the text and the time of
- * `failure`.
+ * `null` when the runtime failed the task.
  */
 export function failedEvent(
   reason: string,
   model: string | null,
-  { detail, resetAt }: Pick<CliFailure, 'detail' | 'resetAt'> = {},
 ): NewHistoryEntry {
   return {
     kind: 'event',
@@ -209,34 +205,18 @@ export function failedEvent(
       event: HistoryEventSchema.enum.failed,
       reason,
       model,
-      ...(detail === undefined ? {} : { detail }),
-      ...(resetAt === undefined ? {} : { resetAt }),
-    },
-  };
-}
-
-/** The `interrupted` event; `reason` — why a CLI's turn was cut off, `null` when the user interrupted it. */
-export function interruptedEvent(
-  reason: CliInterruption | null,
-): NewHistoryEntry {
-  return {
-    kind: 'event',
-    content: {
-      event: HistoryEventSchema.enum.interrupted,
-      reason,
-      model: null,
     },
   };
 }
 
 /**
- * Sends an `attention` event about the step's conversation to its owner; called in
- * the step's commit, so a repeated step gives one event — from the commit that succeeded. The conversation is the
- * tree's root, whatever agent of the tree commits.
+ * Sends an `attention` event about the agent's conversation to its owner; called in the transaction of what it tells
+ * of, so a repeated step gives one event — from the commit that succeeded. The conversation is the tree's root,
+ * whatever agent of the tree it is about.
  */
 export async function signalAttention(
   agent: Pick<BaseAgent, 'signals'>,
-  ctx: StepContext,
+  ctx: Pick<StepContext, 'taskId' | 'rootId' | 'ownerId' | 'stepNo' | 'logger'>,
   event: AttentionEvent,
 ): Promise<void> {
   const ownerId = agentOwner(ctx);
@@ -246,7 +226,7 @@ export async function signalAttention(
     event: { type: 'attention', data: { threadId: ctx.rootId, event } },
   });
 
-  ctx.logger.info('attention event sent in the step commit', {
+  ctx.logger.info('attention event sent', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
     ownerId,

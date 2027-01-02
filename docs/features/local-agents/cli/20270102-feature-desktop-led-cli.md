@@ -34,12 +34,21 @@ temporary: true
 **Файлы**: `packages/contracts/src/conversations` (`cli.ts`, `cli-turn.ts`, `desktop-commands.ts`, `chat.ts`), `packages/contracts/src/agents/agents.ts`; читатели изменённых полей в `apps/api/src/chat`, `packages/agents/src/operations`, `packages/client/src`, `packages/ui/src/features/chat/cli`, `apps/storybook/src`; тестовые данные этих пакетов и `apps/web/src/test/int`
 
 #### Work Items
-- [ ] 1. В контракте есть команда `cli` с двумя делами и ответами на них, `runId` канала, пачка событий с ответом на неё, девять видов события, запрос CLI и набор действий. Пачка с пропуском номера и имя вызова вне набора `cli_*` разбор не проходят — covers DD §Contract Definitions («Команда канала `cli`», «История беседы», «Событие», «Запрос»), §Security Considerations («Вход событий»)
-- [ ] 2. Перевод событий в записи истории — одна чистая функция в `contracts`: записи в общей форме со временем события, вызовы, которые остались открытыми, место в счёте для сообщения с сервера — covers DD KD-16, §Contract Definitions («Перевод события в записи»)
-- [ ] 3. В контракте есть значения моста: `conversation`, снимок беседы, изменения подписки, исход решения — covers DD §Contract Definitions («Мост Desktop»)
-- [ ] 4. В истории есть `message_refused`, в видах строк очереди — `cli_turn_changed`, ошибка `CONVERSATION_CLOSED` объявлена — covers DD §Contract Definitions («История», «История беседы»)
-- [ ] 5. Чтение беседы отдаёт `pluginOff`, `here` и `firstPending` вместо `closed`, у дочерней беседы нет `delayed`. Сервер эти поля заполняет, окно их читает. Вместо поля сообщения строка стоит только при выключенном плагине; причины «откройте в Desktop» и «другой компьютер» удалены вместе с их историей в Storybook — covers DD §Contract Definitions («Чтение беседы»), §Что уходит из кода (`packages/ui`), UXRD LC-13
-- [ ] 6. Сервер и Desktop компилируются на прежнем протоколе: его схемы ещё стоят рядом. Если имя нужно новой схеме, переименована прежняя. Команду `cli` Desktop до фазы 3 отклоняет как `desktop_outdated` — covers DD §Snapshot («Biggest risk»)
+- [x] 1. В контракте есть команда `cli` с двумя делами и ответами на них, `runId` канала, пачка событий с ответом на неё, девять видов события, запрос CLI и набор действий. Пачка с пропуском номера и имя вызова вне набора `cli_*` разбор не проходят — covers DD §Contract Definitions («Команда канала `cli`», «История беседы», «Событие», «Запрос»), §Security Considerations («Вход событий»)
+- [x] 2. Перевод событий в записи истории — одна чистая функция в `contracts`: записи в общей форме со временем события, вызовы, которые остались открытыми, место в счёте для сообщения с сервера — covers DD KD-16, §Contract Definitions («Перевод события в записи»)
+- [x] 3. В контракте есть значения моста: `conversation`, снимок беседы, изменения подписки, исход решения — covers DD §Contract Definitions («Мост Desktop»)
+- [x] 4. В истории есть `message_refused`, в видах строк очереди — `cli_turn_changed`, ошибка `CONVERSATION_CLOSED` объявлена — covers DD §Contract Definitions («История», «История беседы»)
+- [x] 5. Чтение беседы отдаёт `pluginOff`, `here` и `firstPending` вместо `closed`, у дочерней беседы нет `delayed`. Сервер эти поля заполняет, окно их читает. Вместо поля сообщения строка стоит только при выключенном плагине; причины «откройте в Desktop» и «другой компьютер» удалены вместе с их историей в Storybook — covers DD §Contract Definitions («Чтение беседы»), §Что уходит из кода (`packages/ui`), UXRD LC-13
+- [x] 6. Сервер и Desktop компилируются на прежнем протоколе: его схемы ещё стоят рядом. Если имя нужно новой схеме, переименована прежняя. Команду `cli` Desktop до фазы 3 отклоняет как `desktop_outdated` — covers DD §Snapshot («Biggest risk»)
+
+#### Investigation Notes
+- Новое лежит в `packages/contracts/src/conversations`: `cli-events.ts` (`CliEventsSchema` — пачка, `CliEventsResponseSchema`, `CliActionsSchema`), `cli-entries.ts` (`cliEntries`, `closedCliCalls`), `cli-bridge.ts` (`CliSnapshot`, `CliChange`, `CliLedState`, `CliMessage`, `CliDecisionOutcome`), `cli.ts` (`CliConversation`, `CliRequest`, `CliDecision`), `desktop-commands.ts` (команда `cli`, `CliStopResult`, `DesktopCommandsQuery` с `runId`). На `message` отвечает `PreparedPlace`. Прежний протокол — весь `cli-turn.ts`, его `CliEvent` и `CliRequest` теперь `CliTurnEvent` и `CliTurnRequest`.
+- `cliEntries(events, openCalls, conversationId)` берёт третий аргумент: событие `message` с номером самой беседы места не занимает, задание уже стоит в истории. Одна запись результата — один `seq`; `server_message` — место для слов из очереди, `tool_decision` окну не отдаётся. У вызова не больше одного `tool_decision`.
+- Открытый вызов хранит `requestIds` и `decided`, чтобы событие `decision` нашло свой вызов. Сервер между пачками восстанавливает их из истории и открытых карточек. `reasoning` приходит текстом, хранимые части собирает сервер; `fileId` у `tool_result` он же меняет на `file`.
+- В событии `request` поля карточки лежат в `request`, потому что у них свой `kind`. Состояние моста несёт в идущем ходе `compact`, а карточка — вызов `call`: по ним окно рисует сжатие и карточку без сервера.
+- До фазы 2 `firstPending` равен пустому `lastTurnAfterSeq`, а сообщения, снятые остановкой с дочерней беседы, в окне не видны. `message_refused` пока рисуется одной строкой «Сообщение не принято», причину добавляет фаза 4.
+
+**Files changed:** `packages/contracts/src` (`conversations/cli.ts`, `cli-turn.ts`, `cli-events.ts`, `cli-entries.ts`, `cli-bridge.ts`, `chat.ts`, `desktop-commands.ts`, `agents/agents.ts`, `index.ts`, `testing.ts`); `packages/agents/src` (`start/cli-access.ts`, `agents/cli`: `action-calls.ts`, `attached-turn.ts`, `cli-entries.ts`, `cli-step.spec.ts`, `request-cards.ts`); `apps/api/src` (`chat/cli/cli-access.service.ts`, `chat/agent-control.service.ts`, `chat/threads/conversations.service.ts`, `common/api-error.ts`) и `apps/api/test` (`cli-turns.int.e2e-spec.ts`, `support/desktop.ts`); `apps/desktop/src/main` (`run-command.ts`, `command-channel.ts`, `cli/adapter.ts`, `cli/turn-feed.ts`, `cli/turns.test.ts`); `packages/client/src` (`to-feed.ts`, `cli-feed.test.ts`, `feed-store.test.ts`); `packages/ui/src` (`features/chat/cli`: `cli-closed.tsx`, `cli-composer.tsx`, `cli-place.ts`, `cli-feed.test.tsx`; `features/chat/thread`: `thread.aui.tsx`, `thread-context.ts`, `feed-tray.aui.tsx`; `features/chat/cards/event-line.tsx`, `translations/en/chat.json`, `translations/ru/chat.json`); `apps/storybook/src` (`feed/cli.tsx`, `feed/cli-closed.stories.tsx`, `decisions/cli-cards.stories.tsx`).
 
 ### Phase 2: Сервер принимает историю и передаёт слова
 **Purpose**: сервер пишет в историю всё, что прислал Desktop, и одной командой отдаёт ему слова, пришедшие на сервер. Прежний ход на сервере удалён.
@@ -55,21 +64,25 @@ temporary: true
 - docs/code-system/patterns/auth-boundary.md — два маршрута Desktop
 
 #### Work Items
-- [ ] 1. У runtime есть операция «держать задачу» в любом её состоянии, а вопрос задачи принимает готовый номер — covers DD §Architecture (C3, сервер), §Building-block Inventory («Вопрос задачи»)
-- [ ] 2. Поле `cli` беседы держит `feed`, `turn` и `lastTurnAfterSeq` в новой форме — covers DD §Data Model
-- [ ] 3. Маршрут событий принимает пачку одной транзакцией: записи со временем компьютера, состояние хода, последний номер. Повтор пачки ничего не добавляет. Отказы 400, 401, 403, 410 и 413 — как в контракте, живой текст уходит в ленту без записи — covers AC-03.1, AC-14.1, AC-15.2, DC-5, DD Flow 3, §Invariants 1, 2, 5, 8
-- [ ] 4. Запрос CLI открывает карточку с тем же номером, решение и снятие приходят событиями, уведомления шлёт приём истории. Решение через API получает 409 `other_desktop` — covers AC-04.1 – AC-04.3, DC-3, DC-4, DD KD-7, Flow 4
-- [ ] 5. Маршрут набора отдаёт действия включённых плагинов, которые выполняются на компьютере и открыты сотруднику. Вызов действия, его итог и аудит пишет приём истории — covers AC-13.1, AC-13.3, DD KD-9, Flow 6
-- [ ] 6. Слова из очереди и первое сообщение беседы шаг отправляет одной командой. Принял их Desktop или закрыла ошибка, решается один раз; отказ компьютера в начатой беседе встаёт строкой `message_refused` — covers AC-02.2, AC-02.3, AC-02.6, AC-16.1 – AC-16.3, DC-15, DC-16, DD KD-12, KD-13, Flow 2
-- [ ] 7. Написать и прервать можно из любого клиента, пока компьютер беседы на связи, иначе ответ — 409 `desktop_offline` и в истории ничего нет. При выключенном плагине — `PLUGIN_OFF`. Сжатие через API и выбор модели в начатой беседе отклоняются — covers AC-02.5, AC-05.1 – AC-05.3, DC-2, DC-7, DD §Contract Definitions («Сообщение и остановка из Web»)
-- [ ] 8. Канал, открытый с другим номером запуска, до `ready` закрывает прежние ходы этого компьютера: карточки сняты, открытые вызовы «неизвестен», причина `turn_lost` — covers AC-15.4, DC-6, DD KD-14, Flow 3
-- [ ] 9. Удалено то, что осталось без вызова: строки `packages/runtime`, `packages/db`, `packages/agents`, `apps/api` таблицы DD §Что уходит из кода и причина отказа `interrupted`. Миграция проходит на базе, где отложенные сообщения с этой причиной есть, `docs/database.md` обновлён командой `db:docs`. `CLAUDE.md` пакета `agents` не называет `CliAgent` — covers DD §Что уходит из кода, §Testing (вторая таблица)
-- [ ] 10. `cli-step.spec.ts` и `desktop-turns.spec.ts` удалены, остальные unit-тесты компилируются. `support/desktop.ts`, `cli-turns.int.e2e-spec.ts`, `local-runs.int.e2e-spec.ts` и `data-model-agents.int.e2e-spec.ts` переведены на новый канал и маршруты без запуска; проверки прежнего хода из них ушли — covers DD §Testing (вторая таблица)
+- [x] 1. У runtime есть операция «держать задачу» в любом её состоянии, а вопрос задачи принимает готовый номер — covers DD §Architecture (C3, сервер), §Building-block Inventory («Вопрос задачи»)
+- [x] 2. Поле `cli` беседы держит `feed`, `turn` и `lastTurnAfterSeq` в новой форме — covers DD §Data Model
+- [x] 3. Маршрут событий принимает пачку одной транзакцией: записи со временем компьютера, состояние хода, последний номер. Повтор пачки ничего не добавляет. Отказы 400, 401, 403, 410 и 413 — как в контракте, живой текст уходит в ленту без записи — covers AC-03.1, AC-14.1, AC-15.2, DC-5, DD Flow 3, §Invariants 1, 2, 5, 8
+- [x] 4. Запрос CLI открывает карточку с тем же номером, решение и снятие приходят событиями, уведомления шлёт приём истории. Решение через API получает 409 `other_desktop` — covers AC-04.1 – AC-04.3, DC-3, DC-4, DD KD-7, Flow 4
+- [x] 5. Маршрут набора отдаёт действия включённых плагинов, которые выполняются на компьютере и открыты сотруднику. Вызов действия, его итог и аудит пишет приём истории — covers AC-13.1, AC-13.3, DD KD-9, Flow 6
+- [x] 6. Слова из очереди и первое сообщение беседы шаг отправляет одной командой. Принял их Desktop или закрыла ошибка, решается один раз; отказ компьютера в начатой беседе встаёт строкой `message_refused` — covers AC-02.2, AC-02.3, AC-02.6, AC-16.1 – AC-16.3, DC-15, DC-16, DD KD-12, KD-13, Flow 2
+- [x] 7. Написать и прервать можно из любого клиента, пока компьютер беседы на связи, иначе ответ — 409 `desktop_offline` и в истории ничего нет. При выключенном плагине — `PLUGIN_OFF`. Сжатие через API и выбор модели в начатой беседе отклоняются — covers AC-02.5, AC-05.1 – AC-05.3, DC-2, DC-7, DD §Contract Definitions («Сообщение и остановка из Web»)
+- [x] 8. Канал, открытый с другим номером запуска, до `ready` закрывает прежние ходы этого компьютера: карточки сняты, открытые вызовы «неизвестен», причина `turn_lost` — covers AC-15.4, DC-6, DD KD-14, Flow 3
+- [x] 9. Удалено то, что осталось без вызова: строки `packages/runtime`, `packages/db`, `packages/agents`, `apps/api` таблицы DD §Что уходит из кода и причина отказа `interrupted`. Миграция проходит на базе, где отложенные сообщения с этой причиной есть, `docs/database.md` обновлён командой `db:docs`. `CLAUDE.md` пакета `agents` не называет `CliAgent` — covers DD §Что уходит из кода, §Testing (вторая таблица)
+- [x] 10. `cli-step.spec.ts` и `desktop-turns.spec.ts` удалены, остальные unit-тесты компилируются. `support/desktop.ts`, `cli-turns.int.e2e-spec.ts`, `local-runs.int.e2e-spec.ts` и `data-model-agents.int.e2e-spec.ts` переведены на новый канал и маршруты без запуска; проверки прежнего хода из них ушли — covers DD §Testing (вторая таблица)
 
 #### Investigation Notes
-- До фазы 5 крючок конца задачи закрывает ход, как раньше, а дочерняя задача сама не заканчивается.
-- Запись `action_call` от CLI не несёт `installationId`, компьютер знает беседа. В `packages/agents/src/tools/calls/call-records.ts` функция `failedEnding` даёт вызову без `tool_sent` исход `interrupted`, а `lostEnding` без `installationId` — общий текст о потерянном ответе. Ни то, ни другое для потерянного хода не подходит: приём истории закрывает такое действие исходом `unknown` с текстом о компьютере сотрудника.
-- Схемы `cli_turn` и `cli_answer` из `contracts` здесь не удаляются: их ещё читает Desktop. Их убирает фаза 5.
+- Фазе 5: приём истории не обрабатывает `stopDone` и не шлёт `stop`. Ход при остановке пока закрывает `CliHistory.taskEnded` (исход `interrupted`, очередь не сохраняется). События законченной задачи пишутся в историю, но карточек не открывают; запуск `message_agent` по расписанию не проверяет `desktop_required`.
+- Фазе 5: в `contracts` остались без вызова `cli-turn.ts`, коды `TURN_NOT_ATTACHED` и `TURN_CLOSED`, `placeId` команды `action`, `forSession` в теле решения, `computer_offline`. Сам `contracts` фаза меняла только в `notices.ts`.
+- Фазе 4: `view.chat.cli` больше не смотрит на `here`, писать можно отовсюду; `compactable` всегда `false`. Причина `failed` у первого сообщения бывает `file_not_saved`, её нет в `CliFailureReasonSchema`, имя файла и причина лежат в `detail`.
+- Контроллеры канала и событий стоят в `apps/api/src/chat/cli`: `DesktopModule` не может брать сервисы `agents`, он сам их порт. Порт слов — `CliComputer` (`DesktopCli`). Записи об остановке и продолжении пишет шаг до отправки команды, чтобы счёт `lastSeq` в Desktop сошёлся; чужой `fileId` в событии сотрудника отбрасывается, пачка не падает.
+- Проверено вживую на временных базах: миграция со строкой `interrupted` и маршруты Desktop, Web и шага по скрипту. Не проверены: действие плагина от CLI, слова агента дочерней беседе, файлы.
+
+**Files changed:** `packages/runtime/src` (`steps/step-context.ts`, `steps/step-contract.ts`, `tasks/task-control.ts`, `tasks/tasks.ts`); `packages/contracts/src/conversations/notices.ts`; `packages/ui/src/lib/delayed-errors.ts`; `packages/db/src` (`schema/conversations.ts`, `repositories`: `conversations`, `messages`, `runtime-inbox`; `migrations/0021_drop_interrupted_refusal.sql` с `meta`); `docs/database.md`; `packages/agents` (`CLAUDE.md`, `src/agents-registration.ts`, `agents.module.ts`, `index.ts`, `agents/agent-factory.ts`, `agents/base`, `agents/cli` — папка переписана, `mcp/questions/mid-step-questions.ts`, `operations`, `plugin-actions`, `session/history.ts`, `shared`, `start/cli-access.ts`, `start/cli-start.ts`, `tools`, `test/support/agentsHarness.ts`); `apps/api/src` (`agents/agents-ports.module.ts`, `chat/agent-control.service.ts`, `chat/decisions.controller.ts`, `chat/chat.module.ts`, `chat/cli`, `chat/delayed`, `chat/threads`, `desktop`) и `apps/api/test` (`cli-turns.int.e2e-spec.ts`, `support/desktop.ts`)
 
 ### Phase 3: Desktop ведёт беседу
 **Purpose**: главный процесс сам держит очередь, ход, карточки, модель и события беседы, выполняет действия плагинов и говорит с окном через мост.
@@ -80,19 +93,24 @@ temporary: true
 **Файлы**: `apps/desktop/src/main` (`cli`, `desktop.ts`, `bridge.ts`, `run-command.ts`, `command-channel.ts`), `apps/desktop/src/preload`, `apps/desktop/src/shared/desktop.ts`, `apps/desktop/src/renderer/app-platform.tsx`, `packages/ui/src/lib/app-platform.tsx` и `packages/ui/src/testing/computer.ts`; в `packages/client` — только тип порта `computer`
 
 #### Work Items
-- [ ] 1. У беседы один список событий через все её ходы. Он переживает обрыв, повтор и рестарт сервера, выбрасывает `refused`, раз в пять секунд спрашивает об остановке — covers AC-15.2, DC-5, DD KD-2, Flow 3
-- [ ] 2. Беседа ведёт очередь, ход, открытые карточки, «Отложено» и модель без сервера. Сообщение во время хода входит в него. Если программа закончила, не получив сообщение из ленты, она запускается с ним в том же ходе — covers AC-02.5, AC-05.2, AC-05.3, AC-15.1, DC-1, DC-17, DD Flow 1
-- [ ] 3. Слова с сервера программа получает только после того, как сервер принял событие. Во время карточки они ждут решения. Отказ о папке и файле ход не прерывает. Второе сообщение не обгоняет первое — covers AC-02.6, AC-16.1, AC-16.2, DC-15, DC-16, DD KD-12, KD-13, Flow 2
-- [ ] 4. Решение из окна сразу уходит программе, снятый запрос отвечает `gone`. В ходе, который начал агент, запрос разрешения получает отказ — covers AC-04.1 – AC-04.3, AC-04.7, DC-3, DD Flow 4
-- [ ] 5. Прервать можно из окна, командой `stop` и ответом `stop` на пачку. Событие о конце уходит после конца дерева процессов, остаток истории — вместе с подтверждением. Сжатие контекста — ход без сообщения — covers AC-05.1, AC-05.4, DC-8, DD Flow 5, §Invariants 6, 7
-- [ ] 6. Действия плагинов выполняются на месте, в папке беседы, с проверкой аргументов и сроком. Набор берётся с сервера не дольше пяти секунд, без связи — последний полученный. Без связи действие с файлом возвращает ошибку — covers AC-13.1 – AC-13.3, AC-15.3, DC-11, DD KD-9, Flow 6
-- [ ] 7. Истёкшая сессия и закрытый канал ход не трогают. Закрытие, выход и вход другого сотрудника завершают программы и меняют номер запуска, а события уходят только под сессией своего сотрудника — covers AC-15.2, AC-15.4, DC-6, DC-13, DC-14, DD KD-14, Flow 3
-- [ ] 8. Мост даёт окну порт `computer` и подписку `cli`; записи приходят с номерами строк истории. Страница по-прежнему не может обратиться к `/api/desktop` — covers DD KD-17, §Contract Definitions («Мост Desktop»), Flow 8, §Security Considerations
-- [ ] 9. Удалено то, что осталось без вызова в `apps/desktop` (DD §Что уходит из кода), вместе с `turns.test.ts`. `command-channel.test.ts`, `desktop.test.ts`, `action-server.test.ts`, `action-http.test.ts` компилируются на новых типах — covers DD §Что уходит из кода, §Testing (вторая таблица)
+- [x] 1. У беседы один список событий через все её ходы. Он переживает обрыв, повтор и рестарт сервера, выбрасывает `refused`, раз в пять секунд спрашивает об остановке — covers AC-15.2, DC-5, DD KD-2, Flow 3
+- [x] 2. Беседа ведёт очередь, ход, открытые карточки, «Отложено» и модель без сервера. Сообщение во время хода входит в него. Если программа закончила, не получив сообщение из ленты, она запускается с ним в том же ходе — covers AC-02.5, AC-05.2, AC-05.3, AC-15.1, DC-1, DC-17, DD Flow 1
+- [x] 3. Слова с сервера программа получает только после того, как сервер принял событие. Во время карточки они ждут решения. Отказ о папке и файле ход не прерывает. Второе сообщение не обгоняет первое — covers AC-02.6, AC-16.1, AC-16.2, DC-15, DC-16, DD KD-12, KD-13, Flow 2
+- [x] 4. Решение из окна сразу уходит программе, снятый запрос отвечает `gone`. В ходе, который начал агент, запрос разрешения получает отказ — covers AC-04.1 – AC-04.3, AC-04.7, DC-3, DD Flow 4
+- [x] 5. Прервать можно из окна, командой `stop` и ответом `stop` на пачку. Событие о конце уходит после конца дерева процессов, остаток истории — вместе с подтверждением. Сжатие контекста — ход без сообщения — covers AC-05.1, AC-05.4, DC-8, DD Flow 5, §Invariants 6, 7
+- [x] 6. Действия плагинов выполняются на месте, в папке беседы, с проверкой аргументов и сроком. Набор берётся с сервера не дольше пяти секунд, без связи — последний полученный. Без связи действие с файлом возвращает ошибку — covers AC-13.1 – AC-13.3, AC-15.3, DC-11, DD KD-9, Flow 6
+- [x] 7. Истёкшая сессия и закрытый канал ход не трогают. Закрытие, выход и вход другого сотрудника завершают программы и меняют номер запуска, а события уходят только под сессией своего сотрудника — covers AC-15.2, AC-15.4, DC-6, DC-13, DC-14, DD KD-14, Flow 3
+- [x] 8. Мост даёт окну порт `computer` и подписку `cli`; записи приходят с номерами строк истории. Страница по-прежнему не может обратиться к `/api/desktop` — covers DD KD-17, §Contract Definitions («Мост Desktop»), Flow 8, §Security Considerations
+- [x] 9. Удалено то, что осталось без вызова в `apps/desktop` (DD §Что уходит из кода), вместе с `turns.test.ts`. `command-channel.test.ts`, `desktop.test.ts`, `action-server.test.ts`, `action-http.test.ts` компилируются на новых типах — covers DD §Что уходит из кода, §Testing (вторая таблица)
 
 #### Investigation Notes
 - Меняются порт адаптера в части событий и действий и то, что стоит над ним. Разбор потоков обеих программ, место беседы и дерево процессов остаются.
 - Пока схемы `cli_turn` и `cli_answer` есть в `contracts`, Desktop отвечает на них `desktop_outdated`. Схемы и эту ветку убирает фаза 5.
+- Порт окна — `platform.cliOnComputer.conversations`, его тип `CliComputer` лежит в `packages/client/src/cli-computer.ts`. `onChange` приносит изменения всех бесед, окно отбирает свою по `conversationId`.
+- В снимке `openCli` только записи, которых сервер ещё не принял: принятые окно читает с сервера. Записи `server_message` и `tool_decision` в окно не приходят, но номер занимают, поэтому в номерах бывают пропуски. Номер файла у результата действия виден только после чтения с сервера. Решённые карточки остаются в `state.cards`, пока не начался следующий ход.
+- Записи после `refused` приходят снова, с исправленными номерами: `from` может указывать на строку, которую окно уже показало. После ответа 400 или 413 беседа до перезапуска Desktop ничего не отправляет и программ не запускает: сообщение и сжатие отклоняются, текст остаётся в поле. Чтобы нулевой символ не вызвал такой ответ, тексты всех событий чистит и ограничивает лента (`shownValue`), а действие с ним в аргументах не выполняется.
+
+**Files changed:** `apps/desktop/src/main` (`cli`: новые `conversations.ts`, `conversation.ts`, `conversation-feed.ts`, `cards.ts`, `program-run.ts`, `run-action.ts`, `action-set.ts`; изменены `adapter.ts`, `event-text.ts`, `place.ts`, `action-server.ts`, `action-server.test.ts`, `action-http.test.ts`; удалены `turn.ts`, `turns.ts`, `turn-feed.ts`, `turns.test.ts`; `desktop.ts`, `desktop.test.ts`, `bridge.ts`, `run-command.ts`, `command-channel.ts`, `command-channel.test.ts`), `apps/desktop/src/preload/index.ts`, `apps/desktop/src/shared/desktop.ts`, `apps/desktop/src/renderer/app-platform.tsx`; `packages/client/src` (`cli-computer.ts`, `index.ts`); `packages/ui/src` (`lib/app-platform.tsx`, `testing/computer.ts`, `features/chat/feed/use-feed-runtime.test.tsx`).
 
 ### Phase 4: Окно
 **Purpose**: лента показывает беседу из главного процесса, пишут и решают через мост, а без связи открытая беседа с CLI остаётся рабочей. Из Web в беседу пишут и прикладывают файлы.
@@ -107,14 +125,23 @@ temporary: true
 - docs/code-system/patterns/interface-text.md — тексты на двух языках
 
 #### Work Items
-- [ ] 1. Стор ленты соединяет записи сервера и главного процесса по номеру, без пропажи и повтора строки. Ход, карточки, очередь, «Отложено» и модель своей беседы он берёт из порта `computer` — covers AC-03.1, AC-15.1, AC-15.2, DD Flow 8, §Invariants 9
-- [ ] 2. Отправка, прерывание, решение, сжатие, выбор модели и «Отложено» на компьютере беседы идут в мост, у остальных — в API. Выбор стоит в одном месте, в сторе; передача `computer` через поле сообщения удалена — covers AC-02.5, AC-04.1, AC-05.1, AC-05.3, AC-05.4, DD KD-17, §Что уходит из кода (`packages/ui`), UXRD KD-8, LC-9 – LC-11, LC-21
-- [ ] 3. В Web и на другом компьютере есть поле с файлами, без модели, папки и «Сжать контекст». Видны очередь, ошибка отправки с сохранённым текстом, «Сообщение не принято» и отказ прерывания — covers AC-16.1 – AC-16.3, AC-05.1, AC-02.6, UXRD LC-20 – LC-22, LS-7 – LS-9, LS-53 – LS-57
-- [ ] 4. Без связи открытая беседа с CLI, во вкладке или в панели, работает со строкой связи под шапкой. Остальное окно закрыто, вкладки переключаются. Без открытой беседы с CLI экран закрывает всё — covers AC-15.1, AC-15.3, UXRD KD-12, LC-18, LC-19, LS-58 – LS-62
-- [ ] 5. Переключение вкладок без связи не теряет прочитанную историю: сторы дочерних бесед живут, пока вкладка открыта — covers DD Flow 8 («Окно без связи»)
-- [ ] 6. Прерванный ход, остановка без связи и компьютер не на связи читаются по UXRD, объявления и фокус тоже — covers AC-05.1, AC-15.4, UXRD LC-17, LS-20, LS-21, LS-39, LS-40, LS-49, §Accessibility
-- [ ] 7. Истории Storybook показывают изменённые элементы. Из контракта, окна и переводов ушли `forSession` в теле решения, `computer_offline` и выбор модели в сообщении агенту — covers UXRD §Elements, DD §Что уходит из кода
-- [ ] 8. `cli-feed.test.ts`, `cli-feed.test.tsx`, `use-feed-runtime.test.tsx` и тесты `apps/web` компилируются на порте `computer` — covers DD §Testing (вторая таблица)
+- [x] 1. Стор ленты соединяет записи сервера и главного процесса по номеру, без пропажи и повтора строки. Ход, карточки, очередь, «Отложено» и модель своей беседы он берёт из порта `computer` — covers AC-03.1, AC-15.1, AC-15.2, DD Flow 8, §Invariants 9
+- [x] 2. Отправка, прерывание, решение, сжатие, выбор модели и «Отложено» на компьютере беседы идут в мост, у остальных — в API. Выбор стоит в одном месте, в сторе; передача `computer` через поле сообщения удалена — covers AC-02.5, AC-04.1, AC-05.1, AC-05.3, AC-05.4, DD KD-17, §Что уходит из кода (`packages/ui`), UXRD KD-8, LC-9 – LC-11, LC-21
+- [x] 3. В Web и на другом компьютере есть поле с файлами, без модели, папки и «Сжать контекст». Видны очередь, ошибка отправки с сохранённым текстом, «Сообщение не принято» и отказ прерывания — covers AC-16.1 – AC-16.3, AC-05.1, AC-02.6, UXRD LC-20 – LC-22, LS-7 – LS-9, LS-53 – LS-57
+- [x] 4. Без связи открытая беседа с CLI, во вкладке или в панели, работает со строкой связи под шапкой. Остальное окно закрыто, вкладки переключаются. Без открытой беседы с CLI экран закрывает всё — covers AC-15.1, AC-15.3, UXRD KD-12, LC-18, LC-19, LS-58 – LS-62
+- [x] 5. Переключение вкладок без связи не теряет прочитанную историю: сторы дочерних бесед живут, пока вкладка открыта — covers DD Flow 8 («Окно без связи»)
+- [x] 6. Прерванный ход, остановка без связи и компьютер не на связи читаются по UXRD, объявления и фокус тоже — covers AC-05.1, AC-15.4, UXRD LC-17, LS-20, LS-21, LS-39, LS-40, LS-49, §Accessibility
+- [x] 7. Истории Storybook показывают изменённые элементы. Из контракта, окна и переводов ушли `forSession` в теле решения, `computer_offline` и выбор модели в сообщении агенту — covers UXRD §Elements, DD §Что уходит из кода
+- [x] 8. `cli-feed.test.ts`, `cli-feed.test.tsx`, `use-feed-runtime.test.tsx` и тесты `apps/web` компилируются на порте `computer` — covers DD §Testing (вторая таблица)
+
+#### Investigation Notes
+- Проверено в Storybook на широком и узком экране, по одной теме на ширину (широкий — светлая, узкий — тёмная). Сервера и настоящего Desktop в фазе не было: окно без связи, соединение записей и команды через мост вживую ждут фазы 6, новые тесты не запускались.
+- Вживую проверить: обрыв сервера во время ответа и возврат связи (строки без пропажи и повтора), переключение вкладок без связи, беседу с CLI в панели рядом с обычной, сообщение с файлом из Web во время хода.
+- Сервер всегда отдаёт `compactable: false` для беседы с CLI, поэтому «Сжать контекст» на её компьютере стор решает сам.
+- Сообщение из Web стоит в очереди, пока его не возьмёт компьютер. На компьютере беседы его показывает главный процесс, своей временной строки у окна нет.
+- `cli` осталось только в теле первого сообщения беседы (`POST /threads/:threadId/messages`); поля `forSession` в решении, `computer_offline` и `cli` в сообщении агенту удалены.
+
+**Files changed:** `packages/contracts/src` (`conversations/chat.ts`, `agents/agents.ts`); `packages/client/src` (новый `cli-led.ts`; `cli-computer.ts`, `feed-store.ts`, `feed-store.test.ts`, `to-feed.ts`, `panel-store.ts`, `agent-api.ts`, `index.ts`); `packages/ui/src` (новые `elements/server-wait.tsx`, `lib/shell/server-wait.ts`; `elements`: `card-parts.tsx`, `index.ts`; `lib`: `app-platform.tsx`, `shell/index.ts`, `shell/shell-services.ts`; `features/agents/agent-chat.tsx`; `features/chat`: `cards/delayed-tray.tsx`, `cards/event-line.tsx`, `cli/cli-cards.tsx`, `cli/cli-composer.tsx`, `cli/cli-interrupt.tsx`, `cli/cli-place.ts`, `cli/cli-reply-error.tsx`, `feed/agent-feed-provider.tsx`, `feed/use-feed-runtime.ts`, `feed/use-feed-runtime.test.tsx`, `thread/composer.aui.tsx`, `thread/feed-tray.aui.tsx`; `features/shell`: `chat-header.tsx`, `chat-runtime-provider.tsx`, `chat-shell.tsx`, `create-shell-services.ts`, `workspace/beside-tab.tsx`, `workspace/panel-tabs.tsx`; `testing/computer.ts`, `testing/shell-services.tsx`, `index.ts`, `translations` en и ru: `agents.json`, `announce.json`, `chat.json`); `apps/desktop/src/renderer` (новый `cli-on-computer.ts`; `app-platform.tsx`, `app-platform.test.tsx`, `desktop-shell.tsx`, `main.tsx`, `tab-row.test.tsx`, `workspace.ts`); `apps/storybook/src` (новый `shell/lost-server.stories.tsx`; `environments.tsx`, `feed/cli.tsx`, `feed/cli-lines.stories.tsx`, `feed/cli-composer.stories.tsx`, `feed/delayed-tray.stories.tsx`).
 
 ### Phase 5: Остановка и поручение на сервере
 **Purpose**: остановка основной беседы и поручения доходит до программы, поручение заканчивается отчётом или причиной, прежний протокол удалён.
@@ -129,13 +156,22 @@ temporary: true
 - docs/code-system/patterns/tool-declaration.md — `start_agent` и `message_agent`
 
 #### Work Items
-- [ ] 1. Остановка ставит отметку сразу и снимает карточки, открытые вызовы ждут своих итогов. Ответ на пачку несёт `stop`, пока Desktop не подтвердил. Остаток истории с решениями и аудитом встаёт после отметки, второй отметки нет — covers AC-05.1, DC-8, DD KD-15, Flow 5
-- [ ] 2. Поручение ждёт конца хода и заканчивается отчётом из последнего хода с сообщениями или причиной. Потерянный ход его закрывает, недоставленное уточнение при идущем ходе — нет. После «Прервать» самого сотрудника поручение ждёт его сообщения — covers AC-09.2, DC-10, DC-17, DD Flow 7
-- [ ] 3. `start_agent` запускает CLI на компьютере последнего сообщения сотрудника, с одним заданием и названными файлами, или отказывает с причиной. Имя CLI при выключенном плагине не запускает агента с моделью — covers AC-09.1, AC-09.4, DC-11, DD KD-10, §Как беседа получает CLI («Выключенный плагин»)
-- [ ] 4. `message_agent` доходит до CLI, пока компьютер беседы на связи, откуда бы ни написал сотрудник; без сотрудника отказывает `desktop_required`. Слова агента помечены `byAgent`. Перезапуск поручения проверяет плагин и канал — covers AC-09.5, AC-04.2, DC-2, DD KD-10, §Contract Definitions
-- [ ] 5. Список бесед, статус, «беседа отдыхает», обзор и помощник считают беседу работающей, пока ход идёт и не остановлен — covers AC-15.4, DD §Data Model («Кто ещё читает состояние беседы с CLI»)
-- [ ] 6. Прежних схем `cli_turn` и `cli_answer`, кодов `TURN_NOT_ATTACHED` и `TURN_CLOSED`, `placeId` команды `action` и ветки отказа в Desktop больше нет — covers DD §Что уходит из кода (`packages/contracts`)
-- [ ] 7. `start-agent.spec.ts` и `tool-gate.spec.ts` компилируются, интеграционные проверки остановки и поручения отвечают новому поведению, без запуска — covers DD §Testing (вторая таблица)
+- [x] 1. Остановка ставит отметку сразу и снимает карточки, открытые вызовы ждут своих итогов. Ответ на пачку несёт `stop`, пока Desktop не подтвердил. Остаток истории с решениями и аудитом встаёт после отметки, второй отметки нет — covers AC-05.1, DC-8, DD KD-15, Flow 5
+- [x] 2. Поручение ждёт конца хода и заканчивается отчётом из последнего хода с сообщениями или причиной. Потерянный ход его закрывает, недоставленное уточнение при идущем ходе — нет. После «Прервать» самого сотрудника поручение ждёт его сообщения — covers AC-09.2, DC-10, DC-17, DD Flow 7
+- [x] 3. `start_agent` запускает CLI на компьютере последнего сообщения сотрудника, с одним заданием и названными файлами, или отказывает с причиной. Имя CLI при выключенном плагине не запускает агента с моделью — covers AC-09.1, AC-09.4, DC-11, DD KD-10, §Как беседа получает CLI («Выключенный плагин»)
+- [x] 4. `message_agent` доходит до CLI, пока компьютер беседы на связи, откуда бы ни написал сотрудник; без сотрудника отказывает `desktop_required`. Слова агента помечены `byAgent`. Перезапуск поручения проверяет плагин и канал — covers AC-09.5, AC-04.2, DC-2, DD KD-10, §Contract Definitions
+- [x] 5. Список бесед, статус, «беседа отдыхает», обзор и помощник считают беседу работающей, пока ход идёт и не остановлен — covers AC-15.4, DD §Data Model («Кто ещё читает состояние беседы с CLI»)
+- [x] 6. Прежних схем `cli_turn` и `cli_answer`, кодов `TURN_NOT_ATTACHED` и `TURN_CLOSED`, `placeId` команды `action` и ветки отказа в Desktop больше нет — covers DD §Что уходит из кода (`packages/contracts`)
+- [x] 7. `start-agent.spec.ts` и `tool-gate.spec.ts` компилируются, интеграционные проверки остановки и поручения отвечают новому поведению, без запуска — covers DD §Testing (вторая таблица)
+
+#### Investigation Notes
+- Проверено временным сценарием с подставной программой на временной базе (она удалена): поручение до отчёта, уточнение во время хода, «Прервать» самого сотрудника, потерянный ход, перезапуск; остановка поручения без связи с остатком истории, решением и аудитом; события действия плагина от CLI; остановка основной беседы; своя беседа после остановки. Настоящий Desktop и отказ `desktop_required` в ходе по расписанию не проверены.
+- Строка `cli_turn_changed` несёт `end`: исход хода или `null`, когда ход начался. Вторая будит законченную задачу. Крючок остановки стоит после доставки сообщений: отметка — последняя запись сделанного до неё. Если остановка опередила событие о принятых словах, ход открывается сразу остановленным, и Desktop получает `stop`.
+- «Ход идёт и не остановлен» — одно условие в `packages/db/src/repositories/cli-turn.ts`, для SQL и для кода. Поле `offline` в `CliView` смотрит на сам ход, в том числе остановленный: по нему окно пишет, что CLI остановят позже. Запросы CLI, которые ждут решения, лежат в `cli.turn.requests` (запрос → вызов), а не в карточках: иначе решение, пришедшее после остановки отдельной пачкой, теряет свой вызов. Конец задачи всегда ставит беседе `closed`, по нему шаг пишет запись о продолжении.
+- Ловушка: ход, начатый без связи после последней пачки, сервер при остановке не видит, `stop` не пошлёт, и `start` из накопленного оживит беседу. Слова, принятые вместе со `stop`, программа не получает: поручение после них ждёт следующего сообщения.
+- В `cli-turns.int.e2e-spec.ts` добавлены проверки поручения и остановки без связи, они не запускались; фазе 7 остаются строки тестов 3 и 4, которых в них нет.
+
+**Files changed:** `packages/contracts/src` (`conversations/desktop-commands.ts`, `index.ts`; удалён `conversations/cli-turn.ts`); `packages/db/src/repositories` (новый `cli-turn.ts`, `conversations.repository.ts`, `runtime-tasks.repository.ts`, `index.ts`); `packages/agents/src` (`agents/cli`: новый `turn-change.ts`, `cli-history.ts`, `cli-events.ts`, `cli-delivery.ts`, `cli-conversation.ts`; `agents-registration.ts`, `agents/base/step/deliver.ts`, `session/resume.ts`, `operations/view-operations.ts`, `tools/tool.ts`, `tools/agents/start-agent.ts`, `tools/agents/agent-control-tools.ts`); `apps/api/src` (`common/api-error.ts`, `chat/agent-control.service.ts`, `chat/threads`: `chat-status.ts`, `chat-status.spec.ts`, `conversations.service.ts`, `conversation-view.ts`; `assistant/work-state.ts`, `assistant/work-progress.ts`) и `apps/api/test` (`cli-turns.int.e2e-spec.ts`, `support/desktop.ts`); `apps/desktop/src/main` (`run-command.ts`, `command-channel.ts`).
 
 ### Phase 6: Живые проверки на Windows
 **Purpose**: обе программы пройдены в собранном и установленном Desktop и в Web, найденные дефекты исправлены здесь же. Тестов фаза не пишет.
@@ -145,9 +181,11 @@ temporary: true
 
 #### Work Items
 - [ ] 1. Сценарии из Operational Verification пройдены с Claude Code вживую и с Codex на подставной модели — covers DD §Testing, PRD §Local Runs Verification, AC-01.1 – AC-16.3
-- [ ] 2. Codex пройден с настоящей моделью, в том числе с действием плагина на две минуты — covers AC-13.2, DD §Risks and Mitigation («Живая модель Codex»)
+  Осталось: у Claude Code — отметка остановки без связи; у Codex — строка фоновой команды, сабагент, незнакомое событие, вопрос карточкой в поручении, вид на английском; кнопка «Папки проекта» не нажималась.
+- [x] 2. Codex пройден с настоящей моделью, в том числе с действием плагина на две минуты — covers AC-13.2, DD §Risks and Mitigation («Живая модель Codex»)
 - [ ] 3. Четыре прохода приёмки приняты: Codex и Claude Code, каждый в самостоятельной беседе и по поручению — covers PRD §Local Runs Verification («Приёмка»)
-- [ ] 4. Исход каждой проверки записан в Investigation Notes: пройдена, не пройдена, не установлена. Из него ведущий заказывает правку PRD (§Local Runs Verification, OQ-1) и протокола проверки — covers PRD OQ-1
+  Осталось: проходы не приняты и требуют установленного Desktop (проверялась сборка из `win-unpacked`); живой карточки разрешения Codex нет — в настройках владельца `approval_policy = "never"`, программа не спрашивает.
+- [x] 4. Исход каждой проверки записан в Investigation Notes: пройдена, не пройдена, не установлена. Из него ведущий заказывает правку PRD (§Local Runs Verification, OQ-1) и протокола проверки — covers PRD OQ-1
 
 #### Operational Verification
 Каждый сценарий — для обеих программ.
@@ -168,6 +206,37 @@ temporary: true
 - **Прежнее поведение**: беседа с агентом Overture, его очередь, карточки и кнопка «Папки проекта» работают как раньше.
 - **Секреты**: в базе, ответах API и журналах нет учётной записи и ключей программ; в журналах нет текстов, команд и путей.
 
+#### Investigation Notes
+Проверена упакованная сборка из `win-unpacked` (Claude Code 2.1.358, Codex 0.180.0) и собранный Web; в систему Desktop не устанавливался. «Живьём» — учётные записи владельца, «стенд» — та же программа с отдельным профилем и подставной моделью.
+
+| Сценарий | Claude Code | Codex |
+|---|---|---|
+| Первый путь | пройден живьём | пройден живьём |
+| Готовность и начало | пройден: готовая программа и папки живьём, «не установлен» и «нужен вход» в отдельном профиле | пройден так же, старая версия — подставной файл с номером 0.100.0 |
+| Вложения | пройден живьём | пройден живьём |
+| Разрешения | пройден живьём, включая сеть, вопрос и план | карточки пройдены на стенде: правка, отказ, до конца ответа, следующий ход, вне папки; сеть — командой с повышенными правами. Живьём карточка не установлена: в настройках владельца `approval_policy = "never"`. Само это правило живьём соблюдено |
+| Остановка | пройден живьём | посреди команды живьём, при карточке на стенде; пройден |
+| Продолжение | пройден живьём, недоступная сессия на стенде | так же |
+| Минута без сети, рестарт сервера, старая беседа после запуска Desktop | пройден живьём вместе с карточкой | пройден живьём, карточка без сети на стенде |
+| Остановка без связи | отказ «Прервать» пройден; отметка без связи отдельно не проверялась | пройден живьём остановкой поручения |
+| Конец Desktop | пройден живьём; после снятия процесса начатая команда дожила до своего конца сиротой, повтора нет | пройден живьём |
+| Телефон | пройден живьём | сообщение живьём, при карточке на стенде; пройден |
+| Действия плагина | пройден живьём, действие на две минуты — 2 мин 3 с | пройден живьём, 2 мин 10 с |
+| Поручение | пройден живьём | пройден живьём, кроме вопроса карточкой: не установлен. Отказ на разрешение сам собой — на стенде |
+| Сабагент, фон, сжатие | пройден живьём | сжатие живьём; строка фоновой команды и сабагент не установлены |
+| Ошибки входа, лимита, оплаты, перегрузки | вход, лимит и перегрузка пройдены на стенде; оплата (402) даёт общую ошибку с «Подробнее» | вход, лимит и оплата пройдены на стенде; 503 даёт общую ошибку с «Подробнее» |
+| Незнакомое событие | строка показана на стенде | не установлено: программа приняла незнакомый элемент, строки в ленте нет, ответ не сломан |
+| Вид | пройден: три ширины, две темы, два языка, ответ на карточку с клавиатуры | три ширины и две темы пройдены, английский отдельно не снимался |
+
+- Прежнее поведение: беседа с агентом Overture, очередь, карточка вопроса и запуск программы из папки проекта работают. Кнопка «Папки проекта» не нажималась.
+- Секреты: в базе и ответах API учётной записи и ключей программ нет, в журналах нет текстов сообщений, команд и путей. Журнал API хранит имя загруженного файла и название поручения, которое дал основной агент.
+- Исправлено: список бесед оставался в ошибке после возврата связи; строка «Сообщение не принято» пряталась в свёрнутых шагах; отправка новой беседы с CLI без папки оставляла пустую беседу и теряла текст.
+- «Прервать» в основной беседе останавливает только её агента, поручения продолжают работу; их дерево завершают «Остановить» у агента и удаление основной беседы.
+- Codex 0.180.0 зависает на правке без запроса при `read-only` с `[windows] sandbox = "unelevated"`. То же даёт прямой запуск программы, «Прервать» такой ход завершает.
+- После живых проверок изменено: неудачный ход с ошибкой провайдера 402 у Claude Code теперь называется оплатой, с 503 у Codex — перегрузкой (в таблице — исход до правки). Случай 402 закрыт строкой unit-теста; на стенде ни тот ни другой повторно не проверялся.
+
+**Files changed:** `packages/ui/src/features` (`shell/history/thread-history-list.tsx`, `chat/thread/turn-chain.tsx`, `chat/feed/use-feed-runtime.ts`).
+
 ### Phase 7: Тесты
 **Purpose**: дорогие дефекты закрыты тестами, вся часть проходит один общий прогон.
 **Depends on**: Phase 6
@@ -175,9 +244,9 @@ temporary: true
 **Файлы**: `apps/desktop/src/main`, `packages/client/src`, `packages/agents/src`, `apps/api/test`; `apps/desktop/package.json` — `fast-check`, который в репозитории уже есть
 
 #### Work Items
-- [ ] 1. Написаны unit-тесты из Proof Obligations, программу в них заменяют записанные события. Тесты адаптеров, которые уже ловят названный дефект, не повторены — covers DD §Testing
-- [ ] 2. Написаны четыре интеграционных теста, локально они не запускаются. Проверки прежних наборов, которые они повторяют, удалены — covers DD §Testing
-- [ ] 3. Unit-тесты, сборка, knip и jscpd пройдены один раз по всему репозиторию, кода без вызова нет — covers DD §Что уходит из кода
+- [x] 1. Написаны unit-тесты из Proof Obligations, программу в них заменяют записанные события. Тесты адаптеров, которые уже ловят названный дефект, не повторены — covers DD §Testing
+- [x] 2. Написаны четыре интеграционных теста, локально они не запускаются. Проверки прежних наборов, которые они повторяют, удалены — covers DD §Testing
+- [x] 3. Unit-тесты, сборка, knip и jscpd пройдены один раз по всему репозиторию, кода без вызова нет — covers DD §Что уходит из кода
 
 #### Proof Obligations
 - Конец хода обеих программ — `unit` — turns red when ход закрыт при работающем сабагенте или непрочитанном сообщении, не закрыт после ошибки или исчезновения процесса
@@ -192,6 +261,16 @@ temporary: true
 - Тест 2, доступ. DC-2, DC-4, DD §Invariants 5 — `integration`, строки: чужой сотрудник, другой компьютер, удалённая беседа, сессия Web, решение через API, сообщение без канала — turns red when любое из них принято
 - Тест 3, номер запуска. DC-5, DC-6, DC-10, DD §Invariants 3 — `integration`, строки: принято сообщение без `start`, открыт вызов `cli_*`, открыто действие плагина, прежний номер, повтор пачки — turns red when живой ход закрыт, потерянный остался, поручение висит, действие закрыто не как `unknown`, платформа исполнила вызов `cli_*` или повтор записан второй раз
 - Тест 4, остановка без связи. DC-8 — `integration` — turns red when нет отметки, их две, пропал остаток истории, итог вызова, решение или аудит
+
+#### Investigation Notes
+- Четыре интеграционных теста (`apps/api/test/cli-turns.int.e2e-spec.ts`) ещё ни разу не выполнялись: проверены типы и линтер, первым их запустит CI.
+- Три теста `apps/web` (`enterprise-access-admin`, `model-providers-web`, `personal-token-web`) дважды упали в полном прогоне со всеми процессами. С `--maxWorkers=2` прошли все 98, по одному файлу эти три тоже. Вероятная причина — ожидание в одну секунду под нагрузкой; на коде до этой ветки не проверено.
+- `requestId` запроса CLI становится идентификатором карточки в общей таблице, поэтому в тестах с одной базой он каждый раз новый.
+- Запись `payment-required.jsonl` получена из записи перегрузки заменой кода ответа на 402, с живой программы она не снята.
+- После проверки кода исправлены: размер карточки правки, повтор номера вызова в следующем ходе, вечная работа законченного поручения после недоставленного сообщения сотрудника, потерянный сигнал о ходе перед сжатием. Номера вызовов в истории — свои UUID, номер программы стоит рядом с ними в журнале Desktop (`cli call named`).
+- Живьём после правок: Claude Code — команда, правки и карточки, второй ход после перезапуска Desktop; Codex — команда в двух ходах. Правка Codex прошла на стенде с подставной моделью: в папке без доверия настройки владельца дают Codex только чтение.
+
+**Files changed:** `apps/desktop` (`package.json`; `src/main/cli`: новые `testing.ts`, `conversation-feed.test.ts`, `conversations.test.ts`, `claude-code/recorded/payment-required.jsonl`; `claude-code/turn.test.ts`, `claude-code/requests.test.ts`; удалён `turns.test.ts`); `pnpm-lock.yaml`; `packages/client/src/feed-store.test.ts`; `packages/ui/src/features/shell` (`new-chat-drafts.test.tsx`, `history/thread-history-list.test.tsx`); `packages/agents/src` (новый `agents/cli/cli-delivery.spec.ts`; `agents/cli/index.ts`, `apps/index.ts`, `index.ts`, `model/index.ts`, `model/provider-messages.ts`, `session/history-entries.ts`, `session/index.ts`); `apps/api/test` (`cli-turns.int.e2e-spec.ts`, `support/desktop.ts`, `support/desktop-suite.ts`, `support/createTestApp.ts`). Исправления: `apps/desktop/src/main/cli` (`program-run.ts`, `event-text.ts`, `codex/calls.ts`, `codex/translator.test.ts`, `conversations.test.ts`, `conversation-feed.test.ts`); `packages/contracts/src/conversations` (`cli.ts`, `cli-events.ts`); `packages/runtime/src` (`steps/step-contract.ts`, `steps/step-commit.ts`, `tasks/task-end.ts`, `tasks/task-ender.ts`); `packages/agents/src/agents/cli` (`cli-delivery.ts`, `cli-delivery.spec.ts`, `cli-events.ts`, `cli-history.ts`); `packages/ui/src` (`features/chat/cli`: `cli-call.ts`, `cli-row.tsx`, `cli-edit-diffs.tsx`; `lib/shell/feed-widgets.ts`; `features/shell/new-chat-drafts.test.tsx`); `apps/api` (`src/chat/threads/chat-status.spec.ts`, `test/cli-turns.int.e2e-spec.ts`).
 
 ## Notes
 

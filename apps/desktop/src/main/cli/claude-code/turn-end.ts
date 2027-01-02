@@ -28,7 +28,11 @@ const REASONS: Partial<Record<AssistantError, CliFailureReason>> = {
   account_on_hold: 'cli_billing',
 };
 
-const OVERLOADED = 529;
+/** What a failed turn means by the code of the provider's answer. */
+const STATUS_REASONS: Partial<Record<number, CliFailureReason>> = {
+  402: 'cli_billing',
+  529: 'cli_overloaded',
+};
 
 /** A hook of the user has kept a message from the model; the types of the SDK do not name the field. */
 const BlockedSchema = z.object({
@@ -68,12 +72,11 @@ export function openTurnEnd() {
     }
     if (startup === 'org_signin_ended') return { reason: 'cli_sign_in' };
 
-    const isOverloaded =
-      report.subtype === 'success' && report.api_error_status === OVERLOADED;
+    const status =
+      report.subtype === 'success' ? report.api_error_status : undefined;
 
-    const reason = isOverloaded
-      ? 'cli_overloaded'
-      : ((error && REASONS[error]) ?? 'cli_failed');
+    const reason =
+      STATUS_REASONS[status ?? 0] ?? (error && REASONS[error]) ?? 'cli_failed';
 
     return {
       reason,

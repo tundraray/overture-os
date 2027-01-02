@@ -125,11 +125,10 @@ const API_ERRORS: Record<
     message: 'Only the desktop app may do this',
   },
   COMMAND_NOT_FOUND: { status: 404, message: 'Command not found' },
-  TURN_NOT_ATTACHED: {
-    status: 409,
-    message: 'The turn is not attached to this desktop app',
+  CONVERSATION_CLOSED: {
+    status: 410,
+    message: 'The conversation takes no events from this computer',
   },
-  TURN_CLOSED: { status: 410, message: 'The turn is closed' },
 
   // Conversations.
   AGENT_NOT_FOUND: { status: 404, message: 'Agent not found' },

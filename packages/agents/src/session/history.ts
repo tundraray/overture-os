@@ -21,6 +21,8 @@ export type NewHistoryEntry = {
   readonly [K in HistoryEntryKind]: {
     readonly kind: K;
     readonly content: HistoryContent<K>;
+    /** When it happened; absent — now. */
+    readonly createdAt?: Date;
   };
 }[HistoryEntryKind];
 
@@ -82,8 +84,9 @@ export class History {
 
   /**
    * Appends the entries in order with `seq` = `max(seq) + 1`, `+ 2`, …: history is written only in a
-   * step's commit or its `guard` (plan Notes 11), and an agent runs one step at a time, or by a hook of an
-   * interrupt or the task's end in the transaction that fences the step. Returns the appended entries.
+   * step's commit or its `guard`, and an agent runs one step at a time, by a hook of an interrupt or the task's end in
+   * the transaction that fences the step, or by the intake of a CLI's events, which holds the task's row. Returns the
+   * appended entries.
    */
   async append(
     taskId: string,
@@ -100,6 +103,7 @@ export class History {
         kind: entry.kind,
         content: entry.content,
         callId: callIdOf(entry),
+        createdAt: entry.createdAt,
       })),
     );
 
@@ -118,6 +122,11 @@ export class History {
   /** Every entry, in order. */
   async all(taskId: string): Promise<HistoryEntry[]> {
     return (await this.rows.all(taskId)).map(toEntry);
+  }
+
+  /** Every entry with `seq` greater than `afterSeq`, in order. */
+  async after(taskId: string, afterSeq: number): Promise<HistoryEntry[]> {
+    return (await this.rows.after(taskId, afterSeq)).map(toEntry);
   }
 
   /** A page for the user: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
