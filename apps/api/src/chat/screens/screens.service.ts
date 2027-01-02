@@ -35,6 +35,7 @@ export class ScreensService {
     private readonly access: ItemAccess,
     @Inject(DocumentsRepository)
     private readonly documents: DocumentsRepository,
+    @Inject(AssistantActivitiesRepository)
     private readonly activities: AssistantActivitiesRepository,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,

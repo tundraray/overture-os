@@ -1,5 +1,6 @@
 import type {
   ControlOperations,
+  ConversationFiles,
   ConversationOperations,
   InCommitAgentTool,
   ToolCaller,
@@ -8,13 +9,16 @@ import type {
 import type { Logger } from '@overture-os/common';
 import { CHAT_TASK_TYPE, type TrackerAccess } from '@overture-os/contracts';
 import type {
+  AssistantActivitiesRepository,
   ConversationsRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
 
 import type { ConversationsService } from '../chat/threads/conversations.service';
 
+import type { ActivityFeedService } from './activity-feed.service';
 import { SteeringTools } from './steering-tools';
+import type { WorkOverviewService } from './work-overview.service';
 
 const TARGET = '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40';
 
@@ -54,6 +58,10 @@ async function runByTask(toolName: string, access: TrackerAccess) {
       },
     } as unknown as ConversationsRepository,
     { listUnfinished: async () => [] } as unknown as RuntimeTasksRepository,
+    {} as AssistantActivitiesRepository,
+    {} as ActivityFeedService,
+    {} as WorkOverviewService,
+    {} as ConversationFiles,
     logger as unknown as Logger,
   ).onModuleInit();
 

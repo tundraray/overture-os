@@ -74,6 +74,8 @@ export const LIST_WORK_TOOL = 'list_work';
 export const READ_WORK_TOOL = 'read_work';
 /** The assistant's tool that passes the user's words to another conversation of theirs. */
 export const MESSAGE_CONVERSATION_TOOL = 'message_conversation';
+/** The assistant's tool that begins a new conversation of the user with a task in its first message. */
+export const START_CONVERSATION_TOOL = 'start_conversation';
 /** The assistant's tool that stops the work of another conversation of the user. */
 export const STOP_CONVERSATION_TOOL = 'stop_conversation';
 /** The assistant's tool that follows another conversation of the user until its work ends. */

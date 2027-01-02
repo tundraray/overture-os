@@ -2,7 +2,6 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 
 import {
   done,
-  refused,
   ToolRegistry,
   type InCommitAgentTool,
   type ToolRefusal,
@@ -15,7 +14,6 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   MANAGE_ACTIVITY_TOOL,
   MANAGE_TASK_TOOL,
-  parsePath,
   TASK_ACCESS_DROPPED_LINE,
   TrackerAccessSchema,
   type ActivityCall,
@@ -42,6 +40,7 @@ import {
 import { whenOf } from '../tracker/state';
 
 import { ActivitiesService } from './activities.service';
+import { activityIdOf, NO_ACTIVITY } from './activity-address';
 import { ActivityLinksService } from './activity-links.service';
 import { isOpen } from './activity-state';
 
@@ -53,19 +52,10 @@ const DESCRIPTION = [
   RULE_FORMS,
   'At its time you only read. An activity with a repeated rule stays in_progress between its runs; done, failed and cancelled remove its time.',
   'A closed activity runs again only when update names both a rule and the status in_progress.',
+  'The user sees the title of an activity above each answer in which you started, updated or read it, and finds that answer in the feed of the activity.',
   'delete removes an activity with its entries after the user confirms it on a card; what the entries link to stays.',
   'links names what the entry is about, by its address or by the id a tool gave you. The result says how many links are kept: one to nothing the user can open is left out.',
 ].join('\n');
-
-const NOT_FOUND = refused(
-  'activity: the user has no such activity. Take its address from your activities.',
-);
-
-/** The id an activity's address names; `undefined` for any other text. */
-function activityIdOf(address: string | undefined): string | undefined {
-  const target = address === undefined ? null : parsePath(address);
-  return target?.kind === 'activity' ? target.id : undefined;
-}
 
 /** An activity after a call wrote it. */
 interface Written {
@@ -101,7 +91,7 @@ export class ManageActivityTool implements OnModuleInit {
         const row =
           id === undefined ? undefined : await this.rows.findOwned(id, ownerId);
 
-        if (row === undefined) return NOT_FOUND;
+        if (row === undefined) return NO_ACTIVITY;
 
         const content: TrackerDeletionContent = { title: row.title };
         return { kind: 'card', content };
@@ -124,17 +114,17 @@ export class ManageActivityTool implements OnModuleInit {
       const call = ActivityCallSchema.parse(args);
       const log = { agentId, callId, action: call.action };
 
-      const written = (id: string, ...lines: readonly string[]) =>
+      const answer = (id: string, ...lines: readonly string[]) =>
         done([`Activity: ${activityPath(rootId, id)}`, ...lines].join('\n'));
 
       if (call.action === 'delete') {
         const id = activityIdOf(call.activity);
         if (id === undefined || !(await this.rows.delete(id, ownerId))) {
-          return NOT_FOUND;
+          return NO_ACTIVITY;
         }
 
         this.logger.info('activity deleted', { ...log, activityId: id });
-        return written(id, 'Deleted.');
+        return answer(id, 'Deleted.');
       }
 
       // A refused time takes the entry back with it.
@@ -162,12 +152,15 @@ export class ManageActivityTool implements OnModuleInit {
       });
 
       const when = whenOf(work);
-      return written(
-        row.id,
-        `Status: ${row.status}. Links kept: ${prepared.length} of ${call.links?.length ?? 0}.`,
-        ...(accessDropped ? [TASK_ACCESS_DROPPED_LINE] : []),
-        ...(when === null ? [] : timeLines(when, work)),
-      );
+      return {
+        ...answer(
+          row.id,
+          `Status: ${row.status}. Links kept: ${prepared.length} of ${call.links?.length ?? 0}.`,
+          ...(accessDropped ? [TASK_ACCESS_DROPPED_LINE] : []),
+          ...(when === null ? [] : timeLines(when, work)),
+        ),
+        activityId: row.id,
+      };
     },
   };
 
@@ -214,7 +207,7 @@ export class ManageActivityTool implements OnModuleInit {
     if (when === null && rule !== null) return NO_RULE;
 
     const row = await this.writeEntry(call, id, ownerId, links);
-    if (row === undefined) return NOT_FOUND;
+    if (row === undefined) return NO_ACTIVITY;
 
     const work = await this.tracker.updateActivityTime(row.id, ownerId, {
       when: isOpen(row.status) ? when : null,

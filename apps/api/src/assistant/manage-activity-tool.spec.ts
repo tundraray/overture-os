@@ -25,6 +25,7 @@ import {
 import type { TaskReader } from '../tracker/state/task-reader';
 
 import { ActivitiesService } from './activities.service';
+import type { ActivityFeedService } from './activity-feed.service';
 import type { ActivityLinksService } from './activity-links.service';
 import { ManageActivityTool } from './manage-activity-tool';
 
@@ -103,7 +104,7 @@ async function manage(
     } as unknown as ToolRegistry,
     new ActivitiesService(
       activities,
-      links,
+      {} as ActivityFeedService,
       {} as RuntimeTasksRepository,
       tasks,
       {} as TaskReader,

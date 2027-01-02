@@ -33,7 +33,7 @@ export type ActivityListRow = ActivityRow &
   Readonly<
     Pick<
       typeof trackerTasks.$inferSelect,
-      'rule' | 'timeZone' | 'endsOn' | 'paused'
+      'rule' | 'timeZone' | 'endsOn' | 'paused' | 'access'
     >
   > & {
     readonly lastEntry: string;
@@ -217,6 +217,7 @@ export class AssistantActivitiesRepository {
         timeZone: trackerTasks.timeZone,
         endsOn: trackerTasks.endsOn,
         paused: trackerTasks.paused,
+        access: trackerTasks.access,
         lastEntry: last.text,
         lastEntryAt: last.createdAt,
         links: sql<

@@ -8,6 +8,7 @@ import { TrackerModule } from '../tracker';
 
 import { ActivitiesController } from './activities.controller';
 import { ActivitiesService } from './activities.service';
+import { ActivityFeedService } from './activity-feed.service';
 import { ActivityLinksService } from './activity-links.service';
 import { ListWorkTool } from './list-work-tool';
 import { ManageActivityTool } from './manage-activity-tool';
@@ -29,6 +30,7 @@ import { WorkOverviewService } from './work-overview.service';
     WorkDetailsService,
     ActivitiesService,
     ActivityLinksService,
+    ActivityFeedService,
     ListWorkTool,
     ReadWorkTool,
     ManageActivityTool,

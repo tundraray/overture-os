@@ -494,10 +494,13 @@ export class MessagesRepository {
       .limit(limit);
   }
 
-  /** The start of the last answer with a text of each of these agents: `maxChars` characters, a cut one with an ellipsis after them. */
-  lastAnswerStarts(
+  /**
+   * The last answer with a text of each of these agents: its first `maxChars` characters, a cut one with an ellipsis
+   * after them, or with `null` the whole text.
+   */
+  lastAnswers(
     taskIds: readonly string[],
-    maxChars: number,
+    maxChars: number | null,
   ): Promise<{ taskId: string; text: string; createdAt: Date }[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
 
@@ -505,7 +508,10 @@ export class MessagesRepository {
     return this.db.client
       .selectDistinctOn([messages.conversationId], {
         taskId: messages.conversationId,
-        text: sql<string>`left(${text}, ${maxChars}::int) || case when length(${text}) > ${maxChars}::int then '…' else '' end`,
+        text:
+          maxChars === null
+            ? sql<string>`${text}`
+            : sql<string>`left(${text}, ${maxChars}::int) || case when length(${text}) > ${maxChars}::int then '…' else '' end`,
         createdAt: messages.createdAt,
       })
       .from(messages)

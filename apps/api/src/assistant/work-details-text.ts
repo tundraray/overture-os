@@ -1,10 +1,8 @@
-import {
-  SessionTaskStatusSchema,
-  type ActivityLink,
-} from '@overture-os/contracts';
+import { envelope } from '@overture-os/agents';
+import { SessionTaskStatusSchema } from '@overture-os/contracts';
 
+import { activityFeedText } from './activity-feed-text';
 import type {
-  ActivityProgress,
   SpendByShare,
   WorkDestination,
   WorkDetails,
@@ -127,37 +125,25 @@ function destinationText(destination: WorkDestination): string {
   }
 }
 
-function linkText(link: ActivityLink): string {
-  switch (link.state) {
-    case 'open':
-      return linkTo({ name: link.title, path: link.href });
-    case 'deleted':
-      return `a deleted ${link.kind}`;
-    case 'unavailable':
-      return `a ${link.kind} closed to the user`;
-  }
-}
-
-function activityLines(
-  { status, entries }: ActivityProgress,
+/** The last answers: of one conversation whole, as data; of the conversations inside another item a line each. */
+function answerLines(
+  { kind, answers }: Pick<WorkDetails, 'kind' | 'answers'>,
   timeOf: (moment: Date) => string,
 ): string[] {
-  return [
-    `Status: ${status}.`,
-    ...part(
-      'Entries, the latest last',
-      entries
-        .toReversed()
-        .map((entry) =>
-          [
-            timeOf(entry.createdAt),
-            ...(entry.status === null ? [] : [entry.status]),
-            `"${dataText(entry.text, TEXT_LENGTH)}"`,
-            ...entry.links.map(linkText),
-          ].join(' '),
-        ),
+  if (kind === 'chat') {
+    return answers.flatMap((answer) => [
+      `The last answer of the conversation itself, ${timeOf(answer.at)}:`,
+      envelope('conversation', 'agent', answer.text),
+    ]);
+  }
+
+  return part(
+    'The last answer of the conversation itself',
+    answers.map(
+      (answer) =>
+        `${linkTo(answer)}, ${timeOf(answer.at)}: "${dataText(answer.text, TEXT_LENGTH)}"`,
     ),
-  ];
+  );
 }
 
 function detailsText(details: WorkDetails): string[] {
@@ -180,14 +166,8 @@ function detailsText(details: WorkDetails): string[] {
       ? []
       : [`${QUESTIONS[kind]}: "${dataText(question, TEXT_LENGTH)}"`]),
     ...part('Time', details.time),
-    ...(activity === null ? [] : activityLines(activity, timeOf)),
-    ...part(
-      'The last answer of the conversation itself',
-      details.answers.map(
-        (answer) =>
-          `${linkTo(answer)}, ${timeOf(answer.at)}: "${dataText(answer.text, TEXT_LENGTH)}"`,
-      ),
-    ),
+    ...(activity === null ? [] : [`Status: ${activity.status}.`]),
+    ...answerLines(details, timeOf),
     ...part('Found out', [
       ...closed.map(({ subject }) => `step done: ${dataText(subject)}`),
       ...details.reports.map(
@@ -216,6 +196,7 @@ function detailsText(details: WorkDetails): string[] {
     ...(details.assistantSpend === null
       ? []
       : [ownSpendLine(details.assistantSpend)]),
+    ...(activity === null ? [] : [activityFeedText(activity.feed, details)]),
   ];
 }
 

@@ -25,7 +25,7 @@ export class ActivitiesController {
   @RouteOutcome((view: ActivityView) => ({
     activityId: view.id,
     status: view.status,
-    entries: view.entries.length,
+    feed: view.feed.length,
   }))
   @Get(':activityId')
   get(

@@ -649,11 +649,11 @@ export class ConversationsService {
 
   /**
    * The send of a whole message without a send key: the user's send after its key, the run of a task or
-   * of an activity. The files it names are the sender's own and the chosen records ones he may use, all checked
-   * before any write: another's or a missing file is 404 `FILE_NOT_FOUND`, a record out of reach 404
+   * of an activity, the words of the assistant. The files it names are the sender's own and the chosen records ones he
+   * may use, all checked before any write: another's or a missing file is 404 `FILE_NOT_FOUND`, a record out of reach 404
    * `RECORD_NOT_FOUND`; so is the right to ask for the test-run trainer (`checkTestRunStart`), also of a delayed
    * message when it goes out. `trackerTaskId` of a run at its time goes into the message or the root's `task` entry; `fromAssistant` marks
-   * the user's words the assistant passes on to a conversation already begun, which it follows from then on; `title`
+   * the words the assistant sends at the user's request, and it follows the conversation from then on; `title`
    * names a new conversation, `choice` is the model of a first message and
    * `projectId` the project of a new conversation, outside projects without it. The mentions' snapshots are made after
    * those checks, each after its owner check; an unavailable one is no error. What the user had open is checked too,
@@ -879,6 +879,10 @@ export class ConversationsService {
           }),
         )
       ) {
+        if (parts.fromAssistant) {
+          await this.conversations.setFollowedByAssistant(threadId, true);
+        }
+
         return { messageId: null, created: true, untitled: !assistant };
       }
     }
