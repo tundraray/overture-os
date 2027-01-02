@@ -5,21 +5,20 @@ import { useTranslations } from 'use-intl';
 
 import { Button } from '../../elements';
 import { cn } from '../../lib';
-import { DocumentMarkdown } from '../chat/content/document-markdown';
 
 /** The height a folded answer keeps; the same as `max-h-80`. */
 const FOLDED_HEIGHT = 320;
 
 /**
- * The agent's answer as in the chat; one taller than 320 px fades out there until "Show more". The whole text is always
- * in the page, and a link below the edge opens the answer when it takes focus. `children` stand in the button's row.
+ * A long text: one taller than 320 px fades out there until "Show more". The whole text is always in the page, and a
+ * link below the edge opens the text when it takes focus. `action` stands in the button's row.
  */
 export function FoldedAnswer({
-  text,
   children,
+  action,
 }: {
-  text: string;
   children: ReactNode;
+  action?: ReactNode;
 }) {
   const t = useTranslations('tracker.run');
   const contentRef = useRef<HTMLDivElement>(null);
@@ -60,23 +59,25 @@ export function FoldedAnswer({
         }}
       >
         <div ref={contentRef} className="flow-root">
-          <DocumentMarkdown text={text} />
+          {children}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {tall && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={expanded}
-            className="-ms-3 aria-expanded:bg-transparent aria-expanded:hover:bg-state-hover"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t(expanded ? 'showLess' : 'showMore')}
-          </Button>
-        )}
-        {children}
-      </div>
+      {(tall || action !== undefined) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {tall && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={expanded}
+              className="-ms-3 aria-expanded:bg-transparent aria-expanded:hover:bg-state-hover"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {t(expanded ? 'showLess' : 'showMore')}
+            </Button>
+          )}
+          {action}
+        </div>
+      )}
     </div>
   );
 }

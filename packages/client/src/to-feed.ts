@@ -14,6 +14,7 @@ import {
   FileSummarySchema,
   ProcedureCallViewSchema,
   TASK_LIST_TOOLS,
+  turnActivityIds,
   type AgentNode,
   type AgentPageView,
   type AgentStatus,
@@ -502,6 +503,8 @@ export type FeedMessageMeta =
        * turn has none.
        */
       answerSeq: number | null;
+      /** The assistant's activities the agent's turn is about, as far as its entries tell, in order of appearance. */
+      activityIds: readonly string[];
     }
   /** The draft of a turn whose opening entry the store has not read yet. */
   | { kind: 'draft' }
@@ -1133,6 +1136,7 @@ type Turn = {
   end: FeedPart | null;
   seqs: number[];
   answerSeq: number | null;
+  activityIds: string[];
   /** The chat's failure that ended the turn: the message's error. */
   failure: ReplyErrorData | null;
   timing: TurnTime | undefined;
@@ -1150,6 +1154,7 @@ const newTurn = (seq: number, createdAt: string): Turn => ({
   end: null,
   seqs: [],
   answerSeq: null,
+  activityIds: [],
   failure: null,
   timing: undefined,
   calls: 0,
@@ -1409,6 +1414,7 @@ function turnMessage(
         report: view.kind === 'agent' && turn.answerSeq !== null,
         seqs: turn.seqs,
         answerSeq: turn.answerSeq,
+        activityIds: turn.activityIds,
       } satisfies FeedMessageMeta,
       ...(timing === null ? {} : { timing }),
     },
@@ -1977,9 +1983,20 @@ export function settledFeed(
   const messages: FeedMessage[] = [];
   const feed = { view, messages, context, launched };
   let turn: Turn | null = null;
+  // The agent's turn so far: a message the user adds meanwhile splits it between two messages of the feed.
+  let agentTurn: HistoryEntry[] = [];
 
   for (let index = 0; index < entries.length; index += 1) {
-    turn = placeEntry(turn, entries[index], entries[index + 1], feed);
+    const entry = entries[index];
+    turn = placeEntry(turn, entry, entries[index + 1], feed);
+    agentTurn.push(entry);
+
+    if (turn !== null) {
+      turn.activityIds = [
+        ...new Set([...turn.activityIds, ...turnActivityIds(agentTurn)]),
+      ];
+    }
+    if (endsTurn(entry)) agentTurn = [];
   }
 
   // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn

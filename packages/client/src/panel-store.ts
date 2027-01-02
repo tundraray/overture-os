@@ -226,11 +226,16 @@ export type PanelFocus = 'pill' | 'beside-composer';
 /** A document as its tab shows it; `version` is null for a user who sees only the current text. */
 export type ShownDocument = { title: string; version: number | null };
 
+/** An activity of the assistant as its tab shows it. */
+type ShownActivity = { activityId: string; title: string };
+
 type PanelState = SavedPanel & {
   /** The document of the selected tab as it was last on screen; null until it is read, and once it is gone. */
   shownDocument: (ShownDocument & { documentId: number }) | null;
+  /** The activity last read in the selected tab; null until it is read, and once it is gone. */
+  shownActivity: ShownActivity | null;
   /**
-   * Whether the selected tab's document or file goes with a message: `offered` since the tab was chosen or seen,
+   * Whether the selected tab's document, file or activity goes with a message: `offered` since the tab was chosen or seen,
    * `unseen` while the panel has been hidden since its place opened, `dismissed` until the next choice of a tab.
    */
   material: 'offered' | 'unseen' | 'dismissed';
@@ -283,7 +288,9 @@ export type PanelStore = StoreApi<PanelState> & {
     documentId: number,
     shown: ShownDocument | null,
   ) => void;
-  /** The open document or file does not go with a message until the next choice of a tab. */
+  /** The activity's tab shows this now; null — the activity is gone. */
+  showActivity: (shown: ShownActivity | null) => void;
+  /** The open document, file or activity does not go with a message until the next choice of a tab. */
   dismissMaterial: () => void;
   /** The tabs of any place, on screen or saved. */
   tabsOf: (place: SeedTarget) => readonly PanelTab[];
@@ -322,6 +329,7 @@ export function createPanelStore({
     threadId: null,
     focusPending: null,
     shownDocument: null,
+    shownActivity: null,
     material: 'unseen',
   }));
 
@@ -383,11 +391,12 @@ export function createPanelStore({
   ): void => {
     const state = store.getState();
     const panel = next(state);
+    const sameTab = panel.selected === state.selected;
 
     store.setState({
       material,
-      shownDocument:
-        panel.selected === state.selected ? state.shownDocument : null,
+      shownDocument: sameTab ? state.shownDocument : null,
+      shownActivity: sameTab ? state.shownActivity : null,
       tabs: panel.tabs,
       selected: panel.selected,
       open: panel.open,
@@ -407,6 +416,7 @@ export function createPanelStore({
     return {
       ...panel,
       shownDocument: null,
+      shownActivity: null,
       material: panel.open ? ('offered' as const) : ('unseen' as const),
     };
   };
@@ -526,6 +536,8 @@ export function createPanelStore({
         store.setState({ shownDocument: shown && { ...shown, documentId } });
       }
     },
+    showActivity: (shown: ShownActivity | null): void =>
+      store.setState({ shownActivity: shown }),
     dismissMaterial: (): void => store.setState({ material: 'dismissed' }),
     tabsOf: (place: SeedTarget): readonly PanelTab[] => {
       const state = store.getState();
@@ -551,12 +563,13 @@ export function selectedTabOf(state: PanelState): PanelTab | null {
   return state.tabs.find((tab) => tabKey(tab) === state.selected) ?? null;
 }
 
-/** The document or file of the panel that goes with the next message. */
+/** The document, file or activity of the panel that goes with the next message. */
 export type OpenMaterial =
   | ({ kind: 'document' } & ShownDocument & { documentId: number })
+  | ({ kind: 'activity' } & ShownActivity)
   | { kind: 'file'; fileId: string; name: string };
 
-/** What the field of `place` offers to send: the selected tab's document or file; null for any other tab or place. */
+/** What the field of `place` offers to send: the selected tab's document, file or activity; null for any other tab or place. */
 export function openMaterialOf(
   state: PanelState,
   place: SeedTarget,
@@ -568,7 +581,13 @@ export function openMaterialOf(
     return { kind: 'file', fileId: tab.fileId, name: tab.name };
   }
 
-  const { shownDocument } = state;
+  const { shownDocument, shownActivity } = state;
+  if (tab?.kind === 'activity') {
+    return shownActivity !== null && shownActivity.activityId === tab.activityId
+      ? { kind: 'activity', ...shownActivity }
+      : null;
+  }
+
   return tab?.kind === 'document' &&
     shownDocument?.documentId === tab.documentId
     ? { kind: 'document', ...shownDocument }
@@ -584,6 +603,9 @@ export function screenOf(
   if (material === null) return undefined;
   if (material.kind === 'file') {
     return { kind: 'file', fileId: material.fileId };
+  }
+  if (material.kind === 'activity') {
+    return { kind: 'activity', activityId: material.activityId };
   }
 
   const { documentId, version } = material;

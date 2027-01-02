@@ -11,6 +11,7 @@ import { ConversationStateLabel } from '../../elements';
 import { formatTimeAgo, useLogger } from '../../lib';
 import { useShellServices } from '../../lib/shell';
 import { ShellLink } from '../../shared';
+import { DocumentMarkdown } from '../chat/content/document-markdown';
 
 import { FoldedAnswer } from './folded-answer';
 import { RunProblem } from './run-problem';
@@ -48,8 +49,8 @@ export function LastRun({
       </div>
       {run.refusal === null && run.answer !== null ? (
         // A new answer starts folded again.
-        <FoldedAnswer key={run.id} text={run.answer.text}>
-          <ChatLink run={run} />
+        <FoldedAnswer key={run.id} action={<ChatLink run={run} />}>
+          <DocumentMarkdown text={run.answer.text} />
         </FoldedAnswer>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">

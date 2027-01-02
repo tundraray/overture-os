@@ -261,6 +261,7 @@ export type {
 export { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
 export { useHeightFollow } from './use-height-follow';
 export { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
+export { useKeepAtEnd } from './use-keep-at-end';
 export { useKeyboardInset } from './use-keyboard-inset';
 export { useLoadOnView } from './use-load-on-view';
 export { isFinePointer, useMediaQuery } from './use-media-query';

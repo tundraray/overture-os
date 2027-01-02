@@ -7,7 +7,7 @@ import { conversationView } from '@overture-os/contracts/testing';
 import { apiError } from '@/test/api-error';
 import { ActivityTab } from '@ui/features/activities/activity-tab';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
-import { WebShell } from '../environments';
+import { SignedIn, WebShell } from '../environments';
 import { reads } from '../handlers';
 import { PanelTab } from '../testing/panel-tab';
 import { press } from '../testing/play';
@@ -25,9 +25,11 @@ const meta = preview.meta({
   args: { threadId: 't1', activityId: null },
   render: (args) => (
     <ShellServicesProvider>
-      <PanelTab>
-        <ActivityTab {...args} />
-      </PanelTab>
+      <SignedIn>
+        <PanelTab>
+          <ActivityTab {...args} />
+        </PanelTab>
+      </SignedIn>
     </ShellServicesProvider>
   ),
   parameters: {
@@ -36,10 +38,10 @@ const meta = preview.meta({
       story: { inline: false, height: '560px' },
       description: {
         component: [
-          'What the assistant works on: the list by day, or one activity in its place. The list and its filter stay while an activity is open, so the way back finds both.',
+          'What the assistant works on: the list by the day of the last change, or one activity in its place. The list and its filter stay while an activity is open, so the way back finds both.',
           '',
-          '- A row shows its status or the next run it waits for, then the pause and why the last run did not start, then the last entry, cut at two lines. A waiting decision is bold.',
-          '- “Show” filters by status, the switch hides what runs on a schedule. Nothing left by the filter is announced as a status.',
+          '- A row shows its status or the next run it waits for, then the pause and why the last run did not start, then the last entry, cut at two lines, with the time it was written. A waiting decision is bold.',
+          '- “Show” filters by status, the switch hides what is in progress and waits for its next run. Nothing left by the filter is announced as a status.',
           '- The list is one flat list: a row that moves to another day keeps focus.',
           '- Opening an activity moves focus to “Back to list”; going back returns it to the row that was open.',
         ].join('\n'),

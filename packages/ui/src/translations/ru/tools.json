@@ -182,6 +182,14 @@
     "title": "Сообщение в чат",
     "args": { "link": "Чат", "message": "Сообщение" }
   },
+  "start_conversation": {
+    "title": "Новый чат",
+    "args": {
+      "title": "Название",
+      "message": "Сообщение",
+      "activity": "Дело"
+    }
+  },
   "stop_conversation": {
     "title": "Остановка чата",
     "args": { "link": "Чат" }
