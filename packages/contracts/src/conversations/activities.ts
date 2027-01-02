@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { heldToCall } from './action-call';
+import { SendRefusalSchema } from './notices';
 import { ChatTextSchema } from './threads';
 import {
   TrackerTaskSummarySchema,
@@ -84,6 +85,30 @@ export const ActivityEntrySchema = z.object({
   links: z.array(ActivityLinkSchema),
 });
 export type ActivityEntry = z.infer<typeof ActivityEntrySchema>;
+
+/**
+ * An item of an activity's feed: a progress entry, the words of a turn about the activity — a message of the user or the
+ * answer — or a run at its time.
+ */
+export const ActivityFeedItemSchema = z.discriminatedUnion('kind', [
+  ActivityEntrySchema.extend({ kind: z.literal('entry') }),
+  z.object({
+    kind: z.literal('message'),
+    seq: z.number().int().nonnegative(),
+    at: z.iso.datetime(),
+    author: z.enum(['user', 'assistant']),
+    text: z.string(),
+    fileNames: z.array(z.string()),
+  }),
+  z.object({
+    kind: z.literal('run'),
+    id: z.string().min(1),
+    at: z.iso.datetime(),
+    /** `null` — the run started. */
+    refusal: SendRefusalSchema.nullable(),
+  }),
+]);
+export type ActivityFeedItem = z.infer<typeof ActivityFeedItemSchema>;
 
 /** Response of GET /api/assistant/activities/:id. */
 export const ActivityViewSchema = ActivitySummarySchema.extend({

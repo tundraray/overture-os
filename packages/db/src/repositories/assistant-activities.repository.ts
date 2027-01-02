@@ -28,7 +28,7 @@ export type ActivityRow = {
   readonly updatedAt: Date;
 };
 
-/** An activity with its time, the text of its last entry and the addresses all its entries link to. */
+/** An activity with its time, its last entry and the addresses all its entries link to. */
 export type ActivityListRow = ActivityRow &
   Readonly<
     Pick<
@@ -37,6 +37,7 @@ export type ActivityListRow = ActivityRow &
     >
   > & {
     readonly lastEntry: string;
+    readonly lastEntryAt: Date;
     readonly links: readonly string[];
   };
 
@@ -199,7 +200,10 @@ export class AssistantActivitiesRepository {
 
   private listRows(where: SQL | undefined) {
     const last = this.db.client
-      .select({ text: trackerTaskEvents.text })
+      .select({
+        text: trackerTaskEvents.text,
+        createdAt: trackerTaskEvents.createdAt,
+      })
       .from(trackerTaskEvents)
       .where(eq(trackerTaskEvents.taskId, trackerTasks.id))
       .orderBy(desc(trackerTaskEvents.createdAt))
@@ -214,6 +218,7 @@ export class AssistantActivitiesRepository {
         endsOn: trackerTasks.endsOn,
         paused: trackerTasks.paused,
         lastEntry: last.text,
+        lastEntryAt: last.createdAt,
         links: sql<
           string[]
         >`array(select distinct link from ${trackerTaskEvents} entry, unnest(entry.links) link where entry.task_id = ${trackerTasks.id})`,

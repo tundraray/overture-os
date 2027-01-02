@@ -827,6 +827,8 @@ export const toolResultFields = {
   resourceUri: z.string().optional(),
   /** The app a successful `create_app` or `edit_app` call saved; absent for every other call. */
   app: AppRefSchema.optional(),
+  /** The activity the call started, wrote to or read; absent for every other call. */
+  activityId: z.uuid().optional(),
   /** The call's sources by ascending number; empty without any. */
   sources: z.array(ToolSourceSchema),
 };
@@ -965,6 +967,45 @@ export function endsTurn(entry: TurnEndInput): boolean {
   }
 
   return false;
+}
+
+/** The fields `turnActivityIds` reads, in the storage form and the screen form alike. */
+export type TurnActivityInput =
+  | {
+      readonly kind: 'task' | 'user_message';
+      readonly content: { readonly trackerTaskId?: string };
+    }
+  | {
+      readonly kind: 'tool_result';
+      readonly content: { readonly activityId?: string };
+    }
+  | {
+      readonly kind: Exclude<
+        HistoryEntryKind,
+        'task' | 'user_message' | 'tool_result'
+      >;
+    };
+
+/**
+ * The activities a turn of the assistant is about, each once, in the order they appear in its entries: those its calls
+ * started, wrote to or read, and those whose time sent a message of the turn.
+ */
+export function turnActivityIds(
+  entries: readonly TurnActivityInput[],
+): string[] {
+  const ids = entries.flatMap((entry) => {
+    switch (entry.kind) {
+      case 'task':
+      case 'user_message':
+        return entry.content.trackerTaskId ?? [];
+      case 'tool_result':
+        return entry.content.activityId ?? [];
+      default:
+        return [];
+    }
+  });
+
+  return [...new Set(ids)];
 }
 
 /** A message not yet delivered to the agent, in queue order; the user's carries its files. */

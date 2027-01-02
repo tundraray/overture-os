@@ -9,7 +9,10 @@ import {
   type MessageContext,
   type Screen,
 } from '@overture-os/contracts';
-import { DocumentsRepository } from '@overture-os/db';
+import {
+  AssistantActivitiesRepository,
+  DocumentsRepository,
+} from '@overture-os/db';
 
 import { ItemAccess, itemNotFound } from '../../space';
 import { storedSnapshot } from '../mentions/stored-snapshot';
@@ -32,6 +35,7 @@ export class ScreensService {
     private readonly access: ItemAccess,
     @Inject(DocumentsRepository)
     private readonly documents: DocumentsRepository,
+    private readonly activities: AssistantActivitiesRepository,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -39,9 +43,9 @@ export class ScreensService {
   }
 
   /**
-   * A document gives the snapshot of the version the user chose, a file its summary, no screen the conversation alone.
-   * A document or file closed to him and a version the document never had refuse the send as Space does; another
-   * version never takes the place of the chosen one.
+   * A document gives the snapshot of the version the user chose, a file its summary, an activity its title, no screen
+   * the conversation alone. A document or file closed to him, an activity that is not his and a version the document
+   * never had refuse the send as Space does; another version never takes the place of the chosen one.
    */
   async checked(
     ownerId: string,
@@ -59,7 +63,27 @@ export class ScreensService {
           files: [],
         };
       }
+      case 'activity':
+        return this.activity(ownerId, screen);
     }
+  }
+
+  private async activity(
+    ownerId: string,
+    screen: Extract<Screen, { kind: 'activity' }>,
+  ): Promise<CheckedScreen> {
+    const { activityId } = screen;
+    const row = await this.activities.findOwned(activityId, ownerId);
+
+    this.logger.info('open activity', {
+      ownerId,
+      activityId,
+      found: row !== undefined,
+    });
+
+    if (row === undefined) throw itemNotFound('document');
+
+    return { screen: { ...screen, title: row.title }, files: [] };
   }
 
   /** The versions of a document are open to those who may edit it. */

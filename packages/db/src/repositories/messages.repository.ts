@@ -12,10 +12,12 @@ import {
   lte,
   max,
   min,
+  ne,
   notExists,
   notInArray,
   or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
@@ -27,6 +29,8 @@ import {
   ToolOutcomeSchema,
   type ToolOutcome,
   type ToolSource,
+  type TurnActivityInput,
+  type TurnEndInput,
 } from '@overture-os/contracts';
 
 import type { Db } from '../db';
@@ -82,13 +86,19 @@ const COPIED_CONTENT = sql`case
         from jsonb_array_elements(${messages.content} -> 'toolCalls') with ordinality as call), '[]'))
     else ${messages.content} end`;
 
-/** An entry of the outline: a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
-export interface OutlineEntryRow {
+/** The words of an entry, a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
+export interface EntryTextRow {
   readonly seq: number;
   readonly kind: string;
   readonly text: string;
   readonly fileNames: string[];
   readonly createdAt: Date;
+}
+
+/** An entry with only what tells where a turn ends and which activities it is about. */
+export interface TurnEntryRow {
+  readonly seq: number;
+  readonly entry: TurnEndInput & TurnActivityInput;
 }
 
 /** The place of a send in the order of all of them: its time in microseconds, its conversation and its number there. */
@@ -516,9 +526,58 @@ export class MessagesRepository {
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
    * the attachments but the snapshots hidden from their owner; the content of the other entries is never read.
    */
-  outline(taskId: string): Promise<OutlineEntryRow[]> {
+  outline(taskId: string): Promise<EntryTextRow[]> {
     const text = messageText(messages.content);
 
+    return this.entryTexts(sql`left(${text}, ${OUTLINE_TEXT_MAX_CHARS})`)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, OUTLINE_KINDS),
+          sql`(${messages.kind} <> 'model_answer' or ((${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0) and ${messages.content} -> 'parentCallId' is null))`,
+        ),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
+  /** Every entry of the session in order, without its texts; a platform message is of no turn and is left out. */
+  turnEntries(taskId: string): Promise<TurnEntryRow[]> {
+    const { content, kind } = messages;
+    return this.db.client
+      .select({
+        seq: messages.seq,
+        entry: sql<TurnEntryRow['entry']>`jsonb_build_object(
+          'kind', ${kind},
+          'content', jsonb_strip_nulls(jsonb_build_object(
+            'toolCalls', jsonb_path_query_array(${content}, '$.toolCalls[*].callId'),
+            'parentCallId', ${content} -> 'parentCallId',
+            'event', ${content} -> 'event',
+            'trackerTaskId', ${content} -> 'trackerTaskId',
+            'activityId', ${content} -> 'activityId')))`,
+      })
+      .from(messages)
+      .where(
+        and(eq(messages.conversationId, taskId), ne(kind, 'platform_message')),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
+  /** The whole texts of the session's entries `seqs`, in order, with the names of their attachments. */
+  textsOf(taskId: string, seqs: readonly number[]): Promise<EntryTextRow[]> {
+    if (seqs.length === 0) return Promise.resolve([]);
+
+    return this.entryTexts(messageText(messages.content))
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.seq, [...seqs]),
+        ),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
+  /** Entries with `text` of each and the names of its attachments but the snapshots hidden from their owner. */
+  private entryTexts(text: SQL) {
     const attached = this.db.client
       .select({
         names: sql<
@@ -549,20 +608,13 @@ export class MessagesRepository {
       .select({
         seq: messages.seq,
         kind: messages.kind,
-        text: sql<string>`left(${text}, ${OUTLINE_TEXT_MAX_CHARS})`,
+        text: sql<string>`${text}`,
         fileNames: attached.names,
         createdAt: messages.createdAt,
       })
       .from(messages)
       .innerJoinLateral(attached, sql`true`)
-      .where(
-        and(
-          eq(messages.conversationId, taskId),
-          inArray(messages.kind, OUTLINE_KINDS),
-          sql`(${messages.kind} <> 'model_answer' or ((${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0) and ${messages.content} -> 'parentCallId' is null))`,
-        ),
-      )
-      .orderBy(asc(messages.seq));
+      .$dynamic();
   }
 
   /** The text of the user's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */

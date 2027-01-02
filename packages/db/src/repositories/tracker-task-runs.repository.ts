@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '../db';
@@ -86,6 +86,18 @@ export class TrackerTaskRunsRepository {
       )
       .orderBy(desc(trackerTaskRuns.createdAt), desc(trackerTaskRuns.id))
       .limit(limit);
+  }
+
+  /** Every run of the owner's task or activity, a refused one too, oldest first; empty for another owner's. */
+  all(taskId: string, ownerId: string): Promise<TrackerTaskRunListRow[]> {
+    return this.runs()
+      .where(
+        and(
+          eq(trackerTaskRuns.taskId, taskId),
+          eq(trackerTasks.ownerId, ownerId),
+        ),
+      )
+      .orderBy(asc(trackerTaskRuns.createdAt), asc(trackerTaskRuns.id));
   }
 
   /** The last run of each of the owner's tasks, a refused one too; a task without runs is absent. */

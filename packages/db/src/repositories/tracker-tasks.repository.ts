@@ -18,6 +18,7 @@ import type { Db } from '../db';
 import {
   agents,
   conversations,
+  identityUsers,
   runtimeTasks,
   trackerTaskRuns,
   trackerTasks,
@@ -295,7 +296,10 @@ export class TrackerTasksRepository {
     return rows.flatMap(({ id }) => (id === null ? [] : [id]));
   }
 
-  /** The tasks and activities that wrote or write into the conversation, oldest first. */
+  /**
+   * The tasks and activities that wrote or write into the conversation, oldest first; of the conversation with the
+   * assistant, every activity of its user.
+   */
   ofConversation(
     conversationId: string,
   ): Promise<ConversationTrackerTaskRow[]> {
@@ -318,6 +322,16 @@ export class TrackerTasksRepository {
         or(
           eq(trackerTasks.conversationId, conversationId),
           isNotNull(trackerTaskRuns.id),
+          and(
+            eq(trackerTasks.ledBy, 'assistant'),
+            inArray(
+              trackerTasks.ownerId,
+              this.db.client
+                .select({ id: identityUsers.id })
+                .from(identityUsers)
+                .where(eq(identityUsers.assistantThreadId, conversationId)),
+            ),
+          ),
         ),
       )
       .groupBy(trackerTasks.id)
