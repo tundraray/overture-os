@@ -9,7 +9,8 @@
     "fromAgentUnnamed": "От агента",
     "report": "Отчёт",
     "brief": "Задание",
-    "task": "По задаче «<link>{title}</link>»"
+    "task": "По задаче «<link>{title}</link>»",
+    "activity": "По делу «{title}»"
   },
   "copy": "Копировать",
   "aside": {

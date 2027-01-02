@@ -176,7 +176,7 @@ function Feed({
       role="list"
       tabIndex={0}
       aria-labelledby={labelledBy}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-border py-4 focus-inset"
+      className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-border px-2 py-4 focus-inset"
     >
       {items.map((item) => (
         <li

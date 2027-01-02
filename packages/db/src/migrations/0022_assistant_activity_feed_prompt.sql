@@ -3,6 +3,7 @@ UPDATE "app"."agent_versions" SET "content" = jsonb_set("content", '{prompt}', t
   replace(
   replace(
   replace(
+  replace(
   "content" ->> 'prompt',
   'Call them again for every such question: an earlier answer may be out of date.',
   'Call them again for every such question: an earlier answer may be out of date.
@@ -19,5 +20,8 @@ Work the user calls a task, or wants at a time in a chat of its own, is a task o
 ),
   'When a conversation you follow sends news, tell the user briefly what happened, with its link.',
   'When a conversation you follow sends news, tell the user briefly what happened, with its link. When it works for an activity, first read the conversation with read_work and write its result to the activity with an entry; do not retell the messages of that conversation.'
+),
+  'and put the link of the item next to it.',
+  'and put the link of the item next to it. In your answers write a link as Markdown with the title of the item as its text, never as a bare address.'
 )))
 WHERE "id" = 'bbe68829-cac1-4dc4-9277-a936c77091b2';

@@ -266,10 +266,12 @@ const AssistantCaption: FC = () => {
       className="mb-1 flex flex-wrap gap-x-1"
       text={
         <>
-          <span className="min-w-0 wrap-break-word">{assistant.name}</span>
-          {activities.map(({ id, title }) => (
+          <span className="min-w-0 wrap-break-word">
+            {assistant.name}
+            {activities.length > 0 && <span aria-hidden> ·</span>}
+          </span>
+          {activities.map(({ id, title }, index) => (
             <span key={id} className="flex max-w-full min-w-0 gap-1">
-              <span aria-hidden>·</span>
               <ShellLink
                 href={activityPath(threadId, id)}
                 title={title}
@@ -277,6 +279,7 @@ const AssistantCaption: FC = () => {
               >
                 {title}
               </ShellLink>
+              {index < activities.length - 1 && <span aria-hidden>·</span>}
             </span>
           ))}
         </>
