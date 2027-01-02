@@ -7,7 +7,11 @@ import type {
   ToolRegistry,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
-import { CHAT_TASK_TYPE, type TrackerAccess } from '@overture-os/contracts';
+import {
+  activityPath,
+  CHAT_TASK_TYPE,
+  type TrackerAccess,
+} from '@overture-os/contracts';
 import type {
   AssistantActivitiesRepository,
   ConversationsRepository,
@@ -21,9 +25,22 @@ import { SteeringTools } from './steering-tools';
 import type { WorkOverviewService } from './work-overview.service';
 
 const TARGET = '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40';
+const OWN_ACTIVITY = '0b7e4d2c-91a5-4f63-8c1e-5d2a9b3f6e02';
+const FOREIGN_ACTIVITY = 'c3a9e8f1-7b24-4d0e-a6f5-1e8d2c4b9a03';
+const MISSING_ACTIVITY = '6f1c1a52-3a43-4a8e-9d0f-2f8f3c1b7a01';
 
-/** Runs one tool in a task's run at its time: its result and the actions that reached the target conversation. */
-async function runByTask(toolName: string, access: TrackerAccess) {
+/** The activities of two users by their ids. */
+const OWNER_OF = new Map([
+  [OWN_ACTIVITY, 'user-1'],
+  [FOREIGN_ACTIVITY, 'user-2'],
+]);
+
+/** Runs one tool for `user-1`: its result and the actions that reached other conversations. */
+async function runTool(
+  toolName: string,
+  attendance: ToolCaller['attendance'],
+  activity?: string,
+) {
   const reached: string[] = [];
   const logger = { child: () => logger, info: () => undefined };
   const registered: InCommitAgentTool<unknown>[] = [];
@@ -58,41 +75,65 @@ async function runByTask(toolName: string, access: TrackerAccess) {
       },
     } as unknown as ConversationsRepository,
     { listUnfinished: async () => [] } as unknown as RuntimeTasksRepository,
-    {} as AssistantActivitiesRepository,
-    {} as ActivityFeedService,
-    {} as WorkOverviewService,
-    {} as ConversationFiles,
+    {
+      findOwned: async (id: string, ownerId: string) =>
+        OWNER_OF.get(id) === ownerId ? { id, title: 'Deliveries' } : undefined,
+    } as unknown as AssistantActivitiesRepository,
+    { read: async () => [] } as unknown as ActivityFeedService,
+    { timeZone: async () => 'UTC' } as unknown as WorkOverviewService,
+    {
+      upload: async () => {
+        reached.push('file');
+        return { id: 'file-1' };
+      },
+    } as unknown as ConversationFiles,
     logger as unknown as Logger,
   ).onModuleInit();
 
   const tool = registered.find(({ name }) => name === toolName);
 
-  const result = await tool?.execute({
-    args: { link: `/chat/${TARGET}`, message: 'only the first', follow: true },
+  const call = {
+    args: {
+      link: `/chat/${TARGET}`,
+      title: 'Late deliveries',
+      message: 'only the first',
+      follow: true,
+      activity: activity && activityPath(TARGET, activity),
+    },
     callId: 'call-1',
     caller: {
       agentId: 'assistant-1',
       ownerId: 'user-1',
-      attendance: { kind: 'tracker_task', trackerTaskId: 'night', access },
+      attendance,
     } as ToolCaller,
-  } as never);
+  };
+
+  const prepared = await tool?.prepare?.(call);
+  const result = await tool?.execute({ ...call, prepared } as never);
 
   return { result, reached };
 }
 
 describe('steering tools in the run of a task at its time', () => {
+  const byTask = (access: TrackerAccess): ToolCaller['attendance'] => ({
+    kind: 'tracker_task',
+    trackerTaskId: 'night',
+    access,
+  });
+
   it.each([
     { tool: 'message_conversation', actions: ['message'] },
+    { tool: 'start_conversation', actions: ['message'] },
     { tool: 'stop_conversation', actions: ['stop', 'unfollow'] },
     { tool: 'follow_conversation', actions: ['follow'] },
   ])(
     '$tool runs with full access and is refused with read access',
     async ({ tool, actions }) => {
-      const full = await runByTask(tool, 'full');
+      const full = await runTool(tool, byTask('full'));
       expect(full.result).toMatchObject({ kind: 'done', outcome: 'success' });
       expect(full.reached).toEqual(actions);
 
-      const read = await runByTask(tool, 'read');
+      const read = await runTool(tool, byTask('read'));
 
       expect(read.result).toMatchObject({
         kind: 'refused',
@@ -102,4 +143,35 @@ describe('steering tools in the run of a task at its time', () => {
       expect(read.reached).toEqual([]);
     },
   );
+});
+
+// Red if a conversation is begun though the call names an activity that is not the user's.
+it.each([
+  {
+    name: 'goes with the feed of an activity of the user',
+    activity: OWN_ACTIVITY,
+    kind: 'done',
+    actions: ['file', 'message'],
+  },
+  {
+    name: "is refused with another user's activity",
+    activity: FOREIGN_ACTIVITY,
+    kind: 'refused',
+    actions: [],
+  },
+  {
+    name: 'is refused with a missing activity',
+    activity: MISSING_ACTIVITY,
+    kind: 'refused',
+    actions: [],
+  },
+])('start_conversation $name', async ({ activity, kind, actions }) => {
+  const { result, reached } = await runTool(
+    'start_conversation',
+    { kind: 'user' },
+    activity,
+  );
+
+  expect(result).toMatchObject({ kind });
+  expect(reached).toEqual(actions);
 });

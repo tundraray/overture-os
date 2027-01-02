@@ -279,7 +279,7 @@ describe('panel store', () => {
 });
 
 // Catches: a message sent with another document, version or conversation's material than the one the user chose last.
-describe('the open document or file a message goes with', () => {
+describe('the open document, file or activity a message goes with', () => {
   const FILE_1: PanelTab = {
     kind: 'file',
     fileId: 'f1',
@@ -314,6 +314,24 @@ describe('the open document or file a message goes with', () => {
       act: (store) => {
         read(store, DOC_1, 4);
         store.open(A, DOC_2);
+      },
+      screen: undefined,
+    },
+    {
+      name: 'the tab of an activity with the panel hidden: stays',
+      act: (store) => {
+        store.open(A, { kind: 'activity', activityId: 'deliveries' });
+        store.showActivity({ activityId: 'deliveries', title: 'Deliveries' });
+        store.toggle();
+      },
+      screen: { kind: 'activity', activityId: 'deliveries' },
+    },
+    {
+      name: 'back from an activity to the list: nothing',
+      act: (store) => {
+        store.open(A, { kind: 'activity', activityId: 'deliveries' });
+        store.showActivity({ activityId: 'deliveries', title: 'Deliveries' });
+        store.open(A, { kind: 'activity', activityId: null });
       },
       screen: undefined,
     },
