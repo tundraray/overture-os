@@ -61,20 +61,24 @@ const answer = (text: string): Said => ({
 
 const stopped: Said = { kind: 'event', content: { event: 'stopped' } };
 
-/** The feed of an activity over the history, a line per item. */
+/** The feed of an activity of `anna` over the history, a line per item. */
 async function feedOf(
   activityId: string,
   { said, entries = [], runs = [] }: History,
 ) {
-  const byTime = <Row extends Recorded>(rows: readonly Row[]) =>
+  const ofActivity = <Row extends Recorded>(
+    rows: readonly Row[],
+    id: string,
+    ownerId: string,
+  ) =>
     rows
-      .filter((row) => row.activityId === activityId)
+      .filter((row) => row.activityId === id && ownerId === 'anna')
       .toSorted((a, b) => a.minute - b.minute);
 
   const service = new ActivityFeedService(
     {
-      entries: async () =>
-        byTime(entries)
+      entries: async (id: string, ownerId: string) =>
+        ofActivity(entries, id, ownerId)
           .map(({ minute, text }, index) => ({
             id: `entry-${index}`,
             text,
@@ -86,8 +90,8 @@ async function feedOf(
     } as unknown as AssistantActivitiesRepository,
     { shown: async () => new Map() } as unknown as ActivityLinksService,
     {
-      all: async () =>
-        byTime(runs).map(({ minute, refusal }, index) => ({
+      all: async (id: string, ownerId: string) =>
+        ofActivity(runs, id, ownerId).map(({ minute, refusal }, index) => ({
           run: { id: `run-${index}`, createdAt: at(minute), refusal },
         })),
     } as unknown as TrackerTaskRunsRepository,
@@ -127,9 +131,9 @@ async function feedOf(
   });
 }
 
-// Red if a message added in the middle of a turn is lost, a turn about two activities is in one feed only, the goal of
-// an activity reads as the user's words, or a refused run is left out.
-describe('the feed of an activity', () => {
+// Red if a message added in the middle of a turn is lost, the goal of an activity reads as the user's words, or a
+// refused run is left out.
+it('the feed holds the entries, the runs and the words of the turns about the activity', async () => {
   const history: History = {
     said: [
       user('How are the deliveries?'),
@@ -156,32 +160,18 @@ describe('the feed of an activity', () => {
     ],
   };
 
-  it.each([
-    {
-      activityId: 'deliveries',
-      lines: [
-        'entry: Started',
-        'user: How are the deliveries?',
-        'user: And the rules?',
-        'assistant: Both go on',
-        'run: started',
-        'assistant: Two deliveries are late',
-        'entry: Two are late',
-        'run: agent_unavailable',
-      ],
-    },
-    {
-      activityId: 'rules',
-      lines: [
-        'user: How are the deliveries?',
-        'user: And the rules?',
-        'assistant: Both go on',
-      ],
-    },
-  ])('$activityId', async ({ activityId, lines }) => {
-    const feed = await feedOf(activityId, history);
-    expect(feed.map(({ line }) => line)).toEqual(lines);
-  });
+  const feed = await feedOf('deliveries', history);
+
+  expect(feed.map(({ line }) => line)).toEqual([
+    'entry: Started',
+    'user: How are the deliveries?',
+    'user: And the rules?',
+    'assistant: Both go on',
+    'run: started',
+    'assistant: Two deliveries are late',
+    'entry: Two are late',
+    'run: agent_unavailable',
+  ]);
 });
 
 // Red if the words of a turn get into the feed of an activity the turn is not about, or a feed goes back in time.

@@ -186,9 +186,8 @@ describe('the time of an activity', () => {
   ])('$name', async ({ saved, args, nextRunAt }) => {
     const rows = saved === undefined ? [] : [activityRow(saved)];
 
-    expect(
-      await manage(rows, { ...args, activity: rows[0]?.id }),
-    ).toMatchObject({ kind: 'done' });
+    const result = await manage(rows, { ...args, activity: rows[0]?.id });
+    expect(result).toMatchObject({ kind: 'done', activityId: rows[0]?.id });
 
     expect(rows.map((row) => row.nextRunAt?.toISOString() ?? null)).toEqual([
       nextRunAt,
@@ -247,11 +246,25 @@ it.each([
     const before = structuredClone(rows);
 
     for (const { id } of before) {
-      expect(await manage(rows, { ...args, activity: id })).toMatchObject({
-        kind: 'refused',
-      });
+      const result = await manage(rows, { ...args, activity: id });
+      expect(result).toMatchObject({ kind: 'refused' });
+      expect(result).not.toHaveProperty('activityId');
     }
 
     expect(rows).toEqual(before);
   },
 );
+
+// Red if an answer is named after an activity the assistant has just deleted.
+it('manage_activity leaves no mark of an activity it deletes', async () => {
+  const rows = [activityRow({})];
+
+  const result = await manage(rows, {
+    action: 'delete',
+    activity: rows[0]?.id,
+  });
+
+  expect(result).toMatchObject({ kind: 'done' });
+  expect(result).not.toHaveProperty('activityId');
+  expect(rows).toEqual([]);
+});

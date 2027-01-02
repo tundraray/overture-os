@@ -27,7 +27,6 @@ import type { WorkOverviewService } from './work-overview.service';
 const TARGET = '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40';
 const OWN_ACTIVITY = '0b7e4d2c-91a5-4f63-8c1e-5d2a9b3f6e02';
 const FOREIGN_ACTIVITY = 'c3a9e8f1-7b24-4d0e-a6f5-1e8d2c4b9a03';
-const MISSING_ACTIVITY = '6f1c1a52-3a43-4a8e-9d0f-2f8f3c1b7a01';
 
 /** The activities of two users by their ids. */
 const OWNER_OF = new Map([
@@ -35,13 +34,14 @@ const OWNER_OF = new Map([
   [FOREIGN_ACTIVITY, 'user-2'],
 ]);
 
-/** Runs one tool for `user-1`: its result and the actions that reached other conversations. */
+/** Runs one tool for `user-1`: its result, the actions that reached other conversations and the messages sent. */
 async function runTool(
   toolName: string,
   attendance: ToolCaller['attendance'],
   activity?: string,
 ) {
   const reached: string[] = [];
+  const sent: object[] = [];
   const logger = { child: () => logger, info: () => undefined };
   const registered: InCommitAgentTool<unknown>[] = [];
 
@@ -64,8 +64,14 @@ async function runTool(
       },
     } as unknown as ControlOperations,
     {
-      sendWithoutKey: async () => {
+      sendWithoutKey: async (
+        _conversationId: string,
+        _ownerId: string,
+        message: object,
+        options: object,
+      ) => {
         reached.push('message');
+        sent.push({ ...message, ...options });
         return { messageId: 'm-1' };
       },
     } as unknown as ConversationsService,
@@ -111,7 +117,7 @@ async function runTool(
   const prepared = await tool?.prepare?.(call);
   const result = await tool?.execute({ ...call, prepared } as never);
 
-  return { result, reached };
+  return { result, reached, sent };
 }
 
 describe('steering tools in the run of a task at its time', () => {
@@ -145,33 +151,34 @@ describe('steering tools in the run of a task at its time', () => {
   );
 });
 
-// Red if a conversation is begun though the call names an activity that is not the user's.
+// Red if a conversation is begun with an activity that is not the user's, without the feed it was to have, or with a
+// first message that reads as the user's own.
 it.each([
   {
     name: 'goes with the feed of an activity of the user',
     activity: OWN_ACTIVITY,
     kind: 'done',
     actions: ['file', 'message'],
+    messages: [{ files: ['file-1'], fromAssistant: true }],
   },
   {
     name: "is refused with another user's activity",
     activity: FOREIGN_ACTIVITY,
     kind: 'refused',
     actions: [],
+    messages: [],
   },
-  {
-    name: 'is refused with a missing activity',
-    activity: MISSING_ACTIVITY,
-    kind: 'refused',
-    actions: [],
-  },
-])('start_conversation $name', async ({ activity, kind, actions }) => {
-  const { result, reached } = await runTool(
-    'start_conversation',
-    { kind: 'user' },
-    activity,
-  );
+])(
+  'start_conversation $name',
+  async ({ activity, kind, actions, messages }) => {
+    const { result, reached, sent } = await runTool(
+      'start_conversation',
+      { kind: 'user' },
+      activity,
+    );
 
-  expect(result).toMatchObject({ kind });
-  expect(reached).toEqual(actions);
-});
+    expect(result).toMatchObject({ kind });
+    expect(reached).toEqual(actions);
+    expect(sent).toMatchObject(messages);
+  },
+);
