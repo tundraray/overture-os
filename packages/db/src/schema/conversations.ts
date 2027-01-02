@@ -31,28 +31,32 @@ import { identityUsers } from './identity-users';
 import { projects } from './projects';
 import { runtimeTasks } from './runtime-tasks';
 
-/** What a conversation with a CLI keeps: the computer and the folder it works in, the user's choice and its turn. */
+/** What a conversation with a CLI keeps: its computer and folder, what its last turn ran on, and where the CLI is. */
 export type ConversationCli = CliChoice & {
   /** The installation of the desktop app that runs the CLI. */
   readonly installationId: string;
   readonly placeId: string;
-  /** The turn that runs; `null` — none runs. */
-  readonly turn: CliTurnMark | null;
+  /** The run of the desktop app that sends the events, and its last accepted one; `null` — it has sent none yet. */
+  readonly feed: {
+    readonly runId: string;
+    readonly accepted: number;
+  } | null;
+  /** The turn the computer leads; `null` — none runs. */
+  readonly turn: {
+    readonly startedAt: string;
+    /** It compacts the CLI's context and carries no message. */
+    readonly compact: boolean;
+    /** The requests of the CLI that wait for a decision, each with its call. */
+    readonly requests: Readonly<Record<string, string>>;
+    /** The server stopped it, and the computer has not confirmed that yet. */
+    readonly stopped?: true;
+  } | null;
   /**
    * The seq of the last history entry before the last turn with messages began: what follows is of that turn. `null` —
-   * no such turn has begun, and the CLI has got no message.
+   * the first message is neither taken by the computer nor closed with an error.
    */
   readonly lastTurnAfterSeq: number | null;
 };
-
-/** The running turn of a CLI as the server knows it. */
-export interface CliTurnMark {
-  readonly id: string;
-  /** The number of its last accepted event; `0` — none yet. */
-  readonly accepted: number;
-  /** The seq of the history entry with its first message: the messages from there on are the turn's. */
-  readonly fromSeq: number;
-}
 
 export const conversations = app.table(
   'conversations',

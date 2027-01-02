@@ -64,7 +64,10 @@ export const taskLogFields = (task: RuntimeTaskRow) => ({
   attempt: task.attempt,
 });
 
-/** The `task ended` record of one end, logged after the commit: `warn` for a failure. The failure text is not cut. */
+/**
+ * The `task ended` record of one end, logged after the commit: `warn` for a failure, by its reason alone — its text may
+ * hold what a program of the user printed.
+ */
 export function taskEndLog(end: TaskEndRecord): {
   readonly level: 'info' | 'warn';
   readonly fields: Record<string, unknown>;
@@ -76,10 +79,7 @@ export function taskEndLog(end: TaskEndRecord): {
       from: end.from,
       to: end.status,
       cause: end.cause,
-      ...(end.failure && {
-        failureReason: end.failure.reason,
-        failureMessage: end.failure.message,
-      }),
+      failureReason: end.failure?.reason,
       noticeId: end.noticeId,
       parentWoken: end.parentWoken,
       revived: end.revived,
@@ -95,6 +95,8 @@ export interface TaskEnd {
   result?: unknown;
   /** The reason of a `failed` task, or of a stop that says why. */
   failure?: TaskFailure;
+  /** The parent gets no `child_finished`. */
+  quiet?: boolean;
   /** Further columns of the same write, e.g. the step counters. */
   fields?: TaskValues;
   /** `attempt + 1`: the step in flight, if any, is no longer current. */

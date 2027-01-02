@@ -554,9 +554,9 @@ export function ThreadHistoryList() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [aui, onePageLoaded]);
 
-  // Page 1 carries each row's state: a conversation's state, row or deletion re-reads it — a new
-  // conversation, a reply started or finished, a question asked — on the same terms as coming back to the tab. A
-  // deletion in this tab comes back from the server like any other.
+  // Page 1 carries each row's state: a conversation's state, row or deletion re-reads it — a new conversation, a reply
+  // started or finished, a question asked — and so does the live stream once it opens, on the same terms as coming back
+  // to the tab. A deletion in this tab comes back from the server like any other.
   const reads = useMemo(
     () =>
       createCoalescedRunner(() => aui.threads.reload(), {
@@ -570,10 +570,19 @@ export function ThreadHistoryList() {
   useEffect(() => {
     if (!onePageLoaded) return;
 
-    return services.live.onChange(
-      { kinds: ['state', 'summary', 'deleted'] },
-      () => void reads.request(),
-    );
+    const reread = () => void reads.request();
+
+    const stops = [
+      services.live.onChange(
+        { kinds: ['state', 'summary', 'deleted'] },
+        reread,
+      ),
+      services.live.onReady(reread),
+    ];
+
+    return () => {
+      for (const stop of stops) stop();
+    };
   }, [services, reads, onePageLoaded]);
 
   const requestRead = useEffectEvent(() => {

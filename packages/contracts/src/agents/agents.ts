@@ -102,7 +102,8 @@ export type HistoryEntryKind = z.infer<typeof HistoryEntryKindSchema>;
 
 /**
  * Event recorded in history as an entry of kind `event`; `failed` carries its reason, `compaction_failed` its
- * `CompactionFailureReason`. `forked` follows the history a fork copied from its source.
+ * `CompactionFailureReason`. `forked` follows the history a fork copied from its source. `message_refused` follows a
+ * message the user's computer did not take for its CLI; the turn that runs goes on.
  */
 export const HistoryEventSchema = z.enum([
   'interrupted',
@@ -113,6 +114,7 @@ export const HistoryEventSchema = z.enum([
   'compacted',
   'compaction_failed',
   'forked',
+  'message_refused',
 ]);
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
@@ -268,14 +270,10 @@ export const GrantedToolSchema = ToolPairSchema.extend({
 export type GrantedTool = z.infer<typeof GrantedToolSchema>;
 
 /**
- * Why a turn of a CLI ended `interrupted` when the user did not see it stop: the desktop app was closed, it restarted
- * and lost the turn, or the user stopped the turn while the computer was not connected.
+ * Why a turn of a CLI ended `interrupted` when the user did not stop it: the desktop app was closed, or it restarted and
+ * lost the turn.
  */
-export const CliInterruptionSchema = z.enum([
-  'desktop_closed',
-  'turn_lost',
-  'computer_offline',
-]);
+export const CliInterruptionSchema = z.enum(['desktop_closed', 'turn_lost']);
 export type CliInterruption = z.infer<typeof CliInterruptionSchema>;
 
 /** Why the desktop app does not start what the server asks of it. */
@@ -509,4 +507,6 @@ export const AgentMessageKindSchema = z.enum([
   'child_waiting',
   /** A followed conversation tells the assistant's root what happened in it; written there as a `notice`. */
   'conversation_news',
+  /** The turn of a CLI started or ended: wakes its task; writes no history entry. */
+  'cli_turn_changed',
 ]);

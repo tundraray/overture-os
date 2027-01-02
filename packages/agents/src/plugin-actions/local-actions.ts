@@ -12,17 +12,11 @@ export interface DesktopAddress {
   readonly installationId: string;
 }
 
-/**
- * The folder a local action works in: the project's, or `placeId` — the one of the conversation of a CLI, which
- * may be outside projects.
- */
-export type LocalFolder =
-  | { readonly projectId: string; readonly placeId?: undefined }
-  | { readonly projectId: string | null; readonly placeId: string };
-
 /** One action of a shipped plugin to run on the user's computer. */
-export type LocalActionRun = LocalFolder & {
+export interface LocalActionRun {
   readonly address: DesktopAddress;
+  /** The project whose folder the action works in. */
+  readonly projectId: string;
   readonly callId: string;
   readonly action: string;
   readonly args: Record<string, unknown>;
@@ -32,7 +26,7 @@ export type LocalActionRun = LocalFolder & {
   readonly timeoutMs: number;
   /** The call is closed: the computer is told to stop. */
   readonly signal: AbortSignal;
-};
+}
 
 /**
  * How a run ended. `refused` — the action did not start, `desktop_offline` when there was nobody to send it to.

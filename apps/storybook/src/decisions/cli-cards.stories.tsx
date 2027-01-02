@@ -24,7 +24,9 @@ const CHAT = {
     executor: 'claude_code',
     placeId: fixtureId(9),
     offline: false,
-    closed: null,
+    pluginOff: false,
+    here: true,
+    firstPending: false,
   },
 } as const;
 

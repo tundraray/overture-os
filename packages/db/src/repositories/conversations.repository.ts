@@ -49,6 +49,7 @@ import {
 } from '../schema';
 import { storableJson } from '../schema/helpers';
 
+import { cliTurnRuns } from './cli-turn';
 import { containsPattern } from './contains-pattern';
 import { seesRootProject, seesTree } from './project-visibility';
 import { runTree } from './run-tree';
@@ -154,7 +155,7 @@ export type RootPatch = Pick<
 /**
  * The facts of a root's tree its list state is read from: when the last unfinished question in the tree was created
  * (`null` — none open), the root neither
- * finished nor waiting for a message, an unfinished agent task under it, the seq of the root's last answer without
+ * finished nor waiting for a message or its CLI in a turn, an unfinished agent task under it, the seq of the root's last answer without
  * calls and of its last `failed` event after the «seen through» mark (`null` — none) and that mark; with the times of
  * that answer and of
  * that failure.
@@ -521,6 +522,27 @@ export class ConversationsRepository {
       .where(eq(conversations.id, taskId));
   }
 
+  /** The owner's conversations whose CLI works on the computer in a turn another run of the desktop app began. */
+  async lostCliTurns(
+    ownerId: string,
+    installationId: string,
+    runId: string,
+  ): Promise<string[]> {
+    const rows = await this.db.client
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.ownerId, ownerId),
+          sql`${conversations.cli} ->> 'installationId' = ${installationId}`,
+          sql`${conversations.cli} -> 'turn' <> 'null'::jsonb`,
+          sql`${conversations.cli} #>> '{feed,runId}' <> ${runId}`,
+        ),
+      );
+
+    return rows.map(({ id }) => id);
+  }
+
   /**
    * Writes the fields of the owner's live root, with `onlyIf` — only when the row meets it too; `false` for a
    * missing, deleted or another owner's root, and nothing is written then.
@@ -791,7 +813,7 @@ export class ConversationsRepository {
     return this.db.client
       .select({
         rootId: conversations.id,
-        rootAnswering: sql<boolean>`(${runtimeTasks.status} in ${UNFINISHED} and ${runtimeTasks.waitReason} is distinct from ${WaitReasonSchema.enum.messages})`,
+        rootAnswering: sql<boolean>`((${runtimeTasks.status} in ${UNFINISHED} and ${runtimeTasks.waitReason} is distinct from ${WaitReasonSchema.enum.messages}) or ${cliTurnRuns})`,
         agentsWorking: sql<boolean>`exists (select 1 from ${runtimeTasks} agent where agent.root_id = ${conversations.id} and agent.task_id <> ${conversations.id} and agent.type <> ${questionType} and agent.status in ${UNFINISHED})`,
         lastAnswerSeq: answer.seq,
         lastFailureSeq: failure.seq,

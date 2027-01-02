@@ -33,6 +33,7 @@ import {
   ConversationFindButton,
   ForksMenu,
   ForksMenuItems,
+  Muted,
   ShellHeader,
   ShimmerLabel,
   Skeleton,
@@ -57,6 +58,7 @@ import {
   useConversationName,
   useMainViewState,
   useProjectName,
+  useServerWait,
   useShellActions,
   useShellServices,
   useShellStatus,
@@ -105,6 +107,8 @@ type ChatHeaderViewProps = {
   onFind?: () => void;
   /** The notification bell before «New chat», below 768 px only. */
   bell?: ReactNode;
+  /** The server is away: the actions wait for it, the row of open screens and the panel button work. */
+  waits: boolean;
   /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px. */
   hasNews: boolean;
 };
@@ -139,6 +143,7 @@ function ChatHeaderView({
   action,
   onFind,
   bell,
+  waits,
   hasNews,
 }: ChatHeaderViewProps) {
   const t = useTranslations('shell');
@@ -159,25 +164,27 @@ function ChatHeaderView({
         twoRows && 'max-md:border-b-0',
       )}
     >
-      <WithTooltip
-        label={t('header.menuTooltip', { shortcut: sidebarShortcut })}
-      >
-        <Button
-          {...menuButtonProps}
-          variant="ghost"
-          size="icon-sm"
-          className={cn(ICON_BUTTON, 'md:hidden')}
-          aria-label={t(hasNews ? 'header.menuWithNews' : 'header.menu')}
-          aria-haspopup="dialog"
-          onClick={toggleSidebar}
+      <Muted muted={waits}>
+        <WithTooltip
+          label={t('header.menuTooltip', { shortcut: sidebarShortcut })}
         >
-          {/* The touch button is larger than its icon: the dot keeps to the icon, as on a rail button. */}
-          <span className="relative flex p-1">
-            <MenuIcon aria-hidden />
-            {hasNews && <NewsDot />}
-          </span>
-        </Button>
-      </WithTooltip>
+          <Button
+            {...menuButtonProps}
+            variant="ghost"
+            size="icon-sm"
+            className={cn(ICON_BUTTON, 'md:hidden')}
+            aria-label={t(hasNews ? 'header.menuWithNews' : 'header.menu')}
+            aria-haspopup="dialog"
+            onClick={toggleSidebar}
+          >
+            {/* The touch button is larger than its icon: the dot keeps to the icon, as on a rail button. */}
+            <span className="relative flex p-1">
+              <MenuIcon aria-hidden />
+              {hasNews && <NewsDot />}
+            </span>
+          </Button>
+        </WithTooltip>
+      </Muted>
       {tabs === undefined ? (
         <>
           {agent}
@@ -194,12 +201,12 @@ function ChatHeaderView({
           )}
           {titleOnTab && (
             <div data-title-on-tab className="contents">
-              {heading}
+              <Muted muted={waits}>{heading}</Muted>
             </div>
           )}
         </>
       )}
-      {action}
+      <Muted muted={waits}>{action}</Muted>
       {onFind !== undefined && (
         <ConversationFindButton shortcut={findShortcut} onClick={onFind} />
       )}
@@ -218,39 +225,41 @@ function ChatHeaderView({
           <PanelRightIcon aria-hidden />
         </Button>
       )}
-      {bell}
-      {tabs === undefined ? (
-        <WithTooltip
-          label={t('sidebar.newChatTooltip', { shortcut: newChatShortcut })}
-        >
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            // From 768 px it shows only while the sidebar is collapsed, before the title: the rail has no "New chat".
-            className={cn(
-              ICON_BUTTON,
-              'md:-order-1 md:hidden md:group-has-[[data-slot=sidebar][data-state=collapsed]]/sidebar-wrapper:inline-flex',
-            )}
-            aria-label={t('sidebar.newChat')}
+      <Muted muted={waits}>
+        {bell}
+        {tabs === undefined ? (
+          <WithTooltip
+            label={t('sidebar.newChatTooltip', { shortcut: newChatShortcut })}
+          >
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              // From 768 px it shows only while the sidebar is collapsed, before the title: the rail has no "New chat".
+              className={cn(
+                ICON_BUTTON,
+                'md:-order-1 md:hidden md:group-has-[[data-slot=sidebar][data-state=collapsed]]/sidebar-wrapper:inline-flex',
+              )}
+              aria-label={t('sidebar.newChat')}
+              aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
+              data-tour={'new-chat' satisfies TourStepName}
+              onClick={onNewChat}
+            >
+              <SquarePenIcon aria-hidden />
+            </Button>
+          </WithTooltip>
+        ) : (
+          <TooltipIconButton
+            tooltip={t('sidebar.newChatTooltip', { shortcut: newChatShortcut })}
+            aria-label={t('tabs.newChat')}
             aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
+            className="size-7 touch:size-9"
             data-tour={'new-chat' satisfies TourStepName}
             onClick={onNewChat}
           >
-            <SquarePenIcon aria-hidden />
-          </Button>
-        </WithTooltip>
-      ) : (
-        <TooltipIconButton
-          tooltip={t('sidebar.newChatTooltip', { shortcut: newChatShortcut })}
-          aria-label={t('tabs.newChat')}
-          aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
-          className="size-7 touch:size-9"
-          data-tour={'new-chat' satisfies TourStepName}
-          onClick={onNewChat}
-        >
-          <PlusIcon aria-hidden />
-        </TooltipIconButton>
-      )}
+            <PlusIcon aria-hidden />
+          </TooltipIconButton>
+        )}
+      </Muted>
     </ShellHeader>
   );
 
@@ -259,7 +268,9 @@ function ChatHeaderView({
   return (
     <>
       {chrome}
-      <ShellHeader>{heading}</ShellHeader>
+      <ShellHeader>
+        <Muted muted={waits}>{heading}</Muted>
+      </ShellHeader>
     </>
   );
 }
@@ -341,6 +352,7 @@ export function ChatHeader({
   const { newChat, findInConversation } = useShellActions();
   const { mainRemoteId } = useMainViewState();
   const hasNews = useHasNews();
+  const { waits, covered } = useServerWait();
   const t = useTranslations('shell.page');
   const tChat = useTranslations('chat');
   const tSchema = useTranslations('shell.schema');
@@ -393,6 +405,7 @@ export function ChatHeader({
           current={route.kind === 'notifications'}
         />
       }
+      waits={waits}
       hasNews={hasNews}
       tabs={tabs}
       heading={heading()}
@@ -431,6 +444,7 @@ export function ChatHeader({
       onFind={
         route.kind === 'chat' &&
         placeView === 'shown' &&
+        !covered &&
         mainRemoteId !== undefined
           ? () => {
               findInConversation();

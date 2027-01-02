@@ -42,7 +42,7 @@ export function resumeOf(
 
 /** Whether the command that stopped `target` stopped its `parent` too. */
 export function stoppedTogether(
-  target: Task,
+  target: Pick<Task, 'finishedAt'>,
   parent: Task | null | undefined,
 ): boolean {
   if (parent?.status !== stopped) return false;

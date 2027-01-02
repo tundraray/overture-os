@@ -8,6 +8,7 @@ import {
   trayEntries,
   viewSourceKeyOf,
   waitingDecisions,
+  type FeedState,
   type OptimisticEntry,
 } from '@overture-os/client';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
@@ -35,6 +36,7 @@ export const FeedTray: FC = () =>
 
 const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
 const NO_DELAYED: readonly DelayedMessage[] = [];
+const NO_HELD: FeedState['held'] = [];
 
 const FeedTrayArea: FC = () => {
   const area = useRef<HTMLDivElement>(null);
@@ -45,6 +47,7 @@ const FeedTrayArea: FC = () => {
     NO_OPTIMISTIC,
   );
 
+  const held = useFeedSelector((state) => state.held, NO_HELD);
   const agents = useMemo(() => orderAgents(view?.children ?? []), [view]);
   const scripts = useMemo(() => runningScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
@@ -55,14 +58,18 @@ const FeedTrayArea: FC = () => {
   const { McpReturnScope } = useAppPlatform();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
-  const delayed = view?.delayed ?? NO_DELAYED;
+  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
   // The limit is a ceiling: on a short window the footer gives the area only what the composer leaves.
   return (
     <div
       ref={area}
       className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden max-md:has-data-[slot=waiting-stack]:max-h-[max(40dvh,29rem)] md:max-h-[50dvh]"
     >
-      <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
+      <DelayedTray
+        delayed={delayed}
+        held={held}
+        folded={mobile && decisions.length > 0}
+      />
       {/* Another conversation's tree starts collapsed. */}
       <ConversationAgents key={source} agents={agents} scripts={scripts} />
       <QueueTray

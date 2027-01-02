@@ -53,7 +53,7 @@ export class TaskStepContext implements StepContext {
   /** The claim's attempt: only it may write (Invariant 1). */
   readonly attempt: number;
   /** The messages this step takes: its end marks them delivered. */
-  private taken: readonly StepMessage[];
+  readonly messages: readonly StepMessage[];
 
   constructor(
     private readonly deps: StepContextDeps,
@@ -72,7 +72,7 @@ export class TaskStepContext implements StepContext {
     // Only the recovery sweeper counts a loss; an interrupt and a shutdown requeue reset it.
     this.resumedAfterLoss = task.recoveries > 0;
 
-    this.taken = [...claimed.messages]
+    this.messages = [...claimed.messages]
       .sort((left, right) => left.seq - right.seq)
       .map(toStepMessage);
 
@@ -93,14 +93,6 @@ export class TaskStepContext implements StepContext {
   /** Ids of the messages the step takes, for its log records. */
   get messageIds(): string[] {
     return this.messages.map((message) => message.messageId);
-  }
-
-  get messages(): readonly StepMessage[] {
-    return this.taken;
-  }
-
-  leaveInQueue(messages: readonly StepMessage[]): void {
-    this.taken = this.taken.filter((message) => !messages.includes(message));
   }
 
   /**

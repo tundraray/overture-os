@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import { DesktopRefusalReasonSchema, ScriptNameSchema } from '../agents/agents';
 
-import { PlaceIdSchema } from './cli';
-import { CliAnswerSchema, CliTurnSchema } from './cli-turn';
+import { CliConversationSchema } from './cli';
+import { FileSummarySchema } from './files';
 import { ThreadIdSchema } from './threads';
 
 /**
@@ -17,53 +17,56 @@ const commandFields = {
   timeoutMs: z.number().int().positive(),
 };
 
-const actionFields = {
-  callId: z.string().min(1),
-  action: ScriptNameSchema,
-  args: z.record(z.string(), z.unknown()),
-  threadId: ThreadIdSchema.nullable(),
-};
-
-/**
- * Run an action in the project's folder, or in the folder `placeId` of the conversation whose CLI called it, which may
- * be outside projects; `threadId` `null` — for the screen of a new chat.
- */
+/** Run an action in the project's folder; `threadId` `null` — for the screen of a new chat. */
 const ActionCommandSchema = z.object({
   ...commandFields,
   kind: z.literal('action'),
-  body: z.union([
+  body: z.object({
+    callId: z.string().min(1),
+    action: ScriptNameSchema,
+    args: z.record(z.string(), z.unknown()),
+    threadId: ThreadIdSchema.nullable(),
+    projectId: z.uuid(),
+  }),
+});
+
+/**
+ * Give words of the server to a CLI, or stop its turn. The words are answered once the server has accepted the event
+ * about them.
+ */
+const CliCommandSchema = z.object({
+  ...commandFields,
+  kind: z.literal('cli'),
+  body: z.discriminatedUnion('do', [
     z.object({
-      ...actionFields,
-      projectId: z.uuid().nullable(),
-      placeId: PlaceIdSchema,
+      do: z.literal('message'),
+      conversation: CliConversationSchema,
+      /** The id of the message in the queue; of the conversation itself for its first message. */
+      messageId: z.string().min(1),
+      text: z.string(),
+      files: z.array(FileSummarySchema),
+      /** An agent wrote the words: nobody is asked for a permission in the turn they start. */
+      byAgent: z.boolean(),
     }),
-    z.object({
-      ...actionFields,
-      projectId: z.uuid(),
-      placeId: z.undefined().optional(),
-    }),
+    z.object({ do: z.literal('stop'), conversationId: ThreadIdSchema }),
   ]),
 });
 
-/** Start a turn of a CLI or attach to it; `stop` of this command only detaches, the CLI goes on. */
-const CliTurnCommandSchema = z.object({
-  ...commandFields,
-  kind: z.literal('cli_turn'),
-  body: CliTurnSchema,
-});
+/** The value of an answered `stop` of a `cli` command: `idle` — no turn runs. */
+export const CliStopResultSchema = z.enum(['stopping', 'idle']);
+export type CliStopResult = z.infer<typeof CliStopResultSchema>;
 
-/** Answer an open request of a CLI. */
-const CliAnswerCommandSchema = z.object({
-  ...commandFields,
-  kind: z.literal('cli_answer'),
-  body: CliAnswerSchema,
+/** The query of `GET /api/desktop/commands`. */
+export const DesktopCommandsQuerySchema = z.object({
+  /** Names one run of the app: it changes whenever the app loses or drops events the server has not accepted. */
+  runId: z.uuid(),
 });
+export type DesktopCommandsQuery = z.infer<typeof DesktopCommandsQuerySchema>;
 
 /** A command of a kind this version knows. */
 export const DesktopCommandSchema = z.discriminatedUnion('kind', [
   ActionCommandSchema,
-  CliTurnCommandSchema,
-  CliAnswerCommandSchema,
+  CliCommandSchema,
 ]);
 export type DesktopCommand = z.infer<typeof DesktopCommandSchema>;
 
@@ -87,8 +90,8 @@ export const DesktopEventSchema = z.discriminatedUnion('type', [
 export type DesktopEvent = z.infer<typeof DesktopEventSchema>;
 
 /**
- * How a command of any kind ended on the user's computer. The `value` of an answered `cli_turn` is a `CliTurnResult`, of
- * a `cli_answer` — a `CliAnswerResult`.
+ * How a command of any kind ended on the user's computer. The `value` of an answered `cli` is a `PreparedPlace`
+ * or a `CliStopResult`.
  */
 export const DesktopCommandResultSchema = z.discriminatedUnion('outcome', [
   z.strictObject({
@@ -113,14 +116,13 @@ export const DesktopCommandResultSchema = z.discriminatedUnion('outcome', [
 export type DesktopCommandResult = z.infer<typeof DesktopCommandResultSchema>;
 
 /**
- * Error codes of the desktop routes: a session of the web; a command that is closed or another installation's; events
- * of a turn no step is attached to now, which the app keeps; events of a turn that is over for the server, not the
- * caller's or unknown, whose CLI the app stops.
+ * Error codes of the desktop routes: a session of the web; a command that is closed or another installation's; a
+ * conversation that is deleted, not the caller's, of another computer or with a model, whose CLI the app stops and
+ * forgets.
  */
 export const DesktopErrorCodeSchema = z.enum([
   'DESKTOP_SESSION_REQUIRED',
   'COMMAND_NOT_FOUND',
-  'TURN_NOT_ATTACHED',
-  'TURN_CLOSED',
+  'CONVERSATION_CLOSED',
 ]);
 export type DesktopErrorCode = z.infer<typeof DesktopErrorCodeSchema>;

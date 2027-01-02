@@ -20,7 +20,7 @@ Accepted (2026-12-30).
 - новый вход на том же компьютере не отрывает от него начатую беседу;
 - команда, которая меняет данные, никогда не отправляется второй раз (AC-12.2);
 - сессию держит главный процесс Desktop, страница окна её не видит ([ADR-0029](ADR-0029-desktop-window-server-origin.md));
-- тем же каналом позже воспользуется личный CLI, ход которого длится долго и присылает промежуточные события.
+- тем же каналом позже воспользуется личный CLI, которому сервер передаёт сообщения и остановку.
 
 **Почему это архитектурное решение.**
 
@@ -66,7 +66,7 @@ Accepted (2026-12-30).
 - [design-local-runs.md](../features/hybrid-workspace/design-local-runs.md) — KD-1, KD-4, KD-6
 - [prd.md](../features/hybrid-workspace/prd.md) — FR-10, FR-12
 - [prd.md локальных агентов](../features/local-agents/prd.md)
-- [design-cli.md](../features/local-agents/design-cli.md) — KD-1, KD-5, команды `cli_turn` и `cli_answer`
+- [design-cli.md](../features/local-agents/design-cli.md) — KD-1, KD-5, KD-12, команда `cli`
 - [ADR-0023](ADR-0023-live-task-objects-one-stepping-process.md)
 - [ADR-0029](ADR-0029-desktop-window-server-origin.md)
 - [ADR-0031](ADR-0031-employee-action-in-history.md)

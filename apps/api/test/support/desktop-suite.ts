@@ -51,21 +51,15 @@ export function callOf<Action extends ProjectFolderAction>(
   };
 }
 
-/**
- * Waits for the one open card of the conversation, its subagents' included, as this client reads it; `agentId` — only
- * of that agent.
- */
+/** Waits for the one open card of the conversation, its subagents' included, as this client reads it. */
 export async function openCard(
   api: ChatApi,
   threadId: string,
-  agentId?: string,
 ): Promise<Confirmation> {
   const cards = await waitFor(
     async () =>
       (await api.history(threadId)).decisions.filter(
-        (card) =>
-          card.status === 'open' &&
-          (agentId === undefined || card.agentId === agentId),
+        ({ status }) => status === 'open',
       ),
     ({ length }) => length > 0,
     'the open card of the call',
@@ -167,10 +161,7 @@ export function desktopSuite(plugins: readonly string[]) {
    * Restarts the server: the workers stop before the streams close, so what a step waited for stays without an end.
    * `reconnect` runs before the new server takes its first step.
    */
-  async function restart<T>(
-    reconnect: () => Promise<T>,
-    options: { readonly stepMs?: number } = {},
-  ): Promise<T> {
+  async function restart<T>(reconnect: () => Promise<T>): Promise<T> {
     await app.get(RuntimeWorkers).stop();
     closeDesktops();
     await harness.close();
@@ -182,7 +173,6 @@ export function desktopSuite(plugins: readonly string[]) {
 
     try {
       harness = await createTestApp({
-        ...options,
         workers: true,
         model: harness.model,
       });

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   CallToolRequestSchema,
@@ -7,18 +6,27 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 
-import type { CliTurnRun } from './adapter';
+import type { CallResult, CliTurnRun } from './adapter';
 
-/** The MCP server with the plugins' actions, whose calls the server writes into the history itself. */
+/** The MCP server with the plugins' actions, whose calls come into the history as the app runs them. */
 export const ACTIONS_SERVER = 'overture';
 
-/**
- * The plugins' actions as an MCP server for the program. A call becomes an open request, which the server checks and
- * answers; a call the program has cancelled, or whose connection is closed, withdraws it.
- */
+const TIMED_OUT =
+  'The action ran out of time and was stopped. Part of its changes may have been made. What it gave by then:';
+
+type Action = CliTurnRun['actions'][number];
+
+/** Runs an action on this computer. `cancelled` — the program no longer waits, or its connection is closed. */
+export type CallAction = (
+  action: Action,
+  args: Record<string, unknown>,
+  cancelled: AbortSignal,
+) => Promise<CallResult>;
+
+/** The plugins' actions as an MCP server for the program. */
 export function openActionServer(
-  actions: CliTurnRun['actions'],
-  ask: CliTurnRun['ask'],
+  actions: readonly Action[],
+  call: CallAction,
 ): McpServer {
   const mcp = new McpServer(
     { name: ACTIONS_SERVER, version: '1.0.0' },
@@ -36,23 +44,19 @@ export function openActionServer(
   mcp.server.setRequestHandler(
     CallToolRequestSchema,
     async ({ params }, { signal }) => {
-      const { name: action, arguments: args = {} } = params;
-      if (!actions.some(({ name }) => name === action)) {
+      const { name, arguments: args = {} } = params;
+      const action = actions.find((known) => known.name === name);
+      if (action === undefined) {
         throw new McpError(ErrorCode.InvalidParams, 'There is no such action.');
       }
 
-      const reply = await ask(
-        { kind: 'action', callId: randomUUID(), action, args },
-        signal,
-      );
-
-      if (reply.kind !== 'action') {
-        throw new Error('An action was answered as another request');
-      }
-
+      const { outcome, text, timedOut } = await call(action, args, signal);
       return {
-        content: [{ type: 'text' as const, text: reply.text }],
-        isError: reply.outcome !== 'success',
+        content: [
+          ...(timedOut ? [{ type: 'text' as const, text: TIMED_OUT }] : []),
+          { type: 'text' as const, text },
+        ],
+        isError: outcome !== 'success',
       };
     },
   );

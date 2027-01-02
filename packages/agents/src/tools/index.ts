@@ -26,7 +26,6 @@ export {
   type CallEnding,
   CallRecords,
   endingAtEnd,
-  failedEnding,
   interruptedResults,
   isActionCall,
   LOST_ON_COMPUTER_TEXT,

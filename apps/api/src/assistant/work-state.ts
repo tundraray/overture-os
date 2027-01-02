@@ -144,10 +144,15 @@ export const workerName = (task: UnfinishedTaskRow): string =>
     ? ScriptTaskInputSchema.parse(task.input).title
     : (task.description ?? '');
 
-/** A root that ended its turn waits for the next message, whether it answered or was cut off. */
+/** A root that ended its turn waits for the next message, whether it answered or was cut off; a turn of a CLI goes on then. */
 export const isRootAtRest = (task: UnfinishedTaskRow): boolean =>
   task.taskId === task.rootId &&
-  task.waitReason === WaitReasonSchema.enum.messages;
+  task.waitReason === WaitReasonSchema.enum.messages &&
+  !task.cliTurnRuns;
+
+/** Somebody works on the task now: the server, or a CLI on the user's computer. */
+export const isWorkedOn = (task: UnfinishedTaskRow): boolean =>
+  task.status !== waiting || task.cliTurnRuns;
 
 /** An agent the user cut off goes on only by his message; once it is written the agent is in the queue again. */
 export const isInterrupted = (task: UnfinishedTaskRow): boolean =>
@@ -193,7 +198,7 @@ function unfinishedState(
     place: { name: lead.name, path: lead.path },
   });
 
-  const workers = agents.filter((task) => task.status !== waiting);
+  const workers = agents.filter(isWorkedOn);
   const interrupted = agents.find(isInterrupted);
   if (workers.length === 0 && interrupted !== undefined) {
     return {

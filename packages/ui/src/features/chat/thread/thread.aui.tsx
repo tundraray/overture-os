@@ -218,7 +218,7 @@ const ThreadRoot: FC<{
     seedTarget !== undefined &&
     !DeletedNotice &&
     training === null &&
-    cliClosed === null;
+    !cliClosed;
 
   const placement = useThreadComposerPlacement();
 
@@ -277,11 +277,7 @@ const ThreadRoot: FC<{
       <>
         {ArchivedNotice && <ArchivedNotice />}
         <FeedTray />
-        {cliClosed === null ? (
-          conversationComposer()
-        ) : (
-          <CliClosed reason={cliClosed} />
-        )}
+        {cliClosed ? <CliClosed /> : conversationComposer()}
       </>
     );
   };

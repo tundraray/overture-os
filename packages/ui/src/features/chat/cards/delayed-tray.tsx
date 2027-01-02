@@ -9,7 +9,7 @@ import {
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { FeedStore } from '@overture-os/client';
+import type { FeedState } from '@overture-os/client';
 import type { DelayedMessage } from '@overture-os/contracts';
 
 import {
@@ -42,6 +42,8 @@ type RowState = { busy: 'send' | 'delete' } | { error: string } | undefined;
 
 type DelayedTrayProps = {
   delayed: readonly DelayedMessage[];
+  /** The messages to a CLI its stop left unsent: they stand in the block without a term. */
+  held: FeedState['held'];
   /** Below 768 px with a waiting stack the block folds into its heading line. */
   folded: boolean;
 };
@@ -51,7 +53,7 @@ type DelayedTrayProps = {
  * term, each with «Send now» and «Delete». It follows the conversation's view and reads nothing itself; a refusal that
  * appears while the block is open is announced once.
  */
-export function DelayedTray({ delayed, folded }: DelayedTrayProps) {
+export function DelayedTray({ delayed, held, folded }: DelayedTrayProps) {
   const feed = useFeed();
   const t = useTranslations('chat');
 
@@ -60,37 +62,78 @@ export function DelayedTray({ delayed, folded }: DelayedTrayProps) {
     values: { reason: delayedReasonText(t, refusal, row) },
   }));
 
-  return feed && <DelayedRows feed={feed} delayed={delayed} folded={folded} />;
+  const tFormats = useTranslations('formats');
+  const tQueue = useTranslations('agents.queue');
+  const format = useFormatter();
+  if (feed === null) return null;
+
+  const textOf = ({ text, files }: Pick<DelayedMessage, 'text' | 'files'>) =>
+    entryText(
+      { text, files: files.length },
+      tQueue('files', { count: files.length }),
+    );
+
+  const rows: Row[] = [
+    ...delayed.map((row) => ({
+      id: row.id,
+      time: formatComingTime(format, tFormats, row.sendAt),
+      text: textOf(row),
+      reason:
+        row.refusal === null ? null : delayedReasonText(t, row.refusal, row),
+      // A new refusal comes with the re-read and is announced there.
+      send: () => feed.sendDelayedNow(row.id),
+      remove: () => feed.deleteDelayed(row.id),
+    })),
+    ...held.map((message) => ({
+      id: message.messageId,
+      time: null,
+      text: textOf(message),
+      reason: t('delayed.reasons.interrupted'),
+      send: () => feed.sendHeld(message.messageId),
+      remove: () => feed.deleteHeld(message.messageId),
+    })),
+  ];
+
+  return <DelayedRows rows={rows} folded={folded} />;
 }
 
+/** A message of the block: one with a term, or one left without it. */
+type Row = {
+  id: string;
+  time: string | null;
+  text: string;
+  /** Why it was not sent; null — it waits for its term. */
+  reason: string | null;
+  send: () => Promise<unknown>;
+  remove: () => Promise<void>;
+};
+
 function DelayedRows({
-  feed,
-  delayed,
+  rows,
   folded,
-}: DelayedTrayProps & { feed: FeedStore }) {
+}: {
+  rows: readonly Row[];
+  folded: boolean;
+}) {
   const { announcer } = useShellServices();
   const field = useComposerFocusTarget();
   const logger = useLogger();
   const t = useTranslations('chat.delayed');
   const tChat = useTranslations('chat');
-  const tQueue = useTranslations('agents.queue');
-  const tFormats = useTranslations('formats');
-  const format = useFormatter();
   const disclosure = useTrayDisclosure(folded);
   const [expanded, setExpanded] = useState(false);
   const [states, setStates] = useState<Record<string, RowState>>({});
-  const [initialIds] = useState(() => new Set(delayed.map((row) => row.id)));
-  if (delayed.length === 0) return null;
+  const [initialIds] = useState(() => new Set(rows.map((row) => row.id)));
+  if (rows.length === 0) return null;
 
   const setRow = (id: string, state: RowState): void =>
     setStates((all) => ({ ...all, [id]: state }));
 
-  const sendNow = async (row: DelayedMessage) => {
+  const sendNow = async (row: Row) => {
     setRow(row.id, { busy: 'send' });
 
     try {
-      // A new refusal comes with the re-read and is announced there.
-      await feed.sendDelayedNow(row.id);
+      await row.send();
       setRow(row.id, undefined);
     } catch (error) {
       // Logged by the store's command wrapper.
@@ -99,13 +142,13 @@ function DelayedRows({
     }
   };
 
-  const remove = async (row: DelayedMessage) => {
-    const at = delayed.indexOf(row);
-    const after = delayed[at + 1] ?? delayed[at - 1];
+  const remove = async (row: Row) => {
+    const at = rows.indexOf(row);
+    const after = rows[at + 1] ?? rows[at - 1];
     setRow(row.id, { busy: 'delete' });
 
     try {
-      await feed.deleteDelayed(row.id);
+      await row.remove();
     } catch (error) {
       const text = delayedActionErrorText(tChat, 'delete', error);
       setRow(row.id, text === null ? undefined : { error: text });
@@ -126,13 +169,18 @@ function DelayedRows({
     else next.focus();
   };
 
-  const visible = expanded ? delayed : delayed.slice(0, VISIBLE_TRAY_ROWS);
-  const hidden = delayed.length - VISIBLE_TRAY_ROWS;
+  const rowName = ({ time, text, reason }: Row): string => {
+    const name = time === null ? text : t('rowName', { time, text });
+    return reason === null ? name : t('rowNameRefused', { name, reason });
+  };
+
+  const visible = expanded ? rows : rows.slice(0, VISIBLE_TRAY_ROWS);
+  const hidden = rows.length - VISIBLE_TRAY_ROWS;
 
   return (
     <MessageTray
       {...disclosure}
-      heading={t('heading', { count: delayed.length })}
+      heading={t('heading', { count: rows.length })}
       aria-label={t('region')}
       data-slot="delayed-tray"
     >
@@ -142,17 +190,8 @@ function DelayedRows({
             {visible.map((row) => {
               const state = states[row.id];
               const busy = state !== undefined && 'busy' in state;
-              const time = formatComingTime(format, tFormats, row.sendAt);
-
-              const text = entryText(
-                { text: row.text, files: row.files.length },
-                tQueue('files', { count: row.files.length }),
-              );
-
-              const reason =
-                row.refusal === null
-                  ? null
-                  : delayedReasonText(tChat, row.refusal, row);
+              const { time, text, reason } = row;
+              const indent = time === null ? 'pl-4.5' : 'min-[480px]:pl-30';
 
               return (
                 <li
@@ -164,17 +203,23 @@ function DelayedRows({
                   )}
                 >
                   <div className="flex min-h-0 min-w-0 flex-col overflow-hidden py-0.5">
-                    <span className="sr-only">
-                      {reason === null
-                        ? t('rowName', { time, text })
-                        : t('rowNameRefused', { time, text, reason })}
-                    </span>
+                    <span className="sr-only">{rowName(row)}</span>
                     <div className="flex min-w-0 items-center gap-2">
                       <div
                         aria-hidden
-                        className="flex min-w-0 flex-1 flex-col min-[480px]:flex-row min-[480px]:items-baseline min-[480px]:gap-2"
+                        className={cn(
+                          'flex min-w-0 flex-1',
+                          time === null
+                            ? 'items-center gap-1'
+                            : 'flex-col min-[480px]:flex-row min-[480px]:items-baseline min-[480px]:gap-2',
+                        )}
                       >
-                        <span className="text-muted-foreground flex w-28 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
+                        <span
+                          className={cn(
+                            'text-muted-foreground flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums',
+                            time !== null && 'w-28',
+                          )}
+                        >
                           {reason !== null && (
                             <TriangleAlertIcon className="text-destructive size-3.5 shrink-0" />
                           )}
@@ -230,7 +275,7 @@ function DelayedRows({
                     {reason !== null && (
                       <p
                         aria-hidden
-                        className="text-destructive text-caption min-[480px]:pl-30"
+                        className={cn('text-destructive text-caption', indent)}
                       >
                         {t('notSent', { reason })}
                       </p>
@@ -238,7 +283,7 @@ function DelayedRows({
                     {state !== undefined && 'error' in state && (
                       <p
                         role="alert"
-                        className="text-destructive text-caption min-[480px]:pl-30"
+                        className={cn('text-destructive text-caption', indent)}
                       >
                         {state.error}
                       </p>

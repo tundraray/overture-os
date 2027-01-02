@@ -13,7 +13,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import {
+  cliOf,
   formatModel,
+  isBusy,
   isProviderFailureReason,
   STOP_EVENTS,
   type AnswerRefusedPartData,
@@ -54,7 +56,10 @@ import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useTakesMessages } from '../thread/thread-context';
 
 /** Events that mark a moment rather than a status. */
-type StatusEvent = Exclude<HistoryEvent, MarkEvent | 'forked'>;
+type StatusEvent = Exclude<
+  HistoryEvent,
+  MarkEvent | 'forked' | 'message_refused'
+>;
 
 /** The status an event leaves the agent in: the icon and colour of its line. */
 const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
@@ -73,6 +78,13 @@ export function EventLine({ data }: { data: EventPartData }) {
   const { executor, cli } = useCli();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
+  const isLast = useAuiState((s) => s.message.isLast);
+
+  // The conversation is stopped, and its program still works on a computer that is not connected.
+  const stopsLater = useFeedSelector(
+    ({ view }) => cliOf(view)?.offline === true && !isBusy(view),
+    false,
+  );
 
   if (event === 'forked') return <ForkDivider at={createdAt} />;
 
@@ -87,6 +99,14 @@ export function EventLine({ data }: { data: EventPartData }) {
         at={createdAt}
         cli={executor === null ? null : cli}
       />
+    );
+  }
+
+  if (event === 'message_refused') {
+    return (
+      <NotAcceptedLine at={createdAt}>
+        <PlaceRefusal data={data} />
+      </NotAcceptedLine>
     );
   }
 
@@ -122,7 +142,7 @@ export function EventLine({ data }: { data: EventPartData }) {
       variant="event"
       status={EVENT_STATUS[event]}
       text={
-        interruption === undefined || interruption === 'computer_offline'
+        interruption === undefined
           ? tAgents(`event.${event}`)
           : tAgents(`cli.interrupted.${interruption}`)
       }
@@ -130,7 +150,7 @@ export function EventLine({ data }: { data: EventPartData }) {
     />
   );
 
-  if (interruption === 'computer_offline') {
+  if (stopsLater && isLast && STOP_EVENTS.has(event)) {
     return (
       <div className="flex min-w-0 flex-col">
         {line}
@@ -157,15 +177,48 @@ function HookBlockedLine({ data }: { data: EventPartData }) {
   const t = useTranslations('agents.cli');
   const { cli } = useCli();
   return (
+    <NotAcceptedLine at={createdAt}>
+      {detail !== undefined && t('hookBlocked', { cli, reason: detail })}
+    </NotAcceptedLine>
+  );
+}
+
+/** «Message not accepted» with why under it; the line alone without a reason. */
+function NotAcceptedLine({
+  at,
+  children,
+}: {
+  at: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('agents.cli');
+  return (
     <div className="flex min-w-0 flex-col">
-      <MarkLine Icon={BanIcon} text={t('notAccepted')} at={createdAt} />
-      {detail !== undefined && (
-        <p className="text-muted-foreground ps-5 text-caption break-words whitespace-pre-wrap">
-          {t('hookBlocked', { cli, reason: detail })}
-        </p>
-      )}
+      <MarkLine Icon={BanIcon} text={t('notAccepted')} at={at} />
+      <p className="text-muted-foreground ps-5 text-caption break-words whitespace-pre-wrap empty:hidden">
+        {children}
+      </p>
     </div>
   );
+}
+
+/** Why the computer of the CLI did not take a message: its folder, its file, or the computer itself. */
+function PlaceRefusal({ data: { reason, detail } }: { data: EventPartData }) {
+  const t = useTranslations('errors.cliFailure');
+  const tCli = useTranslations('agents.cli');
+  const { cli } = useCli();
+
+  switch (reason) {
+    case 'folder_unavailable':
+    case 'folder_not_chosen':
+    case 'desktop_offline':
+    case 'desktop_outdated':
+      return t(reason, { cli });
+    case 'file_not_saved':
+      return tCli('fileNotSaved', { detail: detail ?? '' });
+    default:
+      return null;
+  }
 }
 
 /**

@@ -311,6 +311,7 @@ const {
   compact,
   child_waiting: childWaiting,
   conversation_news: conversationNews,
+  cli_turn_changed: cliTurnChanged,
 } = AgentMessageKindSchema.enum;
 
 /**
@@ -320,10 +321,10 @@ const {
  * `retry`, which
  * shows only as the turn running again; so is a `compact`, a command the history's row
  * shows done; so is a subagent's `child_waiting`, which its
- * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows
+ * card shows; so is a followed conversation's `conversation_news` and a CLI's `cli_turn_changed`; so is the end of a question: the decision shows
  * it; so is a message a tracker task sent: its instruction shows only on the task's page. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
- * holds only these eight.
+ * holds only these nine.
  */
 export function toPending(
   messages: readonly StepMessage[],
@@ -356,6 +357,7 @@ export function toPending(
         message.kind !== compact &&
         message.kind !== childWaiting &&
         message.kind !== conversationNews &&
+        message.kind !== cliTurnChanged &&
         !isSentByTask(message) &&
         !isQuestionEnd(message),
     )

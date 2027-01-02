@@ -98,11 +98,12 @@ it.each<{
   updates: object[];
 }>([
   {
-    opens: 'a rule and a folder, but no refusal',
+    opens: 'a rule and a folder, but no refusal and no removal',
     suggestions: [
       rule('npm test *'),
       { ...folder, destination: 'projectSettings' },
       rule('rm *', { behavior: 'deny' }),
+      rule('curl *', { type: 'removeRules', behavior: 'deny' }),
     ],
     session: true,
     updates: [rule('npm test *', { destination: 'session' }), folder],

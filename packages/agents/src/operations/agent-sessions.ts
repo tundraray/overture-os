@@ -191,8 +191,6 @@ export interface HistoryWindow {
 export interface ResolveConfirmationRequest {
   readonly decisionId: string;
   readonly ownerId: string;
-  /** The computer the user answers on; `null` — the web. */
-  readonly installationId: string | null;
   readonly approve: boolean;
   /** The user's edit of the arguments; only a tool that allows it accepts one. */
   readonly args?: unknown;
@@ -204,8 +202,6 @@ export interface ResolveConfirmationRequest {
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
   readonly comment?: string;
-  /** The answer «allow until the reply ends»: only with `approve` and only on a CLI's request that offers it. */
-  readonly forSession?: true;
 }
 
 /** The agent of a history page, the root of its tree and the client that reads it. */

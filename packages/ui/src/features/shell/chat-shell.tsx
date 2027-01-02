@@ -1,7 +1,6 @@
 'use client';
 
 import { useAui } from '@assistant-ui/react';
-import { CloudOff } from 'lucide-react';
 import {
   Suspense,
   useEffect,
@@ -30,7 +29,14 @@ import {
   type ShellStatusState,
 } from '@overture-os/client';
 
-import { Announcer, ConversationFind, WorkspaceLayout } from '../../elements';
+import {
+  Announcer,
+  ConnectionStrip,
+  ConversationFind,
+  Muted,
+  ServerWait,
+  WorkspaceLayout,
+} from '../../elements';
 import {
   focusShellTarget,
   useAppPath,
@@ -45,6 +51,7 @@ import {
   useMainViewState,
   usePlaceView,
   usePluginActions,
+  useServerWait,
   useShellServices,
   useShellStatus,
   type ChatTasks,
@@ -98,6 +105,7 @@ export function ChatShell({
   tabs,
   children,
 }: ChatShellProps) {
+  const { waitsForServer: waits = false } = useAppPlatform();
   return (
     <ChatRuntimeProvider services={services}>
       <SessionWatch />
@@ -106,7 +114,7 @@ export function ChatShell({
       <ProjectSidebarWatch />
       <ShellTimeZoneSync />
       <ShellAnnouncer />
-      <GlobalShortcuts />
+      {!waits && <GlobalShortcuts />}
       <MessageLinkTarget />
       {/* Its own boundary: in Web the query is read only on the client. */}
       <Suspense fallback={null}>
@@ -119,7 +127,9 @@ export function ChatShell({
       <AttentionIcon />
       <NotificationCentreWatch />
       <SkipLink />
-      <AppSidebar />
+      <Muted muted={waits}>
+        <AppSidebar />
+      </Muted>
       <PageHeaderSlotProvider>
         <ShellMain tabs={tabs}>{children}</ShellMain>
       </PageHeaderSlotProvider>
@@ -147,6 +157,7 @@ function ShellMain({
     useShellServices();
 
   const logger = useLogger();
+  const { waits, covered } = useServerWait();
   const feed = useConversationFeed();
   // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation.
   const chatTasks = useChatTasks(workspaceAllowed ? feed : null);
@@ -204,11 +215,11 @@ function ShellMain({
                 workspaceOpen={workspaceOpen}
                 onToggleWorkspace={toggleWorkspace}
               />
-              <ConnectionBar live={live} />
+              {!covered && <ConnectionBar live={live} waits={waits} />}
             </PageTop>
             <ConversationFind
               threadId={
-                route.kind === 'chat' && placeView === 'shown'
+                route.kind === 'chat' && placeView === 'shown' && !covered
                   ? (mainRemoteId ?? null)
                   : null
               }
@@ -216,11 +227,18 @@ function ShellMain({
               onClose={() => feedTargets.open(null)}
               focusFallback={() => focusShellTarget('composer', logger)}
             />
-            <div className="min-h-0 flex-1">
+            <div className="relative min-h-0 flex-1">
               {/* The main conversation's plan cards read the list the panel reads. */}
               <ChatTasksContext value={chatTasks}>
-                <MainView />
+                <div inert={covered} className="h-full">
+                  <MainView />
+                </div>
               </ChatTasksContext>
+              {covered && (
+                <div className="bg-background absolute inset-0 z-10 flex items-center justify-center">
+                  <ServerWait />
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -512,19 +530,8 @@ function PageTop({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * A 32 px strip under the header while the stream is `lost`. It appears and leaves without
- * animation and announces nothing itself — `LiveStore` speaks through the `Announcer`.
- */
-function ConnectionBar({ live }: { live: LiveStore }) {
-  const t = useTranslations('shell');
+/** The strip under the header while the stream is `lost` or the window `waits` for the server. */
+function ConnectionBar({ live, waits }: { live: LiveStore; waits: boolean }) {
   const lost = useStore(live, (state) => state.connection === 'lost');
-  if (!lost) return null;
-
-  return (
-    <div className="bg-muted text-foreground flex h-8 w-full shrink-0 items-center gap-2 px-4 text-ui">
-      <CloudOff aria-hidden="true" className="size-4 shrink-0" />
-      <span className="min-w-0 truncate">{t('connectionLost')}</span>
-    </div>
-  );
+  return lost || waits ? <ConnectionStrip /> : null;
 }

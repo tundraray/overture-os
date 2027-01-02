@@ -30,11 +30,12 @@ export function signalChange(
     readonly ownerId: string;
     readonly threadId: string;
     readonly kind: LiveChangeKind;
+    readonly agentId?: string;
   },
 ): Promise<void> {
-  const { ownerId, threadId, kind } = change;
+  const { ownerId, ...data } = change;
   return signalConversation(rows, {
     ownerId,
-    event: { type: 'change', data: { threadId, kind } },
+    event: { type: 'change', data },
   });
 }

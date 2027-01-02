@@ -23,7 +23,7 @@ import { inheritedWork, type ToolCaller, type ToolRunResult } from '../tool';
 
 /**
  * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, the version of
- * a CLI's agent as `CliAgent`, any other run — a team member of a deep agent's version among them — as `Agent`.
+ * a CLI's agent as a conversation with the CLI, any other run — a team member of a deep agent's version among them — as `Agent`.
  */
 export function childTypeOf(run: RunStart): string {
   if (cliExecutorOf(run.version) !== null) return CLI_AGENT_TASK_TYPE;

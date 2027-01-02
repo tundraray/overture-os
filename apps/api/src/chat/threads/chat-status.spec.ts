@@ -17,6 +17,7 @@ type Row = {
   name: string;
   root: { status: AgentStatus; failureReason: string | null };
   task: { status: TaskStatus; waitReason: WaitReason | null };
+  cliTurnRuns: boolean;
   expected: { status: ChatStatus; failureReason: string | null };
 };
 
@@ -26,24 +27,34 @@ describe('chat status', () => {
       name: 'root interrupted',
       root: { status: 'interrupted', failureReason: null },
       task: { status: 'waiting', waitReason: 'messages' },
+      cliTurnRuns: false,
       expected: { status: 'interrupted', failureReason: null },
     },
     {
       name: 'root waits for its children with an open question',
       root: { status: 'awaiting_confirmation', failureReason: null },
       task: { status: 'waiting', waitReason: 'children' },
+      cliTurnRuns: false,
       expected: { status: 'awaiting_confirmation', failureReason: null },
     },
     {
       name: 'root failed on the turn limit',
       root: { status: 'failed', failureReason: 'turn_limit' },
       task: { status: 'failed', waitReason: null },
+      cliTurnRuns: false,
       expected: { status: 'failed', failureReason: 'turn_limit' },
+    },
+    {
+      name: 'the task waits for messages while the computer works on a turn',
+      root: { status: 'working', failureReason: null },
+      task: { status: 'waiting', waitReason: 'messages' },
+      cliTurnRuns: true,
+      expected: { status: 'working', failureReason: null },
     },
   ])(
     "chat status follows the root's task and view: $name",
-    ({ root, task, expected }) => {
-      expect(chatStatus({ root, task })).toEqual(expected);
+    ({ root, task, cliTurnRuns, expected }) => {
+      expect(chatStatus({ root, task, cliTurnRuns })).toEqual(expected);
     },
   );
 });

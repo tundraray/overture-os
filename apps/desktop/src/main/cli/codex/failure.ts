@@ -17,6 +17,7 @@ const REASONS: Partial<Record<string, CliFailureReason>> = {
 const STATUS_REASONS: Partial<Record<number, CliFailureReason>> = {
   401: 'cli_sign_in',
   402: 'cli_billing',
+  503: 'cli_overloaded',
 };
 
 function reasonOf(info: TurnError['codexErrorInfo']): CliFailureReason {

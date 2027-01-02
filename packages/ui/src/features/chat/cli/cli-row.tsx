@@ -7,7 +7,7 @@ import { useTranslations } from 'use-intl';
 import { cliStepsOf, type FeedPart } from '@overture-os/client';
 import {
   ToolInterruptionSchema,
-  type CliCall,
+  type CliCallBody,
   type CliExecutor,
   type Form,
 } from '@overture-os/contracts';
@@ -40,7 +40,7 @@ import { useCli } from './use-cli';
 
 type Translate = ReturnType<typeof useTranslations<'chat.tool'>>;
 type Labels = ReturnType<typeof useTranslations<'tools'>>;
-type Notice = Extract<CliCall, { name: 'cli_notice' }>['args'];
+type Notice = Extract<CliCallBody, { name: 'cli_notice' }>['args'];
 
 /** What every row's view is built from. */
 type RowContext = {
@@ -61,7 +61,7 @@ export function CliRow({
   data: call,
   call: part,
 }: {
-  data: CliCall;
+  data: CliCallBody;
   call: ToolCallMessagePartProps;
 }) {
   const answered =
@@ -77,7 +77,13 @@ export function CliRow({
   );
 }
 
-function CliBlock({ call, block }: { call: CliCall; block: ToolBlockProps }) {
+function CliBlock({
+  call,
+  block,
+}: {
+  call: CliCallBody;
+  block: ToolBlockProps;
+}) {
   const t = useTranslations('chat.tool');
   const labels = useTranslations('tools');
   const { executor, cli } = useCli();
@@ -127,7 +133,7 @@ const firstLine = (text: string): string =>
 
 /** What each kind of a call shows in its row and under it. */
 function viewOf(
-  call: CliCall,
+  call: CliCallBody,
   edited: readonly EditDiff[],
   context: RowContext,
 ): CallView {

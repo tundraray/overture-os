@@ -25,7 +25,12 @@ export function DesktopShell({
   tabs,
   services,
   changeUser,
-}: Omit<Workspace, 'user'> & { changeUser: (change: UserChange) => void }) {
+  waitsForServer,
+}: Omit<Workspace, 'user'> & {
+  changeUser: (change: UserChange) => void;
+  /** The connection with the server is lost. */
+  waitsForServer: boolean;
+}) {
   const [sidebar] = useState(savedSidebar);
   useEffect(() => followConversations(tabs, services.status), [tabs, services]);
 
@@ -39,6 +44,7 @@ export function DesktopShell({
         tabs={tabs}
         services={services}
         changeUser={changeUser}
+        waitsForServer={waitsForServer}
       >
         <ChatShell
           services={services}

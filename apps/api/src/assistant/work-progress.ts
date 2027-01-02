@@ -9,6 +9,7 @@ import {
   cardOf,
   isInterrupted,
   isRootAtRest,
+  isWorkedOn,
   workerName,
   type WorkCard,
   type WorkPlace,
@@ -36,7 +37,7 @@ export const directionPlace = ({
   path: subAgentPath(rootId, taskId),
 });
 
-const { failed, waiting } = TaskStatusSchema.enum;
+const { failed } = TaskStatusSchema.enum;
 
 /** What goes on in the directions of an item and what waits or failed inside it. */
 export function progressOf(
@@ -71,21 +72,21 @@ export function progressOf(
     isQuestion(task) || isInterrupted(task) || waitingForSlot.has(task.taskId);
 
   // Somebody under the direction works, or nobody under it waits for the user or a place.
-  const isWorkedOn = ({ taskId }: TreeTaskRow): boolean => {
+  const isInWork = ({ taskId }: TreeTaskRow): boolean => {
     const ids = new Set(
       subtrees(scope.tasks, [taskId]).map((task) => task.taskId),
     );
 
     const under = unfinished.filter((task) => ids.has(task.taskId));
     return (
-      under.some((task) => !isHeld(task) && task.status !== waiting) ||
+      under.some((task) => !isHeld(task) && isWorkedOn(task)) ||
       !under.some(isHeld)
     );
   };
 
   return {
     working: directions
-      .filter((task) => !isFinished(task.status) && isWorkedOn(task))
+      .filter((task) => !isFinished(task.status) && isInWork(task))
       .map(directionPlace),
     blocks: [
       ...blocks,

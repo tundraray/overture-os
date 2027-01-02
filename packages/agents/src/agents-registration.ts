@@ -15,11 +15,8 @@ import {
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
-  DelayedMessagesRepository,
   MessagesRepository,
-  RuntimeInboxRepository,
   RuntimeModelCallsRepository,
-  RuntimeTasksRepository,
 } from '@overture-os/db';
 import {
   HandlerRegistry,
@@ -34,7 +31,7 @@ import {
   writeDelivered,
   writePartialAnswer,
 } from './agents/base';
-import { endCliTurn } from './agents/cli';
+import { CliDelivery, CliHistory } from './agents/cli';
 import { logReviewSummary } from './agents/review';
 import { ModelClient } from './model';
 import {
@@ -50,12 +47,11 @@ import { CallRecords, CodeRunTask, ScriptChanges, ToolRegistry } from './tools';
 
 /**
  * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`,
- * `VersionCheck`, `CliAgent`)
- * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the
- * partial
+ * `VersionCheck`) as the task handlers of their types — each step runs on an agent `AgentFactory` builds for it —, the
+ * delivery of words to a CLI as the handler of `cli_agent` tasks, the partial
  * answer as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the closing of the calls an ended agent had sent, and of its open calls of plugins' actions, as a task end hook,
- * the closing of a CLI's turn as a task end hook of `cli_agent` tasks,
+ * the mark of a stopped conversation with a CLI as a task end hook of `cli_agent` tasks,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
  * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review
  * as a task end hook of `memory_review` tasks,
@@ -66,7 +62,7 @@ import { CallRecords, CodeRunTask, ScriptChanges, ToolRegistry } from './tools';
 const SENT_CALLS_HOOK = 'agents.sent-calls';
 /** The name of the partial answer's hooks in the runtime. */
 const PARTIAL_ANSWER_HOOK = 'agents.partial-answer';
-/** The name of the hook that closes the turn of a CLI with its task. */
+/** The name of the hook that marks the stop of a conversation with a CLI. */
 const CLI_END_HOOK = 'agents.cli-end';
 /** The name of the hook that keeps the messages of a failed or lost step and marks a runtime failure. */
 const DELIVERED_MESSAGES_HOOK = 'agents.delivered-messages';
@@ -103,8 +99,6 @@ export class AgentsRegistration
     @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(MessagesRepository)
     private readonly messageRows: MessagesRepository,
-    @Inject(RuntimeInboxRepository)
-    private readonly inboxRows: RuntimeInboxRepository,
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
@@ -120,10 +114,10 @@ export class AgentsRegistration
     private readonly scriptChanges: Pick<ScriptChanges, 'after'>,
     @Inject(ConversationNews)
     private readonly news: Pick<ConversationNews, 'failed'>,
-    @Inject(DelayedMessagesRepository)
-    private readonly delayedRows: Pick<DelayedMessagesRepository, 'insert'>,
-    @Inject(RuntimeTasksRepository)
-    private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
+    @Inject(CliDelivery)
+    private readonly cliDelivery: Pick<CliDelivery, 'step'>,
+    @Inject(CliHistory)
+    private readonly cliHistory: Pick<CliHistory, 'taskEnded'>,
   ) {}
 
   onModuleInit(): void {
@@ -146,7 +140,11 @@ export class AgentsRegistration
     };
 
     this.endHooks.register(SENT_CALLS_HOOK, async (end) => {
-      if (AGENT_TASK_TYPES.includes(end.type)) {
+      // The calls of a CLI wait for their results: its computer may still be at work on them.
+      if (
+        AGENT_TASK_TYPES.includes(end.type) &&
+        end.type !== CLI_AGENT_TASK_TYPE
+      ) {
         await closeSentCalls(sentCalls, end);
       }
     });
@@ -155,24 +153,6 @@ export class AgentsRegistration
       if (end.status === 'stopped') {
         await writePartialAnswer(partialAnswer, end, 'stop');
       }
-    });
-
-    const cliEnd = {
-      history: this.history,
-      sessions: this.sessions,
-      messageRows: this.messageRows,
-      tasks: this.tasks,
-      scriptChanges: this.scriptChanges,
-      conversationRows: this.sessionRows,
-      inboxRows: this.inboxRows,
-      delayedRows: this.delayedRows,
-      signals: this.signals,
-      logger: this.logger.child({ service: 'agents.cli-end' }),
-    };
-
-    // Ahead of the delivered messages: the results of the calls precede the event that ends the turn.
-    this.endHooks.register(CLI_END_HOOK, async (end) => {
-      if (end.type === CLI_AGENT_TASK_TYPE) await endCliTurn(cliEnd, end);
     });
 
     this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
@@ -188,6 +168,13 @@ export class AgentsRegistration
           },
           end,
         );
+      }
+    });
+
+    // After the delivered messages: the mark of a stop is the last entry of what was done before it.
+    this.endHooks.register(CLI_END_HOOK, async (end) => {
+      if (end.type === CLI_AGENT_TASK_TYPE) {
+        await this.cliHistory.taskEnded(end);
       }
     });
 
@@ -229,11 +216,15 @@ export class AgentsRegistration
     });
 
     // The agent task types the runtime runs: every step builds and starts the task's agent anew (`AgentFactory`).
+    // The one of a CLI calls no model: its step only gives the words of the queue to the user's computer.
     for (const type of AGENT_TASK_TYPES) {
       this.handlers.register({
         type,
         inputSchema: AgentTaskInputSchema,
-        step: (ctx) => this.factory.step(ctx),
+        step:
+          type === CLI_AGENT_TASK_TYPE
+            ? (ctx) => this.cliDelivery.step(ctx)
+            : (ctx) => this.factory.step(ctx),
       });
     }
 

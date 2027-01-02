@@ -69,12 +69,7 @@ export class DelayedMessagesController {
     @Req() req: AuthedRequest,
   ): Promise<SendDelayedResponse> {
     const ownerId = req.user.id;
-    return this.delayed.sendNow(
-      threadId,
-      delayedId,
-      ownerId,
-      req.user.installationId,
-    );
+    return this.delayed.sendNow(threadId, delayedId, ownerId);
   }
 
   @Delete(':threadId/delayed/:delayedId')

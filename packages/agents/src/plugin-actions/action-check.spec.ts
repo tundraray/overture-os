@@ -105,13 +105,8 @@ it.each<
     refused('unattended'),
   ],
   [
-    "a reading task's run refuses a changing action of a CLI",
-    { source: { kind: 'cli', readOnlyRun: true } },
-    refused('unattended'),
-  ],
-  [
     "a reading task's run runs a reading action",
-    { action: READ, args: {}, source: { kind: 'cli', readOnlyRun: true } },
+    { action: READ, args: {}, source: model({ readOnlyRun: true }) },
     { kind: 'run' },
   ],
   [

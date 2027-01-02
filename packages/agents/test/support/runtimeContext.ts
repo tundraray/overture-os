@@ -5,6 +5,7 @@ import {
   ACCESS_GATE,
   AgentsModule,
   CLI_ACCESS,
+  CLI_COMPUTER,
   LOCAL_ACTIONS,
   ON_TEXT_DELTA,
   RECORD_LIBRARY,
@@ -12,6 +13,7 @@ import {
   type AccessGate,
   type AgentsConfig,
   type CliAccess,
+  type CliComputer,
   type LocalActions,
   type OnTextDelta,
   type RecordLibrary,
@@ -37,6 +39,11 @@ const NO_COMPUTERS: LocalActions = {
   run: async () => ({ outcome: 'refused', reason: 'desktop_offline' }),
 };
 
+/** No words of these tests reach a CLI. */
+const NO_CLI_COMPUTER: CliComputer = {
+  deliver: async () => ({ status: 'desktop_offline' }),
+};
+
 @Module({})
 class PortsModule {}
 
@@ -55,6 +62,7 @@ export function agentsModule(
     { provide: RECORD_LIBRARY, useValue: ports.library },
     { provide: LOCAL_ACTIONS, useValue: NO_COMPUTERS },
     { provide: CLI_ACCESS, useValue: NO_CLI },
+    { provide: CLI_COMPUTER, useValue: NO_CLI_COMPUTER },
     { provide: ON_TEXT_DELTA, useValue: ports.onTextDelta },
   ];
 

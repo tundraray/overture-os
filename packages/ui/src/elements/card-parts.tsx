@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
+import type { CardAnswer } from '@overture-os/client';
+import type { Confirmation } from '@overture-os/contracts';
 
 import { cn } from '../lib';
 
@@ -52,7 +53,7 @@ export type WaitingCardProps = {
   /** The conversation's root asks. */
   byChat: boolean;
   /** Sends the decision and re-reads; rejects when the server did not take it. */
-  onDecide: (decision: DecisionRequest) => Promise<void>;
+  onDecide: (answer: CardAnswer) => Promise<void>;
 };
 
 /**

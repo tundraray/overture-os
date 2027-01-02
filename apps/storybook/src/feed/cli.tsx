@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type {
+  CliLedState,
   CliState,
   ConversationView,
   HistoryEntry,
@@ -27,7 +28,9 @@ export const cliView = (
         executor: 'claude_code',
         placeId: 't1',
         offline: false,
-        closed: null,
+        pluginOff: false,
+        here: true,
+        firstPending: false,
         model: null,
         effort: null,
         ...cli,
@@ -38,16 +41,37 @@ export const cliView = (
     ...overrides,
   });
 
-const READY: CliState = {
+export const READY: CliState = {
   status: 'ready',
   version: '2.0.0',
   account: 'anna@example.com',
   models: [{ id: 'large', name: 'Large', efforts: ['low', 'high'] }],
 };
 
-/** The Desktop app's computer with the CLI in `state`. */
-export const onComputer = (state: CliState = READY) => {
-  const cli = cliOnComputer(state);
+/** The Desktop app's computer with the CLI in `state`; `led` — what it holds of the conversation it leads. */
+export const onComputer = (
+  state: CliState = READY,
+  led?: Partial<CliLedState>,
+) => {
+  const cli = cliOnComputer(
+    state,
+    led === undefined
+      ? null
+      : {
+          from: 1,
+          entries: [],
+          live: null,
+          state: {
+            turn: { status: 'idle' },
+            choice: { model: null, effort: null },
+            cards: [],
+            queue: [],
+            held: [],
+            ...led,
+          },
+        },
+  );
+
   const projects = projectsOnComputer();
 
   return (Story: () => ReactNode) => (

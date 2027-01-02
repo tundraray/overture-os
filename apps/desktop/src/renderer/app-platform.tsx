@@ -17,6 +17,7 @@ import {
 
 import { UPLOAD_ID_HEADER } from '../shared/desktop';
 
+import { cliOnComputer } from './cli-on-computer';
 import { logger } from './logger';
 import {
   McpConnectionsContext,
@@ -154,14 +155,7 @@ const DESKTOP_WINDOW = {
     saveSidebar: (projectId, change) =>
       window.desktop.saveProjectSidebar(projectId, change),
   },
-  cliOnComputer: {
-    state: (executor) => window.desktop.cliState(executor),
-    check: (executor) => window.desktop.checkCli(executor),
-    chooseFolder: () => window.desktop.chooseFolder(),
-    preparePlace: (placeId, source, files) =>
-      window.desktop.preparePlace(placeId, source, files),
-    placeOf: (placeId) => window.desktop.placeOf(placeId),
-  },
+  cliOnComputer,
   logger,
 } satisfies Partial<AppPlatform>;
 
@@ -170,12 +164,14 @@ export function DesktopAppPlatform({
   tabs,
   services,
   changeUser,
+  waitsForServer,
   children,
 }: {
   tabs: WindowTabs;
   services: ShellServices;
   /** The window draws its language and theme by the employee it holds. */
   changeUser: (change: UserChange) => void;
+  waitsForServer: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('chat');
@@ -226,8 +222,8 @@ export function DesktopAppPlatform({
   const readAddress = useCallback(() => address, [address]);
 
   const platform = useMemo<AppPlatform>(
-    () => ({ ...base, address: readAddress }),
-    [base, readAddress],
+    () => ({ ...base, address: readAddress, waitsForServer }),
+    [base, readAddress, waitsForServer],
   );
 
   const connections = useMcpConnections({

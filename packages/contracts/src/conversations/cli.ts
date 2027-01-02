@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { CliExecutorSchema, CliFailureReasonSchema } from '../agents/agents';
 
-import { FormSchema } from './form';
+import { FormAnswersSchema, FormSchema } from './form';
+import { ThreadIdSchema } from './threads';
 
 /**
  * A conversation with a CLI of the user's computer (Codex, Claude Code): what the user chose for it, how it reads, the
@@ -19,27 +20,33 @@ export type CliChoice = z.infer<typeof CliChoiceSchema>;
 /** The key of the folder and the files the desktop app keeps for a conversation. */
 export const PlaceIdSchema = z.string().min(1).max(255);
 
-/** Why the client that reads the conversation cannot write to its CLI. */
-export const CliClosedReasonSchema = z.enum([
-  /** The client is not the desktop app. */
-  'desktop_required',
-  /** The CLI runs on another computer of the user. */
-  'other_desktop',
-  /** The plugin of the CLI is off for the user. */
-  'plugin_off',
-]);
-export type CliClosedReason = z.infer<typeof CliClosedReasonSchema>;
-
 /** The CLI side of a conversation as a client reads it. */
 export const CliViewSchema = CliChoiceSchema.extend({
   executor: CliExecutorSchema,
   placeId: PlaceIdSchema,
   /** A turn runs, and the computer it runs on is not connected. */
   offline: z.boolean(),
-  /** `null` — this client may write. */
-  closed: CliClosedReasonSchema.nullable(),
+  /** The plugin of the CLI is off for the user: nobody writes to it. */
+  pluginOff: z.boolean(),
+  /** The client that reads is the desktop app of the computer the CLI works on. */
+  here: z.boolean(),
+  /** The CLI has not got the first message yet, and its delivery has not failed. */
+  firstPending: z.boolean(),
 });
 export type CliView = z.infer<typeof CliViewSchema>;
+
+/** What the desktop app needs to lead a conversation it knows nothing of yet; `model` and `effort` — of the last turn. */
+export const CliConversationSchema = CliChoiceSchema.extend({
+  conversationId: ThreadIdSchema,
+  placeId: PlaceIdSchema,
+  executor: CliExecutorSchema,
+  /** The project whose folder the CLI works in; `null` — outside projects. */
+  projectId: z.uuid().nullable(),
+  /** The seq of the last entry of the history. */
+  lastSeq: z.number().int().nonnegative(),
+  firstPending: CliViewSchema.shape.firstPending,
+});
+export type CliConversation = z.infer<typeof CliConversationSchema>;
 
 /** What a failed turn, or one that did not start, tells besides its reason. */
 export const CliFailureDetailShape = {
@@ -80,11 +87,7 @@ function call<Name extends CliTool, Args extends z.ZodType>(
   name: Name,
   args: Args,
 ) {
-  return z.object({
-    callId: z.string().min(1),
-    name: z.literal(name),
-    args,
-  });
+  return z.object({ name: z.literal(name), args });
 }
 
 /** What a `cli_notice` tells about the work of the program. */
@@ -108,10 +111,10 @@ const CliNoticeSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * A call of a CLI: its name and the arguments its row is drawn from. A path is relative inside the conversation's
+ * What a CLI calls: the name and the arguments its row is drawn from. A path is relative inside the conversation's
  * folder and whole outside it.
  */
-export const CliCallSchema = z.discriminatedUnion('name', [
+export const CliCallBodySchema = z.discriminatedUnion('name', [
   call(
     CliToolSchema.enum.cli_command,
     z.object({ command: z.string(), reason: z.string().optional() }),
@@ -176,7 +179,27 @@ export const CliCallSchema = z.discriminatedUnion('name', [
     z.object({ title: z.string(), data: z.string() }),
   ),
 ]);
+export type CliCallBody = z.infer<typeof CliCallBodySchema>;
+
+/** The id of a call in the history; the desktop app gives it, not the CLI. */
+export const CliCallIdSchema = z.uuid();
+
+/** A call of a CLI. */
+export const CliCallSchema = z.intersection(
+  z.object({ callId: CliCallIdSchema }),
+  CliCallBodySchema,
+);
 export type CliCall = z.infer<typeof CliCallSchema>;
+
+/** How a call ended, one of the CLI or an action it called. */
+export const CliCallOutcomeSchema = z.enum([
+  'success',
+  'error',
+  'refused',
+  'interrupted',
+  'unknown',
+]);
+export type CliCallOutcome = z.infer<typeof CliCallOutcomeSchema>;
 
 // ---------------------------------------------------------------------------------------------------
 // Cards
@@ -197,6 +220,34 @@ export type CliPermission = z.infer<typeof CliPermissionSchema>;
 
 /** Content of an `agents.cli_plan` card. */
 export const CliPlanSchema = z.object({ text: z.string() });
+
+const requestFields = {
+  requestId: z.uuid(),
+  /** The call the request is about. */
+  callId: CliCallIdSchema,
+};
+
+/** What the CLI waits for the user to decide; the card of a request has its id. */
+export const CliRequestSchema = z.discriminatedUnion('kind', [
+  CliPermissionSchema.extend({
+    ...requestFields,
+    kind: z.literal('permission'),
+  }),
+  z.object({
+    ...requestFields,
+    kind: z.literal('question'),
+    questions: FormSchema,
+  }),
+  CliPlanSchema.extend({ ...requestFields, kind: z.literal('plan') }),
+]);
+export type CliRequest = z.infer<typeof CliRequestSchema>;
+
+/** The user's answer to a request; a skipped question is `deny`. */
+export const CliDecisionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['allow', 'allow_session', 'deny']) }),
+  z.object({ kind: z.literal('form'), answers: FormAnswersSchema }),
+]);
+export type CliDecision = z.infer<typeof CliDecisionSchema>;
 
 // ---------------------------------------------------------------------------------------------------
 // The desktop app and its window
@@ -239,7 +290,7 @@ export const PlaceFolderSchema = z.union([
 ]);
 export type PlaceFolder = z.infer<typeof PlaceFolderSchema>;
 
-/** How the desktop app prepared the folder and the files of a conversation. */
+/** How the desktop app prepared the folder and the files of a conversation; also how it took a message of the server. */
 export const PreparedPlaceSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.enum(['ready', 'folder_not_chosen', 'folder_unavailable']),

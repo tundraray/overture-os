@@ -1,4 +1,4 @@
-import { ArrowUpRight, LoaderCircle } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { ThemeProvider } from 'next-themes';
 import {
   useCallback,
@@ -11,8 +11,9 @@ import {
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { IntlProvider, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 
-import { effectiveTheme } from '@overture-os/client';
+import { effectiveTheme, pathOf, threadIdOf } from '@overture-os/client';
 import {
   APP_NAME,
   Button,
@@ -22,6 +23,8 @@ import {
   Toaster,
   TooltipProvider,
   uiMessages,
+  WaitLine,
+  worksOffline,
 } from '@overture-os/ui';
 
 import type { DesktopSession } from '../shared/desktop';
@@ -110,14 +113,31 @@ function BlockingScreen({ children }: { children: ReactNode }) {
     <dialog
       ref={screen}
       closedby="none"
-      className="size-full max-h-none max-w-none items-center justify-center bg-background text-body text-muted-foreground outline-none open:flex"
+      className="size-full max-h-none max-w-none items-center justify-center bg-background outline-none open:flex"
     >
-      <p role="status" className="flex items-center gap-2">
-        <LoaderCircle className="size-4 animate-spin" />
-        {children}
-      </p>
+      <WaitLine>{children}</WaitLine>
     </dialog>
   );
+}
+
+/** Covers the whole window while none of its tabs holds a conversation that goes on without the server. */
+function Reconnecting({
+  workspace: { tabs, services },
+  children,
+}: {
+  workspace: Workspace;
+  children: ReactNode;
+}) {
+  const { tabs: opened } = useStore(tabs);
+  // Closing a conversation's tab of the panel may leave nothing that works.
+  useStore(services.panel, (state) => state.tabs);
+
+  const works = opened.some(({ address }) => {
+    const threadId = threadIdOf(pathOf(address));
+    return threadId !== undefined && worksOffline(services, threadId);
+  });
+
+  return works ? null : <BlockingScreen>{children}</BlockingScreen>;
 }
 
 function OpenFailed({ retry }: { retry: () => void }) {
@@ -254,6 +274,7 @@ function App() {
                   tabs={workspace.tabs}
                   services={workspace.services}
                   changeUser={changeUser}
+                  waitsForServer={status === 'reconnecting'}
                 />
                 <Toaster />
               </>
@@ -261,12 +282,16 @@ function App() {
           </TooltipProvider>
           {connected && !user && <SignIn />}
           {status === 'failed' && <OpenFailed retry={open} />}
-          {(status === 'checking' || status === 'reconnecting') && (
-            <BlockingScreen>
-              {status === 'checking'
-                ? messages.shell.desktop.opening
-                : messages.shell.connectionLost}
-            </BlockingScreen>
+          {status === 'checking' && (
+            <BlockingScreen>{messages.shell.desktop.opening}</BlockingScreen>
+          )}
+          {status === 'reconnecting' && !workspace && (
+            <BlockingScreen>{messages.shell.connectionLost}</BlockingScreen>
+          )}
+          {status === 'reconnecting' && workspace && (
+            <Reconnecting workspace={workspace}>
+              {messages.shell.connectionLost}
+            </Reconnecting>
           )}
         </DialogCloseLabel>
       </IntlProvider>

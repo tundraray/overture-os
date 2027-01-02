@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import { cliOf, LIBRARY_PATH, recordPath } from '@overture-os/client';
-import type { CliClosedReason, CliExecutor } from '@overture-os/contracts';
+import type { CliExecutor } from '@overture-os/contracts';
 
 import { LINK_CLASS } from '../../../lib';
 import { useShellServices } from '../../../lib/shell';
@@ -15,12 +15,12 @@ import { useFeedSelector } from '../feed/feed-context';
 import { CliInterrupt } from './cli-interrupt';
 import { useCli } from './use-cli';
 
-/** Why the conversation with a CLI takes no message here; null — it takes them, or is not with a CLI. */
-export const useCliClosed = (): CliClosedReason | null =>
-  useFeedSelector(({ view }) => cliOf(view)?.closed ?? null, null);
+/** The conversation is with a CLI whose plugin is off, so it takes no message. */
+export const useCliClosed = (): boolean =>
+  useFeedSelector(({ view }) => cliOf(view)?.pluginOff ?? false, false);
 
-/** In place of the message field: why there is none, and "Interrupt" while a turn runs. */
-export function CliClosed({ reason }: { reason: CliClosedReason }) {
+/** In place of the message field while the plugin is off: the way to turn it on, and "Interrupt" while a turn runs. */
+export function CliClosed() {
   const t = useTranslations('chat.cli');
   const { executor, cli } = useCli();
   const line = useRef<HTMLParagraphElement>(null);
@@ -28,14 +28,8 @@ export function CliClosed({ reason }: { reason: CliClosedReason }) {
   return (
     <div className="text-muted-foreground flex min-h-9 flex-wrap items-center justify-between gap-2 px-2 text-ui">
       <p ref={line} tabIndex={-1} className="min-w-0 outline-none">
-        {reason === 'plugin_off' ? (
-          <>
-            {t('pluginOff', { plugin: cli })}{' '}
-            {executor !== null && <PluginLink executor={executor} />}
-          </>
-        ) : (
-          t('closed', { cli })
-        )}
+        {t('pluginOff', { plugin: cli })}{' '}
+        {executor !== null && <PluginLink executor={executor} />}
       </p>
       <CliInterrupt onEnd={focusLine} />
     </div>

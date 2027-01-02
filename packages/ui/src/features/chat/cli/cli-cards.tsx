@@ -3,13 +3,12 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { cliExecutorOf, cliNameOf } from '@overture-os/client';
+import { cliExecutorOf, cliNameOf, type CardAnswer } from '@overture-os/client';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   type CliPermission,
   type Confirmation,
-  type DecisionRequest,
 } from '@overture-os/contracts';
 
 import {
@@ -27,14 +26,14 @@ import { useFeedSelector } from '../feed/feed-context';
 import { cliCallOf } from './cli-call';
 import { EditDiffs, editDiffsOf } from './cli-edit-diffs';
 
-const ALLOW_ONCE: DecisionRequest = { approve: true };
+const ALLOW_ONCE: CardAnswer = { approve: true };
 
-const ALLOW_UNTIL_REPLY_ENDS: DecisionRequest = {
+const ALLOW_UNTIL_REPLY_ENDS: CardAnswer = {
   approve: true,
   forSession: true,
 };
 
-const DECLINE: DecisionRequest = { approve: false };
+const DECLINE: CardAnswer = { approve: false };
 
 /** What a CLI wants to be allowed: the action, its target, the comparison of an edit, and why. */
 export function CliPermissionCard(props: WaitingCardProps) {
@@ -54,7 +53,7 @@ function PermissionCard({
 
   const { pressed, busy, failed, decide } = useDecisionSend<
     'once' | 'reply' | 'decline',
-    DecisionRequest
+    CardAnswer
   >(onDecide);
 
   const { subject, target, reason, session } = permission;
@@ -152,7 +151,7 @@ export function CliPlanCard({ confirmation, onDecide }: WaitingCardProps) {
 
   const { pressed, busy, failed, decide } = useDecisionSend<
     'accept' | 'decline',
-    DecisionRequest
+    CardAnswer
   >(onDecide);
 
   if (confirmation.kind !== AGENTS_CLI_PLAN_CONFIRMATION) return null;

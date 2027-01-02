@@ -1,0 +1,8 @@
+{"type": "system", "subtype": "session_state_changed", "state": "running"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "queued"}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "started"}
+{"type": "system", "subtype": "init", "session_id": "00000000-0000-4000-8000-000000000002", "mcp_servers": []}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: 402 Payment required"}], "id": "00000000-0000-4000-8000-000000000003"}, "parent_tool_use_id": null, "error": "server_error", "api_error_status": 402, "user_message_uuids": ["00000000-0000-4000-8000-000000000001"]}
+{"total_cost_usd": 0, "is_error": true, "subtype": "success", "api_error_status": 402, "result": "API Error: 402 Payment required", "type": "result", "user_message_uuids": ["00000000-0000-4000-8000-000000000001"]}
+{"type": "command_lifecycle", "command_uuid": "00000000-0000-4000-8000-000000000001", "state": "cancelled"}
+{"type": "system", "subtype": "session_state_changed", "state": "idle"}

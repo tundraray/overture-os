@@ -1,4 +1,4 @@
-import type { CliState } from '@overture-os/contracts';
+import type { CliSnapshot, CliState } from '@overture-os/contracts';
 
 import type {
   CliOnComputer,
@@ -21,11 +21,25 @@ export const projectsOnComputer = ({
   saveSidebar: () => Promise.resolve(),
 });
 
-/** The Desktop app's computer: both CLIs in one state, and every conversation keeps its folder there. */
-export const cliOnComputer = (state: CliState): CliOnComputer => ({
+/** The Desktop app's computer: both CLIs in one state, every conversation keeps its folder there; it leads `led`, or none. */
+export const cliOnComputer = (
+  state: CliState,
+  led: CliSnapshot | null = null,
+): CliOnComputer => ({
   state: () => Promise.resolve(state),
   check: () => Promise.resolve(state),
   chooseFolder: () => Promise.resolve(null),
   preparePlace: () => Promise.resolve({ status: 'ready' }),
   placeOf: () => Promise.resolve('D:\\Work\\Reports'),
+  conversations: {
+    open: () => Promise.resolve(led),
+    send: () => Promise.resolve(),
+    interrupt: () => Promise.resolve(),
+    compact: () => Promise.resolve(),
+    decide: () => Promise.resolve('gone'),
+    choose: () => Promise.resolve(),
+    sendHeld: () => Promise.resolve(),
+    deleteHeld: () => Promise.resolve(),
+    onChange: () => () => {},
+  },
 });

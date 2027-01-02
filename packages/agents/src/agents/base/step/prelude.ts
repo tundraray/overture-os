@@ -22,21 +22,27 @@ import type { BaseAgent } from '../base-agent';
 
 import { resumeMarkOf, startsTurn } from './deliver';
 import { isDecided, type ParkedCall } from './parked-calls';
-import {
-  interruptedEvent,
-  stepLogFields,
-  type StepPrelude,
-} from './step-common';
+import { stepLogFields, type StepPrelude } from './step-common';
 
 const { user_message: userMessage } = AgentMessageKindSchema.enum;
 
 /** The session fields a continuation sets: the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
 
-const CONTINUED_EVENT: NewHistoryEntry = {
+/** A finished agent goes on. */
+export const CONTINUED_EVENT: NewHistoryEntry = {
   kind: 'event',
   content: {
     event: HistoryEventSchema.enum.continued,
+    reason: null,
+    model: null,
+  },
+};
+
+const INTERRUPTED_EVENT: NewHistoryEntry = {
+  kind: 'event',
+  content: {
+    event: HistoryEventSchema.enum.interrupted,
     reason: null,
     model: null,
   },
@@ -138,7 +144,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   const entries: NewHistoryEntry[] = [];
   if (stop !== null) entries.push(stopEvent(stop.withParent));
   if (plan.continuation !== undefined) entries.push(CONTINUED_EVENT);
-  if (plan.interrupted) entries.push(interruptedEvent(null));
+  if (plan.interrupted) entries.push(INTERRUPTED_EVENT);
 
   return entries;
 }

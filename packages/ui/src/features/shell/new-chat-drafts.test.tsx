@@ -13,8 +13,10 @@ import { currentUser, threadSummary } from '@overture-os/contracts/testing';
 
 import { SidebarProvider } from '../../elements/sidebar';
 import { TooltipProvider } from '../../elements/tooltip';
+import type { CliOnComputer } from '../../lib';
 import { PageHeaderSlotProvider } from '../../shared/page-header';
 import {
+  act,
   createTestLiveSource,
   createTestShellServices,
   render,
@@ -23,6 +25,7 @@ import {
   waitFor,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
+import { cliOnComputer } from '../../testing/computer';
 
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { MainView } from './main-view';
@@ -45,12 +48,14 @@ const serverError = () =>
 
 /**
  * The main area over the shell's real runtime and stores; `at` goes to a page. `answer` — what the server says to a
- * message, a server error by default; `removed` — the conversations the page asked the server to delete.
+ * message, a server error by default; `removed` — the conversations the page asked the server to delete; `computer` —
+ * the CLIs of the Desktop app.
  */
 function openMainArea(
   start: string,
   created: Promise<void> = Promise.resolve(),
   answer: () => Response = serverError,
+  computer?: CliOnComputer,
 ) {
   const sent = vi.fn();
   const removed: unknown[] = [];
@@ -80,7 +85,7 @@ function openMainArea(
   );
 
   createTestLiveSource();
-  const services = createTestShellServices();
+  const services = createTestShellServices(computer);
 
   services.currentUser.load();
   let go: (path: string) => void = () => undefined;
@@ -101,6 +106,7 @@ function openMainArea(
           address: () => path,
           navigate: go,
           replaceAddress: go,
+          cliOnComputer: computer,
         }}
       >
         <SidebarProvider>
@@ -293,4 +299,46 @@ it('a first message whose file did not upload is not sent, and nothing is delete
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(sent).not.toHaveBeenCalled();
   expect(removed).toEqual([]);
+});
+
+// Catches: an empty conversation with a CLI left behind by a first message that had no folder to work in.
+it('a first message for a CLI without a folder returns, and its conversation is gone', async () => {
+  const user = userEvent.setup();
+
+  const { sent, removed, services, path } = openMainArea(
+    '/',
+    undefined,
+    undefined,
+    cliOnComputer({
+      status: 'ready',
+      version: '0.180.0',
+      account: null,
+      models: [],
+    }),
+  );
+
+  await field();
+
+  act(() =>
+    services.composerSeed.put(NEW_THREAD_TARGET, {
+      cli: { cli: 'codex', id: REPORT, name: 'Codex' },
+    }),
+  );
+
+  await user.type(await field(), 'hello{Enter}');
+
+  await waitFor(() =>
+    expect(services.status.getState().newThreadSendFailure).not.toBeNull(),
+  );
+
+  await holds('hello');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).not.toHaveBeenCalled();
+  // The server has never had the conversation.
+  expect(removed).toEqual([]);
+  expect(path()).toBe('/');
+
+  expect(
+    services.composerSeed.getState().chips.get(NEW_THREAD_TARGET),
+  ).toHaveLength(1);
 });

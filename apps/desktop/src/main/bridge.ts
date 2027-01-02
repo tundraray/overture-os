@@ -4,11 +4,16 @@ import { z } from 'zod';
 import { McpConnectTargetSchema } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
 import {
+  CliChoiceSchema,
+  CliConversationSchema,
+  CliDecisionSchema,
   CliExecutorSchema,
+  CliMessageSchema,
   FileSummarySchema,
   PlaceFolderSchema,
   PlaceIdSchema,
   ProjectPreferencesSchema,
+  ThreadIdSchema,
 } from '@overture-os/contracts';
 
 import {
@@ -145,4 +150,32 @@ export function registerBridge(
   );
 
   handle('placeOf', z.tuple([PlaceIdSchema]), actions.placeOf);
+
+  const conversation = z.tuple([CliConversationSchema]);
+  handle('openCli', conversation, actions.openCli);
+
+  handle(
+    'sendCli',
+    z.tuple([CliConversationSchema, CliMessageSchema]),
+    actions.sendCli,
+  );
+
+  handle('interruptCli', z.tuple([ThreadIdSchema]), actions.interruptCli);
+  handle('compactCli', conversation, actions.compactCli);
+
+  handle(
+    'decideCli',
+    z.tuple([ThreadIdSchema, z.uuid(), CliDecisionSchema]),
+    actions.decideCli,
+  );
+
+  handle(
+    'chooseCli',
+    z.tuple([CliConversationSchema, CliChoiceSchema]),
+    actions.chooseCli,
+  );
+
+  const waiting = z.tuple([ThreadIdSchema, z.string().min(1)]);
+  handle('sendHeldCli', waiting, actions.sendHeldCli);
+  handle('deleteHeldCli', waiting, actions.deleteHeldCli);
 }

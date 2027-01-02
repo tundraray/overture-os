@@ -19,6 +19,7 @@ import type { Logger } from '@overture-os/common';
 import {
   CurrentUserSchema,
   IdentityErrorCode,
+  type CliConversation,
   type CurrentUser,
 } from '@overture-os/contracts';
 
@@ -30,9 +31,9 @@ import {
 
 import { attentionDot } from './attention-dot';
 import { browserLogin } from './browser-login';
+import { createConversations } from './cli/conversations';
 import { placeOf, preparePlace } from './cli/place';
 import { createReadiness } from './cli/readiness';
-import { createTurns } from './cli/turns';
 import { receiveCommands, type AskServer } from './command-channel';
 import {
   changeProject,
@@ -79,7 +80,13 @@ export function createDesktop(
     },
   );
 
-  const turns = createTurns(logger.child({ service: 'desktop.cli' }));
+  const conversations = createConversations(
+    (change) => {
+      if (!window.isDestroyed()) window.send('cli', change);
+    },
+    logger.child({ service: 'desktop.cli' }),
+  );
+
   const readiness = createReadiness(logger.child({ service: 'desktop.cli' }));
 
   let profile: CurrentUser | null = null;
@@ -87,7 +94,7 @@ export function createDesktop(
   let lifetime = new AbortController();
   /** Ends with a lost connection alone: any other request of an ended session still gets its answer. */
   let connection = new AbortController();
-  /** Ends with the session alone: a failed request of the window stops no program that a command has started. */
+  /** Ends with the session alone: a failed request of the window does not stop an action a command has started. */
   let commands: AbortController | undefined;
   let signingOut = false;
   let login: AbortController | undefined;
@@ -124,7 +131,7 @@ export function createDesktop(
   function closeCommandChannel() {
     commands?.abort();
     commands = undefined;
-    turns.drop();
+    conversations.disconnect();
   }
 
   let unsavedPrompt:
@@ -149,7 +156,7 @@ export function createDesktop(
     if (choice === 1) event.preventDefault();
   });
 
-  // The command channel outlives the window: `finish` still tells the server of the turns.
+  // The command channel outlives the window: `finish` still tells the server how the turns ended.
   window.once('destroyed', closeProfile);
 
   function signedOut() {
@@ -402,14 +409,18 @@ export function createDesktop(
       return response;
     };
 
-    void receiveCommands({
-      send,
-      runCommand: (command, run) =>
-        runCommand(command, run, { userId, send, turns }),
-      onOpen: turns.poke,
-      logger: logger.child({ service: 'desktop.commands', userId }),
-      signal,
-    });
+    // The server hears of this employee only after the programs of the one before have ended.
+    void conversations.enter(userId).then(() =>
+      receiveCommands({
+        runId: conversations.runId(),
+        send,
+        runCommand: (command, run) =>
+          runCommand(command, run, { userId, send, conversations }),
+        onOpen: () => conversations.connect(send),
+        logger: logger.child({ service: 'desktop.commands', userId }),
+        signal,
+      }),
+    );
   }
 
   async function currentUser() {
@@ -513,6 +524,24 @@ export function createDesktop(
     }
 
     return { signal: lifetime.signal, userId: profile.id };
+  }
+
+  /** The employee at this computer, with or without a connection. */
+  function activeEmployee(): string {
+    if (!profile) throw new DesktopError('The chat is unavailable.');
+
+    return profile.id;
+  }
+
+  /** Leads the conversation for the employee of the window alone. */
+  function ledConversation(conversation: CliConversation) {
+    activeEmployee();
+    return conversations.lead(conversation);
+  }
+
+  function findConversation(conversationId: string) {
+    activeEmployee();
+    return conversations.find(conversationId);
   }
 
   async function focusWindow() {
@@ -689,7 +718,28 @@ export function createDesktop(
       // The window gets only the status.
       return prepared.status === 'ready' ? { status: 'ready' } : prepared;
     },
-    placeOf: async (placeId) => placeOf(activeSession().userId, placeId),
+    placeOf: async (placeId) => placeOf(activeEmployee(), placeId),
+    async openCli(conversation) {
+      const led = findConversation(conversation.conversationId);
+      led?.learn(conversation);
+      return led?.snapshot() ?? null;
+    },
+    sendCli: async (conversation, message) =>
+      ledConversation(conversation).write(message),
+    async interruptCli(conversationId) {
+      findConversation(conversationId)?.stop();
+    },
+    compactCli: async (conversation) => ledConversation(conversation).compact(),
+    decideCli: async (conversationId, requestId, answer) =>
+      findConversation(conversationId)?.decide(requestId, answer) ?? 'gone',
+    chooseCli: async (conversation, choice) =>
+      ledConversation(conversation).choose(choice),
+    async sendHeldCli(conversationId, messageId) {
+      findConversation(conversationId)?.sendHeld(messageId);
+    },
+    async deleteHeldCli(conversationId, messageId) {
+      findConversation(conversationId)?.deleteHeld(messageId);
+    },
     currentUser,
     signIn,
     async cancelSignIn() {
@@ -701,18 +751,21 @@ export function createDesktop(
 
       try {
         // Without the session the server would not take the last events.
-        await turns.close();
+        await conversations.close();
+        closeCommandChannel();
         await request('/api/auth/sign-out', 'POST', active);
         logger.info('desktop signed out', { userId });
         signedOut();
       } finally {
         signingOut = false;
+        // The server has refused to end the session: the employee works on.
+        if (profile && !commands) openCommandChannel(userId);
       }
     },
   };
 
   async function finish() {
-    await turns.close();
+    await conversations.close();
     closeCommandChannel();
   }
 

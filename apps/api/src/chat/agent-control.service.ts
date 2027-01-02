@@ -42,7 +42,6 @@ import {
 import {
   ConversationsRepository,
   Db,
-  DelayedMessagesRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
   TrainingsRepository,
@@ -62,7 +61,6 @@ import { apiError, httpError, httpErrorWith, isUuid } from '../common';
 import { TrainingService } from '../training';
 
 import { CliAccessService } from './cli';
-import { toDelayedMessage } from './delayed/delayed-message';
 import {
   nextAfterSeqOf,
   shownPending,
@@ -107,8 +105,6 @@ export class AgentControlService {
     private readonly cliAccess: CliAccessService,
     @Inject(ConversationFiles)
     private readonly files: Pick<ConversationFiles, 'ownSummaries'>,
-    @Inject(DelayedMessagesRepository)
-    private readonly delayedRows: DelayedMessagesRepository,
     /** The bridge of MCP App widgets. */
     @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(TaskControl)
@@ -149,7 +145,6 @@ export class AgentControlService {
       messages,
       training,
       conversation,
-      delayed,
     ] = await Promise.all([
       this.views.historyTree({
         agentId,
@@ -166,7 +161,6 @@ export class AgentControlService {
       this.inbox.listPending(agentId, ownerId),
       this.training.ofAgent(agentId, ownerId),
       this.conversations.find(agentId),
-      this.delayedRows.listOfConversation(agentId, ownerId),
     ]);
 
     const view = views.find((candidate) => candidate.agentId === agentId);
@@ -205,7 +199,6 @@ export class AgentControlService {
             : await this.training.closedReason(training),
       }),
       cli: await this.cliAccess.view(conversation, installationId),
-      delayed: delayed.map(toDelayedMessage),
     };
   }
 
@@ -289,31 +282,28 @@ export class AgentControlService {
 
   /**
    * A message to the agent in the caller's transaction; one a CLI leads takes it only while the CLI can work, with the
-   * sender's own files and the choice it runs on from its next turn. An agent on a model takes text alone: `files` and
-   * `cli` are 400 `VALIDATION_FAILED`.
+   * sender's own files. An agent on a model takes text alone: `files` are 400 `VALIDATION_FAILED`.
    */
-  async sendWithoutKey(
+  private async sendWithoutKey(
     agentId: string,
     ownerId: string,
     {
       text,
       files: fileIds,
-      cli,
       installationId,
-    }: Pick<SendMessageRequest, 'text' | 'files' | 'cli'> & {
+    }: Pick<SendMessageRequest, 'text' | 'files'> & {
       readonly installationId: string | null;
     },
   ): Promise<{ readonly messageId: string }> {
     await this.agent(agentId, ownerId);
     const withCli = (await this.conversations.find(agentId))?.cli != null;
-    if (!withCli && (fileIds !== undefined || cli !== undefined)) {
+    if (!withCli && fileIds !== undefined) {
       throw httpError('VALIDATION_FAILED');
     }
 
-    await this.cliAccess.check(agentId, installationId);
+    await this.cliAccess.check(agentId);
     const files = await this.files.ownSummaries(ownerId, fileIds ?? []);
     if (files === undefined) throw httpError('FILE_NOT_FOUND');
-    if (cli !== undefined) await this.conversations.update(agentId, { cli });
 
     return this.control.send({ agentId, ownerId, text, files, installationId });
   }
@@ -324,7 +314,11 @@ export class AgentControlService {
     ownerId: string,
   ): Promise<InterruptResponse> {
     await this.agent(agentId, ownerId);
-    return { outcome: await this.control.interrupt({ agentId, ownerId }) };
+    return (
+      (await this.cliAccess.interrupt(agentId)) ?? {
+        outcome: await this.control.interrupt({ agentId, ownerId }),
+      }
+    );
   }
 
   /**
@@ -352,7 +346,7 @@ export class AgentControlService {
    */
   async restart(agentId: string, ownerId: string): Promise<RestartResponse> {
     await this.agent(agentId, ownerId);
-    await this.cliAccess.checkRestart(agentId);
+    await this.cliAccess.check(agentId);
     return this.starts.restart({ agentId, ownerId });
   }
 
@@ -363,15 +357,13 @@ export class AgentControlService {
    * card is approved only with one: 400 `connect_mismatch` otherwise; a server gone or no
    * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
    * card's form are 400 `answers_invalid` with the violations by id, and the card stays open; a
-   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400, as is
-   * «allow until the reply ends» on a card that does not offer it. A card of an action
-   * on the user's computer is answered only there: 409 `ACTION_UNAVAILABLE` from any other client, the card stays open.
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400. A card of a CLI is
+   * answered only on its computer, past the server: 409 `ACTION_UNAVAILABLE` from any client, the card stays open.
    */
   async decide(
     decisionId: string,
     ownerId: string,
     decision: DecisionRequest,
-    installationId: string | null,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
 
@@ -381,7 +373,6 @@ export class AgentControlService {
       this.control.resolveConfirmation({
         decisionId,
         ownerId,
-        installationId,
         ...decision,
       }),
     );
@@ -390,7 +381,6 @@ export class AgentControlService {
       case 'not_mcp_card':
       case 'not_question_card':
       case 'comment_refused':
-      case 'session_refused':
         throw httpError('VALIDATION_FAILED');
       case 'answers_invalid':
         throw httpErrorWith('VALIDATION_FAILED', {

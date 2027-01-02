@@ -378,11 +378,9 @@ const sendFields = {
   text: MessageTextSchema,
   sendKey: z.uuid(),
   files: z.array(z.uuid()).optional(),
-  /** What answers from the next turn on; only for a conversation with a CLI. */
-  cli: CliChoiceSchema.optional(),
 };
 
-/** Body of POST /agents/:agentId/messages; `files` and `cli` — only for an agent of a CLI. */
+/** Body of POST /agents/:agentId/messages; `files` — only for an agent of a CLI. */
 export const SendMessageRequestSchema = z
   .object(sendFields)
   .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
@@ -398,6 +396,8 @@ const ThreadMessageBodySchema = z.object({
   ...sendFields,
   /** The record of the CLI's agent the first message starts the conversation with. */
   agentId: IdSchema.optional(),
+  /** What answers from the next turn on; only for a conversation with a CLI. */
+  cli: CliChoiceSchema.optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
   /** What the user chose in the composer; absent or empty — nothing. */
@@ -517,8 +517,7 @@ export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
  * `answers` — the user's answers to an `agents.question` card, by the id of a step or a field; without them nothing
  * is answered. `token` — the user's own token on an `agents.connect` card of a `token`
  * server: it goes to his account, never into the card's resolution. `comment` — what the user
- * says with a refusal; the agent reads it. `forSession` («allow until the reply ends») — only with `approve: true` on
- * an `agents.cli_permission` card whose program offers it.
+ * says with a refusal; the agent reads it.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -528,7 +527,6 @@ export const DecisionRequestSchema = z
     answers: FormAnswersSchema.optional(),
     token: McpTokenSchema.optional(),
     comment: ChatTextSchema.optional(),
-    forSession: z.literal(true).optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
@@ -537,10 +535,6 @@ export const DecisionRequestSchema = z
   .refine((body) => !body.approve || body.comment === undefined, {
     message: 'comment needs approve: false',
     path: ['comment'],
-  })
-  .refine((body) => body.approve || body.forSession === undefined, {
-    message: 'forSession needs approve: true',
-    path: ['forSession'],
   });
 export type DecisionRequest = z.infer<typeof DecisionRequestSchema>;
 
@@ -898,9 +892,12 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     'event',
     z.object({
       event: HistoryEventSchema,
-      /** The failure's reason, or a `CliInterruption` of `interrupted`. */
+      /**
+       * The failure's reason, a `CliInterruption` of `interrupted`, or of `message_refused` the status of a
+       * `PreparedPlace`.
+       */
       reason: z.string().nullable(),
-      /** Only on the `failed` of a CLI's turn. */
+      /** Only on the `failed` of a CLI's turn; `detail` also on `message_refused`. */
       ...CliFailureDetailShape,
       /** The model of the failed call on `failed`; `null` on a runtime failure and every other event. */
       model: z.string().nullable(),
@@ -1315,8 +1312,6 @@ export const AgentPageViewSchema = z.object({
   training: ConversationTrainingSchema,
   /** `null` — an agent on a model. */
   cli: CliViewSchema.nullable(),
-  /** The messages the user's stop took out of the queue of a CLI's agent; empty for an agent on a model. */
-  delayed: z.array(DelayedMessageSchema),
 });
 export type AgentPageView = z.infer<typeof AgentPageViewSchema>;
 

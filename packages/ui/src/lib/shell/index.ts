@@ -43,6 +43,7 @@ export {
   offerShown,
   type PushDeviceState,
 } from './notifications';
+export { tabWorksOffline, useServerWait, worksOffline } from './server-wait';
 export {
   type ShellActions,
   ShellActionsContext,

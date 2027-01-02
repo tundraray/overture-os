@@ -532,7 +532,7 @@ export type HarnessSessions = Pick<StartOperations, 'restart'> &
       request: FromWeb<Parameters<ControlOperations['send']>[0]>,
     ) => ReturnType<ControlOperations['send']>;
     readonly resolveConfirmation: (
-      request: FromWeb<Parameters<ControlOperations['resolveConfirmation']>[0]>,
+      request: Parameters<ControlOperations['resolveConfirmation']>[0],
     ) => ReturnType<ControlOperations['resolveConfirmation']>;
     readonly confirmations: (
       rootId: string,
@@ -772,8 +772,7 @@ export async function createAgentsHarness(
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
     compact: (request) => control.compact(request),
-    resolveConfirmation: (request) =>
-      control.resolveConfirmation({ installationId: null, ...request }),
+    resolveConfirmation: (request) => control.resolveConfirmation(request),
     get: (agentId, ownerId) => views.get(agentId, ownerId),
     list: (rootId, ownerId) => views.list(rootId, ownerId),
     window: (request) => views.window(request),

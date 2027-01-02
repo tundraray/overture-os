@@ -239,6 +239,17 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
+  /** Every entry with `seq` greater than `afterSeq`, in order. */
+  after(taskId: string, afterSeq: number): Promise<MessageRow[]> {
+    return this.db.client
+      .select(ENTRY_COLUMNS)
+      .from(messages)
+      .where(
+        and(eq(messages.conversationId, taskId), gt(messages.seq, afterSeq)),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
   /** Internal results belong to a procedure's parent rather than a separate public feed entry. */
   private notProcedureResult() {
     const operation = alias(messages, 'procedure_operation');

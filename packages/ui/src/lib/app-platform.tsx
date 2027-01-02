@@ -8,14 +8,15 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { McpConnectTarget, uploadFile } from '@overture-os/client';
+import type {
+  FeedComputer,
+  McpConnectTarget,
+  uploadFile,
+} from '@overture-os/client';
 import type {
   CliExecutor,
   CliState,
-  FileSummary,
   Language,
-  PlaceFolder,
-  PreparedPlace,
   ProjectPreferences,
   ThemeId,
 } from '@overture-os/contracts';
@@ -64,21 +65,13 @@ export type ProjectsOnComputer = {
 };
 
 /** The CLIs of the employee's computer and the folders their conversations work in. */
-export type CliOnComputer = {
+export type CliOnComputer = FeedComputer & {
   /** What is known of the CLI now; `checking` — `check` tells when the answer is there. */
   state: (executor: CliExecutor) => Promise<CliState>;
   /** Checks the CLI again, or waits for the check that already runs. */
   check: (executor: CliExecutor) => Promise<CliState>;
   /** Opens the system's window for a folder outside projects; `null` — closed without a choice. */
   chooseFolder: () => Promise<string | null>;
-  /** Remembers the folder of a conversation and downloads the files of its message. */
-  preparePlace: (
-    placeId: string,
-    source: PlaceFolder,
-    files: FileSummary[],
-  ) => Promise<PreparedPlace>;
-  /** The folder of a conversation; `null` — it is not kept on this computer. */
-  placeOf: (placeId: string) => Promise<string | null>;
 };
 
 /** The app's logger, as the shared code writes to it. */
@@ -153,6 +146,11 @@ export type AppPlatform = {
   projectsOnComputer?: ProjectsOnComputer;
   /** Absent in a browser, which starts no program of the computer. */
   cliOnComputer?: CliOnComputer;
+  /**
+   * The connection with the server is lost: the conversations the computer leads go on, the rest of the window waits.
+   * Absent in a browser, which works on and reads again when the server is back.
+   */
+  waitsForServer?: boolean;
   /** The page that takes an `inline-vis` document where the app's content policy forbids one written into the frame. */
   visualizationFrame?: string;
   logger: AppLogger;

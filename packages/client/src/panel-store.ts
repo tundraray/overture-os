@@ -285,6 +285,8 @@ export type PanelStore = StoreApi<PanelState> & {
   ) => void;
   /** The open document or file does not go with a message until the next choice of a tab. */
   dismissMaterial: () => void;
+  /** The tabs of any place, on screen or saved. */
+  tabsOf: (place: SeedTarget) => readonly PanelTab[];
   /** The button that opened the tab in this tab session, while it is still in the page. */
   openerOf: (key: string) => HTMLElement | null;
 };
@@ -525,6 +527,10 @@ export function createPanelStore({
       }
     },
     dismissMaterial: (): void => store.setState({ material: 'dismissed' }),
+    tabsOf: (place: SeedTarget): readonly PanelTab[] => {
+      const state = store.getState();
+      return state.place === place ? state.tabs : read(place).tabs;
+    },
     openerOf: (key: string): HTMLElement | null => {
       const opener = openers.get(openerKey(store.getState().threadId, key));
       return opener?.isConnected === true ? opener : null;

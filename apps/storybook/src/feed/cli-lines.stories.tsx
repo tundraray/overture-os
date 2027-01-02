@@ -1,14 +1,12 @@
 import preview from '#.storybook/preview';
-import { http, HttpResponse } from 'msw';
-import { screen, userEvent } from 'storybook/test';
+
+import { historyEntry } from '@overture-os/contracts/testing';
 
 import { Conversation } from '../environments';
 import { reads } from '../handlers';
-import { SLOW, startingWith, text } from '../testing/play';
 import { ask, turnOf } from '../testing/turns';
 
-import { cliView, onComputer } from './cli';
-import { loaded, typeInField } from './view';
+import { cliView, onComputer, READY } from './cli';
 
 const meta = preview.meta({
   title: 'Blocks/Local CLI/CLI lines',
@@ -24,43 +22,53 @@ const meta = preview.meta({
       },
     },
   },
-  ...reads(cliView([ask()], { offline: true }, { status: 'working' })),
+  ...reads(
+    cliView([ask()], { here: false, offline: true }, { status: 'working' }),
+  ),
 });
 
 export const Offline = meta.story();
 
-const COMPACTABLE = cliView(turnOf([]), {}, { compactable: true });
+const INTERRUPTED = historyEntry({
+  kind: 'event',
+  seq: 2,
+  content: { event: 'interrupted', reason: null, model: null },
+});
+
+/** The conversation was stopped from another one while the computer was away: the program is stopped later. */
+export const StopPending = meta.story({
+  tags: ['!autodocs'],
+  ...reads(cliView([ask(), INTERRUPTED], { here: false, offline: true })),
+});
+
+/** The computer took no message: its folder is gone. */
+export const NotAccepted = meta.story({
+  tags: ['!autodocs'],
+  ...reads(
+    cliView(
+      [
+        ...turnOf([]),
+        ask(20, 'Run the tests too'),
+        historyEntry({
+          kind: 'event',
+          seq: 21,
+          content: {
+            event: 'message_refused',
+            reason: 'folder_unavailable',
+            model: null,
+          },
+        }),
+      ],
+      { here: false },
+    ),
+  ),
+});
 
 /** “/compact” was sent: the line stands until the turn ends. */
 export const Compacting = meta.story({
   tags: ['!autodocs'],
-  beforeEach: ({ msw }) => {
-    let view = COMPACTABLE;
-
-    msw.use(
-      http.get('/api/threads/t1/history', () => HttpResponse.json(view)),
-      http.post('/api/threads/t1/compact', () => {
-        view = { ...view, chat: { ...view.chat, status: 'working' } };
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-  },
-  play: async () => {
-    await loaded();
-    await typeInField('/')();
-
-    await userEvent.click(
-      await screen.findByRole(
-        'option',
-        { name: startingWith(text('chat.composer.commands.compact')) },
-        SLOW,
-      ),
-    );
-
-    await screen.findByText(
-      text('chat.cli.compacting', { cli: 'Claude Code' }),
-      {},
-      SLOW,
-    );
-  },
+  decorators: [
+    onComputer(READY, { turn: { status: 'working', compact: true } }),
+  ],
+  ...reads(cliView(turnOf([]))),
 });

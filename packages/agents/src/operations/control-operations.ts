@@ -4,13 +4,11 @@ import type { z } from 'zod';
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
-  AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   CLI_AGENT_TASK_TYPE,
-  CliPermissionSchema,
   FormSchema,
   formViolations,
   McpConnectCardSchema,
@@ -67,7 +65,6 @@ import { interruptActionOf, isRetryable } from './control-rules';
 import {
   agentNotFound,
   agentTask,
-  answeredElsewhere,
   asAgent,
   parentOf,
   QuestionInputSchema,
@@ -90,14 +87,6 @@ function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
     server !== ''
     ? { server, tool }
     : null;
-}
-
-/** The card is a request of a CLI whose program offers «allow until the reply ends». */
-function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
-  return (
-    card.kind === AGENTS_CLI_PERMISSION_CONFIRMATION &&
-    CliPermissionSchema.parse(card.payload.content).session
-  );
 }
 
 /** The cards whose content is a form the user fills. */
@@ -126,9 +115,8 @@ interface AllowedPair {
 /**
  * The answer to a user's decision on a card; `allowed` — what «allow in this conversation» asked to allow and whether
  * the conversation's permission changed; `answers_invalid` — the answers fail the check of the card's form;
- * `comment_refused` — a comment on a server's request, which takes none; `session_refused` — «allow until the reply
- * ends» on a card that does not offer it; `other_desktop` — the card is answered on another
- * computer.
+ * `comment_refused` — a comment on a server's request, which takes none; `other_desktop` — the card of a CLI, which is
+ * answered on its computer.
  */
 type ConfirmationOutcome =
   | {
@@ -138,7 +126,6 @@ type ConfirmationOutcome =
         | 'not_question_card'
         | 'connect_mismatch'
         | 'comment_refused'
-        | 'session_refused'
         | 'other_desktop';
       readonly allowed?: AllowedPair & { readonly changed: boolean };
     }
@@ -442,8 +429,6 @@ export class ControlOperations {
     answers,
     token,
     comment,
-    forSession,
-    installationId,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
     // The decision is the answer to a question task: a missing task, another owner's, a deleted one and one that is not
     // a question are the runtime's `TASK_NOT_FOUND`. A question answered or stopped is `already_resolved`.
@@ -453,7 +438,7 @@ export class ControlOperations {
     }
 
     const card = QuestionInputSchema.parse(question.input);
-    if (answeredElsewhere(card.payload, installationId)) {
+    if (card.payload.installationId !== undefined) {
       return { outcome: 'other_desktop' };
     }
 
@@ -481,10 +466,6 @@ export class ControlOperations {
     // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
     const given = elicitation ? elicitationAnswers(approve, answers) : answers;
 
-    if (forSession === true && !offersSession(card)) {
-      return { outcome: 'session_refused' };
-    }
-
     const open = question.status === waiting;
     // Answers go only on a form card, and on an open one they pass the one check of its form.
     if (given !== undefined && open) {
@@ -495,7 +476,7 @@ export class ControlOperations {
     const edited =
       args !== undefined && open ? { args: this.editedArgs(card, args) } : {};
 
-    // The step reads `{ approve, args?, allowInConversation?, answers?, comment?, forSession? }` from the question's
+    // The step reads `{ approve, args?, allowInConversation?, answers?, comment? }` from the question's
     // result and the call id from its input.
     const answer = {
       approve,
@@ -503,7 +484,6 @@ export class ControlOperations {
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
       ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
-      ...(forSession === undefined ? {} : { forSession }),
     };
 
     if (pair !== undefined) {

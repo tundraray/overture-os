@@ -129,7 +129,6 @@ export function BesideTabBody({
 }) {
   const t = useTranslations('shell.panel');
   const { besideLive, composerSeed, slots } = useShellServices();
-  const { cliOnComputer } = useAppPlatform();
   const feed = useBesideFeed(threadId);
   const title = useBesideTitle(threadId);
   const loaded = useStore(feed, (state) => state.loaded);
@@ -143,7 +142,6 @@ export function BesideTabBody({
     sendFromSeat(feed, text, {
       composerSeed,
       target: threadId,
-      computer: cliOnComputer,
     }),
   );
 

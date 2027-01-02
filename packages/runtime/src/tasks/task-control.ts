@@ -355,17 +355,36 @@ export class TaskControl {
   }
 
   /**
-   * Asks a human in the middle of the asker's step, in its own transaction (step-handler.md):
+   * Holds the owner's task, whatever its status, until the caller's transaction ends: whoever writes what belongs to
+   * the task takes its row first, so the writers go one after the other. `undefined` for a missing, another owner's or
+   * a deleted task.
+   */
+  async hold(taskId: string, ownerId: string): Promise<Task | undefined> {
+    const found = await this.taskRows.findOwned(taskId, ownerId);
+    if (!found) return undefined;
+
+    const held = await this.tasks.hold({
+      taskId,
+      from: TaskStatusSchema.options,
+    });
+
+    // A deletion that came first has marked the task while this hold waited for it.
+    return held?.deletedAt === null ? toTask(held) : undefined;
+  }
+
+  /**
+   * Asks a human in the middle of the asker's step or outside one, in its own transaction (step-handler.md):
    * a question child of `askerId` in `waiting` (`human`) that no step waits for. Its answer, a stop of it or of
    * the asker's tree ends it as any question, but writes the asker no `child_finished`: the end neither wakes
-   * the asker nor enters its history, and the asking step learns of it from the tree's signal. Returns the
-   * question's id. `TASK_NOT_FOUND` for a missing or another owner's asker or a question,
+   * the asker nor enters its history, and the asking step learns of it from the tree's signal. The question gets
+   * the id `questionId`, a UUID nobody has, or a new one; returns it. `TASK_NOT_FOUND` for a missing or another owner's asker or a question,
    * `PARENT_FINISHED` for a finished one, `PAYLOAD_TOO_LARGE` for a payload over `INBOX_PAYLOAD_MAX_BYTES`.
    */
   async ask(
     askerId: string,
     ownerId: string,
     question: Question,
+    questionId?: string,
   ): Promise<string> {
     const startedAt = Date.now();
     const fields = { askerId, ownerId, kind: question.kind };
@@ -390,6 +409,7 @@ export class TaskControl {
             await this.heldParent(askerId, ownerId),
             question,
             null,
+            questionId,
           ),
       );
 

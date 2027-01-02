@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   AgentMessageKindSchema,
+  CLI_AGENT_TASK_TYPE,
   STOP_AGENT_TOOL,
   TRAINER_TASK_TYPE,
   type AgentStatus,
@@ -29,6 +30,7 @@ import { CLI_REFUSAL_TEXT, type CliAccess } from '../../start';
 import {
   done,
   inheritedWork,
+  isUserTurn,
   refused,
   type InCommitAgentTool,
   type OutsideAgentTool,
@@ -145,7 +147,8 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
  * descendant continues, for the tasks of the caller's turn (`revivedInputOf`). A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
  * a test run its chat started: the chat passes it the user's requests. A finished one is revived only when
- * `refuseTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it when it would take the user's own message from the computer of the call.
+ * `refuseTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it in a turn of the
+ * user, when it would take his own message.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
@@ -162,7 +165,7 @@ export function createMessageAgentTool(deps: {
     prepare: async ({ caller }) => ({
       mayTrain: await deps.access.mayTrainOwnAgents(caller.ownerId),
     }),
-    async execute({ args, caller, effects, prepared, installationId }) {
+    async execute({ args, caller, effects, prepared }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
 
@@ -178,10 +181,11 @@ export function createMessageAgentTool(deps: {
         return { kind: 'refused', reason: 'unknown_agent' };
       }
 
-      const closed = await deps.cliAccess.refusal(
-        target.taskId,
-        installationId ?? null,
-      );
+      // A task at its time and a training set no CLI to work.
+      const closed =
+        target.type === CLI_AGENT_TASK_TYPE && !isUserTurn(caller)
+          ? 'desktop_required'
+          : await deps.cliAccess.refusal(target.taskId);
 
       if (closed !== null) {
         const { why, tell } = CLI_REFUSAL_TEXT[closed];

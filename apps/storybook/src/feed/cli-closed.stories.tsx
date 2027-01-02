@@ -15,16 +15,11 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'In place of the message field when this client cannot write to the CLI: why, and “Interrupt” while a turn runs. The line takes the focus of a button that is gone.',
+          'In place of the message field while the plugin of the CLI is off: the way to turn it on, and “Interrupt” while a turn runs. The line takes the focus of a button that is gone.',
       },
     },
   },
-  ...reads(cliView(turnOf([]), { closed: 'desktop_required' })),
+  ...reads(cliView(turnOf([]), { pluginOff: true })),
 });
 
-export const DesktopRequired = meta.story();
-
-export const PluginOff = meta.story({
-  tags: ['!autodocs'],
-  ...reads(cliView(turnOf([]), { closed: 'plugin_off' })),
-});
+export const PluginOff = meta.story();

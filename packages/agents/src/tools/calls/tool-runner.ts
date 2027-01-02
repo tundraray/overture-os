@@ -89,7 +89,7 @@ export type OutsideContext = Pick<
   StepContext,
   'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
 > &
-  Pick<OutsideToolInput<unknown>, 'toEnd' | 'installationId' | 'placeId'> & {
+  Pick<OutsideToolInput<unknown>, 'toEnd' | 'installationId'> & {
     readonly description: string;
     readonly authRequiredServers: ReadonlySet<string>;
     readonly signInHolds: boolean;
@@ -420,7 +420,6 @@ export class ToolRunner {
         ...(ctx.installationId === undefined
           ? {}
           : { installationId: ctx.installationId }),
-        ...(ctx.placeId === undefined ? {} : { placeId: ctx.placeId }),
         ...(confirmed === undefined ? {} : { confirmed }),
         ...(answers === undefined ? {} : { answers }),
       }),

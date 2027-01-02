@@ -10,18 +10,24 @@ import { openActionServer } from './action-server';
 let http: ActionHttp;
 afterEach(() => http.close());
 
-// Catches: another program of the computer runs an action; a call the program has given up keeps its card open.
-it('serves only the holder of the key and withdraws a cancelled call', async () => {
+// Catches: another program of the computer runs an action; an action the program has given up works on.
+it('serves only the holder of the key and stops a cancelled call', async () => {
   const asked = Promise.withResolvers<AbortSignal>();
 
   const actions = [
-    { name: 'create_task', description: '', argsSchema: { type: 'object' } },
+    {
+      name: 'create_task',
+      description: '',
+      argsSchema: { type: 'object' },
+      timeoutSeconds: 10,
+      action: { plugin: { key: 'board', name: 'Board' }, title: 'Create' },
+    },
   ];
 
   http = await openActionHttp(
     () =>
-      openActionServer(actions, (_request, withdrawn) => {
-        asked.resolve(withdrawn);
+      openActionServer(actions, (_action, _args, cancelled) => {
+        asked.resolve(cancelled);
         return new Promise(() => {});
       }),
     silentLogger,

@@ -47,8 +47,7 @@ export interface StepContext {
    */
   readonly resumedAfterLoss: boolean;
   /**
-   * Messages pending at the start of the step, by `seq`, without those it {@link leaveInQueue | left}; the step's commit
-   * marks them delivered.
+   * Messages pending at the start of the step, by `seq`; the step's commit marks them delivered.
    * The answer to a question is its `child_finished` here.
    */
   readonly messages: readonly StepMessage[];
@@ -80,11 +79,6 @@ export interface StepContext {
    * marks them again, which changes nothing.
    */
   guardWithDelivery<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
-  /**
-   * These of the step's messages stay in the queue for the next step: from now on they are not among
-   * {@link messages}, and neither a guard, nor the step's commit, nor its failure marks them delivered. A step that leaves any and waits is queued again.
-   */
-  leaveInQueue(messages: readonly StepMessage[]): void;
 }
 
 /** A message to put in an inbox, by the rules of `inbox.enqueue`; the owner is the task's. */
@@ -179,8 +173,11 @@ export type StepOutcome =
   | { outcome: 'wait' }
   /** The task is `completed`; the parent is notified with `result`. */
   | { outcome: 'complete'; result: unknown }
-  /** The task is `failed` with the upper layer's reason; the parent is notified. */
-  | { outcome: 'fail'; reason: string; message: string };
+  /**
+   * The task is `failed` with the upper layer's reason; the parent is notified, unless the end is `quiet`: the parent has
+   * had the end of this work already. A child of a group does not end so, its parent waits for the notice.
+   */
+  | { outcome: 'fail'; reason: string; message: string; quiet?: true };
 
 /** Result of a step: its outcome and, optionally, the handler's writes inside the commit transaction. */
 export type StepResult = StepOutcome & {

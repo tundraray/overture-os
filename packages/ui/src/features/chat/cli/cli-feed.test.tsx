@@ -42,7 +42,9 @@ const CLI: NonNullable<AgentPageView['cli']> = {
   model: null,
   effort: null,
   offline: false,
-  closed: null,
+  pluginOff: false,
+  here: true,
+  firstPending: false,
 };
 
 /** Draws `children` in the feed of a work Claude Code does. */

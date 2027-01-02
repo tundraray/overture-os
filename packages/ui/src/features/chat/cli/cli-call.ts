@@ -1,4 +1,4 @@
-import { CliCallSchema, type CliCall } from '@overture-os/contracts';
+import { CliCallBodySchema, type CliCallBody } from '@overture-os/contracts';
 
 /** A call of a CLI by the name and the arguments the feed holds; null — not a call its row knows how to read. */
 export const cliCallOf = ({
@@ -7,6 +7,5 @@ export const cliCallOf = ({
 }: {
   readonly toolName: string;
   readonly args: unknown;
-}): CliCall | null =>
-  CliCallSchema.safeParse({ callId: toolName, name: toolName, args }).data ??
-  null;
+}): CliCallBody | null =>
+  CliCallBodySchema.safeParse({ name: toolName, args }).data ?? null;

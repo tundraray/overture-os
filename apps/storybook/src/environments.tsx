@@ -20,6 +20,7 @@ import { SidebarProvider } from '@ui/elements/sidebar';
 import { FeedProvider } from '@ui/features/chat/feed/feed-context';
 import { FeedTray } from '@ui/features/chat/thread/feed-tray.aui';
 import { ChatRuntimeProvider } from '@ui/features/shell/chat-runtime-provider';
+import { ChatShell } from '@ui/features/shell/chat-shell';
 import { MainView } from '@ui/features/shell/main-view';
 import { useChatTasks } from '@ui/features/shell/workspace/schema-panel';
 import { useShellServices } from '@ui/lib/shell';
@@ -59,7 +60,8 @@ export function InShell({
   path?: string;
   children: ReactNode;
 }) {
-  const [services] = useState(createTestShellServices);
+  const { cliOnComputer } = useAppPlatform();
+  const [services] = useState(() => createTestShellServices(cliOnComputer));
   return (
     <Platform usePath={() => path} address={() => path}>
       <SidebarProvider className="contents">
@@ -113,6 +115,48 @@ export const WaitingCards = ({ threadId }: Required<ConversationProps>) => (
     </div>
   </InConversation>
 );
+
+/** The window of Desktop on a conversation, whose server is lost once the conversation is read. */
+export function LostServer({
+  threadId,
+  tab,
+}: {
+  threadId: string;
+  tab?: PanelTab;
+}) {
+  const { cliOnComputer } = useAppPlatform();
+  const [lost, setLost] = useState(false);
+
+  const [services] = useState(() => {
+    if (tab !== undefined) savePanelTab(threadId, tab);
+
+    return createTestShellServices(cliOnComputer);
+  });
+
+  useEffect(() => {
+    const check = () => {
+      const beside = tab?.kind === 'beside' ? [tab.threadId] : [];
+
+      setLost(
+        [threadId, ...beside].every(
+          (id) => services.feeds.known(id)?.getState().view != null,
+        ),
+      );
+    };
+
+    const timer = setInterval(check, 200);
+    return () => clearInterval(timer);
+  }, [services, tab, threadId]);
+
+  const path = threadPath(threadId);
+  return (
+    <Platform usePath={() => path} address={() => path} waitsForServer={lost}>
+      <SidebarProvider>
+        <ChatShell services={services} />
+      </SidebarProvider>
+    </Platform>
+  );
+}
 
 /**
  * The whole Web app at an address, its query included, with the header of the page; `tab` is open in the side panel of

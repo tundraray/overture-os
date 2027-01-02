@@ -143,7 +143,7 @@ export async function addressOf(
 }
 
 /** The actions of the plugins the owner's list shows as turned on, for an agent that uses them. */
-export function actionToolsOf(
+function actionToolsOf(
   agent: Pick<BaseAgent, 'usesPluginActions' | 'pluginActions'>,
   listed: readonly RecordHeader[],
 ): ActionTool[] {

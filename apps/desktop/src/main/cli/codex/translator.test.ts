@@ -307,6 +307,40 @@ describe('the events of a turn', () => {
     ]);
   });
 
+  // Catches: an edit of many files too large for the card that asks to allow it.
+  it('keeps the comparisons of one edit within 512 KB together', () => {
+    const { play, events } = open();
+    const diff = `+${'x'.repeat(300 * 1024)}`;
+
+    play([
+      ...mainStarted,
+      started(MAIN, {
+        type: 'fileChange',
+        id: 'e1',
+        status: 'inProgress',
+        changes: ['a.ts', 'b.ts', 'c.ts'].map((path) => ({
+          path,
+          kind: { type: 'update', move_path: null },
+          diff,
+        })),
+      }),
+    ]);
+
+    expect(JSON.stringify(events).length).toBeLessThan(513 * 1024);
+
+    expect(events).toMatchObject([
+      {
+        calls: [
+          {
+            args: {
+              files: [{ diff }, { cut: true }, { diff: undefined, cut: true }],
+            },
+          },
+        ],
+      },
+    ]);
+  });
+
   // Catches: the words of a sub-agent shown as the main answer, or its row left without what it came to.
   it('keeps a sub-agent inside its call', () => {
     const { play, events, live } = open();

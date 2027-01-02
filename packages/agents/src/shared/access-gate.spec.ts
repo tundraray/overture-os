@@ -133,7 +133,6 @@ function stepContext(logger: Logger): StepContext {
     signal: new AbortController().signal,
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
-    leaveInQueue: () => {},
     logger,
     guard: async () => {
       throw new Error('a refused call writes nothing outside the commit');

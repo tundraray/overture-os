@@ -111,6 +111,10 @@ it.each<{ stream: string; late?: string; flow: unknown[] }>([
     flow: [{ outcome: 'failed', reason: 'cli_overloaded' }],
   },
   {
+    stream: 'payment-required',
+    flow: [{ outcome: 'failed', reason: 'cli_billing' }],
+  },
+  {
     stream: 'killed',
     flow: [
       'run + call-1 cli_command',

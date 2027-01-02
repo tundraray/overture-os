@@ -294,6 +294,7 @@ export class StepCommitter {
             result.outcome === 'fail'
               ? { reason: result.reason, message: result.message }
               : undefined,
+          quiet: result.outcome === 'fail' && result.quiet,
           fields: stepFields,
           cause: 'step',
         });

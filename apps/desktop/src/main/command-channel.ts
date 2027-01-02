@@ -6,6 +6,7 @@ import {
   DesktopCommandSchema,
   type DesktopCommand,
   type DesktopCommandResult,
+  type DesktopCommandsQuery,
   type DesktopEvent,
 } from '@overture-os/contracts';
 
@@ -45,31 +46,32 @@ function commandFields({ kind, body }: DesktopCommand): LogFields {
     case 'action':
       return {
         projectId: body.projectId,
-        placeId: body.placeId,
         callId: body.callId,
         action: body.action,
         threadId: body.threadId,
       };
-    case 'cli_turn':
-      return {
-        turnId: body.turnId,
-        conversationId: body.conversationId,
-        placeId: body.placeId,
-        executor: body.executor,
-      };
-    case 'cli_answer':
-      return { turnId: body.turnId, requestId: body.requestId };
+    case 'cli':
+      return body.do === 'message'
+        ? {
+            do: body.do,
+            conversationId: body.conversation.conversationId,
+            messageId: body.messageId,
+            executor: body.conversation.executor,
+          }
+        : { do: body.do, conversationId: body.conversationId };
   }
 }
 
 /** One open stream: runs its commands until it ends, then stops the ones still running. Always rejects. */
 async function serveStream({
+  runId,
   send,
   runCommand,
   logger,
   signal,
   onReady,
 }: {
+  runId: string;
   send: AskServer;
   runCommand: RunCommand;
   logger: Logger;
@@ -181,7 +183,13 @@ async function serveStream({
 
   try {
     heard();
-    const response = await send(COMMANDS, { method: 'GET', signal: closed });
+    const query: DesktopCommandsQuery = { runId };
+
+    const response = await send(`${COMMANDS}?${new URLSearchParams(query)}`, {
+      method: 'GET',
+      signal: closed,
+    });
+
     if (!response.ok || !response.body) {
       throw new Error(`The command stream got ${response.status}`);
     }
@@ -214,6 +222,8 @@ export async function receiveCommands({
   onOpen,
   ...channel
 }: {
+  /** Names what this run of the app has not sent yet. */
+  runId: string;
   send: AskServer;
   runCommand: RunCommand;
   logger: Logger;

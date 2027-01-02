@@ -33,13 +33,17 @@ import {
   type CliUnavailable,
 } from '../../../shared';
 import { useLiveRecord } from '../../library/record-label';
-import { useFeedSelector } from '../feed/feed-context';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 import { isFolderError } from './cli-place';
 
 const AS_SET: CliChoice = { model: null, effort: null };
 
-/** The model of a CLI, in the right group of the field's row. */
+/** The CLI works on this computer, or the chat with it is only starting here: its model and folder are chosen here. */
+const useCliHere = (): boolean =>
+  useFeedSelector(({ view }) => cliOf(view)?.here ?? true, true);
+
+/** The model of a CLI, in the right group of the field's row; nothing away from its computer. */
 export function CliPicker({
   executor,
   target,
@@ -49,18 +53,29 @@ export function CliPicker({
 }) {
   const { composerSeed } = useShellServices();
   const { state } = useCliReadiness(executor);
+  const feed = useFeed();
   const cli = useFeedSelector(({ view }) => cliOf(view), null);
 
   const chosen = useStore(composerSeed, ({ cliChoices }) =>
     cliChoices.get(target),
   );
 
+  const here = useCliHere();
+  if (!here) return null;
+
   return (
     <CliModelMenu
       cli={cliNameOf(executor)}
       models={state.status === 'ready' ? state.models : []}
       value={chosen ?? cli ?? AS_SET}
-      onChoose={(choice) => composerSeed.chooseCli(target, choice)}
+      onChoose={(choice) => {
+        // Before its first message the choice waits in the field; the store has logged a refusal.
+        if (cli === null || feed === null) {
+          composerSeed.chooseCli(target, choice);
+        } else {
+          void feed.chooseCli(choice).catch(() => undefined);
+        }
+      }}
     />
   );
 }
@@ -178,7 +193,8 @@ function FolderRefusal({
 export function CliFolder({ target }: { target: SeedTarget }) {
   const { cliOnComputer } = useAppPlatform();
   const placeId = useFeedSelector(({ view }) => cliOf(view)?.placeId, null);
-  return cliOnComputer === undefined ? null : (
+  const here = useCliHere();
+  return cliOnComputer === undefined || !here ? null : (
     <KeptFolder
       // The first message of a new conversation prepares its folder on the way: the view read after it asks again.
       key={placeId ?? 'starting'}

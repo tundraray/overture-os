@@ -34,11 +34,13 @@ import {
   returnMessage,
   sourceOfKey,
   statusOf,
+  tabKey,
   threadsApiClient,
   userApi,
   type AwaitingCountStore,
   type ComposerSeed,
   type CurrentUserStore,
+  type FeedComputer,
   type FeedStore,
   type ListIndex,
   type LiveStore,
@@ -90,6 +92,8 @@ export type CreateShellServicesOptions = {
   notifications: NotificationsStore;
   /** The sections' views the shell renders. */
   sections: ShellSections;
+  /** The CLIs of this computer; absent in a browser. */
+  computer?: FeedComputer;
 };
 
 type ThreadNoticeKey = keyof OperationNotifier;
@@ -144,6 +148,7 @@ type ThreadFeedsDeps = {
   composerSeed: ComposerSeed;
   /** The project a conversation was started in here. */
   projectOf: (remoteId: string) => string | null;
+  computer: FeedComputer | undefined;
   logger: AppLogger;
 };
 
@@ -179,13 +184,30 @@ function createThreadFeeds({
   panel,
   composerSeed,
   projectOf,
+  computer,
   logger,
 }: ThreadFeedsDeps): ThreadFeeds {
   const feeds = new Map<string, { store: FeedStore; release: () => void }>();
+  const agents = new Map<string, FeedStore>();
   const streams = [live, besideLive];
 
   const watches = (stream: LiveStore, remoteId: string): boolean =>
     stream.getState().target === `thread:${remoteId}`;
+
+  // A closed tab of a sub-agent lets its store go.
+  panel.subscribe((state, before) => {
+    if (state.place !== before.place || state.tabs === before.tabs) return;
+
+    for (const tab of before.tabs) {
+      if (
+        tab.kind === 'agent' &&
+        !state.tabs.some((other) => tabKey(other) === tabKey(tab))
+      ) {
+        agents.get(tab.agentId)?.dispose();
+        agents.delete(tab.agentId);
+      }
+    }
+  });
 
   return {
     forThread: (remoteId, itemId = remoteId) => {
@@ -203,6 +225,7 @@ function createThreadFeeds({
         onNotSent: (message) => returnMessage(composerSeed, remoteId, message),
         projectId: () => projectOf(remoteId) ?? undefined,
         isAssistant: currentUser.isAssistant,
+        computer,
       });
 
       const receive = createThreadFeed(remoteId, {
@@ -252,6 +275,28 @@ function createThreadFeeds({
 
       return store;
     },
+    forAgent: (agentId) => {
+      const known = agents.get(agentId);
+      if (known !== undefined) return known;
+
+      const isRead = (): boolean =>
+        isFocusInPanel() &&
+        panel.getState().selected ===
+          tabKey({ kind: 'agent', agentId, name: '' });
+
+      const store = createFeedStore({
+        source: { kind: 'agent', agentId },
+        api,
+        status,
+        announcer: announcerWhile(announcer, isRead),
+        logger,
+        computer,
+      });
+
+      agents.set(agentId, store);
+      return store;
+    },
+    knownAgent: (agentId) => agents.get(agentId),
     known: (remoteId) => feeds.get(remoteId)?.store,
     isAnswering: (target) => {
       if (target === null) return false;
@@ -285,6 +330,7 @@ export function createShellServices({
   logger,
   notifications,
   sections,
+  computer,
 }: CreateShellServicesOptions): ShellServices {
   const apiClient = threadsApiClient;
 
@@ -330,6 +376,7 @@ export function createShellServices({
     composerSeed,
     projectOf: (remoteId) =>
       listAdapter.createdCustom(remoteId)?.projectId ?? null,
+    computer,
     logger,
   });
 

@@ -21,6 +21,8 @@ import {
 import type { Db } from '../db';
 import { conversations, runtimeTasks } from '../schema';
 
+import { cliTurnRuns } from './cli-turn';
+
 export type RuntimeTaskRow = typeof runtimeTasks.$inferSelect;
 
 /** Which row {@link RuntimeTasksRepository.updateGuarded} may touch. */
@@ -94,6 +96,8 @@ export type UnfinishedTaskRow = Pick<
   /** The agent's description and whether it is interrupted; `null` for a task that is not an agent. */
   readonly description: string | null;
   readonly interrupted: boolean | null;
+  /** A CLI works in the agent's conversation: its task only waits for messages meanwhile. */
+  readonly cliTurnRuns: boolean;
 };
 
 /** A task of a tree without its input and result, finished or not. */
@@ -414,6 +418,7 @@ export class RuntimeTasksRepository {
         topId: sql<string | null>`lineage.top_id`,
         description: conversations.description,
         interrupted: conversations.interrupted,
+        cliTurnRuns,
       })
       .from(runtimeTasks)
       .leftJoin(conversations, eq(conversations.id, runtimeTasks.taskId))

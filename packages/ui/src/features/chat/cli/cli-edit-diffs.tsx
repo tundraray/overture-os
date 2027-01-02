@@ -1,13 +1,13 @@
 'use client';
 
-import type { CliCall } from '@overture-os/contracts';
+import type { CliCallBody } from '@overture-os/contracts';
 
 import { diffFromPatch, FileEdit, type LineDiff } from '../../../documents';
 import { CutLine } from '../../../elements';
 import { cn } from '../../../lib';
 
 type EditedFile = Extract<
-  CliCall,
+  CliCallBody,
   { name: 'cli_edit' }
 >['args']['files'][number];
 

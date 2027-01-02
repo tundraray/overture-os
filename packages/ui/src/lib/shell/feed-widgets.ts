@@ -21,7 +21,7 @@ import type {
 } from '@overture-os/client';
 import type {
   ASK_USER_TOOL,
-  CliCall,
+  CliCallBody,
   CliTool,
   ConfirmationKind,
   CREATE_APP_TOOL,
@@ -62,7 +62,7 @@ type FeedToolData = {
 } & { [K in (typeof TASK_LIST_TOOLS)[number]]: PlanCardData } & {
   [K in LaunchTool]: LaunchData;
 } & {
-  [K in CliTool]: CliCall;
+  [K in CliTool]: CliCallBody;
 };
 
 /** Where a card stands: its feed's source and the conversation the feed stands in. */

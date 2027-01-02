@@ -59,7 +59,7 @@ export class DesktopActions implements LocalActions {
     threadId,
     timeoutMs,
     signal,
-    ...folder
+    projectId,
   }: LocalActionRun): Promise<LocalActionAnswer> {
     const end = await this.exchange(
       address,
@@ -67,7 +67,7 @@ export class DesktopActions implements LocalActions {
         commandId: randomUUID(),
         kind: 'action',
         timeoutMs,
-        body: { callId, action, args, threadId, ...folder },
+        body: { callId, action, args, threadId, projectId },
       },
       { waitMs: timeoutMs + ANSWER_MARGIN_MS, signal },
     );
@@ -91,7 +91,6 @@ export class DesktopActions implements LocalActions {
       commandId,
       kind,
       projectId: body.projectId,
-      placeId: body.placeId,
       callId: body.callId,
       action: body.action,
       threadId: body.threadId,

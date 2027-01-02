@@ -492,6 +492,7 @@
       "turn_lost": "The turn was interrupted: the connection with the program was lost, so how its work ended is unknown. Check the folder and send a message to continue."
     },
     "pendingStop": "{cli} on the computer will be stopped when the computer is connected again.",
+    "fileNotSaved": "The file wasn't saved on the computer. {detail}",
     "compacted": "{cli} compacted its context",
     "compaction_failed": "{cli} couldn't compact its context",
     "notAccepted": "Message not accepted",

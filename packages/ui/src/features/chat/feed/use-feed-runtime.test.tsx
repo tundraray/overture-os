@@ -28,6 +28,7 @@ import {
   screen,
   waitFor,
 } from '../../../test-support';
+import { cliOnComputer } from '../../../testing/computer';
 
 import { sendFromSeat, useFeedRuntime } from './use-feed-runtime';
 
@@ -214,16 +215,6 @@ describe('sendFromSeat - the first message to a CLI', () => {
       return Promise.resolve({ messageId: 'm-1' });
     });
 
-    const feed = createFeedStore({
-      source: { kind: 'thread', threadId: target },
-      api: {
-        getConversation: () => Promise.resolve(view),
-        sendThreadMessage,
-      } as unknown as ThreadsApiClient,
-      announcer: createAnnouncerStore(),
-      logger: { info: vi.fn(), warn: vi.fn() },
-    });
-
     const composerSeed = createTestShellServices().composerSeed;
     composerSeed.put(target, { cli: CODEX });
     composerSeed.chooseFolder(target, 'C:/work');
@@ -239,17 +230,18 @@ describe('sendFromSeat - the first message to a CLI', () => {
       return Promise.resolve(place);
     });
 
-    await sendFromSeat(feed, 'fix it', {
-      composerSeed,
-      target,
-      computer: {
-        state: vi.fn(),
-        check: vi.fn(),
-        chooseFolder: vi.fn(),
-        placeOf: vi.fn(),
-        preparePlace,
-      },
+    const feed = createFeedStore({
+      source: { kind: 'thread', threadId: target },
+      api: {
+        getConversation: () => Promise.resolve(view),
+        sendThreadMessage,
+      } as unknown as ThreadsApiClient,
+      announcer: createAnnouncerStore(),
+      logger: { info: vi.fn(), warn: vi.fn() },
+      computer: { ...cliOnComputer({ status: 'checking' }), preparePlace },
     });
+
+    await sendFromSeat(feed, 'fix it', { composerSeed, target });
 
     return {
       feed,

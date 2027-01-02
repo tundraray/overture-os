@@ -63,7 +63,7 @@ export class TaskEnder {
    * The one procedure "a task ends → its parent is told", in the caller's transaction: the final status; for a
    * `failed` task the stop of its unfinished descendants, top-down; the delivery of the failed step's messages
    * (`delivers`); every end hook, each in its own savepoint; one `child_finished` to the parent, which wakes it
-   * by the wake-up rule; and — when the task completed or failed while a message with `revive` arrived —
+   * by the wake-up rule, unless the end is `quiet`; and — when the task completed or failed while a message with `revive` arrived —
    * `queued` again. A stop never revives. `task` is a row the transaction holds ({@link writeHeld}). The caller
    * logs the returned ends after the commit (`taskEndLog`).
    */
@@ -96,7 +96,7 @@ export class TaskEnder {
 
     // The child's own row is written above, before the notice takes the parent's row: a sibling's end
     // that takes the parent's row after this commit counts this child finished.
-    const notice = await this.notifyParent(ended);
+    const notice = end.quiet ? undefined : await this.notifyParent(ended);
     let row = ended;
     if (revives) {
       row = await writeHeld(this.tasks, ended, {

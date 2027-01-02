@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import type { McpConnectTarget } from '@overture-os/client';
+import type { CliComputer, McpConnectTarget } from '@overture-os/client';
 import type {
+  CliChange,
   CliExecutor,
   CliState,
   CurrentUser,
@@ -91,9 +92,19 @@ export type DesktopActions = {
   ) => Promise<PreparedPlace>;
   /** The folder of the conversation to show; `null` — it is not kept on this computer. */
   placeOf: (placeId: string) => Promise<string | null>;
+  openCli: CliComputer['open'];
+  sendCli: CliComputer['send'];
+  interruptCli: CliComputer['interrupt'];
+  compactCli: CliComputer['compact'];
+  decideCli: CliComputer['decide'];
+  chooseCli: CliComputer['choose'];
+  sendHeldCli: CliComputer['sendHeld'];
+  deleteHeldCli: CliComputer['deleteHeld'];
 };
 
 export type Desktop = DesktopActions & {
+  /** Changes of every conversation with a CLI this computer leads. */
+  onCliChange(listener: (change: CliChange) => void): () => void;
   onNotificationClick(listener: (key: string) => void): () => void;
   onSession(listener: (state: DesktopSession) => void): () => void;
   /** The share of an upload's body sent to the server, 0–100: the page itself sees only the way to this process. */
