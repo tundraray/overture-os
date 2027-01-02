@@ -14,7 +14,7 @@
 
 #### KD-1: Новые свойства — колонки строки `models`; уровни рассуждения — список, который заменяет отметку «умеет рассуждать»
 
-Каждое новое свойство принадлежит одной модели и правится там же, где цены, поэтому оно становится колонкой `models` по образцу [model-capability-flag.md](../../code-system/patterns/model-capability-flag.md): колонка, одна zod-схема поля в `contracts` для тел создания и правки и строки каталога, правила каталога в `apps/api`, аудит любой правки. Строка настроек ([keyed-settings.md](../../code-system/patterns/keyed-settings.md)) не подходит: значения разные у каждой модели.
+Каждое новое свойство принадлежит одной модели и правится там же, где цены, поэтому оно становится колонкой `models`: колонка, одна zod-схема поля в `contracts` для тел создания и правки и строки каталога, правила каталога в `apps/api`, аудит любой правки. Строка настроек не подходит: значения разные у каждой модели.
 
 Рассуждение — одно понятие, поэтому булева колонка `reasoning` уходит, а её место занимает список уровней `reasoning_levels`. Пустой список значит «модель не рассуждает». Набор уровней один на платформу: `ReasoningLevelSchema` получает семь значений по возрастанию — `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, а уровни модели — те же значения без `off`. Отдельного списка уровней каталога рядом с уровнем беседы нет: тогда правило «ближайший уровень ниже» части `runtime` сравнивало бы значения двух наборов.
 
@@ -84,13 +84,13 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Новые колонки `models`, их поля в контрактах и правилах каталога | [model-capability-flag.md](../../code-system/patterns/model-capability-flag.md) | extended | Список уровней вместо булевой отметки, nullable целое и текст рядом с отметками (KD-1) |
-| Вердикт модели и вердикт эмбеддингов | [model-capability-flag.md](../../code-system/patterns/model-capability-flag.md), [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Отказы `model_disabled` и `tools_not_supported`; разрешение несёт уровни, предел и PDF (KD-4, KD-5) |
-| Чтение списка моделей в адаптере вида | [outbound-call.md](../../code-system/patterns/outbound-call.md) | extended | Запрос проверки с параметром страницы, разбор страницы по виду, исход проверки (KD-2) |
+| Новые колонки `models`, их поля в контрактах и правилах каталога | колонка модели | extended | Список уровней вместо булевой отметки, nullable целое и текст рядом с отметками (KD-1) |
+| Вердикт модели и вердикт эмбеддингов | колонка модели, чистая функция | extended | Отказы `model_disabled` и `tools_not_supported`; разрешение несёт уровни, предел и PDF (KD-4, KD-5) |
+| Чтение списка моделей в адаптере вида | внешний вызов | extended | Запрос проверки с параметром страницы, разбор страницы по виду, исход проверки (KD-2) |
 | `GET /api/admin/model-providers/:name/models` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | Маршрут контроллера провайдеров; отметку каталога ставит `ModelProvidersAdminService` по `ModelsRepository` |
 | Форма `ProviderModel` в `contracts` | — | new | `CreateCatalogModelBody` и `CatalogModel` требуют цены и не знают «не сообщено»; у модели провайдера любое значение может быть пустым, и есть отметка «уже в каталоге» |
 | Создание моделей списком | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Тело `POST /api/admin/models` — список, одна транзакция, запись аудита на модель (KD-3) |
-| Правила сохранения агента и моделей по умолчанию | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Отказ новой модели без вызова инструментов (KD-5) |
+| Правила сохранения агента и моделей по умолчанию | чистая функция | extended | Отказ новой модели без вызова инструментов (KD-5) |
 
 ## Acceptance Criteria
 

@@ -28,9 +28,9 @@
 - **Только по ответу 403** — не взято: каждое открытие панели не администратором писало бы `access_denied` в аудит, а сайдбар панели мелькал бы до ответа.
 - **Свой запрос `/me` в панели** — не взят: два источника одного факта расходятся.
 
-#### KD-3: Один общий клиент API для всего веба; функции панели — модуль `lib/admin` поверх него; ошибка несёт `reason`
+#### KD-3: Один общий клиент API для всего веба; функции панели — модуль `admin-api.ts` поверх него; ошибка несёт `reason`
 
-Ядро запроса `apiRequest` в `lib/api` построила часть `identity`: адрес API, cookie, методы `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, тело JSON, разбор ответа схемой из `@overture-os/contracts`, ошибка `ApiRequestError` с видом, статусом, кодом, причиной (`reason`) и текстом сервера, один обработчик 401. Клиент чата `threadsApiClient` и клиенты `lib/mcp` и `lib/access` уже идут через это ядро. Панель добавляет в ядро только обработчик 403 `ADMIN_REQUIRED` (KD-2) и строит `adminApi` в `lib/admin` — ещё один набор функций поверх ядра.
+Ядро запроса `apiRequest` в `packages/client/src/api-request.ts` построила часть `identity`: адрес API, cookie, методы `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, тело JSON, разбор ответа схемой из `@overture-os/contracts`, ошибка `ApiRequestError` с видом, статусом, кодом, причиной (`reason`) и текстом сервера, один обработчик 401. Клиент чата `threadsApiClient` и остальные клиенты `packages/client` идут через это ядро. Панель добавляет в ядро только обработчик 403 `ADMIN_REQUIRED` (KD-2) и строит `adminApi` в `apps/web/src/features/admin/admin-api.ts` — ещё один набор функций поверх ядра.
 
 - **Второй клиент для панели** — не взят: обработчики 401 и 403 обходились бы, а одна логика жила бы в двух местах.
 
@@ -58,7 +58,7 @@
 
 - **Оболочка** — каркас веба из chat-shell: сайдбар, шапка, основная область (`ChatShell`).
 - **Вид маршрута** — значение `ShellRoute`, которое `parseShellRoute` выводит из адреса; по нему оболочка выбирает экран.
-- **Ядро запроса** — функция `apiRequest` в `lib/api`, через которую идёт каждый запрос веба к API.
+- **Ядро запроса** — функция `apiRequest` в `packages/client/src/api-request.ts`, через которую идёт каждый запрос веба к API.
 - **Ресурс** — данные, которые экран читает при открытии: список, запись или настройки.
 - **Право** — строка `Grant`: разрешение или личный запрет на сервер, инструмент или модель, у разрешения модели — квота.
 
@@ -81,8 +81,8 @@
 **Constraints**
 
 - PoC без совместимости: ядро запроса одно на весь веб, второго клиента у панели нет (KD-3).
-- Новых зависимостей нет: примитивы `table`, `tabs`, `switch`, `radio-group`, `select`, `label`, `field`, `checkbox` добавляются в `components/ui` командой shadcn поверх `@base-ui/react` (`uxrd.md`, Component Inventory).
-- `apps/web` зависит только от `contracts` и `common` ([code system](../../code-system/README.md), Layer Map): схемы ответов панели — из `@overture-os/contracts`.
+- Новых зависимостей нет: примитивы `table`, `tabs`, `switch`, `radio-group`, `select`, `label`, `field`, `checkbox` лежат в `packages/ui/src/elements` поверх `@base-ui/react` (`uxrd.md`, Component Inventory).
+- `apps/web` зависит от пакетов `client`, `ui`, `contracts` и `common`: схемы ответов панели — из `@overture-os/contracts`.
 - Логи — через `src/lib/logger.ts`: метод, путь, статус, код и причина ошибки; тела запросов и ответов в лог не попадают, поэтому пароли и секреты тоже.
 - Комфорт долгой сессии: только роли цвета foundations, без чистого белого и чёрного; компактная плотность (KD-6).
 - WCAG 2.1 AA и работа от 1280 px (NFR-05): роли, имена и клавиатура — по спецификациям компонентов, порядок фокуса — `uxrd.md`, Accessibility.
@@ -100,19 +100,19 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `UserMenu` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Пункт «Панель администратора» при `isAdmin` |
 | Значение `CurrentUser` | — | extended | Общее значение оболочки из `identity`; панель добавляет сброс `isAdmin` (`revokeAdmin`) |
 | `ThreadNotice` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Варианты `no-access` (AD-02) и `record-not-found` (AD-15) |
-| Ядро `apiRequest`, `ApiRequestError` в `lib/api` | [web-api-client.md](../../code-system/patterns/web-api-client.md) (KD-3) | extended | Построено `identity`; панель добавляет обработчик 403 `ADMIN_REQUIRED` (`setAdminRequiredHandler`) |
-| `adminApi` в `lib/admin` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | Операции администратора трёх частей |
-| Схемы ответов в `@overture-os/contracts` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | Объявлены частями, которые отдают операции; у строки каталога своей схемы нет, её разбирает `CreateCatalogModelBodySchema` |
-| `useResource`, `usePagedResource`, `useDebouncedValue` | [read-on-open.md](../../code-system/patterns/read-on-open.md) (KD-4) | new | Чтение при открытии; поиск сотрудников через 300 мс |
+| Ядро `apiRequest`, `ApiRequestError` в `packages/client/src/api-request.ts` | [shell-route.md](../../code-system/patterns/shell-route.md) (KD-3) | extended | Построено `identity`; панель добавляет обработчик 403 `ADMIN_REQUIRED` (`setAdminRequiredHandler`) |
+| `adminApi` в `apps/web/src/features/admin/admin-api.ts` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | Операции администратора трёх частей |
+| Схемы ответов в `@overture-os/contracts` | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | Объявлены частями, которые отдают операции; у строки каталога своей схемы нет, её разбирает `CreateCatalogModelBodySchema` |
+| `useResource`, `usePagedResource`, `useDebouncedValue` | [shell-route.md](../../code-system/patterns/shell-route.md) (KD-4) | new | Чтение при открытии; поиск сотрудников через 300 мс |
 | `DataTable`, `resourceTableState`, `ActionsMenu`, `RecordPlaceholder` | [data-table](../../../apps/storybook/src/layout/data-table.stories.tsx) | new | KD-5 |
 | `AdminForm`, `AdminTextField`, `AdminRadioField`, `CopyValue` | [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | KD-5 |
 | `ConfirmDialog`, `SavingSwitch` | [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | Подтверждение одним запросом; «Сохранение на месте» |
 | `SecretField` | [secret-field](../../../apps/storybook/src/controls/secret-field.stories.tsx) | new | Секрет провайдера и общий токен сервера |
 | `PasswordField`, `RevealInput` | [secret-field](../../../apps/storybook/src/controls/secret-field.stories.tsx) | extended | `PasswordField` из `identity`; поле с «Показать» вынесено в `RevealInput`, общий для `SecretField` и `PasswordField` |
-| `describeAdminError`, `isNotFound`, `rereadOnNotFound`, `isListChanged` в `lib/admin-errors.ts`; тексты в каталоге `admin` (`i18n/translations/<язык>/admin.json`) | — | new | Отказ сервера → текст у поля или формы; 404 → новое чтение |
+| `describeAdminError`, `isNotFound`, `rereadOnNotFound`, `isListChanged` в `packages/ui/src/lib/admin-errors.ts`; тексты в каталоге `errors` (`packages/ui/src/translations/<язык>/errors.json`) | — | new | Отказ сервера → текст у поля или формы; 404 → новое чтение |
 | `StateBadge` | [state-badge](../../../apps/storybook/src/layout/state-badge.stories.tsx) | reused | Построен `mcp-connect` |
-| Формат `usdPrice` в `i18n/formats` | — | extended | Цена за миллион токенов и квота — `format.number(…, 'usdPrice')` |
-| `formatTime`, `useCopyToClipboard`, `focusShellTarget`, `Announcer`, `toast` | — | reused | Время таблиц, копирование, фокус `h1`, объявления, уведомления |
+| Формат `usdPrice` в `packages/ui/src/lib/formats.ts` | — | extended | Цена за миллион токенов и квота — `format.number(…, 'usdPrice')` |
+| `formatListTime`, `useCopyToClipboard`, `focusShellTarget`, `Announcer`, `toast` | — | reused | Время таблиц, копирование, фокус `h1`, объявления, уведомления |
 | Токены Data и Mono 13 / 20 в `globals.css` | — | extended | KD-6 |
 
 ## Acceptance Criteria
@@ -289,7 +289,7 @@ flowchart TB
 
 **web — изменение и новое чтение.** Каждое изменение идёт одним путём: форма или кнопка → функция `adminApi` → обработка ошибки → `reload()` затронутых ресурсов → уведомление и фокус по `uxrd.md`, Accessibility.
 
-- Ошибки переводит в текст одна функция `describeAdminError(error, context?)`: код и `reason` → поле или форма и текст из каталога `admin` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
+- Ошибки переводит в текст одна функция `describeAdminError(t, error, context?)`: код и `reason` → поле или форма и текст из каталога `errors` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../../apps/storybook/src/controls/settings-form.stories.tsx), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
 - Уведомления — `toast` из `sonner`, как в оболочке (chat-shell UXRD, TST-01). Уведомление получают: заведение учётной записи (называет логин), сброс пароля, блокировка и разблокировка, удаление роли, добавление, правка и удаление модели, обновление списка инструментов и удаление сервера, сохранение формы-страницы («Сохранено»: провайдер, токен сервера, настройки входа). Переключатели, диалоги роли, права и квоты, назначение роли и личное право уведомления не дают: результат виден по новому чтению. Объявления — единственная вежливая live-область оболочки.
 - Ушедшую строку `DataTable` схлопывает и переводит фокус на следующую строку, без неё — на предыдущую, без строк — на `h1`.
 
@@ -410,7 +410,7 @@ sequenceDiagram
 
 - **`apiRequest`** — отправляет запрос по пути `/api/…` своего адреса с cookie, методом `GET`, `POST`, `PUT`, `PATCH` или `DELETE` и телом JSON; разбирает ответ схемой, которую передал вызывающий. Без схемы (204) возвращает пустой результат. Сигнала отмены не принимает. Ошибка — `ApiRequestError`.
 - **`ApiRequestError`** — `kind`: `not_found` (404), `http` (прочий отказ), `invalid_response` (тело не прошло схему), `network` (ответа нет); `method`, `path` без строки запроса, `status`; `code` — `errorCode` тела; `reason` и `message` тела.
-- **Обработчики 401 и 403 `ADMIN_REQUIRED`** — по одному на веб; оболочка регистрирует их в ядре (`setUnauthorizedHandler`, `setAdminRequiredHandler`), поэтому `lib/api` не импортирует ни страницу входа, ни `CurrentUser`. Обработчик 403 вызывает `revokeAdmin()` у `CurrentUser`; вызывающий получает ту же ошибку и ничего не показывает сам.
+- **Обработчики 401 и 403 `ADMIN_REQUIRED`** — по одному на веб; оболочка регистрирует их в ядре (`setUnauthorizedHandler`, `setAdminRequiredHandler`), поэтому ядро (`packages/client/src/api-request.ts`) не импортирует ни страницу входа, ни `CurrentUser`. Обработчик 403 вызывает `revokeAdmin()` у `CurrentUser`; вызывающий получает ту же ошибку и ничего не показывает сам.
 - **`CurrentUser` в вебе** — одно значение в сервисах оболочки: одно чтение `GET /api/auth/me` на загрузку страницы. Состояния — «неизвестно» и «прочитано» с `id`, `email`, `name`, `isAdmin`. `UserMenu` и `AdminGate` читают его; единственная запись панели — сброс `isAdmin` в `false` обработчиком 403.
 - **`describeApiError`** — поля для лога: вид, метод, путь, статус, код, причина. Тел в них нет.
 
@@ -428,7 +428,7 @@ sequenceDiagram
 - **`AdminForm`** — вариант (страница или диалог), начальные значения, `validate`, `onSubmit`, подписи кнопки, `hasChange` (кнопка недоступна, пока отправлять нечего), текст уведомления `savedText`, `secretFields` (поля секрета очищаются после успешного сохранения), `errorContext` для `describeAdminError`, событие лога. Поля — `AdminTextField` (с `suffix` — единицей после поля, например часы у сроков входа) и `AdminRadioField`.
 - **`ConfirmDialog`** — заголовок, текст, кнопка, `onConfirm` (один запрос; диалог закрывается при успехе и остаётся открытым с причиной при отказе), `focusTitleAfterConfirm` — после действия, которое убирает открывший диалог контрол, фокус уходит на `h1`. **`SavingSwitch`** — «Сохранение на месте»: стоит в новом положении до ответа, отказ возвращает его и показывает причину; `disabled` и `confirmOn` — включение сначала спрашивает подтверждение.
 - **`SecretField`** — подпись, «задан ли» (`options.clientSecretSet` или `sharedTokenSet`), значение замены; пока замены нет, секрет в отправку не входит. `SecretField` и `PasswordField` стоят на одном поле с «Показать» `RevealInput`; оба в панели не отдают значение менеджерам паролей.
-- **`isNotFound`, `rereadOnNotFound`, `isListChanged`** (`lib/admin-errors.ts`) — 404 ли это; обёртка изменения, после 404 которой ресурс экрана читается заново, а отказ всё равно доходит до контрола; отказ «Показать ещё» по устаревшему курсору.
+- **`isNotFound`, `rereadOnNotFound`, `isListChanged`** (`packages/ui/src/lib/admin-errors.ts`) — 404 ли это; обёртка изменения, после 404 которой ресурс экрана читается заново, а отказ всё равно доходит до контрола; отказ «Показать ещё» по устаревшему курсору.
 
 #### Как экраны раскладывают данные контрактов
 
@@ -505,7 +505,7 @@ stateDiagram-v2
 
 - `shell-route.test.ts` — адреса панели; `api-request.test.ts` — `reason`, обработчики 401 и 403.
 - `use-resource.test.tsx` — ответ на прежний ключ, ошибка в логе один раз, перечитывание со строками на экране, ошибка «Показать ещё», «Показать ещё» во время перечитывания, поиск через 300 мс с устаревшим ответом (UC-E9).
-- `admin-errors.test.ts` — `describeAdminError` по кодам и причинам; `form-rules.test.ts` — правила полей, часы и минуты (UC-E7); `i18n/formats.test.ts` — формат `usdPrice`.
+- `admin-errors.test.ts` — `describeAdminError` по кодам и причинам; `form-rules.test.ts` — правила полей, часы и минуты (UC-E7); `formats.test.ts` — формат `usdPrice`.
 - `data-table.test.tsx` — фокус после ушедшей строки; `admin-form.test.tsx` — фокус на первой ошибке, блокировка на время сохранения, отказ сервера над действиями.
 
 Плотность, токены, контраст и порядок фокуса (UC-N1) — L1-сценарии в браузере.
@@ -636,8 +636,8 @@ stateDiagram-v2
 
 | Fact | Disposition | Handled in |
 |------|-------------|------------|
-| Одна оболочка, неизвестный адрес — новый чат, `apps/web/src/lib/shell-route.ts` (FA-01) | transform | KD-1: вид `admin`, пустая страница `/admin/[[...path]]` |
-| Один клиент с приватными `send` и `parse`, нет `PUT`, `reason` теряется, `threads-api-client.ts` (FA-04) | transform | KD-3: ядро `apiRequest` в `lib/api` построила `identity`; панель добавляет обработчик 403 |
+| Одна оболочка, неизвестный адрес — новый чат, `packages/client/src/shell-route.ts` (FA-01) | transform | KD-1: вид `admin`, пустая страница `/admin/[[...path]]` |
+| Один клиент с приватными `send` и `parse`, нет `PUT`, `reason` теряется, `threads-api-client.ts` (FA-04) | transform | KD-3: ядро `apiRequest` в `packages/client/src/api-request.ts` построила `identity`; панель добавляет обработчик 403 |
 | Хранилища zustand и кэш промиса, `mcp-connections.ts`, `spend.ts` (FA-05) | transform | KD-4: хуки чтения при открытии |
 | Форм и библиотеки форм нет, `package.json` (FA-06) | transform | KD-5: `AdminForm` на примитивах `Field` |
 | Нет примитивов таблицы, вкладок, переключателя, радиогруппы, списка, подписи, флажка, `components/ui` (FA-07) | transform | Constraints; Risks and Mitigation |
@@ -653,7 +653,7 @@ stateDiagram-v2
 | Подключение аккаунта — переход в той же вкладке с параметрами возврата (FA-18) | transform | Flow 2, DC-9, DC-11 |
 | Подъём квоты из строки паузы несколькими записями (FA-19) | remove | Экрана пауз нет; квота меняется полем права (DC-14) |
 
-Дизайн сохраняет корневую раскладку с `Toaster` и темой, цели касания `pointer-coarse:`, `useCopyToClipboard`, `formatTime` и правило «каждый ответ разбирается схемой контрактов» (FA-04, FA-07, FA-13).
+Дизайн сохраняет корневую раскладку с `Toaster` и темой, цели касания `pointer-coarse:`, `useCopyToClipboard`, `formatListTime` и правило «каждый ответ разбирается схемой контрактов» (FA-04, FA-07, FA-13).
 
 ## Update History
 
@@ -667,3 +667,4 @@ stateDiagram-v2
 | 1.5 | 2026-11-16 | Сверка с построенным кодом: ядро запроса и `CurrentUser` — от `identity`, деньги — `lib/access/money.ts`; один слот шапки `AdminHeaderSlot` и вкладка через `useDocumentTitle`; поколения чтений в `useResource`; общие блоки и `describeAdminError` как построены; маршруты, квоты в долларах, схема каталога; подтверждение права администратора (DC-15), уведомления, секреты и `http://localhost`; Test Strategy по INT-1 — INT-3, UC-11, AC-25.1 и AC-29.2; открытых вопросов нет |
 | 1.6 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.7 | 2026-12-26 | По коду: экранов агентов и стора их списка нет |
+| 1.8 | 2027-01-02 | По коду: ядро запроса — в `packages/client`, функции панели — в `apps/web/src/features/admin`, тексты отказов и примитивы — в `packages/ui` |

@@ -4,7 +4,7 @@
 
 ## Snapshot
 
-**Overview.** Веб-приложение `apps/web` — оболочка чата: слева сайдбар с историей бесед по датам, «Новый чат» и меню пользователя с темой, справа шапка, лента беседы и сворачиваемая правая панель; на узком экране сайдбар становится шторкой. Весь интерфейс живёт в layout группы `(chat)`, поэтому одна модель чата (рантайм assistant-ui) монтируется один раз и переживает переходы между беседами. Список бесед рантайм ведёт через собственный адаптер к API бесед, а ленту каждой беседы — через её хранилище ленты, которое описывает [agent-platform design-web.md](../agent-platform/design-web.md). Беседа появляется на сервере только с первым сообщением, адрес страницы становится адресом беседы без перезагрузки, а заголовок приходит опросом.
+**Overview.** Оболочка чата — общий код `packages/ui` и `packages/client`, который монтируют `apps/web` и Desktop: слева сайдбар с историей бесед по датам, «Новый чат» и меню пользователя с темой, справа шапка, лента беседы и сворачиваемая правая панель; на узком экране сайдбар становится шторкой. Весь интерфейс живёт в layout группы `(chat)`, поэтому одна модель чата (рантайм assistant-ui) монтируется один раз и переживает переходы между беседами. Список бесед рантайм ведёт через собственный адаптер к API бесед, а ленту каждой беседы — через её хранилище ленты, которое описывает [agent-platform design-web.md](../agent-platform/design-web.md). Беседа появляется на сервере только с первым сообщением, адрес страницы становится адресом беседы без перезагрузки, а заголовок приходит опросом.
 
 - **Does not change**: API бесед и потока событий — часть их только потребляет ([design-chat.md](../agent-platform/design-chat.md#contract-definitions)); лента, композер, карточки хода и блок ошибки ответа принадлежат [agent-platform design-web.md](../agent-platform/design-web.md); содержимое правой панели («Схема», «Задачи») — [deep-agents design-agent-types.md](../deep-agents/design-agent-types.md).
 - **Biggest risk**: список бесед держится на API `unstable_`/experimental библиотеки (`useRemoteThreadListRuntime` с `runtimeHook`); версия `@assistant-ui/react` закреплена точно, интеграция собрана в двух модулях (KD-1).
@@ -14,25 +14,25 @@
 
 #### KD-1: Список бесед — `useRemoteThreadListRuntime` с собственным адаптером, лента — хранилище беседы через `runtimeHook`
 
-Рантайм assistant-ui в клиентском режиме держит список бесед, открытую беседу и состояние каждого её элемента. Список он читает и пишет через `RemoteThreadListAdapter` из [`thread-list-adapter.ts`](../../../apps/web/src/features/shell/history/thread-list-adapter.ts), который ходит в `/api/threads*`. Для каждой беседы `runtimeHook` вызывает `useThreadFeedRuntime`: он берёт хранилище ленты этой беседы и отдаёт его рантайму как внешнее хранилище (`useExternalStoreRuntime`, KD-1 в [agent-platform design-web.md](../agent-platform/design-web.md#key-decisions)). Так у оболочки один источник правды о списке — рантайм, а у ленты — её хранилище; второго менеджера состояния бесед нет.
+Рантайм assistant-ui в клиентском режиме держит список бесед, открытую беседу и состояние каждого её элемента. Список он читает и пишет через `RemoteThreadListAdapter` из [`thread-list-adapter.ts`](../../../packages/client/src/thread-list-adapter.ts), который ходит в `/api/threads*`. Для каждой беседы `runtimeHook` вызывает `useThreadFeedRuntime`: он берёт хранилище ленты этой беседы и отдаёт его рантайму как внешнее хранилище (`useExternalStoreRuntime`, KD-1 в [agent-platform design-web.md](../agent-platform/design-web.md#key-decisions)). Так у оболочки один источник правды о списке — рантайм, а у ленты — её хранилище; второго менеджера состояния бесед нет.
 
-Пустая беседа не создаётся: `initialize()` элемента списка, то есть `POST /api/threads`, вызывается только при первой отправке (AC-03.2). Адрес связан с беседой через controlled `threadId` и `onThreadIdChange`, который получает только устоявшийся remote id (AC-04.1, AC-04.4). Интеграция с библиотекой собрана в [`chat-runtime-provider.tsx`](../../../apps/web/src/features/shell/chat-runtime-provider.tsx) и `features/shell/history/*`, версия `@assistant-ui/react` закреплена точно.
+Пустая беседа не создаётся: `initialize()` элемента списка, то есть `POST /api/threads`, вызывается только при первой отправке (AC-03.2). Адрес связан с беседой через controlled `threadId` и `onThreadIdChange`, который получает только устоявшийся remote id (AC-04.1, AC-04.4). Интеграция с библиотекой собрана в [`chat-runtime-provider.tsx`](../../../packages/ui/src/features/shell/chat-runtime-provider.tsx) и `thread-list-adapter.ts`, версия `@assistant-ui/react` закреплена точно.
 
 #### KD-2: `ShellStatus` — один vanilla-стор для фактов, которых нет в рантайме
 
-Библиотека глотает ошибки загрузки следующей страницы списка и не знает, загружена ли история беседы, ждёт ли беседа заголовка и когда в ней было последнее действие. Эти факты хранит стор `ShellStatus` ([`shell-status-store.ts`](../../../apps/web/src/lib/shell/shell-status-store.ts), паттерн [shell-store.md](../../code-system/patterns/shell-store.md)): статус истории по `remoteId` (`loading`, `ready`, `not_found`, `load_failed`, `deleted`), `loadMoreFailed`, `titleWaiting`, `activityAt` и отказ первого сообщения новой беседы (`newThreadSendFailure`). Пишут его адаптер списка, ожидание заголовка и хранилища лент вне React через `getState()`; читают компоненты через `useShellStatus(selector)`. Стор не дублирует данные рантайма: список, заголовки, сообщения и открытая беседа живут только там.
+Библиотека глотает ошибки загрузки следующей страницы списка и не знает, загружена ли история беседы, ждёт ли беседа заголовка и когда в ней было последнее действие. Эти факты хранит стор `ShellStatus` ([`shell-status-store.ts`](../../../packages/client/src/shell-status-store.ts), поле `ShellServices` по [shell-route.md](../../code-system/patterns/shell-route.md)): статус истории по `remoteId` (`loading`, `ready`, `not_found`, `load_failed`, `deleted`), `loadMoreFailed`, `titleWaiting`, `activityAt` и отказ первого сообщения новой беседы (`newThreadSendFailure`). Пишут его адаптер списка, ожидание заголовка и хранилища лент вне React через `getState()`; читают компоненты через `useShellStatus(selector)`. Стор не дублирует данные рантайма: список, заголовки, сообщения и открытая беседа живут только там.
 
 #### KD-3: Весь UI — в layout группы `(chat)`, адрес — единственный вход выбора беседы
 
-Страницы `app/(chat)/page.tsx` и `app/(chat)/chat/[threadId]/page.tsx` возвращают `null` и не читают `params`; оболочка, рантайм и поток событий монтируются один раз в `app/(chat)/layout.tsx`. Под `cacheComponents` (Next 16) страницам поэтому не нужны `Suspense` и `generateStaticParams`. Какой экран показать, решает `parseShellRoute(usePathname())` ([shell-route.md](../../code-system/patterns/shell-route.md)): `/` и `/chat/<id>` — беседа, остальные пути оболочки (`/library`, `/schedules`, `/admin`, `/account` и другие) — экраны других фич в той же основной области.
+Страницы `app/(chat)/page.tsx` и `app/(chat)/chat/[threadId]/page.tsx` возвращают `null` и не читают `params`; оболочка, рантайм и поток событий монтируются один раз в `app/(chat)/layout.tsx`. Под `cacheComponents` (Next 16) страницам поэтому не нужны `Suspense` и `generateStaticParams`. Какой экран показать, решает `parseShellRoute(usePathname())` ([shell-route.md](../../code-system/patterns/shell-route.md)): `/` и `/chat/<id>` — беседа, остальные пути оболочки (`/library`, `/tasks`, `/admin`, `/account` и другие) — экраны других фич в той же основной области.
 
 #### KD-4: `Thread` получает от оболочки проп `historyPending` и слот `DeletedNotice`
 
 Пока беседа из адреса разрешается или её история грузится, вместо ленты виден скелетон, а композер остаётся на месте и не отправляет (AC-02.2). Это состояние знает только оболочка (`resolveMainView`), поэтому `Thread` получает необязательный проп `historyPending`: тот же элемент на той же позиции, и поле ввода не перемонтируется, когда история пришла. Об удалении открытой беседы оболочка узнаёт по событию `deleted` и передаёт в `Thread` слот `DeletedNotice`: лента остаётся, уведомление встаёт на место композера. Ответ 404 `THREAD_NOT_FOUND` на любой запрос беседы, в том числе на отправку, сменяет ленту экраном TH-06 «Беседа не найдена», где набранное можно скопировать (AC-08.5e).
 
-#### KD-5: `setOpen(value, { persist })` в скопированном `ui/sidebar.tsx`
+#### KD-5: `setOpen(value, { persist })` в скопированном `elements/sidebar.tsx`
 
-Правая панель на узком десктопе временно сворачивает сайдбар, и это сворачивание не должно перезаписать сохранённое состояние (AC-21.1). Поэтому `setOpen` скопированного компонента shadcn принимает необязательный `{ persist: false }`, который не пишет cookie `sidebar_state`.
+Правая панель на узком десктопе временно сворачивает сайдбар, и это сворачивание не должно перезаписать сохранённое состояние (AC-21.1). Поэтому `setOpen` скопированного компонента shadcn принимает необязательный `{ persist: false }`, который не меняет сохранённое состояние сайдбара (в Web это cookie `sidebar_state`).
 
 ## Terms
 
@@ -76,12 +76,12 @@
 | Блок | Паттерн | Решение | Что искали |
 |---|---|---|---|
 | Разбор адреса оболочки (`parseShellRoute`, `threadPath`) | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | одна функция строит и разбирает каждый путь оболочки |
-| `ShellStatus`, стор правой панели | [shell-store.md](../../code-system/patterns/shell-store.md) | reused | vanilla zustand вне React |
-| Клиент API бесед (`threadsApiClient` над `apiRequest`) | [web-api-client.md](../../code-system/patterns/web-api-client.md) | reused | общий `apiRequest` с zod-схемой и классификацией ошибки |
-| Сборка сервисов оболочки (`createShellServices`) | [composition-root.md](../../code-system/patterns/composition-root.md) | reused | одна сборка зависимостей без React |
+| `ShellStatus`, стор правой панели | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | vanilla zustand вне React |
+| Клиент API бесед (`threadsApiClient` над `apiRequest`) | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | общий `apiRequest` с zod-схемой и классификацией ошибки |
+| Сборка сервисов оболочки (`createShellServices`) | — | reused | одна сборка зависимостей без React |
 | Адаптер списка, ожидание заголовка, `url-sync`, `resolveMainView` | — | new | в библиотеке нет адаптера к нашему API; решения KD-1, KD-2 |
 | Тексты | [interface-text.md](../../code-system/patterns/interface-text.md) | reused | каталоги next-intl |
-| Логи | [logging.md](../../code-system/patterns/logging.md) | reused | обёртка `logger` из `packages/common` |
+| Логи | — | reused | обёртка `logger` из `packages/common` |
 
 ## Acceptance Criteria
 
@@ -453,7 +453,7 @@ flowchart TD
 | Правая панель открыта, её вкладки и выбранная | `PanelStore` (`services.panel`, [panel-store.ts](../../../packages/client/src/panel-store.ts)), у каждой беседы в `localStorage`; ширина хранится в `WorkspaceLayout` на время сеанса вкладки | `useStore(services.panel)` |
 | Статус истории, `loadMoreFailed`, `titleWaiting`, `activityAt`, отказ первого сообщения | `ShellStatus` (KD-2) | `useShellStatus(selector)` |
 
-`ChatRuntimeProvider` один раз на монтирование создаёт `ShellServices` ([`shell-services.ts`](../../../apps/web/src/lib/shell/shell-services.ts)): клиент API, `ShellStatus`, поток событий, хранилища лент, адаптер списка и сторы других фич. `ShellActionsProvider` раздаёт компонентам `newChat`, `leaveTo`, `retryHistory` и `retrySwitch`.
+Приложение создаёт `ShellServices` функцией `createShellServices` (Web — один раз на монтирование, Desktop — на каждый вход) и передаёт их в `ChatShell`. Состав сервисов ([`shell-services.ts`](../../../packages/ui/src/lib/shell/shell-services.ts)): клиент API, `ShellStatus`, поток событий, хранилища лент, адаптер списка и сторы других фич. `ShellActionsProvider` раздаёт компонентам `newChat`, `leaveTo`, `retryHistory` и `retrySwitch`.
 
 #### Маршрутизация и синхронизация URL
 
@@ -469,7 +469,7 @@ flowchart TD
 
 - **`ChatShell`** — раскладка SH-01 (`SidebarProvider`, корень `h-dvh`), обработчик 401 → `/login`, глобальные сочетания, skip link, закрытие шторки при переходе на ≥ 768 px. Его `ShellMain` открывает правую панель: если основная область уже 840 px, сайдбар сворачивается через `setOpen(false, { persist: false })` и разворачивается обратно, когда панель закрыта (KD-5).
 - **`ChatRuntimeProvider`** — единственное место, где создаются рантайм и поток событий; передаёт `threadId`, `runtimeHook` и подсказки приветствия. Основной поток событий следует за экраном: `thread:<id>` на открытой беседе, на прочих маршрутах ничего; за сабагентом или беседой вкладки панели следит второй поток ([feed-widgets design-beside.md](../feed-widgets/design-beside.md), KD-3).
-- **`ThreadListAdapter`** — `list`, `initialize`, `fetch`, `rename`, `delete`, `generateTitle` поверх `threadsApiClient` (Contract Definitions).
+- **`ThreadListAdapter`** — `list`, `initialize`, `fetch`, `rename`, `delete`, `updateCustom`, `generateTitle` поверх `threadsApiClient` (Contract Definitions).
 - **Ожидание заголовка** (`createTitleStream`) — после первого ответа модели беседа просит заголовок один раз: поток читает беседу сразу, а затем по каждому её изменению `summary`, не дольше 15 000 мс; `titleWaiting` стоит всё время ожидания. Пустого заголовка сервер не хранит, поэтому достаточно проверки `title !== null`.
 - **`AppSidebar`** — марка, «Новый чат», пункты разделов, `nav` истории со списком, `UserMenu`. В шторке фокус после закрытия зависит от причины: после выбора беседы или «Нового чата» его ставит само действие, после Esc, «×», затемнения или свайпа — кнопка «Меню».
 - **`ThreadHistoryList`** — группы по датам из метаданных рантайма и `activityAt`; автоподгрузка — `IntersectionObserver` на «Показать ещё» с запасом 200 px; ↑/↓/Home/End — обработчик на контейнере; при возврате во вкладку перечитывает первую страницу, только если загружена одна страница. Удаление вызывает `delete()` элемента рантайма; после него поток событий получает локальную заметку `tree`, чтобы дерево агентов и счётчики перечитались.
@@ -636,7 +636,7 @@ sequenceDiagram
 
 ### Contract Definitions
 
-**Потребляемый API.** Маршруты, формы и ошибки задаёт [design-chat.md, Contract Definitions](../agent-platform/design-chat.md#contract-definitions). Оболочка вызывает их через `threadsApiClient` ([`threads-api-client.ts`](../../../apps/web/src/features/chat/threads-api-client.ts)):
+**Потребляемый API.** Маршруты, формы и ошибки задаёт [design-chat.md, Contract Definitions](../agent-platform/design-chat.md#contract-definitions). Оболочка вызывает их через `threadsApiClient` ([`threads-api-client.ts`](../../../packages/client/src/threads-api-client.ts)):
 
 - `GET /api/threads?cursor` — страница списка, `ThreadListResponseSchema`; `nextCursor: null` — конец списка.
 - `POST /api/threads` — новый id беседы, `ThreadSummarySchema`.
@@ -653,12 +653,12 @@ sequenceDiagram
 - `fetch(threadId)` возвращает метаданные беседы из адреса; ошибка становится `switchError` рантайма.
 - `rename(remoteId, title)` получает уже обрезанное название; при ошибке показывает уведомление и бросает, а библиотека откатывает заголовок.
 - `delete(remoteId)`: 204 и 404 — успех, хранилище ленты и статусы беседы забываются, уведомление «Беседа удалена»; иначе уведомление об ошибке и исключение. Беседу, помеченную `markEmpty`, адаптер удаляет без уведомления. Для беседы, помеченной `markUnsaved`, `delete` не шлёт запроса: он только забывает хранилище ленты и статусы.
-- `archive()` отклоняется: архива нет.
+- `updateCustom(remoteId, custom)` отправляет на сервер отметку архива из `custom` строки. Собственный `archive()` библиотеки отклоняется: он ушёл бы из открытой беседы.
 - `generateTitle(remoteId, messages)` возвращает поток ожидания заголовка.
 
 **`Thread`** (`thread.aui.tsx`) получает от оболочки `components.Welcome`, необязательный слот `components.DeletedNotice` и проп `historyPending` (KD-4); без них — обычная лента.
 
-**`setOpen(value, { persist })`** скопированного `ui/sidebar.tsx`: `persist` по умолчанию `true`; `false` не пишет cookie (KD-5).
+**`setOpen(value, { persist })`** скопированного `elements/sidebar.tsx`: `persist` по умолчанию `true`; `false` не меняет сохранённое состояние (KD-5).
 
 ### State Transitions and Invariants
 
@@ -767,7 +767,7 @@ stateDiagram-v2
 
 ### Logging and Monitoring
 
-Оболочка пишет логи только через `logger` ([logging.md](../../code-system/patterns/logging.md)), без текста сообщений, заголовков и тел ответов. Классификацию ошибки даёт `describeApiError` — `kind`, метод, путь, статус, код. Контекст записи: загрузка страницы списка — `nextPage`; создание, переименование, удаление и ожидание заголовка — `remoteId`; удаление из списка — `threadId`.
+Оболочка пишет логи только через логгер платформы (в Web — `apps/web/src/lib/logger.ts`), без текста сообщений, заголовков и тел ответов. Классификацию ошибки даёт `describeApiError` — `kind`, метод, путь, статус, код. Контекст записи: загрузка страницы списка — `nextPage`; создание, переименование, удаление и ожидание заголовка — `remoteId`; удаление из списка — `threadId`.
 
 ## Test Strategy
 
@@ -864,3 +864,4 @@ L1-сценарии в браузере (production-сборка против р
 | 2.10 | 2026-12-29 | По коду: 404 `THREAD_NOT_FOUND` открытой беседы показывает «Беседа не найдена», «Беседа удалена» приходит по событию `deleted` (AC-08.5e, схема состояний, обработка ошибок) |
 | 2.11 | 2026-12-31 | По коду: путь к таблице сочетаний |
 | 2.12 | 2026-12-31 | По коду: ожидание заголовка по изменениям `summary`; перечень тестов |
+| 2.13 | 2027-01-02 | По коду: оболочка — общий код `packages/ui` и `packages/client` для Web и Desktop; архив идёт через `updateCustom`; адрес `/tasks` |

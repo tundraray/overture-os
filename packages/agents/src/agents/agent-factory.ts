@@ -16,8 +16,9 @@ import type { StepContext, StepResult } from '@overture-os/runtime';
 import { AGENTS_LOGGER } from '../shared';
 
 import { Agent } from './agent';
+import { AssistantAgent } from './assistant';
 import type { BaseAgent } from './base';
-import { AssistantAgent, ChatAgent } from './chat';
+import { ChatAgent } from './chat';
 import { DeepAgent } from './deep';
 import { MemoryReview } from './review';
 import { Trainer, VersionCheck } from './training';

@@ -44,12 +44,10 @@ Proposed (2026-12-13). Продолжает [ADR-0017](ADR-0017-run-snapshots-fr
 - Пару ставит сохранение на сервере; клиент шлёт только id записей
 - Шаг читает версии скиллов один раз через `RecordLibrary.skills` и сверяет пары со списком владельца задачи
 - Каталог и `read_skill` скилла не из предзагрузки по-прежнему читают версию строки списка
-- Форма — [immutable-versions.md](../code-system/patterns/immutable-versions.md)
 
 ## Related Information
 
 - [design-components.md](../features/trainer-optimizer/design-components.md) — KD-1, KD-2
-- [immutable-versions.md](../code-system/patterns/immutable-versions.md)
 - [ADR-0016](ADR-0016-library-records-and-visibility.md)
 - [ADR-0017](ADR-0017-run-snapshots-from-library.md)
 - [ADR-0023](ADR-0023-live-task-objects-one-stepping-process.md)

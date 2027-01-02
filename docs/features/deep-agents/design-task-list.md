@@ -48,7 +48,7 @@
 
 **Out of scope**: правка списка в интерфейсе; мягкое удаление.
 
-**Constraints**: без совместимости — зависимости задач, метка `owner`, предел числа задач, правило конца хода об открытых задачах, блок задач в промпте и флажок `taskList` удаляются из кода, схем записей, каталогов и тестов в той же замене; настроек нет — пределы длины в коде; журнал через логгер `common` ([logging.md](../../code-system/patterns/logging.md)); тестов мало ([Test Strategy](#test-strategy)).
+**Constraints**: без совместимости — зависимости задач, метка `owner`, предел числа задач, правило конца хода об открытых задачах, блок задач в промпте и флажок `taskList` удаляются из кода, схем записей, каталогов и тестов в той же замене; настроек нет — пределы длины в коде; журнал через логгер `common`; тестов мало ([Test Strategy](#test-strategy)).
 
 ## Building-block Inventory
 
@@ -57,10 +57,10 @@ Follows the [code system](../../code-system/README.md). Искали друго�
 | Блок | Образец | Статус |
 |---|---|---|
 | Таблица и репозиторий | [repository-over-transaction](../../code-system/patterns/repository-over-transaction.md) | extended |
-| Правила | [pure-decision](../../code-system/patterns/pure-decision.md) | extended |
+| Правила | — | extended |
 | Четыре инструмента | [tool-declaration](../../code-system/patterns/tool-declaration.md) | extended |
 | Список в сводке сжатия | — | extended |
-| Маршрут и вкладки | [read-on-open](../../code-system/patterns/read-on-open.md) | extended |
+| Маршрут и вкладки | [shell-route](../../code-system/patterns/shell-route.md) | extended |
 
 ## Acceptance Criteria
 

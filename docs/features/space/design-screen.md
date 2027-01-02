@@ -14,7 +14,7 @@
 
 #### KD-1: Раздел и страницы элементов — новая область `features/space` над `apps` и `chat`
 
-Карточкам нужны меню владельца приложения из `apps`, а страницам — вид документа и вид файла из `chat`. Ни одна из этих областей не может держать экраны, которые берут обе, и `library` стоит ниже `chat`. Направление: `space` → `apps` → `chat` → `library` ([web.md](../../code-system/packages/web.md)).
+Карточкам нужны меню владельца приложения из `apps`, а страницам — вид документа и вид файла из `chat`. Ни одна из этих областей не может держать экраны, которые берут обе, и `library` стоит ниже `chat`. Направление: `space` → `apps` → `chat` → `library`.
 
 #### KD-2: Отбор живёт в адресе
 
@@ -35,18 +35,18 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md) и [web.md](../../code-system/packages/web.md).
+Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Область `features/space` | [web.md](../../code-system/packages/web.md), правила областей | new | KD-1; `library` не видит `chat` |
+| Область `features/space` | правила областей | new | KD-1; `library` не видит `chat` |
 | Адреса `/space`, `/space/documents/<id>`, `/space/files/<id>` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | виды `space`, `document`, `file` |
 | Группы, сетка и карточка | — | extended | карточки библиотеки; в `space` — содержимое по виду элемента |
 | Вид документа и вид файла | [document-coediting design-web.md](../document-coediting/design-web.md), KD-16 | reused | те же, что у вкладок панели |
 | Окно «Поделиться» | — | extended | общая форма держателей; у документа уровни |
 | Удаление элемента | — | reused | общий диалог подтверждения |
-| Списки порциями и чтение элемента | [read-on-open.md](../../code-system/patterns/read-on-open.md) | reused | `usePagedResource`, `useResource` |
-| `spaceApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | маршрутов `/api/space` в других модулях нет |
+| Списки порциями и чтение элемента | [shell-route.md](../../code-system/patterns/shell-route.md) | reused | `usePagedResource`, `useResource` |
+| `spaceApi` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | маршрутов `/api/space` в других модулях нет |
 
 ## Acceptance Criteria
 

@@ -12,7 +12,7 @@
 
 #### KD-1: «Модели» — страница `ModelsScreen` из трёх блоков; родитель держит три чтения и после любого изменения перечитывает все три
 
-`ModelsScreen` читает модели по умолчанию, провайдеров и каталог тремя `useResource` ([read-on-open.md](../../code-system/patterns/read-on-open.md)) и отдаёт блокам их данные и одну функцию `reloadAll`. Блоки зависят друг от друга: число моделей у провайдера, метка «Нет провайдера» в каталоге, предупреждения моделей по умолчанию и снятый выбор после удаления модели (design-core DC-6). Перечитать после изменения все три ресурса — три коротких `GET` и ни одного правила «что от чего зависит». Форма моделей по умолчанию перемонтируется только тогда, когда сохранённые значения изменились, поэтому изменение в другом блоке не стирает её несохранённый выбор.
+`ModelsScreen` читает модели по умолчанию, провайдеров и каталог тремя `useResource` ([shell-route.md](../../code-system/patterns/shell-route.md)) и отдаёт блокам их данные и одну функцию `reloadAll`. Блоки зависят друг от друга: число моделей у провайдера, метка «Нет провайдера» в каталоге, предупреждения моделей по умолчанию и снятый выбор после удаления модели (design-core DC-6). Перечитать после изменения все три ресурса — три коротких `GET` и ни одного правила «что от чего зависит». Форма моделей по умолчанию перемонтируется только тогда, когда сохранённые значения изменились, поэтому изменение в другом блоке не стирает её несохранённый выбор.
 
 #### KD-2: Имена — `modelProviders` в клиенте API, `ModelProvider…` в компонентах и файлах; имена провайдеров входа не трогаются
 
@@ -43,7 +43,7 @@
 - **Провайдер, ключ, каталог, модель чата, модель эмбеддингов, размерность** — как в [PRD, Terms](./prd.md#terms); тип провайдера и назначение модели — как в UXRD KD-1.
 - **Готовность модели** — работает ли провайдер модели сейчас: `null` или причина `provider_missing`, `provider_disabled`, `provider_key_missing` (KD-5).
 - **Строка итога** — строка под строкой таблицы с итогом проверки подключения (data-table, «Итог действия»).
-- **Чтение при открытии** — экран читает данные, когда его открыли, и перечитывает после своего изменения ([read-on-open.md](../../code-system/patterns/read-on-open.md)).
+- **Чтение при открытии** — экран читает данные, когда его открыли, и перечитывает после своего изменения ([shell-route.md](../../code-system/patterns/shell-route.md)).
 - **Выбор модели** — каждое поле, где человек выбирает модель: редактор агента, диалог права, MP-01 (UXRD MP-08).
 
 ## Part
@@ -72,21 +72,21 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Поиск перед «new»: `apps/web/src/components` (`admin`, `library`, `account`, `agents`, `assistant-ui`), `apps/web/src/lib`, `apps/storybook/src/`, `docs/code-system/patterns/`.
+Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `adminApi.modelProviders`, `adminApi.modelDefaults`, `adminApi.models` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new / extended | маршруты `core`; каталог разбирается схемой ответа, а не тела создания |
-| `ModelsScreen` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | три чтения и `reloadAll` (KD-1) |
-| `ModelDefaultsForm` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | MP-01 по образцу `LibrarySettingsForm` |
+| `adminApi.modelProviders`, `adminApi.modelDefaults`, `adminApi.models` | [shell-route.md](../../code-system/patterns/shell-route.md) | new / extended | маршруты `core`; каталог разбирается схемой ответа, а не тела создания |
+| `ModelsScreen` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | три чтения и `reloadAll` (KD-1) |
+| `ModelDefaultsForm` | — | new | MP-01 по образцу `LibrarySettingsForm` |
 | `ModelProvidersTable`, `ModelProviderDialog`, `modelProviderRules` | — | new | MP-02, MP-04, MP-05, MP-07; образец — `providers-table.tsx` входа (KD-2) |
 | `CatalogSection`, `ModelDialog`, правила модели в `form-rules.ts` | — | extended | MP-03, MP-06: провайдер, назначение, имя у провайдера |
-| `modelUnavailableReason`, тексты типов и причин | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | KD-5 |
+| `modelUnavailableReason`, тексты типов и причин | — | new | KD-5 |
 | `DataTable`, `ActionsMenu` | [data-table.stories.tsx](../../../apps/storybook/src/layout/data-table.stories.tsx) | extended | `result`; `disabled` пункта меню (KD-3) |
-| `SecretField` | [secret-field.stories.tsx](../../../apps/storybook/src/controls/secret-field.stories.tsx), [write-only-secret.md](../../code-system/patterns/write-only-secret.md) | extended | `lastFour`, `hint` (KD-3, KD-4) |
+| `SecretField` | [secret-field.stories.tsx](../../../apps/storybook/src/controls/secret-field.stories.tsx) | extended | `lastFour`, `hint` (KD-3, KD-4) |
 | `SavingSwitch` | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | extended | `confirmOff` (KD-3) |
 | `AdminSelectField` | [settings-form.stories.tsx](../../../apps/storybook/src/controls/settings-form.stories.tsx) | new | общий список панели; третьего частного не заводим (KD-3) |
-| `describeAdminError`, `AdminFieldTarget`, `AdminErrorContext` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
+| `describeAdminError`, `AdminFieldTarget`, `AdminErrorContext` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | коды `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID`; цель `modelName`; имя провайдера в контексте |
 | `ModelField`, `ModelBanner`, `EditorChoices`, `blankAgent` | [record-editor.stories.tsx](../../../apps/storybook/src/library/record-editor.stories.tsx) | extended | модели чата с провайдером, пометка неработающей, модель `null` (KD-5, KD-6) |
 | `GrantForm` диалога права | — | extended | только модели чата работающих провайдеров с провайдером |
 | `ModelsSection` «Мой доступ», `ModelHint` страницы записи | — | extended | провайдер, «не работает», строка MC-12 |
@@ -404,7 +404,7 @@ flowchart TB
 | «Модель для чата не настроена» — блок ошибки ответа (MP-09, Error Flows) | Текст MC-11 под полем сообщения, текст остаётся в поле | `core` отвечает на первое сообщение 409 `START_REFUSED` (design-core DC-3); у беседы нет ответа, куда поставить блок (KD-7) |
 | Отказ старта из-за провайдера в чате — блок ошибки ответа | У первого сообщения новой беседы — то же место у поля сообщения, текст MC-11 | та же причина; в идущей беседе сбой приходит в ленту и встаёт блоком ответа |
 | `{модель}` — название из каталога | Блок ответа, блок вызова и отказ у поля сообщения называют модель по id (короткое имя Claude); строка события — по названию | эти тексты строят чистые функции без списка моделей (KD-6) |
-| Отчёт родителю «Причина: {причина}» с моделью | Слова MC-9 без названия модели | в данных отчёта `ReportPartData` нет модели |
+| Отчёт родителю «Причина: {причина}» с моделью | Слова MC-9 без названия модели | в записи отчёта `child_report` нет модели |
 | Удалён последний провайдер — фокус на `h2` «Провайдеры» (Accessibility) | Фокус на `h1` страницы | правило ухода фокуса живёт внутри `DataTable` |
 | Отказ переключателя «Включён» — строка под строкой провайдера | Причина под самим переключателем в ячейке | так `SavingSwitch` устроен во всей панели |
 | Ошибка одного блока не прячет два других | Ошибка чтения каталога или провайдеров показывает ошибку и в MP-01 с «Повторить» | варианты полей MP-01 строятся из этих чтений |
@@ -634,7 +634,7 @@ sequenceDiagram
 
 ### Логирование
 
-Через `logger` из `src/lib/logger.ts` с `describeApiError` ([logging.md](../../code-system/patterns/logging.md)): метод, путь, статус, код, причина, без тел запросов и ответов, поэтому ключа в логе нет.
+Через `logger` из `src/lib/logger.ts` с `describeApiError`: метод, путь, статус, код, причина, без тел запросов и ответов, поэтому ключа в логе нет.
 
 - Чтения раздела: `useResource` с меткой `admin` пишет отказ каждого из трёх чтений.
 - Формы и переключатель: `AdminForm` и `SavingSwitch` с событиями `admin: model provider create`, `admin: model provider save`, `admin: model provider enable`, `admin: model defaults save`, `admin: model create`, `admin: model save` пишут отказ сервера.

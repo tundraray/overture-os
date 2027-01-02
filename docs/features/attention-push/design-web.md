@@ -16,8 +16,7 @@
 
 Push принимает только service worker, и его скрипт должен лежать в корне сайта, чтобы управлять всеми адресами Overture OS (scope `/`). Файл из `public/` сервер Next отдаёт по адресу `/sw.js`. Сборка `output: 'standalone'` папку `public` в образ не кладёт, поэтому `apps/web/Dockerfile` копирует `apps/web/public` рядом с `.next/static`. Обработчика `fetch` у скрипта нет: запросы страниц, API и потока событий идут мимо него.
 
-Скрипт ничего не импортирует из приложения. Заголовок и текст приходят готовыми с сервера ([design-server.md](./design-server.md), KD-6), а два адреса — беседы и секции «Мой доступ» — скрипт строит сам, по тем же правилам, что `threadPath` и `ACCOUNT_PATH` в `lib/shell-route.ts`. Адрес страницы `notice` — уведомления не о беседе — приходит готовым в поле `path` ([design-server.md](./design-server.md), KD-8). Лога в скрипте нет: обёртка логгера в отдельный скрипт не попадает, а `console` правила репозитория запрещают. Подключение, тест и их ошибки пишет в лог вкладка, а service worker делает два шага без ветвлений, которые видны в инструментах браузера. Порядок такого скрипта записан паттерном [service-worker.md](../../code-system/patterns/service-worker.md).
-
+Скрипт ничего не импортирует из приложения. Заголовок и текст приходят готовыми с сервера ([design-server.md](./design-server.md), KD-6), а два адреса — беседы и секции «Мой доступ» — скрипт строит сам, по тем же правилам, что `threadPath` и `ACCOUNT_PATH` из `@overture-os/contracts`. Адрес страницы `notice` — уведомления не о беседе — приходит готовым в поле `path` ([design-server.md](./design-server.md), KD-8). Лога в скрипте нет: обёртка логгера в отдельный скрипт не попадает, а `console` правила репозитория запрещают. Подключение, тест и их ошибки пишет в лог вкладка, а service worker делает два шага без ветвлений, которые видны в инструментах браузера.
 Сборка скрипта через `new URL(..., import.meta.url)` отвергнута: Turbopack кладёт файл под `/_next/static/`, а scope `/` оттуда требует заголовка `Service-Worker-Allowed`, и вся цепочка не проверена. Маршрут `app/sw.js/route.ts`, отдающий скрипт строкой, обходит копирование в Dockerfile, но держит код в строке без lint.
 
 #### KD-2: Состояние подключения устройства держит существующий стор `notifications`; подключает устройство один компонент оболочки, как только разрешение есть
@@ -36,7 +35,7 @@ Push принимает только service worker, и его скрипт до
 
 #### KD-4: Число ждущих решений читает один стор оболочки `awaitingCount`; заголовок и значок вкладки берут число из него
 
-Заголовок и точка на значке должны показывать одно число, поэтому его держит один стор `awaitingCount` по [shell-store.md](../../code-system/patterns/shell-store.md): он создаётся при первом обращении в сервисах оболочки, а читать число начинает только по вызову `follow()`. Его зовёт один компонент — точка внимания `AttentionIcon`, — поэтому чтения не удваиваются и не идут при рендере на сервере. Стор перечитывает число по событиям потока с тем же интервалом и при ошибке чтения оставляет прежнее значение. Бейдж и заголовок показывают число больше 99 как `99+` одним правилом.
+Заголовок и точка на значке должны показывать одно число, поэтому его держит один стор `awaitingCount` — поле сервисов оболочки ([shell-route.md](../../code-system/patterns/shell-route.md)): он создаётся при первом обращении в сервисах оболочки, а читать число начинает только по вызову `follow()`. Его зовёт один компонент — точка внимания `AttentionIcon`, — поэтому чтения не удваиваются и не идут при рендере на сервере. Стор перечитывает число по событиям потока с тем же интервалом и при ошибке чтения оставляет прежнее значение. Бейдж и заголовок показывают число больше 99 как `99+` одним правилом.
 
 #### KD-5: Префикс числа ставит сам `useDocumentTitle` — единственный механизм заголовка держит и название страницы, и число
 
@@ -88,15 +87,15 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| service worker `/sw.js` | [service-worker.md](../../code-system/patterns/service-worker.md) | new | новый паттерн: в коде и каталоге нет кода вне сборки Next (KD-1) |
-| стор `notifications` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | состояние устройства, подключение, тест, endpoint для выхода (KD-2) |
-| функции push у стора уведомлений: ключ, запись подписки, тест | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | ни один модуль области не зовёт `/api/push`; функции лежат рядом со стором уведомлений |
-| `authApi.signOut` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | необязательное тело `pushEndpoint` (KD-7) |
-| стор `awaitingCount` | [shell-store.md](../../code-system/patterns/shell-store.md) | new | одно число для заголовка и точки; хук со своим состоянием на каждый вызов удвоил бы чтения (KD-4) |
-| `useAttentionNotifications` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `levelAllows` из `contracts`, копия и её табличный тест в вебе удаляются; общий переход для клика по push (KD-3); показ `notice` и клик по нему |
-| `LiveStore.onNotice`, `useReloadOnAnyChange` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | подписка на `notice`; по нему перечитываются открытые экраны ([Notice contract](./design-server.md#notice-contract)) |
+| service worker `/sw.js` | — | new | другого кода вне сборки Next нет (KD-1) |
+| стор `notifications` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | состояние устройства, подключение, тест, endpoint для выхода (KD-2) |
+| функции push у стора уведомлений: ключ, запись подписки, тест | [shell-route.md](../../code-system/patterns/shell-route.md) | new | ни один модуль области не зовёт `/api/push`; функции лежат рядом со стором уведомлений |
+| `authApi.signOut` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | необязательное тело `pushEndpoint` (KD-7) |
+| стор `awaitingCount` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | одно число для заголовка и точки; хук со своим состоянием на каждый вызов удвоил бы чтения (KD-4) |
+| `useAttentionNotifications` | — | extended | `levelAllows` из `contracts`; общий переход для клика по push (KD-3); показ `notice` и клик по нему |
+| `LiveStore.onNotice`, `useReloadOnAnyChange` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | подписка на `notice`; по нему перечитываются открытые экраны ([Notice contract](./design-server.md#notice-contract)) |
 | компонент точки внимания `AttentionIcon` | — | new | ничто в коде не меняет значок вкладки; ссылка в `<head>` по KD-6, запуск чтения числа (KD-4) |
-| правило строки AP-01 `deviceLine` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция рядом с секцией: состояние стора и признаки браузера дают строку AP-01 или подсказку AP-03 |
+| правило строки AP-01 `deviceLine` | — | new | чистая функция рядом с секцией: состояние стора и признаки браузера дают строку AP-01 или подсказку AP-03 |
 | значки и манифест | — | new | Next берёт значок, `apple-icon` и манифест по именам файлов в `app/`; другого источника значков в `apps/web` нет (KD-6) |
 | тексты секции | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | MC-1–MC-6 и MC-10 в каталогах `account` обоих языков |
 

@@ -61,8 +61,6 @@ Accepted (2026-11-22). Заменяет в [ADR-0004](ADR-0004-agent-framework-p
 ## Implementation Guidance
 
 - Форма репозитория и сервиса — [repository-over-transaction.md](../code-system/patterns/repository-over-transaction.md)
-- Модуль пакета, порты и фазы жизни — [composition-root.md](../code-system/patterns/composition-root.md)
-- Раскладка `packages/db` — [code-system/packages/db.md](../code-system/packages/db.md)
 
 ## Related Information
 

@@ -76,7 +76,7 @@ PRD требует одного способа поручить (FR-18). У гл
 - **Один владелец долгих задач** (ADR-0001, ADR-0004): задачи поручений создаёт, восстанавливает и останавливает рантайм; своей очереди и потребителя событий у `task` нет (KD-1).
 - **Рантайм не знает об агентах**: тексты заданий, имена сабагентов и промпты хранит беседа, а не задача рантайма.
 - **Новых настроек нет**: `TASK_TABLE_MAX_CHARS` — константа кода, выключатель — поле записи.
-- **Журнал** — через логгер `common` ([logging.md](../../code-system/patterns/logging.md)): одна запись на событие поручения, без текстов заданий, пунктов и ответов (NFR-01).
+- **Журнал** — через логгер `common`: одна запись на событие поручения, без текстов заданий, пунктов и ответов (NFR-01).
 
 ## Building-block Inventory
 
@@ -85,13 +85,13 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Инструмент `task` | [step-handler.md](../../code-system/patterns/step-handler.md) | new | группа сабагентов одного коммита (KD-1) |
-| Проверка вызова | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция над аргументами вызова и версией |
+| Проверка вызова | — | new | чистая функция над аргументами вызова и версией |
 | Отчёт `child_report` | — | extended | `callId` вызова-запуска (KD-5); сама запись — та же, что у агентов чата |
-| Таблица отчётов списка | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | показ соседних отчётов одного вызова; готовый текст отчёта описывает одного агента |
-| Определение `general-purpose` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | рядом с `subagentDefinition` |
-| `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | поля ответа, финальный сабагент из `task` |
+| Таблица отчётов списка | — | new | показ соседних отчётов одного вызова; готовый текст отчёта описывает одного агента |
+| Определение `general-purpose` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | рядом с `subagentDefinition` |
+| `endOfTurn` | — | extended | поля ответа, финальный сабагент из `task` |
 | `read_tool_result`, `search_tool_result` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | `agentId` без `callId` — полный отчёт этого агента |
-| Маршрут и вкладка «Задачи» | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | поручения рядом со списком задач |
+| Маршрут и вкладка «Задачи» | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | поручения рядом со списком задач |
 
 Пробуждение — правило рантайма ([data-model design-runtime.md](../data-model/design-runtime.md), KD-2).
 
@@ -351,58 +351,6 @@ sequenceDiagram
 
 Инвариант: задачи поручений, `tool_sent` и `tool_result` их вызовов коммитятся вместе.
 
-## Change Impact
-
-Таблица идёт по всем местам кода, которые читают вызов `task`, его сабагентов или отчёт. «Уходит» значит удалить вместе с тестами. Число строк — оценка кода без тестов, точность около четверти.
-
-| Место | Что с ним | Убрать / добавить |
-|---|---|---|
-| `packages/runtime`: `inbox.ts`, `step-commit.ts`, `step-contract.ts`, `task-ender.ts` | меняется: одно правило пробуждения для вставки и коммита, `awaited` и при `continue`; `wakesAwaiting` уходит | 65 / 40 |
-| `packages/db`: `runtime-tasks.repository.ts`, комментарий колонки `awaited_step` | меняется: запрос незаконченных детей группы; `hasUnfinishedAwaitedOfType` уходит | 25 / 10 |
-| `control-operations.ts` (`send`), `agent-control-tools.ts` (`message_agent`), `wait-notice.ts` | признак `wakesAwaiting` уходит | 5 / 0 |
-| `agents/base/step/delegation.ts`, `model-agent.ts` (`closeDelegated`, `callsToRun`) | закрытие потом уходит; `callsToRun` становится переопределяемым методом | 40 / 15 |
-| `agents/base/step/tool-step.ts` | `closedChildren` и закрытие отправленных `task` уходят; запуск пишет `tool_result` сразу и выбирает `wait` или `continue` | 30 / 15 |
-| `session/call-state.ts`: `isDelegated`, `hasOpenDelegation`; фильтры в `prelude.ts`, `sent-calls.ts`, `call-records.ts` | уходят: незакрытым бывает только вызов операции процедуры, и его закрывают общим путём | 30 / 0 |
-| `session/call-state.ts`: `launchedAgentIds`, `CallDelegation`; `parked-calls.ts` | остаются: `childTaskId` и `taskIds` пишутся, как раньше | 0 / 0 |
-| `deep-agent.ts`, `task-delegation.ts` | `finishedChildren`, `delegationClosings`, `listEnding` уходят; запуск закрывает вызов | 150 / 45 |
-| `delegation-rules.ts`: `subagentEnd`, `resultTable` | строка «ещё работает», столбцы полей и хранение полной таблицы уходят; сама таблица переезжает в `packages/agents/src/model` | 125 / 0 |
-| `deep/procedures/` | меняется: [design-server.md](../agent-procedures/design-server.md), KD-4 | 25 / 60 |
-| `deliver.ts`, `history-entries.ts`, `turn-rules.ts` | меняются: `callId` отчёта, доля ответа в списке, «есть непрочитанное сообщение» | 10 / 40 |
-| `model/provider-messages.ts` | меняется: таблица соседних отчётов, заглушка открытой процедуры | 5 / 75 |
-| `tools/results/tool-result-tools.ts` | меняется: `agentId` без `callId` | 5 / 20 |
-| `messages.repository.ts`: `lastSingleTask`, `singleTaskRuns` | остаются: закрытый при запуске вызов несёт `childTaskId`. Запуск учитывается сразу, а не после конца | 0 / 0 |
-| `finalSubagentReport` | остаётся: незаконченная задача — ответа ещё нет | 0 / 0 |
-| `view-operations.ts`: `delegationsOf`, `callsOf`; `procedure-view.ts` | остаются: строки из `tool_sent.taskIds`, статусы из дерева | 0 / 0 |
-| `control-operations.ts` (`compact`), `conversation-operations.ts` (`openDelegation`), `apps/api`: `conversations.service.ts`, `chat-status.ts` (`delegating`) | проверка открытого поручения уходит: у корня такого вызова не бывает | 25 / 0 |
-| `control-rules.ts` (`interruptActionOf`) | упрощается: `waiting(children)` — всегда вопрос, ответ «остановить» | 5 / 2 |
-| `fork-history.ts`, `import-file.ts` | остаются: ответвление и так ждёт конца всех детей, экспорт убирает `taskIds` | 0 / 0 |
-| Сжатие: `tail-boundary.ts`, `compaction-rules.ts` | остаются: вызов `task` закрыт, отчёты — обычные записи | 0 / 0 |
-| `training/assessment/past-run.ts` | меняется: чтение прогона отдаёт и записи `child_report` — в результате `task` ответа сабагента нет, а судье он нужен | 0 / 20 |
-| Веб: `packages/client` (`to-feed.ts`, `agent-launch.ts`), `packages/ui` (`subagent-block.tsx`, `session-task-list.tsx`, `procedure-progress.tsx`) | код остаётся: блок запуска берёт агентов вызова, статусы — из дерева, отчёт — из `child_report`. Одиночное поручение показывает отчёт так же, как агент чата; проверить в браузере | 0 / 0 |
-| `packages/runtime/CLAUDE.md`, `packages/agents/CLAUDE.md`, `docs/database.md` | меняются слова об ожидаемых детях; `database.md` генерируется | 10 / 10 |
-
-Итого: около 555 строк убрать, около 350 добавить.
-
-**Тесты, которые сломаются** и правятся в той же фазе, что и код:
-
-- модульные: `delegation-rules.spec.ts` (`subagentEnd`, `resultTable`), `deep-agent-end.spec.ts`, `tool-step.spec.ts`, `deliver.spec.ts`, `sent-calls.spec.ts`, `call-state.spec.ts`, `provider-messages.spec.ts`, `procedure.spec.ts`, `procedure-view.spec.ts`, `import-file.spec.ts`, `control-rules.spec.ts`, `view-operations.spec.ts`, `agent-view.spec.ts`, `chat-status.spec.ts`;
-- интеграционные `packages/runtime/test`: `deep-agents-task.int`, `data-model-runtime.int` и общие `testHandlers.ts`, `runtimeDb.ts`;
-- интеграционные `packages/agents/test`: `deep-agents-task.int`, `deep-agents-run.int`, `data-model-runtime.int`, `agentsHarness.ts`;
-- `apps/api/test`: `deep-agents-agent-types.e2e`, `agent-platform-chat.int`, `self-learning-notepad.int`;
-- данные с `child_report` без `callId`: `packages/contracts/src/testing.ts`, `packages/client/src/to-feed.test.ts` и истории `agent-run-card` — только если веб получает это поле.
-
-## Порядок работ
-
-Каждая фаза кончается проверкой типов, линтером и форматированием. Тесты запускаются один раз, после последней фазы.
-
-1. **Правило пробуждения.** `packages/runtime` и `packages/db`: группа, одно правило для вставки и коммита, `wakesAwaiting` убран вместе с тремя отправителями. Комментарий колонки и `docs/database.md`.
-2. **`task` закрывается при запуске.** `packages/agents`: `tool_result` «запущены», закрытие потом и проверки открытого поручения удалены, в том числе в `apps/api`; выбор `wait` или `continue`. Отчёты идут как `child_report`. Тексты `task` и промпта. Вызов операции процедуры на время этой фазы закрывает `procedures.ts` из `child_finished`.
-3. **Таблица списка.** `callId` отчёта, доля ответа, показ таблицы, чтение полного ответа по `agentId`, отчёты в чтении прошлого прогона.
-4. **Процедуры.** Сообщение посреди процедуры ([design-server.md](../agent-procedures/design-server.md), KD-4).
-5. **Проверка.** Локальные CLAUDE.md, просмотр блока сабагентов и процедуры в браузере, затем тесты этого документа, [design-runtime.md](../data-model/design-runtime.md) (UC-1) и [design-server.md](../agent-procedures/design-server.md).
-
-После каждой фазы глубокий агент работает. До четвёртой сообщение посреди процедуры ещё обрывает её.
-
 ## Test Strategy
 
 - **UC-1: Два поручения — одно пробуждение** — covers FR-18, AC-22.4, DC-1
@@ -474,3 +422,4 @@ sequenceDiagram
 | 1.11 | 2027-01-01 | Решение владельца: отчёт сабагента приходит только сообщением. Вызов `task` закрывается при запуске (KD-1, KD-4), отчёты списка — одна таблица, полный ответ читается по `agentId` (KD-5, DC-3), сообщение во время запуска получает ответ сразу (DC-4, Flow 3, UC-9); добавлены Change Impact и порядок работ |
 | 1.12 | 2027-01-01 | Обучение группой не пользуется: тренер получает один отчёт проверки версий (KD-1) |
 | 1.13 | 2027-01-01 | Задание сабагента — только то, что написала модель, и правило ответа; бриф запуска платформа в него не добавляет (Поручения, Contract Definitions) |
+| 1.14 | 2027-01-02 | Убраны Change Impact и порядок работ: изменение выполнено |

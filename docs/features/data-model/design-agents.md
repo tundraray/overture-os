@@ -152,10 +152,10 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | Репозиторий агентов `AgentsRepository` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md), [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | видимость с агентами по умолчанию и без удалённых, поиск по имени, вставка версии и перевод указателя |
 | `LibraryService`, `LibrarySave`, `LibraryRecords`, `LibraryPanelService`, `LibraryChatService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | сохранение — версия и указатель, удаление — отметка |
-| Порт `RecordLibrary` | [port-module-split.md](../../code-system/patterns/port-module-split.md) | extended | поиск по имени и агент по умолчанию по ключу (Contract Definitions) |
-| `resolveStart` | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | возвращает версию, имя запуска и модель; знает модель родителя |
+| Порт `RecordLibrary` | — | extended | поиск по имени и агент по умолчанию по ключу (Contract Definitions) |
+| `resolveStart` | — | extended | возвращает версию, имя запуска и модель; знает модель родителя |
 | `start_agent`, `start_deep_agent`, `task` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | вызов по имени, временный агент |
-| Строки агентов по умолчанию | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | лежат в миграции встроенных строк |
+| Строки агентов по умолчанию | — | extended | лежат в миграции встроенных строк |
 
 Искал отдельный механизм для временного агента и не нашёл: ближе всего общий агент `general-purpose` и общий сабагент глубокого агента (`delegationTeam` в `packages/agents/src/start/deep-definition.ts`), и часть строит временный агент на них.
 
@@ -406,7 +406,7 @@ sequenceDiagram
 
 - `start_agent`: аргументы `description`, `agent` — имя агента или `fork`, `prompt`. Описание перечисляет строки «имя (yours | by <автор> | system) — описание»: у корня — видимых своих и предложенных в чате агентов; у обычного агента — агентов из его списка `agents`, прочитанных на этом шаге. Последняя строка говорит, что имя вне списка тоже запускает видимого агента с этим именем — своего, затем коллеги, затем системного, — а временный агент стартует, только если такого агента нет. Ещё одно предложение говорит, что имя записи, которую сотрудник выбрал для сообщения, запускает именно её (KD-5, чип). Отказы: `not_allowed` (имя видимого глубокого агента), `depth_limit`, отказы модели и провайдера с id модели.
 - `start_deep_agent` (только корень, с карточкой брифа): аргумент `deepAgent` — имя глубокого агента; список глубоких агентов в описании, и последняя строка, как у `start_agent`, говорит, что имя вне списка тоже запускает видимого глубокого агента; то же предложение про чип, что у `start_agent`; имя, которого нет ни у одного видимого, — временный глубокий агент; отказы `not_allowed` (имя видимого обычного агента) и отказы модели и провайдера.
-- Аргументы и ответы `start_agent` и `start_deep_agent` чип не меняет. Строка лога старта по имени несёт `chipRecordId`, когда у сообщения есть чип.
+- Аргументы и ответы `start_agent` и `start_deep_agent` чип не меняет. Строка лога старта несёт `chosenRecordIds` — записи, выбранные чипами сообщения.
 - `task` (глубокий агент): `subagentType` — имя члена команды; другое имя — временный сабагент. Отказы `run_limit`, `depth_limit`, `invalid_arguments`.
 - Имя в `agent`, `deepAgent` и `subagentType` проходит ту же схему, что имя записи (длина не больше `RECORD_NAME_MAX_LENGTH`, одна строка, без управляющих символов); иначе — `invalid_arguments`.
 - Промпт главного чата в строке миграции говорит запускать агента по имени, а не по id; правила выбора агента (AC-15.5–AC-15.7) остаются.
@@ -462,8 +462,7 @@ erDiagram
 
 #### ADR и code system
 
-Решения части записаны в ADR: KD-1 и KD-7 — [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md) (агент и его неизменные версии), KD-6 — [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (беседа закреплена за версией); [ADR-0021](../../adr/ADR-0021-deep-agent-record-kind.md) им следует. Code system описывает версии ([immutable-versions.md](../../code-system/patterns/immutable-versions.md)) и агентов по умолчанию в миграции встроенных строк ([builtin-record.md](../../code-system/patterns/builtin-record.md)).
-
+Решения части записаны в ADR: KD-1 и KD-7 — [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md) (агент и его неизменные версии), KD-6 — [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (беседа закреплена за версией); [ADR-0021](../../adr/ADR-0021-deep-agent-record-kind.md) им следует.
 ## Test Strategy
 
 Тестов немного: права и изоляция при вызове по имени, временный агент, закрепление версии, модель, строки миграции, удаление.
@@ -532,3 +531,4 @@ erDiagram
 | 1.8 | 2026-12-30 | По коду: названы нынешние места веба, читающие `agent` и `deepAgent` |
 | 1.9 | 2026-12-31 | По коду: пути `subagent-block.tsx` и `deep-definition.ts` |
 | 1.10 | 2026-12-31 | По коду: колонки беседы и назначение индекса `conversations_owner_version_idx` |
+| 1.11 | 2027-01-02 | По коду: поле `chosenRecordIds` в строке лога старта |

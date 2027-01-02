@@ -28,8 +28,9 @@ import {
   type TaskEndHookInput,
 } from '@overture-os/runtime';
 
-import type { OnTextDelta } from '../../model';
-import type { DesktopAddress } from '../../plugin-actions';
+import { signalAttention, wordsEntry } from '../agents/base';
+import type { OnTextDelta } from '../model';
+import type { DesktopAddress } from '../plugin-actions';
 import {
   agentOwner,
   ConversationNews,
@@ -41,9 +42,8 @@ import {
   stoppedTogether,
   type HistoryEntry,
   type NewHistoryEntry,
-} from '../../session';
-import { AGENTS_LOGGER, ON_TEXT_DELTA } from '../../shared';
-import { signalAttention, wordsEntry } from '../base';
+} from '../session';
+import { AGENTS_LOGGER, ON_TEXT_DELTA } from '../shared';
 
 import { CliCards } from './cli-cards';
 import { lastAnswer, type LedConversation } from './cli-conversation';

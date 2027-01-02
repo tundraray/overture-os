@@ -41,7 +41,7 @@ temporary: true
 
 #### Patterns / Contracts
 
-- [immutable-versions](../../../code-system/patterns/immutable-versions.md), [tool-declaration](../../../code-system/patterns/tool-declaration.md).
+- [tool-declaration](../../../code-system/patterns/tool-declaration.md).
 - DD KD-1, §Contract Definitions 1; PRD FR-01, AC-01.2/01.4 и AC-02.5.
 - Не менять ScriptSchema и формат answerFields ради общего JSON Schema: типы процедуры покрывают требуемые формы, выход task остаётся string.
 
@@ -76,7 +76,7 @@ temporary: true
 
 #### Patterns / Contracts
 
-- [step-handler](../../../code-system/patterns/step-handler.md), [tool-declaration](../../../code-system/patterns/tool-declaration.md), [immutable-versions](../../../code-system/patterns/immutable-versions.md), ADR-0023.
+- [step-handler](../../../code-system/patterns/step-handler.md), [tool-declaration](../../../code-system/patterns/tool-declaration.md), ADR-0023.
 - DD KD-2–KD-7, Flow 1–3, §Contract Definitions 2. PRD FR-01–04. Ни один промежуточный operation не требует LLM координатора.
 
 #### Work Items

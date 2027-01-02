@@ -65,8 +65,8 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | `stepToolsOf` — инструменты шага | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | отдаёт кандидатов рядом с набором вызовов (KD-2, KD-3) |
 | `load_tools` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md), группа `own` | new | постоянный инструмент, его добавляет сборка шага (KD-2); пробовали расширить `read_skill` (KD-1) |
-| Правило списка запроса | [pure-decision.md](../../code-system/patterns/pure-decision.md) | reused | берёт открытое из результатов, с префиксом форка (KD-4) |
-| Разделы `tools` и `tools:<сервер>` | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | каталог (KD-5) |
+| Правило списка запроса | — | reused | берёт открытое из результатов, с префиксом форка (KD-4) |
+| Разделы `tools` и `tools:<сервер>` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | каталог (KD-5) |
 | Описание `run_code` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | строка о поиске формы аргументов внутри скрипта |
 | `CODE_RULE` — правило в постоянном тексте каждого агента | — | extended | инструменты вызываются под своими именами с аргументами по их схемам; в скрипте схему находит `searchTools`, и загружать инструмент заранее не нужно (FR-07) |
 | Каталог названий инструментов веба (`tools.json`, `en` и `ru`) | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | заголовок и подпись аргумента карточки `load_tools`, как у `read_skill` |

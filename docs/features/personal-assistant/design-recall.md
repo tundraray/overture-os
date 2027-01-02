@@ -179,18 +179,18 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `find_places`, `read_place` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | искали среди `read_agent_history`, `read_tool_result`, `read_file`, `read_work` — KD-1 |
-| Запрос мест в `ConversationSearchRepository` | [full-text-read.md](../../code-system/patterns/full-text-read.md) | extended | запрос экрана не знает автора, периода и дела — KD-2 |
-| Индекс слов текста документа | [full-text-read.md](../../code-system/patterns/full-text-read.md) | extended | три существующих индекса слов текста документов не содержат — KD-2 |
+| Запрос мест в `ConversationSearchRepository` | полнотекстовый запрос | extended | запрос экрана не знает автора, периода и дела — KD-2 |
+| Индекс слов текста документа | полнотекстовый запрос | extended | три существующих индекса слов текста документов не содержат — KD-2 |
 | Сервис чтения прошлого | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | папка `assistant/`; `ViewOperations.window` даёт окно, но не проверяет закрытый проект — KD-4 |
-| Страница места | [paged-text-read.md](../../code-system/patterns/paged-text-read.md) | reused | та же страница, аргументы и предел |
+| Страница места | постраничное чтение текста | reused | та же страница, аргументы и предел |
 | Беседы дела | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | то же правило, что в `read_work` |
-| Разбор ссылки на место | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | `parsePath` в контрактах знает беседу, сабагента, задачу, расписание, документ и дело ассистента; прибавляются запись, вызов и файл — KD-6 |
-| Правило авторства | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | искали среди подписи результата для модели и автора в снимке упоминания: первая знает только инструменты, второй — только беседу Ани и агента — KD-5 |
+| Разбор ссылки на место | чистая функция | extended | `parsePath` в контрактах знает беседу, сабагента, задачу, расписание, документ и дело ассистента; прибавляются запись, вызов и файл — KD-6 |
+| Правило авторства | чистая функция | new | искали среди подписи результата для модели и автора в снимке упоминания: первая знает только инструменты, второй — только беседу Ани и агента — KD-5 |
 | Исход `ask_user` без ответа | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | берёт существующий исход `empty` — KD-5 |
 | Подпись автора результата, строка со ссылкой | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | существующая сборка сообщений модели — KD-5, KD-6 |
 | Просьба о сводке | — | extended | [context-compaction](../context-compaction/design-core.md) KD-4; дополнение вида — KD-7 |
 | Переход по ссылке | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | один компонент вместо двух — KD-6 |
-| Версия записи `assistant` | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | добавленная миграция |
+| Версия записи `assistant` | встроенная строка в миграции | extended | добавленная миграция |
 
 ## Acceptance Criteria
 

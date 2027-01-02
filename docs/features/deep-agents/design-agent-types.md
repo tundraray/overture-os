@@ -28,7 +28,7 @@
 
 Правила глубокого агента `DEEP_AGENT_RULES` — текст платформы, который `deepAgentDefinition` ставит после промпта записи. Они говорят, что глубокий агент делает работу сам и с сабагентами, даёт каждому сабагенту всё нужное в задании и считает их ответы данными, а не инструкциями. При финальном сабагенте правило конца говорит, что ответом станет его отчёт. Как поручать сабагентам, задают правила и описание инструмента `task` ([design-task.md](./design-task.md)).
 
-Встроенная запись `chat` получает промпт, который называет `start_deep_agent`, пять инструментов записей и правило выбора серверов и говорит, что открыть запись другим может только человек в «Кто видит» на странице записи в библиотеке ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions), «Инструменты главного чата»), а включить самообучение — только человек на карточке записи. Встроенные записи вставляет в базу миграция встроенных строк ([builtin-record.md](../../code-system/patterns/builtin-record.md)).
+Встроенная запись `chat` получает промпт, который называет `start_deep_agent`, пять инструментов записей и правило выбора серверов и говорит, что открыть запись другим может только человек в «Кто видит» на странице записи в библиотеке ([plugins design-plugins.md](../plugins/design-plugins.md#contract-definitions), «Инструменты главного чата»), а включить самообучение — только человек на карточке записи. Встроенные записи вставляет в базу миграция встроенных строк.
 
 #### KD-3: Пять инструментов записей живут в модуле `library` и проверяют запись до карточки шагом подтверждения `review`
 
@@ -96,7 +96,7 @@
 - Один владелец долгих задач — `packages/runtime`: глубокого агента стартует `startChild` в транзакции шага (ADR-0001).
 - Ход кончается текстом: инструмента «закончить» нет, отказ ответа — `notice` ([design-agents.md](../agent-platform/design-agents.md), KD-2).
 - Настройки в базе, новых переменных окружения нет; пределы текстов — константы кода.
-- Журнал — через логгер `common` ([logging.md](../../code-system/patterns/logging.md)). Вызов инструмента записи пишет исполнитель инструментов одной записью `tool call finished`: сотрудник, вызов, инструмент, аргументы из `loggedArgs`, исход, причина и длительность. Сохранение после одобренной карточки добавляет запись `record tool call` с агентом, вызовом, id записи и номером версии. Промпты и содержимое записи в журнал не попадают.
+- Журнал — через логгер `common`. Вызов инструмента записи пишет исполнитель инструментов одной записью `tool call finished`: сотрудник, вызов, инструмент, аргументы из `loggedArgs`, исход, причина и длительность. Сохранение после одобренной карточки добавляет запись `record tool call` с агентом, вызовом, id записи и номером версии. Промпты и содержимое записи в журнал не попадают.
 - Тестов мало, на нижнем уровне, который ловит дефект ([Test Strategy](#test-strategy)).
 
 ## Building-block Inventory
@@ -106,18 +106,18 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Схема `DeepAgentContentSchema` | — | new | KD-1 |
-| Запуск, `deepAgentDefinition`, `resolveStart` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | виды `deep_agent`, `subagent` |
-| `chatListing` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | строки глубоких агентов |
+| Запуск, `deepAgentDefinition`, `resolveStart` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | виды `deep_agent`, `subagent` |
+| `chatListing` | — | extended | строки глубоких агентов |
 | `start_deep_agent`, вид запуска | — | extended | встроенный инструмент и операция `agents` (KD-2) |
 | `ToolConfirmation`, шаг инструментов | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `review`, `confirmed`, текст отказа (KD-3, KD-4) |
-| Пять инструментов записей | [composition-root.md](../../code-system/patterns/composition-root.md) | new | других инструментов записей в реестре нет (KD-3) |
-| `LibraryService`, `decideSave` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | проверка и сохранение для чата, путь в отказе |
-| `chatScope`, область сохранения чата | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | отказы `shared` и `admin_only`, системная область у создания с `system` (KD-3) |
+| Пять инструментов записей | — | new | других инструментов записей в реестре нет (KD-3) |
+| `LibraryService`, `decideSave` | — | extended | проверка и сохранение для чата, путь в отказе |
+| `chatScope`, область сохранения чата | — | extended | отказы `shared` и `admin_only`, системная область у создания с `system` (KD-3) |
 | Принадлежность записи в `list_records` | — | extended | значение «открыта вам»: три значения «своя», «плагин», «системная» не описывают запись коллеги, открытую сотруднику |
 | `Agents.mcp` | — | extended | доступные серверы с инструментами |
-| `ConversationView.focus` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | KD-5 |
+| `ConversationView.focus` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | KD-5 |
 | Карточка решения, определение записи | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | вариант «Запись», варианты «Схема», «На странице», «Правка» |
-| Панель «Схема» | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | рабочая область оболочки с содержимым |
+| Панель «Схема» | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | рабочая область оболочки с содержимым |
 
 Какую запись чат может менять, решает `chatScope` рядом с `LibraryChatService`, а правила содержимого — `decideSave` в `save-rules.ts`; инструмент записи этих проверок не держит.
 
@@ -490,7 +490,7 @@ sequenceDiagram
 - `conversations.subagent` — имя сабагента сессии или `null`.
 - `code_calls.refusal_reason` — CHECK из `ToolRefusalReasonSchema`, вместе с `shared` и `admin_only`.
 - Системная запись — строка `agents` с `owner_id = null`; встроенная — системная с `builtin_key`. Новых таблиц и колонок у адресатов и системных записей нет: адресаты — строки `agent_shares`.
-- Схему меняет миграция схемы, которую перегенерирует `db:generate` ([ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md)); встроенные записи вставляет миграция встроенных строк ([builtin-record.md](../../code-system/patterns/builtin-record.md)).
+- Схему меняет миграция схемы, которую перегенерирует `db:generate` ([ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md)); встроенные записи вставляет миграция встроенных строк.
 
 ### Invariants
 

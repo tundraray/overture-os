@@ -56,7 +56,7 @@ MCP-инструмент читающий, только если сервер в
 - **Намерение** — запись `tool_sent` перед вызовом с подтверждением; через `guard` runtime она коммитится до отправки.
 - **Инструмент с подтверждением** — инструмент, который исполняется только после решения сотрудника: изменяющий MCP-инструмент, изменяющий запуск `run_code` или инструмент верхней части.
 - **Событие истории** — запись в истории о смене состояния без реплики модели: прерван, остановлен, продолжен, сжат, сбой.
-- **Версия** — неизменяемая версия агента (`agent_versions`), с которой стартовал запуск: промпт, инструменты, серверы, кого он может запустить, модель и предел ходов. Беседа запуска ссылается на неё (`conversations.agent_version_id`), и шаг строит из неё определение запуска одной чистой функцией ([immutable-versions.md](../../code-system/patterns/immutable-versions.md)).
+- **Версия** — неизменяемая версия агента (`agent_versions`), с которой стартовал запуск: промпт, инструменты, серверы, кого он может запустить, модель и предел ходов. Беседа запуска ссылается на неё (`conversations.agent_version_id`), и шаг строит из неё определение запуска одной чистой функцией.
 - **Список запуска** — агенты, которых описание инструмента старта называет: у корня — записи, которые чат может предложить, у агента — записи из его `agents` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-4). Запуск по имени список не ограничивает ([data-model/design-agents.md](../data-model/design-agents.md), KD-5).
 
 ## Part
@@ -76,7 +76,7 @@ MCP-инструмент читающий, только если сервер в
 
 - Слои: `packages/agents` зависит только от `runtime`, `db`, `contracts`, `common` и `code-runner`; Mastra и пакеты AI SDK объявляет только он ([code system](../../code-system/README.md)).
 - Всё состояние агента в таблицах `conversations` и `messages`, после каждого шага. В памяти процесса — реестр инструментов, открытые запросы подключения MCP-аккаунтов, обновления токенов в работе и объект агента на время одного шага ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). Один вызов модели на шаг, без памяти, хранилища и цикла инструментов Mastra (KD-1, KD-6); каждый оплачиваемый вызов — строка журнала токенов runtime, месячные квоты проверяет `AccessGate` ([design-access.md](../enterprise-access/design-access.md), KD-5).
-- Логирование через логгер `common`: каждый шаг, вызов модели и вызов инструмента с идентификаторами, без секретов ([logging.md](../../code-system/patterns/logging.md)).
+- Логирование через логгер `common`: каждый шаг, вызов модели и вызов инструмента с идентификаторами, без секретов.
 - Тесты — немного и только критичное, модель подменяется на границе обёртки ([Test Strategy](#test-strategy)).
 
 ## Building-block Inventory
@@ -85,7 +85,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `AgentsModule` пакета, `parseAgentsConfig`, `AgentsModule` в `apps/api` | [composition-root.md](../../code-system/patterns/composition-root.md) | new | настройки разбирает пакет, а не `apps/api` |
+| `AgentsModule` пакета, `parseAgentsConfig`, `AgentsModule` в `apps/api` | — | new | настройки разбирает пакет, а не `apps/api` |
 | `AgentStepHandler` — классы `ChatAgent`, `Agent` и `DeepAgent` над общим `BaseAgent`, обработчики задач `chat`, `agent` и `deep_agent` | [step-handler.md](../../code-system/patterns/step-handler.md) | new — KD-1 | всё читать заново из базы каждый шаг |
 | Репозитории `conversations`, `messages` и записей вызова | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | вызов — элемент `model_answer`; состояние выводит чистая функция `foldCalls` из записей вызова; запись в транзакции шага |
 | `ModelClient` над Mastra | — | new — KD-6 | разбор ошибки провайдера; модель и подключение — адаптеры и реестр провайдеров ([model-providers/design-core.md](../model-providers/design-core.md), KD-2, KD-3) |
@@ -737,7 +737,7 @@ sequenceDiagram
 
 **Определения агентов**
 
-Старт выбирает версию агента в `agent_versions` от имени запускающего (`resolveStart`), а беседа запуска ссылается на неё; содержимое версии — по схеме вида агента ([data-model/design-agents.md](../data-model/design-agents.md), KD-1, KD-6; [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). Корень пишет `createAgent`, ребёнка — `startChild` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `general-purpose` и главный чат — агенты по умолчанию из миграции встроенных строк (там же, KD-4).
+Старт выбирает версию агента в `agent_versions` от имени запускающего (`resolveStart`), а беседа запуска ссылается на неё; содержимое версии — по схеме вида агента ([data-model/design-agents.md](../data-model/design-agents.md), KD-1, KD-6; [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). Корень пишет `createAgent`, ребёнка — `startChild` ([step-handler.md](../../code-system/patterns/step-handler.md)). `general-purpose` и главный чат — агенты по умолчанию из миграции встроенных строк (там же, KD-4).
 
 **Инструменты (`tools`)**
 

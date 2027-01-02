@@ -22,7 +22,7 @@
 
 #### KD-2: Веб обращается к API относительными путями `/api/...` на своём адресе
 
-Ядро `apiRequest`, поток событий `lib/live`, три перехода вкладки (вход через провайдера, подключение MCP из меню и из панели) берут путь без адреса. Браузер подставляет адрес страницы сам, поэтому запросы идут на адрес веба без кросс-доменных запросов (AC-03.1). Ядро не знает адреса API ([web-api-client.md](../../code-system/patterns/web-api-client.md)): модули областей передают ему путь.
+Ядро `apiRequest`, поток событий `lib/live`, три перехода вкладки (вход через провайдера, подключение MCP из меню и из панели) берут путь без адреса. Браузер подставляет адрес страницы сам, поэтому запросы идут на адрес веба без кросс-доменных запросов (AC-03.1). Ядро не знает адреса API: модули областей передают ему путь ([shell-route.md](../../code-system/patterns/shell-route.md)).
 
 Не взяты: оставить `apiBaseUrl` пустой строкой — значение, которое никто не задаёт, и второй способ задать адрес. `NEXT_PUBLIC_API_URL` как необязательная переменная — тот же второй способ, который PRD запрещает.
 
@@ -88,16 +88,16 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Поиск перед «new»: `apps/web` (`next.config.ts`, `src/lib`, `src/app`), `apps/api/src/identity`, `infra/`, `.github/workflows/`, `docs/code-system/` — пересылки, чтения окружения на запросе страницы и образа веба нет; паттерна для сборки образов в каталоге нет, а образ API — единственный образец.
+Follows the [code system](../../code-system/README.md). Образец для образа веба — образ API.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Ядро `apiRequest`, поток `lib/live`, переходы в `features/auth`, `features/account`, `features/admin` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | путь `/api` без адреса (KD-2) |
+| Ядро `apiRequest`, поток `lib/live`, переходы в `features/auth`, `features/account`, `features/admin` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | путь `/api` без адреса (KD-2) |
 | Пересылка `/api` в `next.config.ts` | — | new | правило `rewrites` и `proxyTimeout` (KD-1) |
-| `proxy.ts` с cookie `aos_sentry_dsn` | [logging.md](../../code-system/patterns/logging.md) | new | приносит DSN браузерному приёмнику Sentry (KD-4); путь страницы с битым процентным кодом перенаправляет на экранированный |
-| `instrumentation.ts`, `instrumentation-client.ts` | [logging.md](../../code-system/patterns/logging.md) | extended | DSN из `SENTRY_DSN` и из cookie (KD-4) |
+| `proxy.ts` с cookie `aos_sentry_dsn` | — | new | приносит DSN браузерному приёмнику Sentry (KD-4); путь страницы с битым процентным кодом перенаправляет на экранированный |
+| `instrumentation.ts`, `instrumentation-client.ts` | — | extended | DSN из `SENTRY_DSN` и из cookie (KD-4) |
 | `IdentitySettings.publicUrlFor` | — | extended | запасной адрес — `FRONTEND_ORIGIN` (KD-3) |
-| Форма `SignInSettingsForm` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | подсказка адреса — адрес страницы (DC-2) |
+| Форма `SignInSettingsForm` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | подсказка адреса — адрес страницы (DC-2) |
 | `apps/web/Dockerfile`, `apps/web/Dockerfile.dockerignore` | — | new | по образцу `apps/api/Dockerfile` (KD-5) |
 | Job `web-image` в `docker.yml` | — | new | копия `api-image` со своей областью кэша (KD-5) |
 | `infra/docker-compose.yml`, `infra/docker-compose.dev.yml` | — | extended / new | стек из образов и наложение для разработки (KD-6) |

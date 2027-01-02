@@ -20,10 +20,11 @@
         "plugin-actions",
         "agents/base",
         "agents/deep",
-        "agents/cli",
+        "cli",
         "agents/training",
         "agents/review",
         "agents/chat",
+        "agents/assistant",
         "operations"
       ]
     ],

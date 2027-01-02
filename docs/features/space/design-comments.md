@@ -69,7 +69,7 @@ Follows the [code system](../../code-system/README.md).
 | `ItemAccess` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | reused | доступ `comment` и `owner` |
 | `ConversationsService.sendWithoutKey` | code-system, `apps/api` | reused | сообщение агенту (KD-5) |
 | `TEXTS` | code-system, `apps/api` | extended | текст сообщения MC-9 |
-| Место комментария | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | поиска фразы по окружению в вебе нет; `line-diff.ts` сравнивает строки |
+| Место комментария | чистая функция | new | поиска фразы по окружению в вебе нет; `line-diff.ts` сравнивает строки |
 | Редактор блоков | [block-editor.stories.tsx](../../../apps/storybook/src/documents/block-editor.stories.tsx) | extended | отметки, режим без набора, кнопка «Комментировать» в панели выделения и в нижней ленте |
 | Список комментариев | [document-comments.stories.tsx](../../../apps/storybook/src/documents/document-comments.stories.tsx) | new | один компонент для страницы и вкладки |
 
@@ -141,7 +141,7 @@ flowchart TB
     class access,send unchanged
 ```
 
-Служба и маршруты стоят в `apps/api/src/chat/documents/`, рядом с `DocumentsService`. Компонент списка и правило места — в `apps/web/src/features/chat/comments/`, отметки — расширение редактора в `block-editor/`.
+Служба и маршруты стоят в `apps/api/src/chat/documents/`, рядом с `DocumentsService`. Компонент списка и правило места — в `packages/ui/src/features/chat/comments/`, отметки — расширение редактора в `packages/ui/src/documents/block-editor/`.
 
 **Как веб собирает экран.** Документ и комментарии читаются отдельными запросами, и текст комментариев не ждёт. Когда пришли оба, правило раскладывает открытые комментарии по тексту. Найденные идут в редактор отметками и в список по порядку текста, потерянные — в конец списка. Решённые отметок не получают. Раскладка повторяется, когда меняется сохранённый текст или список. Комментарии перечитываются вместе с документом. Список один и тот же в колонке и в виде «Комментарии»; что показать, решает ширина места под текст (от 880 px — колонка).
 

@@ -92,7 +92,7 @@ API должен знать, какой сотрудник прислал зап
 ### Consequences for the next parts
 
 - `mcp-connect`: если части нужен маршрут без сеанса, она помечает его `@Public()` и защищает сама
-- `access`: таблицы прав ссылаются на `identity_users` и `identity_roles` внешним ключом с каскадом; столбцы владельца заполняются из `req.user.id`; пока `access` не собрана, `MCP_ACCESS_TABLE` ключуется этим UUID
+- `access`: таблицы прав ссылаются на `identity_users` и `identity_roles` внешним ключом с каскадом; столбцы владельца заполняются из `req.user.id`
 - `admin`: каждый маршрут `/api/admin/...` помечен `@AdminOnly()`, а веб узнаёт сотрудника из `GET /api/auth/me`
 
 ## Implementation Guidance

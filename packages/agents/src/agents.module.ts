@@ -13,13 +13,6 @@ import { LOGGER, maskSecrets, type Logger } from '@overture-os/common';
 import { AgentsRegistration } from './agents-registration';
 import { AgentFactory } from './agents/agent-factory';
 import { OwnTools, PromptBlocks } from './agents/base';
-import {
-  CliActionSet,
-  CliCards,
-  CliDelivery,
-  CliHistory,
-  CliRecords,
-} from './agents/cli';
 import { ReviewTools } from './agents/review';
 import {
   StartTrainer,
@@ -27,6 +20,13 @@ import {
   TrainingOperations,
 } from './agents/training';
 import { AppFunctions, AppStore } from './apps';
+import {
+  CliActionSet,
+  CliCards,
+  CliDelivery,
+  CliHistory,
+  CliRecords,
+} from './cli';
 import { ConversationFiles } from './files';
 import {
   ConnectRequests,

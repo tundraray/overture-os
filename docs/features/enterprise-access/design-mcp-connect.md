@@ -115,11 +115,11 @@ Follows the [code system](../../code-system/README.md).
 | `McpAccounts`, `ConnectRequests` — подключение, токены, обновление | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | Таблица `mcp_accounts`; запросы подключения в памяти (KD-4, KD-5, KD-6) |
 | `ToolRegistry` | — | extended | `toolsFor`, `declaredMcpTools`, `displays` из базы (KD-2) |
 | `ToolRunner`, `mcp/calls/mcp-outcome`, `mcp/calls/mcp-failure` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Владелец в вызове, исход `auth_required`, ошибки OAuth и HTTP (KD-5) |
-| `parseAgentsConfig`, `AgentsModule` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `MCP_CALL_TIMEOUT_MS`, разрешение `http`; операции `mcp` (Contract Definitions) |
+| `parseAgentsConfig`, `AgentsModule` | — | extended | `MCP_CALL_TIMEOUT_MS`, разрешение `http`; операции `mcp` (Contract Definitions) |
 | Контроллеры `McpConnectionsController`, `AdminMcpServersController` в `apps/api/src/agents` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | Все маршруты под сеансом; администратор — `@AdminOnly()` |
 | `AuditLog`, `IdentitySettings.publicUrlFor`, `IdentitySettings.savedPublicUrl` | контракты `identity` | reused | Аудит изменений реестра; адрес возврата OAuth |
 | `AccessGate.tools` | контракт `access` | reused | Права в наборе, проверке вызова и списках серверов |
-| Логгер `packages/common` | [logging.md](../../code-system/patterns/logging.md) | extended | Имена секретных полей `refreshToken`, `sharedToken`, `tokens` |
+| Логгер `packages/common` | — | extended | Имена секретных полей `refreshToken`, `sharedToken`, `tokens` |
 | Скрипт `seed:mcp` в `apps/api` | — | new | Регистрирует фикстуры через API разработки от имени администратора (KD-7) |
 | `packages/mcp-fixture`: HTTP-вход, сервер авторизации, правила сбоев | — | extended | Отдельный процесс фикстуры (KD-7) |
 | Страница `/account` веба, секция «Подключения» | — | new | `uxrd.md` Screen 3, MA-01 |

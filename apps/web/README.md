@@ -1,6 +1,6 @@
 # web
 
-Веб Overture OS (Next.js, App Router, assistant-ui): беседы с чатом. Сабагентов беседы показывает дерево над полем ввода, а чат сабагента открывается вкладкой правой панели.
+Веб Overture OS (Next.js, App Router, assistant-ui): беседы с чатом, разделы пользователя, панель администратора и вход. Оболочка, чат и разделы берутся из `packages/ui`, клиент API — из `packages/client`. Сабагентов беседы показывает дерево над полем ввода, а чат сабагента открывается вкладкой правой панели.
 
 Как устроен клиент: команды — HTTP-запросы к `apps/api`, живые обновления — один поток SSE `GET /api/events`, лента — assistant-ui с внешним хранилищем (`useExternalStoreRuntime` над хранилищем ленты, которое перечитывает историю по заметкам потока).
 
@@ -20,7 +20,7 @@
 3. Из корня репозитория:
 
    ```bash
-   pnpm --filter web dev               # http://localhost:3000; пакеты @overture-os/contracts и @overture-os/common берутся из исходников (transpilePackages)
+   pnpm --filter web dev               # http://localhost:3000; пакеты contracts, common, client и ui берутся из исходников (transpilePackages)
    ```
 
    Сборка и запуск собранного: `pnpm --filter web build`, затем `pnpm --filter web start` (тоже порт 3000).
@@ -31,6 +31,13 @@
 |---|---|
 | `/` | новый чат |
 | `/chat/<id>` | беседа |
+| `/chat/archive` | архив бесед |
+| `/projects`, `/tasks`, `/library`, `/space` | проекты, задачи, библиотека, пространство |
+| `/apps/...` | приложения |
+| `/notifications`, `/account` | уведомления, учётная запись |
+| `/admin` | панель администратора |
+| `/login` | вход |
+| `/desktop/login`, `/desktop/connect` | вход и подключение для `apps/desktop` |
 
 ## Проверки
 

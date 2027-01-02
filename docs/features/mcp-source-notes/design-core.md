@@ -69,9 +69,9 @@ Follows the [code system](../../code-system/README.md).
 | `McpRegistry` — запись и вид сервера | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | пишет заметку при регистрации и в `PATCH`, кладёт её в `McpServerView` и в «было/стало» (KD-4) |
 | `AdminMcpServersController` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | reused | маршруты и аудит без изменений; тела проверяют схемы `contracts` |
 | `ToolRegistry` — MCP-инструменты шага | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | `McpSessionTool` несёт заметку своего сервера (KD-2) |
-| Разделы каталога `tools:<сервер>` | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | заметка первой строкой раздела сервера (KD-3) |
-| Блок заметки на странице сервера | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | своя форма страницы, как форма общего токена; та форма пишет только секрет и не показывает значение, поэтому её нельзя переиспользовать (KD-5) |
-| Форма регистрации и правило формы | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | поле заметки и проверка предела по константе `contracts` |
+| Разделы каталога `tools:<сервер>` | раздел состояния шага | extended | заметка первой строкой раздела сервера (KD-3) |
+| Блок заметки на странице сервера | [shell-route.md](../../code-system/patterns/shell-route.md) | new | своя форма страницы, как форма общего токена; та форма пишет только секрет и не показывает значение, поэтому её нельзя переиспользовать (KD-5) |
+| Форма регистрации и правило формы | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | поле заметки и проверка предела по константе `contracts` |
 | Тексты блока и поля (`admin.json`, `en` и `ru`) | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | подпись поля, подсказка, сообщение о пределе |
 
 ## Acceptance Criteria

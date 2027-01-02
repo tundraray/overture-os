@@ -20,7 +20,7 @@
 
 #### KD-2: Файлы прикладывает только поле ввода с «+» — новый чат, беседа, ветка и беседа с тренером
 
-Меню «+» есть у `SeededComposer` и у `TrainerComposer` — поля ввода беседы с тренером. UXRD прикладывает файлы «в каждом поле ввода, где есть «+»», поэтому вложения получают оба поля. `TrainerComposer` собран из тех же частей, что `SeededComposer`: `ComposerActions`, ряд плиток `ComposerFileRow` и `ComposerFileLines`, хук `useAttachFiles` и плитки из `composerSeed` по цели поля беседы. Чипа и режима плана у него нет: его сообщение уходит тренеру. Поэтому «+» этого поля показывает только «Приложить файлы». Сообщение с файлами уходит тем же `POST /api/threads/:threadId/messages`, что в главной беседе. Зона перетаскивания и обработчик вставки стоят там же, где эти два поля. Поле вкладки сабагента меню «+» не получает, и вставка и перенос файла в нём ничего не добавляют: тогда в него пришлось бы переносить группы агентов и навыков, которых там нет. С чипом «Создать и проверить агента» поле принимает файлы теми же тремя путями: пунктом меню, вставкой и переносом. Старт пробного прогона несёт их тренеру вместе с описанием ([create-and-test design-chat-web.md, KD-2](../create-and-test/design-chat-web.md#kd-2-пока-стоит-чип-действия-отправка-поля-зовёт-старт-проверки-а-не-отправку-сообщения)). Старт не встаёт в лоток, поэтому загрузки не ждёт: пока хоть одна плитка грузится или упала, кнопка «Создать и проверить» недоступна, а Enter ничего не запускает.
+Меню «+» есть у `SeededComposer` и у `TrainerComposer` — поля ввода беседы с тренером. UXRD прикладывает файлы «в каждом поле ввода, где есть «+»», поэтому вложения получают оба поля. `TrainerComposer` собран из тех же частей, что `SeededComposer`: `ComposerActions`, ряд плиток `ComposerFileRow` и `ComposerFileLines`, хук `useAttachFiles` и плитки из `composerSeed` по цели поля беседы. Чипа и режима плана у него нет: его сообщение уходит тренеру. Поэтому «+» этого поля показывает только «Приложить файлы». Сообщение с файлами уходит тем же `POST /api/threads/:threadId/messages`, что в главной беседе. Зона перетаскивания и обработчик вставки стоят там же, где эти два поля. Поле вкладки сабагента меню «+» не получает, и вставка и перенос файла в нём ничего не добавляют: тогда в него пришлось бы переносить подменю агентов и скиллов, которых там нет. С чипом «Создать и проверить агента» поле принимает файлы теми же тремя путями: пунктом меню, вставкой и переносом. Старт пробного прогона несёт их тренеру вместе с описанием ([create-and-test design-chat-web.md, KD-2](../create-and-test/design-chat-web.md#kd-2-пока-стоит-чип-действия-отправка-поля-зовёт-старт-проверки-а-не-отправку-сообщения)). Старт не встаёт в лоток, поэтому загрузки не ждёт: пока хоть одна плитка грузится или упала, кнопка «Создать и проверить» недоступна, а Enter ничего не запускает.
 
 Без этого чипа форма поля ввода с файлами отправляет сообщение сама, вызовом `thread.append` библиотеки. Иначе сообщение без текста не ушло бы: библиотека считает поле пустым, пока в нём нет её собственных вложений. «Отправить» становится своей кнопкой отправки формы. Она доступна, когда есть текст или хоть одна плитка, нет плитки с ошибкой и отправку не блокирует беседа.
 
@@ -30,11 +30,11 @@
 
 Сообщения одного поля ввода уходят цепочкой: каждое ждёт, пока сервер принял или отклонил запрос предыдущего, а перечитывания вида беседы не ждёт. Так ждёт и сообщение без файлов, иначе оно ушло бы первым, и агент получил бы сообщения не в том порядке. Запись «ждёт файлы» встаёт в лоток, когда у сообщения грузится файл или перед ним уже стоит ждущее сообщение. Если ждущее сообщение не ушло — упала загрузка или сервер его отклонил, — его текст, плитки, чип и режим плана возвращаются в поле, а сообщения, ждавшие за ним, уходят по очереди без него. Запрет «Отправить» на время ожидания отвергнут: UXRD такого состояния не описывает, и сотруднику пришлось бы гадать, почему кнопка недоступна. Перезагрузка вкладки теряет ждущие сообщения (CF-04 UXRD).
 
-#### KD-4: Загрузка и скачивание — две функции рядом с `apiRequest` в `lib/api`: загрузка через `XMLHttpRequest`, скачивание через `fetch` в `Blob`
+#### KD-4: Загрузка и скачивание — две функции рядом с `apiRequest` в `packages/client/src/api-request.ts`: загрузка через `XMLHttpRequest`, скачивание через `fetch` в `Blob`
 
 `apiRequest` шлёт только JSON, а у `fetch` нет хода отправки тела, который нужен проценту плитки. Загрузка поэтому идёт через `XMLHttpRequest` с событиями `upload.progress` и отменой крестиком. Скачивание читает байты `fetch` и сохраняет их под именем файла, чтобы сбой показал уведомление MC-5: обычная ссылка с `download` о сбое не сообщает. `apiRequest`, `uploadFile` и `downloadFile` строят ошибку одной функцией `failureOf`: она разбирает тело, зовёт общие обработчики 401 и 403 и возвращает `ApiRequestError`, поэтому новых путей мимо ядра нет.
 
-У `ApiRequestError` появляется поле `limitMb` из тела 413 `FILE_TOO_LARGE`, как уже есть `model` и `testRun`. Предел из `GET /api/auth/me` читается один раз за загрузку страницы и мог устареть, а до чтения его нет вовсе, поэтому строка отказа после 413 называет предел из ответа. Превью картинки — тег `<img>` с адресом скачивания: это не запрос данных, а адрес картинки, как у копирования картинки в буфер ([web-api-client.md](../../code-system/patterns/web-api-client.md)).
+У `ApiRequestError` появляется поле `limitMb` из тела 413 `FILE_TOO_LARGE`, как уже есть `model` и `testRun`. Предел из `GET /api/auth/me` читается один раз за загрузку страницы и мог устареть, а до чтения его нет вовсе, поэтому строка отказа после 413 называет предел из ответа. Превью картинки — тег `<img>` с адресом скачивания: это не запрос данных, а адрес картинки, как у копирования картинки в буфер.
 
 #### KD-5: Файл агента — нативная часть `file` сообщения хода; файл не картинка — `CompactCard` вида «Файл» с действием «Скачать»
 
@@ -80,27 +80,27 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md) и [web.md](../../code-system/packages/web.md). Искали в `lib/api`, `components/ui`, `features/chat`, `features/shell`, `features/admin`: загрузки файла, скачивания байтов, плитки файла и зоны перетаскивания в вебе нет; `attachment.aui.tsx` — стоковая плитка assistant-ui без размера, процента и скачивания.
+Follows the [code system](../../code-system/README.md). Искали в `api-request.ts`, `elements`, `features/chat`, `features/shell`, `features/admin`: загрузки файла, скачивания байтов, плитки файла и зоны перетаскивания в вебе нет; `attachment.aui.tsx` — стоковая плитка assistant-ui без размера, процента и скачивания.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `uploadFile`, `downloadFile` в `lib/api` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Пробовали `apiRequest`: тело только JSON, хода отправки нет; ошибку все три строят одной `failureOf` (KD-4) |
-| `ApiRequestError` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | Поле `limitMb` из 413 `FILE_TOO_LARGE` (KD-4) |
-| `threadsApiClient`, `adminApi` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | `files` в отправке, список файлов, `vision`, предел |
-| `composerSeed` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | Плитки и строка отказа по цели поля ввода (KD-1) |
+| `uploadFile`, `downloadFile` в `api-request.ts` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Пробовали `apiRequest`: тело только JSON, хода отправки нет; ошибку все три строят одной `failureOf` (KD-4) |
+| `ApiRequestError` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Поле `limitMb` из 413 `FILE_TOO_LARGE` (KD-4) |
+| `threadsApiClient`, `adminApi` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | `files` в отправке, список файлов, `vision`, предел |
+| `composerSeed` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Плитки и строка отказа по цели поля ввода (KD-1) |
 | `FeedStore`, `useThreadFeedRuntime` | — | extended | Ждущее сообщение, цепочка отправок, возврат плиток, чипа и режима плана (KD-1, KD-3) |
 | `OptimisticEntry`, `trayEntries`, `QueueTray` | — | extended | Отметка «ждёт файлы», число файлов в записи лотка (KD-3) |
 | `SeededComposer`, `Composer`, `ComposerActions` | — | extended | Ряд плиток, пункт «Приложить файлы», вставка, своя кнопка отправки; у `ComposerActions` в беседе с тренером только «Приложить файлы» (KD-2) |
 | `TrainerComposer` | — | new | Пробовали `SeededComposer`: он несёт чип и режим плана, которых у сообщения тренеру нет; поле собрано из тех же `ComposerActions`, `ComposerFileRow`, `ComposerFileLines` и `useAttachFiles` (KD-2) |
 | компонент файла беседы | — | new | Пробовали `attachment.aui.tsx`: нет размера, процента, скачивания и строки списка (conversation-file.stories.tsx, Purpose); один компонент на три варианта спецификации и один хук `useMessageFiles`, которым файлы сообщения читают лента и поле правки |
 | зона перетаскивания | — | new | Пробовали `ComposerPrimitive.AttachmentDropzone`: он принимает файлы только при подключённом адаптере вложений, а адаптер не подключается (KD-1) |
-| `CompactCard`, `to-feed.ts` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | Часть `file` за вызовом (design-timeline KD-5), действие «Скачать», файлы на сообщении и задании (KD-5) |
+| `CompactCard`, `to-feed.ts` | — | extended | Часть `file` за вызовом (design-timeline KD-5), действие «Скачать», файлы на сообщении и задании (KD-5) |
 | строки вызовов `read_file`, `save_file` | — | extended | Подписи в `tools.json`, имя файла во второй части заголовка |
-| вид «Файлы» | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | Пробовали тело «Документов»: оно читает документы блокнота, а не файлы; новый вид устроен как оно, загрузка и ошибка — общие `TabLoading` и `TabError` (KD-6) |
+| вид «Файлы» | [shell-route.md](../../code-system/patterns/shell-route.md) | new | Пробовали тело «Документов»: оно читает документы блокнота, а не файлы; новый вид устроен как оно, загрузка и ошибка — общие `TabLoading` и `TabError` (KD-6) |
 | поле правки сообщения | — | extended | Плитки сообщения и отправка без текста (CF-11) |
 | диалог и каталог моделей | — | extended | Отметка `vision` и подпись назначения; `CapabilityMark` — отметка рассуждения и `vision` (KD-7) |
-| `FileSettingsForm` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | Формы предела файла в панели нет; собрана из `SettingsSection`, `AdminForm` и `AdminTextField` (KD-7) |
-| `formats.fileSize` и форматер размера | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | Форматер выходит из `content/file.tsx` в общий модуль форматов; килобайты целыми по Content Rules спецификации; мегабайт — `MEGABYTE` из contracts |
+| `FileSettingsForm` | [shell-route.md](../../code-system/patterns/shell-route.md) | new | Формы предела файла в панели нет; собрана из `SettingsSection`, `AdminForm` и `AdminTextField` (KD-7) |
+| `formats.fileSize` и форматер размера | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | Форматер общий, в модуле `lib/formats.ts`; килобайты целыми по Content Rules спецификации; мегабайт — `MEGABYTE` из contracts |
 
 ## Acceptance Criteria
 
@@ -215,7 +215,7 @@ flowchart TB
     subgraph web["web"]
         field["1 · поле ввода с «+»<br/>SeededComposer, TrainerComposer"]
         seed["2 · composerSeed<br/>плитки по цели"]
-        up["3 · загрузка файла<br/>lib/api, XMLHttpRequest"]
+        up["3 · загрузка файла<br/>api-request, XMLHttpRequest"]
         user["currentUser<br/>maxFileMb"]
     end
     api["api"]
@@ -348,7 +348,7 @@ flowchart TB
         feed["FeedStore<br/>вид беседы"]
         tofeed["settledFeed<br/>плитки и часть file"]
         file["1 · плитка, карточка «Файл»<br/>или строка вида «Файлы»"]
-        dl["2 · скачивание файла<br/>lib/api, fetch"]
+        dl["2 · скачивание файла<br/>api-request, fetch"]
         save["3 · браузер сохраняет<br/>или уведомление MC-5"]
     end
     api["api"]
@@ -571,7 +571,7 @@ sequenceDiagram
 
 Маршруты, поля и коды ошибок, которые часть зовёт и читает, определены в [design-server.md](./design-server.md#contract-definitions). Здесь записано, что часть даёт другим областям веба и как ошибки маршрутов доходят до сотрудника.
 
-**Клиент API: загрузка и скачивание** ([web-api-client.md](../../code-system/patterns/web-api-client.md))
+**Клиент API: загрузка и скачивание** ([shell-route.md](../../code-system/patterns/shell-route.md))
 
 - **Загрузка файла** — принимает файл, сигнал отмены и обработчик процента; шлёт `POST /api/files` телом `multipart/form-data` с частью `file`. Возвращает сводку файла, разобранную схемой из contracts. Ошибки — `ApiRequestError`; у 413 `FILE_TOO_LARGE` поле `limitMb` несёт предел; отмена не считается ошибкой и не пишется в лог.
 - **Скачивание файла** — принимает путь и имя; читает байты и отдаёт браузеру файл с этим именем. Ошибки — `ApiRequestError`, как у `apiRequest`; 401 и 403 проходят через общие обработчики.

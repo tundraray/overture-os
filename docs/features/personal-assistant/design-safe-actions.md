@@ -106,14 +106,14 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Короткие значения аргументов | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | для журнала и перечня вызовов; готового разбора аргументов для читателя без доступа к беседе нет — KD-7, KD-9 |
+| Короткие значения аргументов | чистая функция | new | для журнала и перечня вызовов; готового разбора аргументов для читателя без доступа к беседе нет — KD-7, KD-9 |
 | Названия аргументов `argLabels` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | вложенные аргументы — KD-6 |
 | Чтение журнала | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | методы репозиториев `messages` и `code_calls` |
-| Крючок конца задачи | [packages/agents.md](../../code-system/packages/agents.md) | extended | рядом с записью частичного ответа |
-| Карточка внешнего вызова | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | строки аргументов — KD-6 |
+| Крючок конца задачи | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | рядом с записью частичного ответа |
+| Карточка внешнего вызова | карточка ленты | extended | строки аргументов — KD-6 |
 | Раздел админки «Внешние действия» | [shell-route.md](../../code-system/patterns/shell-route.md) | new | таблица и подгрузка — как у списка пользователей |
 | Запись документа агентом | — | extended | условие предложения — KD-8 |
-| Следующая версия записи `assistant` | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | добавленная миграция |
+| Следующая версия записи `assistant` | встроенная строка в миграции | extended | добавленная миграция |
 
 ## Acceptance Criteria
 

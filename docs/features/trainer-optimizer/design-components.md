@@ -73,12 +73,12 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `skills` версии агента и глубокого агента | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | пары закрепления; паттерн получает раздел о паре (KD-1) |
-| Правило подключения скиллов в `LibraryRecords`, `decideSave`, `planCopy` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | доступные скиллы с версией закрепления; добавленный вне доступных — прежний отказ (KD-1, KD-4) |
-| Порт `RecordLibrary` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `attachableSkills`; `skills` отдаёт отметку черновика (KD-3, KD-4) |
-| `stepSkills`, `listedSkills`, блок предзагрузки | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | загруженные скиллы — пары (KD-2) |
+| `skills` версии агента и глубокого агента | неизменные версии | extended | пары закрепления (KD-1) |
+| Правило подключения скиллов в `LibraryRecords`, `decideSave`, `planCopy` | чистая функция | extended | доступные скиллы с версией закрепления; добавленный вне доступных — прежний отказ (KD-1, KD-4) |
+| Порт `RecordLibrary` | порт | extended | `attachableSkills`; `skills` отдаёт отметку черновика (KD-3, KD-4) |
+| `stepSkills`, блок предзагрузки | блок промпта шага | extended | загруженные скиллы — пары (KD-2) |
 | `read_skill` у тренера, `propose_version`, `agent_definition`, `try_script` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | скиллы и черновики версии, поля скрипта (KD-4, KD-6) |
-| Черновой скилл | [library-record.md](../../code-system/patterns/library-record.md) | reused | запись без активной версии; искали отметку и таблицу черновиков — указатель уже решает видимость (KD-3) |
+| Черновой скилл | запись библиотеки | reused | запись без активной версии; искали отметку и таблицу черновиков — указатель уже решает видимость (KD-3) |
 | `AgentsRepository`: вставка черновика, активация без прежней версии; индекс имени личных записей `agents_owner_name_idx` с условием `active_version_id is not null` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | KD-3, KD-5 |
 | Проверка полей скрипта в `CodeRun` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | один путь вызова, `try_script` и процедуры (KD-6) |
 

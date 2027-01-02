@@ -73,17 +73,17 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `agent_shares` | [library-record.md](../../code-system/patterns/library-record.md) | extended | документ, файл, уровень (KD-1) |
+| `agent_shares` | запись библиотеки | extended | документ, файл, уровень (KD-1) |
 | `SharesRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | чтение и запись держателей переезжают из `AgentsRepository`: они нужны трём предметам. Условие «держит смотрящий» — одна экспортируемая функция, её зовут списки и `findVisible` |
 | `SpaceRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | страница и число элементов сразу по трём таблицам; ни один из трёх репозиториев соседних таблиц не читает |
-| `decideAudience` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | уровень держателя (KD-2) |
+| `decideAudience` | чистая функция | extended | уровень держателя (KD-2) |
 | `Audiences` | code-system, `apps/api` | new | читает и заменяет круг держателей по решению `decideAudience`; его зовут `LibraryService` и `SpaceService`, поэтому это не метод библиотеки |
 | `DocumentsRepository.find` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | документ по номеру с владельцем и корнем беседы, без привязки к дереву беседы; кому его читать, решает `ItemAccess` |
 | `ItemAccess` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | `ownedRoot` проверяет беседу, `findVisible` — запись библиотеки; у документа и файла своей проверки нет |
 | `SpaceService` и маршруты `/api/space` | code-system, `apps/api` | new | `LibraryService` ведёт записи с версиями определения, документов и файлов не знает |
 | `DocumentsService` | code-system, `apps/api` | new | операции одного документа из `ConversationDocumentsService`; там остаётся список беседы |
-| `NotepadDocuments` | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | сверка предложения (KD-6) |
-| `FilesController` | [binary-route.md](../../code-system/patterns/binary-route.md) | extended | сведения о файле и его байты; байты уходят из `ThreadFilesController` |
+| `NotepadDocuments` | неизменные версии | extended | сверка предложения (KD-6) |
+| `FilesController` | файловый маршрут | extended | сведения о файле и его байты; байты уходят из `ThreadFilesController` |
 | `IdentityDirectory` | code-system, `apps/api` | extended | `viewerOf` переезжает из `LibraryRecords`: смотрящий с ролями нужен и Space |
 
 ## Acceptance Criteria
@@ -249,7 +249,7 @@ sequenceDiagram
 **Файл и картинка** — `/api/files/:fileId`
 
 - **`GET /api/files/:fileId`** — сведения для страницы, доступ `view`. Возвращает `FileItem`: `id`, `name`, `mediaType`, `kind`, `size`, `createdAt`, `owner`, `access` (`owner` или `view`), у владельца ещё `threadId` или `null`.
-- **`GET /api/files/:fileId/content`** — байты вложением, с `nosniff` и типом по правилу [binary-route.md](../../code-system/patterns/binary-route.md). Доступ `view`. Владелец получает и свои вложения: их показывает лента.
+- **`GET /api/files/:fileId/content`** — байты вложением, с `nosniff` и типом из `downloadMediaType`: картинка и PDF — по сигнатуре, текст — `text/plain`, остальное — `application/octet-stream`. Доступ `view`. Владелец получает и свои вложения: их показывает лента.
 
 **Space** — `/api/space`
 

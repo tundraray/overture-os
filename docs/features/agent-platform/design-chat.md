@@ -34,7 +34,7 @@
 
 #### KD-3: Текст ответа приходит по частям через NOTIFY и нигде не хранится
 
-AC-14.1 и UXRD («ответ стримится») требуют показывать ответ по мере генерации. `ModelClient` агентов вызывает модель потоком (`Agent.stream` Mastra с `maxSteps: 1`; `textStream` и обещания `toolCalls`, `usage` — [Mastra, Agents overview](https://mastra.ai/docs/agents/overview)) и отдаёт каждую часть текста хуку `onTextDelta`. Установленный `@mastra/core` 1.80.0 даёт у `MastraModelOutput` именно `textStream`, `toolCalls` и `usage`. `apps/api` шлёт первую часть сразу, а следующие склеивает за 100 мс и отправляет `pg_notify` в канал `agent_text_delta`, деля склейку на куски меньше предела полезной нагрузки NOTIFY; поток отдаёт части только агенту, за которым следит вкладка. Сохраняется по-прежнему один `model_answer` в конце шага. Целое сообщение без частей обошлось бы без хука, но не выполняет AC-14.1.
+AC-14.1 и UXRD («ответ стримится») требуют показывать ответ по мере генерации. `ModelClient` агентов вызывает модель потоком (`Agent.stream` Mastra с `maxSteps: 1`; части текста и рассуждений из `fullStream`, затем обещания `text`, `toolCalls`, `usage` — [Mastra, Agents overview](https://mastra.ai/docs/agents/overview)) и отдаёт каждую часть текста хуку `onTextDelta`. `apps/api` шлёт первую часть сразу, а следующие склеивает за 100 мс и отправляет `pg_notify` в канал `agent_text_delta`, деля склейку на куски меньше предела полезной нагрузки NOTIFY; поток отдаёт части только агенту, за которым следит вкладка. Сохраняется по-прежнему один `model_answer` в конце шага. Целое сообщение без частей обошлось бы без хука, но не выполняет AC-14.1.
 
 #### KD-4: Веб получает историю записями `HistoryEntry` агентов, а не сообщениями AI SDK
 
@@ -85,7 +85,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 - Mastra остаётся только в `packages/agents`.
 - Всё состояние — в Postgres: в памяти процесса только подписки потока SSE и склейка частей текста за 100 мс; потеря того и другого лечится перечитыванием (KD-2).
 - Вход и выход каждой точки — zod-схемы `packages/contracts`; ошибки — тело `ApiErrorSchema` с `errorCode`.
-- Логирование через логгер `common` ([logging.md](../../code-system/patterns/logging.md)): каждая команда, подключение потока и сбой заголовка — с владельцем, беседой или агентом, без текста сообщений.
+- Логирование через логгер `common`: каждая команда, подключение потока и сбой заголовка — с владельцем, беседой или агентом, без текста сообщений.
 - Тесты — немного и критичное; модель подменяется сценарием на границе `ModelClient` ([Test Strategy](#test-strategy)).
 
 ## Building-block Inventory
@@ -94,7 +94,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `ChatModule` в `apps/api/src/chat/` | обычный провайдер Nest ([composition-root.md](../../code-system/patterns/composition-root.md), Not For) | extended | — |
+| `ChatModule` в `apps/api/src/chat/` | обычный провайдер Nest | extended | — |
 | Операции корня `ConversationOperations` (`root`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `updateRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
 | `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед, история, отправка, прерывание |
 | `AgentControlService`, `AgentsController`, `DecisionsController`, `SpendController` | — | new | тонкие обёртки над операциями `agents`, `runtime` с проверкой владельца |
@@ -310,7 +310,7 @@ flowchart TB
 
 #### Сборка
 
-`AppModule` собирает пакеты по [composition-root.md](../../code-system/patterns/composition-root.md): `DbModule` → `ApiRuntimeModule` (`RuntimeModule`) → `AgentsModule` (модуль пакета `agents` с портами `AgentsPortsModule`, в том числе `ON_TEXT_DELTA` от `DeltaPublisher`) → `ChatModule`. Инструменты регистрируются в `onModuleInit` своих модулей; реестр инструментов закрывается в `onApplicationBootstrap`, после старта воркеров `RuntimeWorkers`. `ChatModule` открывает `LISTEN` хаба при старте приложения и закрывает потоки и соединение хаба перед остановкой воркеров. Логгер и Sentry уже подключила часть `runtime`, воркеры работают в процессе `api`, как там описано.
+`AppModule` собирает пакеты в таком порядке: `DbModule` → `ApiRuntimeModule` (`RuntimeModule`) → `AgentsModule` (модуль пакета `agents` с портами `AgentsPortsModule`, в том числе `ON_TEXT_DELTA` от `DeltaPublisher`) → `ChatModule`. Инструменты регистрируются в `onModuleInit` своих модулей; реестр инструментов закрывается в `onApplicationBootstrap`, после старта воркеров `RuntimeWorkers`. `ChatModule` открывает `LISTEN` хаба при старте приложения и закрывает потоки и соединение хаба перед остановкой воркеров. Логгер и Sentry уже подключила часть `runtime`, воркеры работают в процессе `api`, как там описано.
 
 ### Runtime Flows
 
@@ -899,3 +899,4 @@ stateDiagram-v2
 | 1.13 | 2026-12-30 | Корень беседы `apps/api` поднимает и переименовывает через `ConversationsRepository.updateRoot` |
 | 1.14 | 2026-12-31 | По коду: историю читает `ViewOperations.window` |
 | 1.15 | 2026-12-31 | По коду: что по удалённому дереву считают остальные части |
+| 1.16 | 2027-01-02 | По коду: `ModelClient` читает части ответа из `fullStream` |

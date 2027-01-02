@@ -102,7 +102,7 @@ type ProcedureCallView = {
 | Компонент | Статус | Изменение |
 |---|---|---|
 | HistoryEntry / AnswerToolCall / feed adapter | extended | Свёрнутая проекция прогресса |
-| Запись `procedure` в `FEED_WIDGETS` ([feed-widget.md](../../code-system/patterns/feed-widget.md)) | extended | Вид вызова процедуры по имени инструмента `procedure` |
+| Запись `procedure` в `FEED_WIDGETS` | extended | Вид вызова процедуры по имени инструмента `procedure` |
 | ToolBlock, StatusGlyph, ValueRows, Collapsible | extended/reused | Один вызов с вложенными строками |
 | DefinitionView | extended | Read-only список процедур |
 | DeepAgentCard / record save | reused | Сохранение полного определения |

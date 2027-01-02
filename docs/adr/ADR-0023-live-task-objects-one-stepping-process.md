@@ -58,9 +58,7 @@ Accepted (2026-11-23); объект агента живёт один шаг, б�
 
 ## Implementation Guidance
 
-- Обработчик шага — [step-handler.md](../code-system/patterns/step-handler.md)
-- Runtime — [code-system/packages/runtime.md](../code-system/packages/runtime.md)
-- Объект агента на один шаг — [agent-object.md](../code-system/patterns/agent-object.md) и [code-system/packages/agents.md](../code-system/packages/agents.md), Объект агента
+- Обработчик шага и объект агента на один шаг — [step-handler.md](../code-system/patterns/step-handler.md)
 - Репозиторий без блокировок — [repository-over-transaction.md](../code-system/patterns/repository-over-transaction.md)
 
 ## Related Information

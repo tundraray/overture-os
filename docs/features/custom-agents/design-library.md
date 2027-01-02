@@ -14,7 +14,7 @@
 
 #### KD-1: Библиотека — модуль `library` в `apps/api` над таблицами каталога `agents`, `agent_versions` и `agent_shares`
 
-Таблицы, версии и удаление отметкой описывает [data-model design-agents.md](../data-model/design-agents.md) (KD-1, KD-2, KD-7); читает и пишет их только `AgentsRepository` в `packages/db`. Видимость записи зависит от ролей сотрудника, а роли и сотрудники живут в `apps/api` (`identity_*`), поэтому сервисы библиотеки стоят рядом с ними. Общие поля всех видов — столбцы строки агента, а содержимое вида — `content` версии, который проверяет схема этого вида. Доступ, копия, версия и аудит у всех видов общие (FR-01, [library-record.md](../../code-system/patterns/library-record.md)). Пакеты таблиц не читают: запуск получает записи через порт `RecordLibrary` ([Contract Definitions](#contract-definitions)). Решение записано в [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md).
+Таблицы, версии и удаление отметкой описывает [data-model design-agents.md](../data-model/design-agents.md) (KD-1, KD-2, KD-7); читает и пишет их только `AgentsRepository` в `packages/db`. Видимость записи зависит от ролей сотрудника, а роли и сотрудники живут в `apps/api` (`identity_*`), поэтому сервисы библиотеки стоят рядом с ними. Общие поля всех видов — столбцы строки агента, а содержимое вида — `content` версии, который проверяет схема этого вида. Доступ, копия, версия и аудит у всех видов общие (FR-01). Пакеты таблиц не читают: запуск получает записи через порт `RecordLibrary` ([Contract Definitions](#contract-definitions)). Решение записано в [ADR-0016](../../adr/ADR-0016-library-records-and-visibility.md).
 
 #### KD-2: Кто видит запись, решает одно условие репозитория; невидимая запись отвечает как несуществующая
 
@@ -44,7 +44,7 @@
 
 #### KD-6: Модуль делится на два: `LibraryModule` — сервисы без импорта модуля агентов; `LibraryApiModule` — маршруты и регистрация инструментов записей, он импортирует оба
 
-`AgentsModule` импортирует `LibraryModule`: пакет `agents` получает записи через порт `RecordLibrary`, который реализует `LibraryService`. Если бы `LibraryModule` импортировал `AgentsModule` ради реестра серверов, Nest упал бы на круговом импорте при старте. Поэтому серверы реестра сервису передаёт вызывающий: маршруты и инструменты записей берут их из `Agents.mcp`. Тот же разрез сделан для прав и записан паттерном [port-module-split.md](../../code-system/patterns/port-module-split.md).
+`AgentsModule` импортирует `LibraryModule`: пакет `agents` получает записи через порт `RecordLibrary`, который реализует `LibraryService`. Если бы `LibraryModule` импортировал `AgentsModule` ради реестра серверов, Nest упал бы на круговом импорте при старте. Поэтому серверы реестра сервису передаёт вызывающий: маршруты и инструменты записей берут их из `Agents.mcp`. Тот же разрез сделан для прав.
 
 #### KD-7: Аудит — свой вид события на каждое действие с записью, в транзакции этого действия; «было» и «стало» — выборка полей без содержимого и описания
 
@@ -52,13 +52,13 @@
 
 #### KD-9: «Максимум шагов» новой записи — ключ `library_settings` хранилища настроек
 
-Хранилище — таблица `settings` по паттерну [keyed-settings.md](../../code-system/patterns/keyed-settings.md); миграция встроенных строк ставит `defaultMaxTurns` = 40. Веб получает значение полем `defaultMaxTurns` в `GET /api/library/choices` и ставит его в форму новой записи; панель читает и меняет его маршрутами `/api/admin/library/settings`. Поле `maxTurns` в теле записи обязательно, и сервер его не подставляет; сохранённые записи смена настройки не меняет. Сохранение настройки пишет `SettingsService`: общий вид `admin_change` с типом объекта `library_settings`.
+Хранилище — таблица `settings`; миграция встроенных строк ставит `defaultMaxTurns` = 40. Веб получает значение полем `defaultMaxTurns` в `GET /api/library/choices` и ставит его в форму новой записи; панель читает и меняет его маршрутами `/api/admin/library/settings`. Поле `maxTurns` в теле записи обязательно, и сервер его не подставляет; сохранённые записи смена настройки не меняет. Сохранение настройки пишет `SettingsService`: общий вид `admin_change` с типом объекта `library_settings`.
 
 #### KD-10: «Поделиться» у личной записи и у плагина — один маршрут и одно решение `decideAudience`
 
 Владелец открывает свою личную запись — агента, глубокого агента или скилл — тем же маршрутом `PUT /api/library/:id/audience`, которым ведущий открывает плагин. Адресаты — те же строки `agent_shares`: роль, сотрудник или «все». Условие видимости открывает личную запись каждому её держателю так же, как плагин ([plugins](../plugins/design-plugins.md), KD-3).
 
-Чистая функция `decideAudience` ([pure-decision.md](../../code-system/patterns/pure-decision.md)) решает за всех одинаково. На входе — администратор ли тот, кто задаёт круг. Администратор задаёт любой круг из существующих ролей и сотрудников. Владелец или ведущий без права администратора меняет только сотрудников, а «все» и роли должны остаться прежними, иначе ответ — 403 `ADMIN_REQUIRED`. Роль «Все пользователи» держателем не бывает: её выбор записывается как «все».
+Чистая функция `decideAudience` решает за всех одинаково. На входе — администратор ли тот, кто задаёт круг. Администратор задаёт любой круг из существующих ролей и сотрудников. Владелец или ведущий без права администратора меняет только сотрудников, а «все» и роли должны остаться прежними, иначе ответ — 403 `ADMIN_REQUIRED`. Роль «Все пользователи» держателем не бывает: её выбор записывается как «все».
 
 Решение сравнивает держателей вместе с уровнем доступа, потому что им же пользуются документы и файлы ([space design-sharing.md](../space/design-sharing.md), KD-2): без права администратора роль и «все» нельзя и перевести на другой уровень. У записи каждый держатель имеет уровень `view`.
 
@@ -118,16 +118,16 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | `LibraryModule`: `LibraryService` (сотрудник и порт `RecordLibrary`), `LibraryPanelService` (панель), `LibraryChatService` (инструменты записей) над общими `LibraryRecords` и `LibrarySave` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | сервис открывает транзакцию, пишет запись и аудит (KD-1) |
 | `AgentsRepository.findVisible`, `findInPanel` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | поиск по видимости вместо поиска по владельцу (KD-2) |
-| Правила сохранения и копии (`decideSave`, `decideDelete`, `planCopy`) | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | по таблице тестов на каждое |
-| `LibraryApiModule`: `LibraryController`, `AdminLibraryController`, регистрация инструментов записей | [port-module-split.md](../../code-system/patterns/port-module-split.md) | new | KD-6 |
-| `LibrarySettingsService` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | ключ `library_settings` (KD-9) |
-| `decideAudience`, `LibraryService.setAudience` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | решение о держателях плагина отдано и личной записи; охрана по виду записи (KD-10) |
-| `LibrarySave` в области `system`, `LibraryPanelService` | [library-record.md](../../code-system/patterns/library-record.md) | extended | создание системной записи без владельца и удаление системной записи (KD-11) |
+| Правила сохранения и копии (`decideSave`, `decideDelete`, `planCopy`) | — | new | по таблице тестов на каждое |
+| `LibraryApiModule`: `LibraryController`, `AdminLibraryController`, регистрация инструментов записей | — | new | KD-6 |
+| `LibrarySettingsService` | — | new | ключ `library_settings` (KD-9) |
+| `decideAudience`, `LibraryService.setAudience` | — | extended | решение о держателях плагина отдано и личной записи; охрана по виду записи (KD-10) |
+| `LibrarySave` в области `system`, `LibraryPanelService` | — | extended | создание системной записи без владельца и удаление системной записи (KD-11) |
 | `packages/contracts/src/agents/library.ts` | — | new | схемы тел, ответов и содержимого, коды ошибок |
 | `IdentityDirectory` | — | extended | `viewerOf` — вход условия видимости; `existing` — проверка держателей; `roleNames` и `userNames` — имена держателей и автора |
 | `AccessService` | — | extended | `allowedModels(ownerId)` |
-| `Agents.mcp` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | `usable(ownerId)` |
-| `AuditLog`, `SessionGuard` с `@AdminOnly()`, `apiError`, `ZodValidationPipe` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md), [logging.md](../../code-system/patterns/logging.md) | reused | — |
+| `Agents.mcp` | — | extended | `usable(ownerId)` |
+| `AuditLog`, `SessionGuard` с `@AdminOnly()`, `apiError`, `ZodValidationPipe` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | reused | — |
 
 ## Acceptance Criteria
 

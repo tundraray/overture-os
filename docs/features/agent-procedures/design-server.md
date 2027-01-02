@@ -348,7 +348,7 @@ type ProcedureResult =
 | packages/db/src/schema/messages.ts, repositories/messages.repository.ts | CHECK, учёт origin в чтении |
 | packages/agents/src/agents/training/tools/propose-version.ts, training prompt/reads | Предложение и чтение процедур с существующей версией |
 
-Имена новых файлов ориентировочные, имена существующих подтверждены текущим репозиторием. При реализации сначала сверяются дополнительные consumers схемы и правила локальных CLAUDE.md. Паттерны остаются [step-handler](../../code-system/patterns/step-handler.md), [tool-declaration](../../code-system/patterns/tool-declaration.md), [immutable-versions](../../code-system/patterns/immutable-versions.md); их описание расширяется вместе с кодом.
+Имена новых файлов ориентировочные, имена существующих подтверждены текущим репозиторием. При реализации сначала сверяются дополнительные consumers схемы и правила локальных CLAUDE.md. Паттерны: [step-handler](../../code-system/patterns/step-handler.md), [tool-declaration](../../code-system/patterns/tool-declaration.md).
 
 ## Acceptance and verification
 

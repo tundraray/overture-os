@@ -14,7 +14,7 @@
 
 #### KD-1: Приложение — запись библиотеки вида `app`, а сохраняют её инструменты сборки без карточки
 
-PRD требует, чтобы у приложения были версии, удаление, выдача и аудит записей библиотеки (PRD Constraints). Поэтому приложение — строка `agents` с `kind = app`, а версия `agent_versions` хранит программу и функции ([library-record.md](../../code-system/patterns/library-record.md)). Создание и правка идут через `LibrarySave`, как у остальных видов, и проверка программы — правило сохранения вида `app`: маршруты `/api/library` и инструменты сборки проходят одну проверку. Вид `app` не запускается, поэтому `StartableKindSchema` его исключает, и в старт, расписание, память, обучение и каталог чата приложение не попадает.
+PRD требует, чтобы у приложения были версии, удаление, выдача и аудит записей библиотеки (PRD Constraints). Поэтому приложение — строка `agents` с `kind = app`, а версия `agent_versions` хранит программу и функции. Создание и правка идут через `LibrarySave`, как у остальных видов, и проверка программы — правило сохранения вида `app`: маршруты `/api/library` и инструменты сборки проходят одну проверку. Вид `app` не запускается, поэтому `StartableKindSchema` его исключает, и в старт, расписание, память, обучение и каталог чата приложение не попадает.
 
 Своя таблица повторила бы версии, выдачу и удаление библиотеки. `create_record` ждёт карточку подтверждения ([deep-agents design-agent-types.md](../deep-agents/design-agent-types.md), KD-3), а AC-01.1 требует готового приложения без шага Ани. Поэтому сборку делают два своих инструмента. `edit_app` проверяет владение правилом личной записи, тем же, что у `LibrarySave`, и не применяет отказ `shared` из `chatScope`: владелец правит и приложение, выданное коллегам (AC-02.4, AC-12.1). Отказы обоих инструментов — причины инструментов записей (см. Contract Definitions). Чтение и поиск приложения по имени остаются у `list_records` и `read_record`.
 
@@ -24,7 +24,7 @@ PRD требует, чтобы у приложения были версии, у
 
 AC-01.3 требует, чтобы описания инструментов сборки и набора компонентов не уходили в запрос, пока сотрудник не просит приложение. При этом просьба звучит обычными словами (AC-01.1, AC-12.1). `load_tools` откладывает инструменты MCP: строка каталога в разделе начала запроса, полная схема со следующего шага после загрузки, загруженное хранит результат вызова ([deferred-tools/design-agents.md](../deferred-tools/design-agents.md), KD-2–KD-5). Механизм расширен на инструменты, помеченные при регистрации отложенными: так помечены `create_app` и `edit_app`, их строки стоят в разделе `tools`, а `load_tools` есть у агента с отложенным инструментом.
 
-Метка сообщения из составителя ([message-mark.md](../../code-system/patterns/message-mark.md)) требует от Ани выбрать пункт меню и не срабатывает на обычную просьбу. Скилл через `read_skill` оставил бы инструменты сборки в каждом запросе, что нарушает AC-01.3.
+Метка сообщения из составителя требует от Ани выбрать пункт меню и не срабатывает на обычную просьбу. Скилл через `read_skill` оставил бы инструменты сборки в каждом запросе, что нарушает AC-01.3.
 
 #### KD-3: Набор компонентов описан один раз в `contracts`, а сервер разбирает программу им через `@openuidev/lang-core`
 
@@ -93,14 +93,14 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Вид записи `app` и его содержимое | [library-record.md](../../code-system/patterns/library-record.md) | extended | новое значение `RecordKindSchema`, схема содержимого, правило сохранения |
-| Версии приложения | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | reused | сохранение — `createVersion` и `activateVersion` в `LibrarySave`, возврат — `activateVersion` прежней версии |
-| `LibraryService.rollback` | [library-record.md](../../code-system/patterns/library-record.md) | extended | принимает и личное приложение владельца; цель — та же `rollbackTarget` (KD-10) |
+| Вид записи `app` и его содержимое | — | extended | новое значение `RecordKindSchema`, схема содержимого, правило сохранения |
+| Версии приложения | — | reused | сохранение — `createVersion` и `activateVersion` в `LibrarySave`, возврат — `activateVersion` прежней версии |
+| `LibraryService.rollback` | — | extended | принимает и личное приложение владельца; цель — та же `rollbackTarget` (KD-10) |
 | `create_app`, `edit_app` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | внешние инструменты `apps/api`, регистрация в `onModuleInit`; `create_record` не подходит — ждёт карточку (KD-1) |
 | `load_tools` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | каталог и загрузка отложенных инструментов не только MCP (KD-2) |
-| Проверка программы | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | чистая функция над программой и набором компонентов; искали среди правил сохранения библиотеки — разбора программы там нет |
-| Пробный запуск | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | пробует функции и прямые запросы к MCP; выбор вызовов, класс причины и текст для модели — чистые функции, вызовы — `AppFunctions.trial` и `McpApps.callTool` (KD-9) |
-| Модуль маршрутов приложений в `apps/api` | [port-module-split.md](../../code-system/patterns/port-module-split.md), [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | модуль маршрутов: импортирует `AgentsModule` и `LibraryModule`, портов не даёт |
+| Проверка программы | — | new | чистая функция над программой и набором компонентов; искали среди правил сохранения библиотеки — разбора программы там нет |
+| Пробный запуск | — | extended | пробует функции и прямые запросы к MCP; выбор вызовов, класс причины и текст для модели — чистые функции, вызовы — `AppFunctions.trial` и `McpApps.callTool` (KD-9) |
+| Модуль маршрутов приложений в `apps/api` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | модуль маршрутов: импортирует `AgentsModule` и `LibraryModule`, портов не даёт |
 | Запуск функции (`agents`, папка `apps/`) | — | new | искали `run_code` (`RunCodeTool.codeRun`): он требует `ToolCaller`, шаг и ключ `code_calls`, которых у вызова приложения нет (KD-5) |
 | Хранилище приложения (`agents`, папка `apps/`) | — | new | искали память агента, блокнот, версии записей: ни одно не даёт общих изменяемых записей (KD-6) |
 | `AppRecordsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | одна таблица — один репозиторий в `REPOSITORIES` |
@@ -108,7 +108,7 @@ Follows the [code system](../../code-system/README.md).
 | Проверка согласия и маршрут `/consent` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | `AppsService` и `AppsController`: проверка в `callFunction` и `callTool` после поиска видимого приложения, свой код ошибки в `API_ERRORS` (KD-8) |
 | Набор компонентов в `contracts` | — | new | искали `PresentArgsSchema` и схему формы: они остаются формой свойств компонентов, но не дают имён, описаний и порядка аргументов (KD-3) |
 | Ответ `McpApps` → HTTP | — | extended | одна функция в `apps/api` для маршрута виджета и маршрутов приложения (`mcpAppToolResult`) |
-| Логи всех вызовов | [logging.md](../../code-system/patterns/logging.md) | reused | — |
+| Логи всех вызовов | — | reused | — |
 
 ## Acceptance Criteria
 
